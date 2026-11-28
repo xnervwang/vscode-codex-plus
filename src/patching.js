@@ -917,19 +917,21 @@ function followed(rec, thread) {
  * A New tab's page that broke as its first message went out, before it showed that message's turn, began a
  * conversation this extension cannot tie to it: Codex's host started that conversation for the page, and the page never
  * said which turn it shows. The page loaded again is sent to the conversation whose first turn this window heard start
- * in the BEGUN_MS before the page was loaded again, once Codex lists it, if it is the only listed one shown by no page.
+ * in the BEGUN_MS before the page was loaded again or the BEGUN_AFTER_MS after it, once Codex lists it, if it is the only
+ * listed one shown by no page. On a slow machine Codex's host starts that first turn only after the page is loaded again.
  * Codex names a new conversation in a thread of its own, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just moved to it, which is also what a New
  * tab's page retaining its new conversation looks like. With none or several, once the page shows a turn or a
  * conversation of its own, or after BEGUN_WAIT_MS, the page stays where it is.
  */
 const BEGUN_MS = 15000;
+const BEGUN_AFTER_MS = 10000;
 const BEGUN_WAIT_MS = 60000;
 function begunBeforeBreak(rec, now) {
   const f = rec.follow, at = f.broke;
   if (f.to || f.own || rec.thread || rec.turn !== f.turn || Date.now() - at > BEGUN_WAIT_MS) { delete f.broke; return; }
   const shown = new Set();
   for (const r of registry.values()) { if (r.thread) shown.add(r.thread); for (const id of r.started) shown.add(id); }
-  const ids = [...firstTurns].filter(([id, t]) => t <= at && at - t <= BEGUN_MS && now.has(id) && !shown.has(id) && (sidebar !== id || sidebarBefore.has(id)))
+  const ids = [...firstTurns].filter(([id, t]) => t - at <= BEGUN_AFTER_MS && at - t <= BEGUN_MS && now.has(id) && !shown.has(id) && (sidebar !== id || sidebarBefore.has(id)))
     .map(([id]) => id);
   if (!ids.length) return;
   delete f.broke;
