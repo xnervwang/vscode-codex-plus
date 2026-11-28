@@ -30,6 +30,7 @@ const { createPlanBars } = require('./src/plan-bars');
 const { TabMemory } = require('./src/tab-memory');
 const sessionList = require('./src/session-list-source');
 const noticeTime = require('./src/notice-time');
+const { createSupervisors } = require('./src/supervisors');
 const { COLOR_KEY, PINNED_SECTION } = sessionList;
 const accountUsage = require('./src/account-usage');
 const patching = require('./src/patching');
@@ -495,10 +496,14 @@ async function activate(context) {
   /* Links in Codex's page to the other conversations a reply names (src/convo-links.js), through the Agent Plus this
      source is registered with. */
   const convoLinks = createConversationLinks({ core: link.registered ? link.core : null, log: say,
-    enabled: () => settings().conversationLinks, onChange: () => patching.refreshConversationLinks(),
+    enabled: () => settings().conversationLinks, onChange: () => { patching.refreshConversationLinks(); patching.refreshSupervisors(); },
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(convoLinks);
   convoLinks.sync();
+  /* The supervisor a message's first line names, for its badge in Codex's page (src/supervisors.js). */
+  const supervisors = createSupervisors({ core: link.registered ? link.core : null, links: convoLinks, log: say,
+    exec: (...a) => vscode.commands.executeCommand(...a) });
+  context.subscriptions.push(supervisors.onChange(() => patching.refreshSupervisors()));
   /* The plan bar above the message box in Codex's page (src/plan-bars.js), from the same Agent Plus. */
   const planBars = createPlanBars({ core: link.registered ? link.core : null, log: say,
     enabled: () => settings().planBar, onChange: (id) => patching.refreshPlanBars(id),
@@ -621,8 +626,9 @@ async function activate(context) {
         copy: async (value, label) => { await vscode.env.clipboard.writeText(value); vscode.window.setStatusBarMessage(`Copied ${label}`, 3000); },
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
-        openSupervisor: async (sessionId) => {
-          if (await convoLinks.openSession(sessionId)) return;
+        supervisorTitles: (thread, ids) => supervisors.titles(thread, ids),
+        openSupervisor: async (sessionId, thread) => {
+          if (await supervisors.open(thread, sessionId)) return;
           say(`the supervisor's conversation ${sessionId} a message names is not among the conversations Agent Plus knows`);
           noticeTime.info(vscode, 'Codex Plus: the supervisor\'s conversation that sent this message is not among the conversations Agent Plus knows of.');
         },

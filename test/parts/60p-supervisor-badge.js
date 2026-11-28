@@ -29,6 +29,7 @@ function pageUnder(root, dom, { highlights = true } = {}) {
     view(over = {}) {
       listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true }, over) });
     },
+    send(m) { listeners.message({ data: m }); },
   };
 }
 
@@ -89,6 +90,12 @@ module.exports = async ({ eq, root }) => {
     page.view();
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
+    eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
+      'the page asks the host once for the title of the supervisor its messages name, by session id alone');
+    page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
+    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」代你发送', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
+    page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
+    eq(parts(sup.bubble).short, '🧭 夜班主管', 'and with no title from the host, the one on the line');
     page.view({ buttons: false });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
       hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-extras="sup-style"]'), page.win.CSS.highlights.has('codex-extras-sup-note')],

@@ -119,6 +119,29 @@ module.exports = async ({ eq, tmp }) => {
   provider.codexMcpConnection = conn;
   patching._approvals.clear();
 
+  /* The supervisors' titles a page asks for, answered for the conversation it shows, and sent again only when they change. */
+  const ownWebview = { id: 'tab' }, toPage = [];
+  const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-extras-supervisors') toPage.push([w.id, m.titles]); } });
+  const panel2 = { webview: ownWebview, reveal() {}, onDidDispose() {}, iconPath: null };
+  globalThis.__codexExtrasPanel(panel2, THREAD, watcher);
+  let names = { 'sup-a': 'Night desk' };
+  const askedFor = [], opened = [];
+  patching._state().active = true;
+  const depsNow = patching._deps();
+  depsNow.supervisorTitles = (thread, ids) => { askedFor.push([thread, ids]); return Object.fromEntries(ids.map((i) => [i, names[i] || ''])); };
+  depsNow.openSupervisor = async (id, thread) => { opened.push([id, thread]); };
+  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', ids: ['SUP-A', 'sup-b', 7] }, watcher);
+  eq([askedFor, toPage], [[[THREAD, ['sup-a', 'sup-b']]], [['tab', { 'sup-a': 'Night desk', 'sup-b': '' }]]],
+    'a page asking about the supervisors on its messages is answered with their titles, as supervisors of the conversation it shows');
+  patching.refreshSupervisors();
+  eq(toPage.length, 1, 'asked again with nothing changed, the page is sent nothing');
+  names = { 'sup-a': 'Night desk', 'sup-b': 'Day desk' };
+  patching.refreshSupervisors();
+  eq(toPage.pop(), ['tab', { 'sup-a': 'Night desk', 'sup-b': 'Day desk' }], 'and once a title changes, it is sent the new ones');
+  globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
+  await new Promise((r) => setImmediate(r));
+  eq(opened, [['sup-a', THREAD]], 'a click on a badge opens that supervisor, as one of the conversation the page shows');
+
   /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
   const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };
   eq([lang({}), lang({ supervisorBadgeLanguage: 'chinese', displayLanguage: 'en' }), lang({ supervisorBadgeLanguage: 'english', displayLanguage: 'zh-cn' }),

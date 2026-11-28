@@ -489,6 +489,30 @@ function postConvosToSidebar(thread, all = convosNow()) {
 }
 /* Sends the list of conversations again to every conversation page in this window and to the sidebar, with the titles
    the last redraw read; called when the list itself changes. */
+/*
+ * The titles of the supervisors a page found on its messages, by session id, for the badges it draws: as Agent Plus
+ * names them for the conversation that page shows (src/supervisors.js). A page asks with the ids it found; it is answered
+ * at once and again whenever the answer changes (refreshSupervisors).
+ */
+const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
+const supervisorsAsked = new Map();
+function answerSupervisors(webview) {
+  const asked = supervisorsAsked.get(webview);
+  if (!asked) return;
+  const thread = asked.rec ? asked.rec.thread : sidebar;
+  let titles = {};
+  if (deps && typeof deps.supervisorTitles === 'function') { try { titles = deps.supervisorTitles(thread || '', asked.ids) || {}; } catch (_) { titles = {}; } }
+  const msg = { type: 'codex-extras-supervisors', titles };
+  const json = JSON.stringify(msg);
+  if (json === asked.sent) return;
+  asked.sent = json;
+  postToWebview(webview, msg);
+}
+/* Called when Agent Plus's supervisors or its list of every conversation changed. */
+function refreshSupervisors() {
+  for (const webview of supervisorsAsked.keys()) answerSupervisors(webview);
+}
+
 function refreshConversationLinks() {
   const all = convosNow();
   for (const [panel, rec] of registry) if (isConversationPanel(rec)) postConvos(panel, rec.thread, all);
@@ -1486,9 +1510,20 @@ function installHooks() {
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
     /* The badge on a supervisor's message: the page sends the supervisor's session id, read from the message's first
-       line, and Agent Plus is asked to open that conversation in whichever agent has it. */
+       line, and asks for the supervisor's title or has the supervisor's conversation opened (src/supervisors.js), as
+       a supervisor of the conversation the page shows. */
+    if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.ids)) {
+      const rec = recordOfWebview(webview);
+      const ids = [...new Set(msg.ids.filter((x) => typeof x === 'string' && x && x.length <= 200).map((x) => x.toLowerCase()))].slice(0, SUPERVISORS_ASKED);
+      supervisorsAsked.delete(webview);
+      supervisorsAsked.set(webview, { ids, rec, sent: '' });
+      while (supervisorsAsked.size > SUPERVISOR_PAGES) supervisorsAsked.delete(supervisorsAsked.keys().next().value);
+      answerSupervisors(webview);
+    }
     if (msg && msg.kind === 'openSupervisor' && typeof msg.sessionId === 'string' && deps && typeof deps.openSupervisor === 'function') {
-      Promise.resolve().then(() => deps.openSupervisor(msg.sessionId.slice(0, 200)))
+      const rec = recordOfWebview(webview);
+      const thread = rec ? rec.thread : sidebar;
+      Promise.resolve().then(() => deps.openSupervisor(msg.sessionId.slice(0, 200), thread || ''))
         .catch((e) => { if (deps.log) deps.log(`opening a supervisor's conversation: ${(e && e.message) || e}`); });
     }
     /* A link in a reply to another conversation (src/convo-links.js): only the agent and the id come from the page. */
@@ -1847,6 +1882,6 @@ function activate(context, opts) {
 
 module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
-  figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, approvalsOf,
-  waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _registry: registry, _approvals: approvals,
+  figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
+  waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,
   _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };
