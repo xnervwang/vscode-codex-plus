@@ -73,6 +73,11 @@
  *                marked unread, archived and unarchived, not announced as finished
  *   installed    when the build this window runs counts as one a newer install has replaced, the conversation is still
  *                told when a detached command it started ends
+ *   temporary    a temporary conversation started from Agent Plus's New bar, its command and Codex's sidebar: "⏳ Codex"
+ *                on its tab at once and the hourglass before its title after, no row in Agent Plus's list; once closed,
+ *                Keep makes it ordinary, and Delete Now or the end of its grace period deletes its rollout and scratch
+ *                folder, though not while it is open again or another process holds it. An existing conversation is
+ *                never made temporary
  *   locked       a conversation whose writer lock another process holds: Codex says it is open in another app, Codex
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
  *   broken page  a page that could not load one of Codex's modules, which Codex replaces with its recovery page: a new
@@ -129,6 +134,7 @@ const STEP_NEEDS = {
   'a notice for a tab restored behind another': [RESTORED],
   'restored tabs keep their envelopes': [RESTORED],
   'a tab closed while the extension host was away': [RESTORED],
+  'a temporary conversation kept after it is closed': ['a temporary conversation started from the New bar\'s hourglass'],
 };
 const SHARD_STARTS = ['the feature list against the Agent Plus installed', 'a claude --bg session whose job id a later poll reads',
   'a conversation in Codex\'s sidebar', 'a second window', 'a tab closed while the extension host was away'];
@@ -5705,6 +5711,353 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await sleep(20000);
       if (!unmet(second)) check(!await tabUp(), 'and it is not reopened', await tabs());
       await setting('reopenDroppedTabs', undefined);
+    });
+
+    /*
+     * Temporary conversations (src/temporary.js), which Agent Plus keeps out of its session list and deletes a while
+     * after they are closed. Agent Plus keeps which conversations are temporary in its project's file under
+     * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
+     * the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary conversation's rollout
+     * and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus writes to that file or its
+     * log. With an Agent Plus that keeps no temporary conversations they say so and stop.
+     */
+    const apCall = (body, arg) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; ${body}`, arg);
+    const tempKept = async () => {
+      const has = await apCall('return Array.isArray(ap.features) && ap.features.includes(\'temporary\');').catch(() => false);
+      if (has !== true) note(`${stepNow}: the Agent Plus installed keeps no temporary conversations, so this step was not run`);
+      return has === true;
+    };
+    const isTemp = (id) => apCall('return ap.isTemporary(\'codex\', arg);', id).catch(() => null);
+    const STORE = path.join(profile.home, '.agent-work-plan', 'session-list');
+    /* `id`'s temporary record in Agent Plus's file and when it was written, { value, at }, the value null once the
+       conversation is ordinary again or deleted; null while the file has no record of it. */
+    const tempRecord = (id) => {
+      const key = JSON.stringify(['codex', id]);
+      let names = [];
+      try { names = fs.readdirSync(STORE).filter((n) => n.endsWith('.json')); } catch (_) { return null; }
+      for (const n of names) {
+        try {
+          const e = (JSON.parse(fs.readFileSync(path.join(STORE, n), 'utf8')).s || {})[key];
+          if (e && Array.isArray(e.t)) return { value: e.t[0], at: e.t[1] };
+        } catch (_) { /* being written */ }
+      }
+      return null;
+    };
+    const openRecord = (r) => !!r && !!r.value && r.value.closedAt === 0 && r.value.deleteAt === 0;
+    const rolloutsOf = (id) => ['sessions', 'archived_sessions'].flatMap((top) => {
+      try { return fs.readdirSync(path.join(profile.codexHome, top), { recursive: true }).map(String).filter((n) => n.includes(id)); } catch (_) { return []; }
+    });
+    /* A folder the work plan plugin keeps for `id` under $CODEX_HOME/scratch, one for each working folder it was in. */
+    const scratchOf = (id) => path.join(profile.codexHome, 'scratch', '-window-test', id);
+    const makeScratch = (id) => { fs.mkdirSync(scratchOf(id), { recursive: true }); fs.writeFileSync(path.join(scratchOf(id), 'NOTES.md'), 'kept by the window test\n'); };
+    const apLog = () => walk(path.join(profile.user, 'logs')).filter((f) => /Agent Plus\.log$/.test(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+    /* Whether the session list's page has a row for `id` in any section, Recently closed included. */
+    const rowAnywhere = (id) => sl.evaluate((key) => [...document.querySelectorAll('.sl-row')].some((r) => r.dataset.key === key), slKey(id)).catch(() => null);
+    const closeTabWith = (start) => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label.includes(arg));
+      if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, start);
+    /* Agent Plus's notice, shown since `mark`, that the temporary conversation whose title starts with `start` was closed. */
+    const closedNotice = (start, mark, ms = 30000) => until(async () => (await toastLog()).log
+      .find((x) => x.at >= mark && x.text.includes(`Temporary conversation "${start}`)), ms, 300);
+    /* Clicks `label` on that notice: on its toast, or in VS Code's notification list once the toast has moved there. */
+    const onNotice = async (start, label) => {
+      const about = `Temporary conversation "${start}`;
+      let n = page.locator('.notification-toast').filter({ hasText: about }).first(), where = 'toast';
+      if (!await n.count()) {
+        await exec('notifications.showList');
+        n = page.locator('.notifications-center .notification-list-item').filter({ hasText: about }).first();
+        await n.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+        where = 'notification list';
+      }
+      await n.hover().catch(() => {});
+      await n.locator('.monaco-button').filter({ hasText: new RegExp(`^${label}$`) }).first().click({ timeout: 5000 });
+      if (where !== 'toast') await exec('notifications.hideList');
+      return where;
+    };
+    /*
+     * Starts a temporary conversation in a New tab, with the New bar's hourglass ('toggle') or with Agent Plus's New
+     * Temporary Conversation ('command'), and sends `text` as its first message, checking the tab's title before and
+     * after and that Agent Plus has the conversation as temporary. Resolves once the reply is in to { id, start }, `start`
+     * being the beginning of the title Codex gives it, or to null when no conversation began.
+     */
+    const startTemporary = async (how, text) => {
+      await settle('before a temporary conversation is started', 0);
+      await openNotes();
+      await clearToasts();
+      const by = how === 'toggle' ? 'the New bar\'s hourglass' : 'New Temporary Conversation';
+      let fresh = null;
+      for (let tries = 0; tries < 2 && !fresh; tries++) {
+        const before = new Set(page.frames());
+        if (how === 'toggle') {
+          if (!await showList()) throw new Error('the session list did not open');
+          const toggle = sl.locator('.sl-new-temp').first();
+          const offered = await until(() => toggle.evaluate((b) => !b.disabled).catch(() => false), 15000, 300);
+          check(!!offered, 'the New bar offers its hourglass with Codex as the agent', await toggle.getAttribute('title').catch(() => null));
+          await toggle.click();
+          check(await toggle.getAttribute('aria-pressed') === 'true', 'a click on the hourglass turns it on', await toggle.getAttribute('aria-pressed').catch(() => null));
+          await sl.locator('.sl-new-half[data-where="tab"]').first().click();
+          check(!!await until(async () => await toggle.getAttribute('aria-pressed') === 'false', 5000, 200), 'New in tab then starts the conversation and turns the hourglass off',
+            await toggle.getAttribute('aria-pressed').catch(() => null));
+        } else await exec('agentPlus.newTemporaryConversation');
+        const got = await until(async () => {
+          for (const f of page.frames()) {
+            if (before.has(f)) continue;
+            try { if (await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth > 600)) return f; } catch (_) { /* gone */ }
+          }
+          return await gaveUpInFront() ? 'gaveUp' : null;
+        }, 90000, 500);
+        if (got !== 'gaveUp') { fresh = got; break; }
+        note(`${stepNow}: the new tab has Codex's "Codex could not start", so it is closed and the conversation started again`);
+        await exec('workbench.action.closeActiveEditor');
+        await served();
+        await openNotes();
+      }
+      if (!fresh) { check(false, `${by} opens a new conversation page in a tab`, await tabs()); return null; }
+      const marked = await until(async () => { const t = await frontTab(); return t && t.label === '⏳ Codex' && t; }, 15000, 300);
+      check(!!marked, `${by} opens a New tab titled "⏳ Codex" before anything is typed`, { tab: await frontTab(), patch: await panelTrace() });
+      const box = await emptyBox(fresh);
+      check(!box.left, 'its message box is empty before the first message is typed', box);
+      const turns = model.turns();
+      await settle('a temporary conversation\'s New page: before its first message', 0);
+      await intoComposer(fresh);
+      await page.keyboard.type(text);
+      await page.keyboard.press('Enter');
+      check(!!await until(() => model.turns() > turns, 20000, 300), 'its first message reaches the made-up model', model.seen.slice(-3));
+      const id = await until(() => rolloutWith(text), 20000, 500);
+      const start = text.slice(0, 20);
+      const named = await until(async () => { const t = await frontTab(); return t && t.label.startsWith(`⏳ ${start}`) && t; }, 30000, 500);
+      check(!!named, 'once Codex names the conversation, the tab is titled by it, after the hourglass', { thread: id, tab: await frontTab(), patch: await panelTrace() });
+      const taken = !!id && await until(async () => await isTemp(id) === true, 20000, 300);
+      const rec = id ? tempRecord(id) : null;
+      check(!!taken && openRecord(rec) && rec.value.by === 'source', 'and Codex Plus has handed it to Agent Plus, which has it as an open temporary conversation its source started',
+        { thread: id, record: rec });
+      const ended = await until(() => fresh.evaluate((r) => document.body.innerText.includes(r), REPLY).catch(() => false), 30000, 500);
+      check(!!ended, 'and its reply arrives', { thread: id });
+      return id ? { id, start } : null;
+    };
+    /* Whether this window's Codex has `id` loaded, as its app-server lists it; null when it does not answer. */
+    const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
+      return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
+    /*
+     * A process holding `id`'s writer lock, with the kind of lock Codex takes (as in "a conversation open in another
+     * app"), taken while nothing else holds it. Codex removes the lock file when it lets go, so a lock taken on a file
+     * that has since been removed is let go of and taken again on the file the path names. It says "busy" and exits
+     * when another process holds the lock.
+     */
+    const holdLock = (py, id) => {
+      const cp = require('child_process');
+      const HOLD = ['import os, sys', 'p = sys.argv[1]', 'os.makedirs(os.path.dirname(p), exist_ok=True)', 'while True:',
+        "    f = open(p, 'a+b')", '    try:',
+        "        if os.name == 'nt':", '            import msvcrt', '            f.seek(0)', '            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)',
+        '        else:', '            import fcntl', '            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)',
+        '    except OSError:', "        print('busy', flush=True)", '        sys.exit(3)',
+        '    try:', '        same = os.stat(p).st_ino == os.fstat(f.fileno()).st_ino', '    except OSError:', '        same = False',
+        '    if same:', '        break', '    f.close()',
+        "print('held', flush=True)", 'sys.stdin.read()'].join('\n');
+      const holder = cp.spawn(py, ['-c', HOLD, path.join(profile.codexHome, 'thread-writer-locks', `${id}.lock`)], { stdio: ['pipe', 'pipe', 'pipe'] });
+      const out = { heard: '' };
+      holder.stdout.on('data', (d) => { out.heard += d; });
+      holder.stderr.on('data', (d) => { out.heard += d; });
+      const exited = new Promise((r) => holder.on('exit', r));
+      out.letGo = async () => { try { holder.stdin.end(); } catch (_) { /* closed */ } await Promise.race([exited, sleep(5000)]); try { holder.kill(); } catch (_) { /* gone */ } };
+      return out;
+    };
+    let tempOne = null;
+    await step('a temporary conversation started from the New bar\'s hourglass', async () => {
+      if (!await tempKept()) return;
+      tempOne = await startTemporary('toggle', 'Outline the cache warm-up for the next release.');
+      if (!tempOne) return;
+      const { id } = tempOne;
+      /* With it in front, the list would draw its row as the current one: no current row means the list has it and
+         leaves it out. */
+      const front = await until(async () => agentFront() === `codex ${id}` && drawnCurrent(await currentRows(), ''), 20000, 500);
+      check(!!front, 'Agent Plus has it in front, and the session list then draws no row as the current one', { agentPlus: agentFront(), rows: await currentRows() });
+      check(await rowAnywhere(id) === false, 'and the session list has no row for it in any section', await slRow(id));
+      await shot('temporary-tab');
+    });
+
+    await step('a temporary conversation kept after it is closed', async () => {
+      if (!tempOne) throw new Error('no temporary conversation was started');
+      const { id, start } = tempOne;
+      const mark = await toastMark();
+      check(await closeTabWith(start) === 1, 'its tab closes', await tabs());
+      const said = await closedNotice(start, mark);
+      check(!!said && said.text.includes('It is deleted in 10 minutes.'), 'closed, it gets Agent Plus\'s notice that it is deleted in 10 minutes', said || await toasts());
+      const rec = await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0 && r; }, 15000, 300);
+      check(!!rec && rec.value.deleteAt - rec.value.closedAt === 10 * 60000, 'and Agent Plus has written when it was closed and when, 10 minutes later, it is due to be deleted',
+        rec || tempRecord(id));
+      if (!await showList()) throw new Error('the session list did not open');
+      check(await rowAnywhere(id) === false, 'closed, it is not under Recently closed, nor anywhere else in the session list', await slRow(id, 'closed'));
+      const where = await onNotice(start, 'Keep');
+      const kept = await until(async () => await isTemp(id) === false && !!tempRecord(id) && tempRecord(id).value === null, 15000, 300);
+      check(!!kept, `Keep, on the notice's ${where}, makes it an ordinary conversation`, { temporary: await isTemp(id), record: tempRecord(id) });
+      const row = await slRowSays(id, (r) => r.title.startsWith(start), 30000);
+      check(!!row && !row.title.includes('⏳'), 'and it is back in the session list, its title without the hourglass', row || await slRow(id));
+      await shot('temporary-kept');
+      if (row) {
+        await slRowOf({ id }).click();
+        const back = await until(async () => { const t = await frontTab(); return t && t.label.startsWith(start) && t; }, 30000, 500);
+        check(!!back, 'opened from its row, its tab is titled without the hourglass', await frontTab());
+        await closeTabWith(start);
+      }
+      check(rolloutsOf(id).length === 1, 'and its rollout is still in the Codex home', rolloutsOf(id));
+    });
+
+    await step('a temporary conversation open again or in another Codex process is not deleted', async () => {
+      if (!await tempKept()) return;
+      const t = await startTemporary('command', 'Count the rows the export skipped.');
+      if (!t) return;
+      const { id, start } = t;
+      let mark = await toastMark();
+      await closeTabWith(start);
+      check(!!await closedNotice(start, mark), 'closed, it gets the notice', await toasts());
+      check(!!await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0; }, 15000, 300), 'and Agent Plus writes when it was closed', tempRecord(id));
+      await exec('codexPlus.openThreadInTab', id);
+      const again = await until(async () => { const x = await frontTab(); return x && x.label.startsWith(`⏳ ${start}`) && x; }, 30000, 500);
+      check(!!again, 'opened again in a tab by its id, its tab shows the hourglass before its title', { tab: await frontTab() });
+      check(!!await until(() => openRecord(tempRecord(id)), 30000, 300), 'and Agent Plus takes it as open again: its closing and due times go back to 0', tempRecord(id));
+      const before = (tempRecord(id) || {}).at || 0;
+      await onNotice(start, 'Delete Now');
+      /* Delete Now writes its due time as now; Agent Plus's next refresh finds the conversation open and writes both
+         times back to 0. */
+      const spared = await until(() => { const r = tempRecord(id); return r && r.at > before && openRecord(r) && r; }, 90000, 500);
+      check(!!spared && rolloutsOf(id).length === 1 && await isTemp(id) === true,
+        'Delete Now on that notice, with the conversation open again, deletes nothing: it stays temporary and open, and its rollout stays', { record: tempRecord(id), rollouts: rolloutsOf(id) });
+      const cp = require('child_process');
+      const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
+      mark = await toastMark();
+      await closeTabWith(start);
+      if (!py) { note('no Python 3.7 or later here, so no other process held the temporary conversation\'s writer lock'); return; }
+      check(!!await closedNotice(start, mark), 'closed again, it gets a new notice', await toasts());
+      /* This window's app-server keeps the conversation loaded, and its writer lock, after the tab closes, until the
+         connection Codex's pages share unsubscribes from it; it unloads it a minute after that. */
+      const unsubscribed = await call(`${OWN} return await own('patching').hostRequest('thread/unsubscribe', { threadId: arg });`, id).catch((e) => String(e));
+      const unloaded = await until(async () => await loadedHere(id) === false, 180000, 2000);
+      check(!!unloaded, 'unsubscribed on Codex\'s connection, this window\'s Codex unloads it', { unsubscribed, loaded: await loadedHere(id) });
+      const holder = holdLock(py, id);
+      try {
+        check(!!await until(() => /held|busy/.test(holder.heard), 15000, 200) && /held/.test(holder.heard), 'then another process takes its writer lock', holder.heard);
+        const at = (tempRecord(id) || {}).at || 0;
+        await onNotice(start, 'Delete Now');
+        /* Agent Plus sees the other process hold it, where /proc/locks shows it, and takes it as open; or it asks this
+           extension to delete it, which finds that process itself or is refused by Codex, and keeps it for the next try. */
+        const left = () => apLog().split('\n').filter((l) => l.includes('left for the next try') && l.includes(`"${start}`));
+        const spared2 = await until(() => {
+          const r = tempRecord(id), open = !!r && r.at > at && !!r.value && r.value.closedAt === 0;
+          return (open || left().length > 0) && { open, left: left(), record: r };
+        }, 90000, 500);
+        check(!!spared2 && rolloutsOf(id).length === 1 && await isTemp(id) === true,
+          'Delete Now while another process holds its writer lock deletes nothing either: Agent Plus finds it open there or is told so, and the rollout stays',
+          spared2 || { record: tempRecord(id), left: left(), rollouts: rolloutsOf(id) });
+      } finally {
+        await holder.letGo();
+      }
+    });
+
+    await step('a temporary conversation deleted with Delete Now', async () => {
+      if (!await tempKept()) return;
+      const t = await startTemporary('toggle', 'Sketch the migration for the audit table.');
+      if (!t) return;
+      const { id, start } = t;
+      makeScratch(id);
+      const mark = await toastMark();
+      await closeTabWith(start);
+      check(!!await closedNotice(start, mark), 'closed, it gets the notice', await toasts());
+      await onNotice(start, 'Delete Now');
+      const gone = await until(() => !rolloutsOf(id).length && !fs.existsSync(scratchOf(id)), 30000, 500);
+      check(!!gone, 'Delete Now has this extension delete it: its rollout goes from the Codex home, and so does the work plan plugin\'s scratch folder for it',
+        { rollouts: rolloutsOf(id), scratch: fs.existsSync(scratchOf(id)) });
+      const rec = tempRecord(id);
+      check(await isTemp(id) === false && !(rec && rec.value), 'and Agent Plus no longer has it as temporary', { temporary: await isTemp(id), record: rec });
+      check(ownLog().includes(`(${id}) from the session list`), 'and Codex Plus says in its log that it deleted it', ownLog().split('\n').filter((l) => l.includes(id)).slice(-5));
+      if (await showList()) check(await rowAnywhere(id) === false, 'and the session list has no row for it', await slRow(id));
+    });
+
+    await step('a temporary conversation deleted once its time is up', async () => {
+      if (!await tempKept()) return;
+      await agentSetting('temporaryConversations.deleteAfterMinutes', 1);
+      try {
+        const t = await startTemporary('command', 'List the jobs that failed last night.');
+        if (!t) return;
+        const { id, start } = t;
+        makeScratch(id);
+        const mark = await toastMark();
+        await closeTabWith(start);
+        const said = await closedNotice(start, mark);
+        check(!!said && said.text.includes('It is deleted in 1 minute.'), 'with agentPlus.temporaryConversations.deleteAfterMinutes at 1, the notice says it is deleted in 1 minute',
+          said || await toasts());
+        const rec = await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0 && r; }, 15000, 300);
+        check(!!rec && rec.value.deleteAt - rec.value.closedAt === 60000 && rolloutsOf(id).length === 1, 'and it is due a minute after it closed, its rollout still there',
+          { record: rec, rollouts: rolloutsOf(id) });
+        const gone = await until(() => (!rolloutsOf(id).length && !fs.existsSync(scratchOf(id)) ? Date.now() : 0), 150000, 1000);
+        check(!!gone && !!rec && gone >= rec.value.deleteAt, 'left alone, it is deleted once that minute is up: its rollout and its scratch folder go',
+          { record: rec, goneAt: gone, rollouts: rolloutsOf(id), scratch: fs.existsSync(scratchOf(id)) });
+        check(await isTemp(id) === false, 'and Agent Plus no longer has it as temporary', tempRecord(id));
+      } finally {
+        await agentSetting('temporaryConversations.deleteAfterMinutes', undefined);
+        await clearToasts();
+      }
+    });
+
+    await step('a temporary conversation cannot be made of an existing one', async () => {
+      if (!await tempKept()) return;
+      const t = threads[1];
+      const asked = await apCall('return [await ap.addTemporary(\'codex\', arg, { by: \'supervisor\' }), await ap.addTemporary(\'codex\', arg, { by: \'source\' })];', t.id);
+      check(Array.isArray(asked) && asked.every((r) => r && r.ok === false && /only a new conversation/.test(r.reason)),
+        'Agent Plus refuses to make an existing conversation temporary, asked by a supervisor or by its source', asked);
+      check(await isTemp(t.id) === false && !!await slRowSays(t.id, () => true, 10000), 'so it stays an ordinary conversation, in the session list', await slRow(t.id));
+      /* Codex Plus reads when the user last wrote only for conversations updated in the last two days, so the list has
+         no such time for one archived 25 days ago. */
+      const old = ARCHIVED[0];
+      const oldAsked = await apCall('return await ap.addTemporary(\'codex\', arg, { by: \'supervisor\' });', old.id);
+      check(!!oldAsked && oldAsked.ok === false && await isTemp(old.id) === false, 'and so is one archived 25 days ago', { answer: oldAsked, temporary: await isTemp(old.id) });
+      /* A temporary conversation asked for in Codex's sidebar is the next one begun there, not one already there that
+         the sidebar is sent to. */
+      if (!await showList()) throw new Error('the session list did not open');
+      await openNotes();
+      const toggle = sl.locator('.sl-new-temp').first();
+      const ASKED = 'a temporary conversation is asked for in Codex\'s sidebar';
+      const askedBefore = ownLog().split(ASKED).length;
+      await toggle.click();
+      await sl.locator('.sl-new-half[data-where="sidebar"]').first().click();
+      /* Agent Plus hands the start to this extension after the click returns. */
+      check(!!await until(() => ownLog().split(ASKED).length > askedBefore, 20000, 300), 'New in sidebar with the hourglass on asks Codex Plus for a temporary conversation there',
+        ownLog().split('\n').filter((l) => /temporary/.test(l)).slice(-5));
+      const toSidebar = async (id) => {
+        await call('vscode.commands.executeCommand("codexPlus.openThreadInSidebar", arg); return true;', id);
+        const allow = page.locator('.monaco-dialog-box').filter({ hasText: 'open this URI' }).first();
+        if (await allow.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
+          await allow.locator('.dialog-buttons .monaco-button').filter({ hasText: 'Open' }).first().click({ timeout: 5000 });
+        }
+      };
+      await toSidebar(t.id);
+      const passed = await until(() => ownLog().includes(`conversation ${t.id} was begun before the temporary conversation was asked for`), 30000, 500);
+      check(!!passed && await isTemp(t.id) === false,
+        'with a temporary conversation asked for in Codex\'s sidebar, an existing conversation the sidebar is then sent to is not handed to Agent Plus, and Codex Plus says why in its log',
+        { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id)).slice(-5) });
+      await exec('codexPlus.newInSidebar');
+      const side = await frameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
+      if (!side) { check(false, 'New in Sidebar shows a new conversation page in Codex\'s sidebar', await tabs()); return; }
+      const text = 'Note the flags the sidebar run needs.', start = text.slice(0, 20);
+      await emptyBox(side);
+      const turns = model.turns();
+      await intoComposer(side);
+      await page.keyboard.type(text);
+      await page.keyboard.press('Enter');
+      check(!!await until(() => model.turns() > turns, 20000, 300), 'a first message typed there reaches the made-up model', model.seen.slice(-3));
+      const id = await until(() => rolloutWith(text), 20000, 500);
+      const taken = !!id && await until(async () => await isTemp(id) === true, 20000, 300);
+      check(!!taken && openRecord(tempRecord(id)) && tempRecord(id).value.by === 'source', 'and the conversation it begins is the temporary one, handed to Agent Plus',
+        { thread: id, record: id ? tempRecord(id) : null });
+      await until(() => side.evaluate((r) => document.body.innerText.includes(r), REPLY).catch(() => false), 30000, 500);
+      if (!taken) return;
+      /* Sent to another conversation, the sidebar no longer shows it, which closes it. */
+      const mark = await toastMark();
+      await toSidebar(t.id);
+      const said = await closedNotice(start, mark);
+      check(!!said, 'once the sidebar goes to another conversation, it is closed and gets the notice', await toasts());
+      if (!said) return;
+      await onNotice(start, 'Delete Now');
+      check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
     });
 
     /*

@@ -75,10 +75,11 @@ module.exports = async ({ eq, tmp, root }) => {
     { id: ID(1), title: 'Temporary', cwd: home, turns: [{}] },
     { id: ID(2), title: 'Ordinary', cwd: home, turns: [{}] },
     { id: ID(3), title: 'Temporary and open', cwd: home, turns: [{}] },
+    { id: ID(4), title: 'Temporary, open in a terminal', cwd: home, turns: [{}] },
   ]);
-  for (const n of [1, 2, 3]) fs.mkdirSync(scratch('-local-w', ID(n)), { recursive: true });
+  for (const n of [1, 2, 3, 4]) fs.mkdirSync(scratch('-local-w', ID(n)), { recursive: true });
   kept.clear();
-  kept.add(ID(1)); kept.add(ID(3));
+  kept.add(ID(1)); kept.add(ID(3)); kept.add(ID(4));
   process.env.CODEX_HOME = home;
   control.state.config = { reopenDroppedTabs: false };
   control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: { protocol: 1, accepts: [1], ...core,
@@ -94,7 +95,12 @@ module.exports = async ({ eq, tmp, root }) => {
   let handler = null;
   const conn = {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
-    sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult({ id, result: {} }), 1); },
+    /* Codex refuses to delete a conversation another Codex process holds open, as thread-writer-locks shows it. */
+    sendRequest(name, id, method, params) {
+      requests.push({ method, params });
+      const held = method === 'thread/delete' && params && params.threadId === ID(4);
+      setTimeout(() => handler && handler.onResult(held ? { id, error: { code: -32600, message: `thread ${ID(4)} already has an active writer` } } : { id, result: {} }), 1);
+    },
   };
   globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const src = control.state.source;
@@ -117,7 +123,10 @@ module.exports = async ({ eq, tmp, root }) => {
     control.fireTabs();
     await tick(100);
     eq(await del(3), [[], ['refused: it is open or running']], 'nor is a temporary one open in this window');
-    eq([fs.existsSync(scratch('-local-w', ID(2))), fs.existsSync(scratch('-local-w', ID(3)))], [true, true], 'and their scratch folders stay');
+    eq(await del(4), [[ID(4)], ['refused: it is open in another Codex process']],
+      'nor one Codex refuses because another Codex process has it open, which is answered as refused for a later try rather than as failed');
+    eq([fs.existsSync(scratch('-local-w', ID(2))), fs.existsSync(scratch('-local-w', ID(3))), fs.existsSync(scratch('-local-w', ID(4)))], [true, true, true],
+      'and their scratch folders stay');
     eq(await del(1), [[ID(1)], ['done']], 'a temporary conversation nothing has open is deleted in Codex');
     eq([fs.existsSync(scratch('-local-w', ID(1))), fs.existsSync(scratch('-local-w', ID(2)))], [false, true], 'and its scratch folder goes with it, and no other');
   } finally {

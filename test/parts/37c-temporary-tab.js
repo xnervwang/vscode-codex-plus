@@ -7,8 +7,8 @@
  * The hourglass on the tab of a temporary conversation (src/patching.js expectTemporary). A New tab opened as temporary
  * shows it at once, while its page has no conversation yet; the conversation its page begins is handed to Agent Plus,
  * and from then on Agent Plus's answer decides the hourglass, as it does for any tab. The sidebar's next conversation
- * after a temporary one is asked for there is handed over the same way. The hooks are called by hand, in the shape the
- * patched host calls them (test/parts/37-new-tab.js).
+ * after a temporary one is asked for there is handed over the same way, but never a conversation Codex lists as begun
+ * before the request. The hooks are called by hand, in the shape the patched host calls them (test/parts/37-new-tab.js).
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -17,6 +17,8 @@ const NEW = '01a1abab-0000-7000-8000-00000000000a';
 const REFUSED = '01a1abab-0000-7000-8000-00000000000b';
 const PLAIN = '01a1abab-0000-7000-8000-00000000000c';
 const SIDE = '01a1abab-0000-7000-8000-00000000000d';
+const OLD = '01a1abab-0000-7000-8000-00000000000e';
+const OLD_IN_TAB = '01a1abab-0000-7000-8000-00000000000f';
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async ({ eq, tmp, root }) => {
@@ -31,10 +33,13 @@ module.exports = async ({ eq, tmp, root }) => {
   const context = { subscriptions: [], globalState: fake.memento(), globalStorageUri: vscode.Uri.file(tmp('gs')) };
   const temporary = new Set();
   const handed = [];
+  /* When Codex lists each conversation as begun; the two existing ones an hour ago, the others not listed yet. */
+  const begun = new Map([[OLD, Date.now() - 3600e3], [OLD_IN_TAB, Date.now() - 3600e3]]);
+  const said = [];
   patching.installHooks();
-  patching.activate(context, { vscode, log: () => {}, source, context,
+  patching.activate(context, { vscode, log: (l) => said.push(l), source, context,
     settings: () => ({ patchCodex: 'off', chime: false, figures: false, enabled: true, timestamps: false }),
-    isTemporary: (id) => temporary.has(id),
+    isTemporary: (id) => temporary.has(id), createdAt: (id) => begun.get(id) || 0,
     onTemporaryBegun: async (id) => { handed.push(id); if (id === REFUSED) return { ok: false, reason: 'not new' }; temporary.add(id); return { ok: true }; } });
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: true, viewColumn: 1, active: true, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
@@ -81,15 +86,28 @@ module.exports = async ({ eq, tmp, root }) => {
   const late = panelOf('late new tab');
   try { globalThis.__codexExtrasPanel(late, null, provider, '/extension/panel/new'); } finally { Date.now = realNow; }
   eq(late.title, 'Codex', 'a New tab that opens long after the request is not taken for the temporary one');
+  patching.expectTemporary('tab');
+  const olden = panelOf('new tab on an existing conversation');
+  globalThis.__codexExtrasPanel(olden, null, provider, '/extension/panel/new');
+  handed.length = 0;
+  await begin(olden, OLD_IN_TAB, 'Begun an hour ago');
+  eq([handed, olden.title, said.some((l) => l.includes(`conversation ${OLD_IN_TAB} was begun before`))], [[], 'Begun an hour ago', true],
+    'a conversation Codex lists as begun before the request is never handed to Agent Plus, even from a New tab marked temporary, and the log says why');
 
   /* ── the sidebar ── */
   patching.expectTemporary('sidebar');
+  eq(said.filter((l) => /^a temporary conversation is asked for in /.test(l)).slice(-1), ['a temporary conversation is asked for in Codex\'s sidebar'],
+    'each request for a temporary conversation has a line in the log naming where');
+  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: OLD, following: true });
+  await tick();
+  eq([handed, said.some((l) => l.includes(`conversation ${OLD} was begun before`))], [[], true],
+    'an existing conversation the sidebar goes to after a temporary one was asked for there, one picked from Codex\'s history, is not handed over, and the log says why');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: SIDE, following: true });
   await tick();
-  eq(handed.includes(SIDE), true, 'the sidebar\'s next conversation after a temporary one was asked for there is handed to Agent Plus');
+  eq(handed.includes(SIDE), true, 'the sidebar\'s next new conversation after a temporary one was asked for there is handed to Agent Plus, the request having waited for it');
   handed.length = 0;
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: PLAIN, following: true });
   await tick();
   eq(handed, [], 'and only that one');
-  for (const p of [tab, plain, other, late]) { try { p.dispose(); } catch (_) { /* gone */ } }
+  for (const p of [tab, plain, other, late, olden]) { try { p.dispose(); } catch (_) { /* gone */ } }
 };

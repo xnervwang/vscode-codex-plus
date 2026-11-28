@@ -620,7 +620,8 @@ async function activate(context) {
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
-        isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id) });
+        isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
+        createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0 });
     } catch (e) { say(`patching: ${e.message}`); }
   };
   whenTrusted();
@@ -1142,6 +1143,14 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       const subs = subAgentsOf(id);
       const r = await askAppServer('thread/delete', { threadId: id });
       const already = r.outcome === 'failed' && /^no rollout found for thread id/.test(r.reason || '');
+      /* Codex itself refuses a conversation whose writer lock another process holds, which is how a Codex process that
+         holdersOf cannot see is found: one started since the last scan, or one on a system without /proc/locks. */
+      const writer = r.outcome === 'failed' ? /^thread (\S+) already has an active writer/.exec(r.reason || '') : null;
+      if (writer) {
+        const who = writer[1].toLowerCase() === String(id).toLowerCase() ? 'it' : `its sub-agent "${nameOf(writer[1])}"`;
+        results.push({ sessionId: id, outcome: 'refused', reason: `${who} is open in another Codex process` });
+        continue;
+      }
       if (r.outcome !== 'done' && !already) { results.push({ sessionId: id, outcome: 'failed', reason: r.outcome === 'sent' ? 'Codex did not answer' : String(r.reason || '') }); continue; }
       say(`Deleted "${nameOf(id)}" (${id}) from the session list`);
       gone.push(id, ...subs);
