@@ -20,9 +20,9 @@ on:
     - cron: '53 7 * * *'
   # From release.yml, which publishes only after this run passes.
   workflow_call:
-  # By hand: one system or all three, and with `steps`, a regular expression, only the window test steps whose names
-  # match it, with the steps they rely on (see stepsToRun in test/vscode/ui.js). A run by hand is for trying a fix, or a
-  # change to this file, on a branch: a run started there uses that branch's copy of this file.
+  # By hand: one system or all three, and with `steps` only the window test steps whose names match that regular
+  # expression, with the steps they rely on (see stepsToRun in test/vscode/ui.js). A run by hand is for trying a fix, or
+  # a change to this file, on a branch: a run started there uses that branch's copy of this file.
   workflow_dispatch:
     inputs:
       os:
