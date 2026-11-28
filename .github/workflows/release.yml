@@ -1,8 +1,8 @@
 # Pushing a tag v<version> publishes that commit to the Visual Studio Marketplace and Open VSX. Neither needs a stored
-# token: both have this file in this repository set up as a trusted publisher.
+# token: both registries name this repository's release.yml as a trusted publisher.
 #
 # Publishing waits for the checks job, which takes seconds and so runs first, and for every window test step on Linux,
-# macOS and Windows (vscode.yml). "Re-run failed jobs" on a failed run reruns only the jobs that failed, then publishes.
+# macOS and Windows (vscode.yml). "Re-run failed jobs" reruns only the jobs that failed, then publishes.
 name: release
 
 on:
