@@ -3,10 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/*
- * Codex answers "no rollout found" for an archived conversation, which is then unarchived, renamed and archived again;
- * test/parts/35v-thread-archive-codex.js checks the same with Codex itself.
- */
+/* test/parts/35v-thread-archive-codex.js checks renaming an archived conversation with Codex itself. */
 const path = require('path');
 
 const ID = '01a1b8e8-f7e2-7251-95a9-a95b65992841';

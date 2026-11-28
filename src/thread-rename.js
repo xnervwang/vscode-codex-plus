@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Renaming a Codex conversation with the app-server's thread/name/set, which Codex applies only to a conversation whose
- * rollout is under sessions/; for an archived one it answers "no rollout found for thread id". That one is taken out of
- * the archive, renamed and archived again.
+ * Codex's app-server applies thread/name/set only to a conversation whose rollout is under sessions/; for an archived
+ * one it answers "no rollout found for thread id".
  *
- * Codex then records the time of that last archive. A pass of src/archive-sweep.js, which runs only while Agent Plus's
- * session list does not manage archiving, treats the conversation as archived at the rename, which can only put its
- * deletion off. The session list keeps its own archive time.
+ * Archiving the conversation again after the rename makes Codex record a new archive time. A pass of
+ * src/archive-sweep.js, which runs only while Agent Plus's session list does not manage archiving, treats the
+ * conversation as archived at the rename, which can only put its deletion off. The session list keeps its own archive
+ * time.
  */
 const NOT_ACTIVE = /^no rollout found for thread id/;
 

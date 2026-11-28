@@ -1287,9 +1287,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     });
 
     /* A conversation Codex archived, renamed first through codexPlus.renameThread, the command in a Codex tab's menu,
-       then with the pencil on its row in the session list's Archived section. Codex does not rename an archived
-       conversation, so this extension takes it out of the archive, renames it and archives it again
-       (src/thread-rename.js). */
+       then with the pencil on its row in the session list. Codex does not rename an archived conversation;
+       src/thread-rename.js works around that. */
     await step('a conversation Codex archived, renamed', async () => {
       const t = ARCHIVED[0];
       const name = `${t.title} (renamed while archived)`;
@@ -5626,9 +5625,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     await step('a tab closed while the extension host was away', async () => {
       const t = threads[1];
       const tabUp = () => page.evaluate((want) => [...document.querySelectorAll('.tabs-container .tab')].some((e) => e.textContent.includes(want)), t.title);
-      /* The tab is closed after the old extension host has been told to stop and before the new host starts: in that
-         gap no extension host hears the window. Killing the host instead closes a window started for extension
-         development, as this one is. */
+      /* Killing the host instead of restarting it closes this window, since the window was started for extension
+         development. */
       const dropRound = async (doing, cut) => {
         const next = (what) => { if (cut.done) throw new Error('given up'); doing.now = what; };
         next('opening the tab');
@@ -5654,9 +5652,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         };
         next('watching the extension host restart');
         const gap = !!was && !!await until(away, 30000, 50);
-        /* The tab's close button first: on macOS a press of the key that closes a tab has more than once taken over
-           10 s to return while the host restarted, and a close that late can land after the new host has reopened
-           the tab. */
+        /* On macOS, Cmd+W has more than once taken over 10 s to return while the host restarted, and a close that late
+           can land after the new host has reopened the tab. */
         next('clicking the tab\'s close button');
         await tabNamed(t.title).hover({ timeout: 3000 }).catch(() => {});
         await tabNamed(t.title).locator('.tab-actions .action-label').first().click({ timeout: 3000 }).catch(() => {});
