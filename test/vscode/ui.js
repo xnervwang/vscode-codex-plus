@@ -3940,6 +3940,52 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (id && named) begun = { id, label: named.label, text };
     });
 
+    /* A New tab's page that breaks as its first message goes out, before it says which turn it shows, as Codex's page
+       did on CI when the module that draws the conversation failed to load. Codex Plus loads the page again
+       (src/broken-pages.js) and sends the new page to the conversation that message began (src/patching.js
+       begunBeforeBreak). The step holds back the page's reports of the turn it shows and reports the page broken the
+       way the page script does, right after the message is sent, so the page breaks at that moment every time. */
+    await step('a New tab\'s page loaded again as its first message goes out', async () => {
+      const fresh = await newTabPage();
+      if (!fresh) throw new Error('the tab bar button opened no new conversation page');
+      const text = 'Check the export after the page came back.';
+      const held = await call(`${OWN} const p = own('patching');
+        const hit = [...p._registry].find(([x, r]) => { try { return x.active && /^\\/extension\\/panel\\/new/.test(r.route); } catch (_) { return false; } });
+        if (!hit) return false;
+        const w = hit[0].webview, pass = globalThis.__codexExtrasMessage;
+        globalThis.__cxpHeld = { w, pass };
+        globalThis.__codexExtrasMessage = function (wv, m) { return wv === w && m && m.kind === 'turnShown' ? undefined : pass.apply(this, arguments); };
+        return true;`);
+      if (!held) throw new Error('no New tab\'s page in front');
+      const letGo = () => call('const h = globalThis.__cxpHeld; if (h) { globalThis.__codexExtrasMessage = h.pass; delete globalThis.__cxpHeld; } return !!h;').catch(() => false);
+      try {
+        model.hold();
+        const turns = model.turns();
+        await intoComposer(fresh);
+        await page.keyboard.type(text);
+        const logAt = ownLog().length;
+        await page.keyboard.press('Enter');
+        await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
+        check(!!await until(() => model.turns() > turns, 20000, 300), 'the first message reaches the made-up model', model.seen.slice(-3));
+        const id = await until(() => rolloutWith(text), 20000, 500);
+        const said = () => ownLog().slice(logAt).split('\n').filter((l) => /loaded the page|the page loaded again|sent the page loaded again/.test(l));
+        const reloaded = await until(() => said().some((l) => /^\S+ loaded the page .* again$/.test(l)), 20000, 300);
+        await letGo();
+        check(!!reloaded && said().some((l) => / has no conversation to go to yet; 0 start/.test(l)),
+          'Codex Plus loads the page again, knowing of no conversation the page began, as when the page broke before it showed its first turn', said());
+        const went = await until(() => said().some((l) => l.includes(`sent the page loaded again in a tab to conversation ${id}`)), 40000, 500);
+        check(!!id && !!went, 'and sends the new page to the conversation that message began, the only one this window began just then that no page shows', { thread: id, log: said() });
+        const named = await until(async () => { const t = await frontTab(); return t && t.label !== 'Codex' && t.label.startsWith(text.slice(0, 20)) && t; }, 30000, 500);
+        check(!!named, 'and the tab is titled by that conversation', { thread: id, tab: await frontTab(), patch: await panelTrace() });
+        check(!!id && !!await until(() => agentFront() === `codex ${id}`, 15000, 500), 'and Agent Plus has that conversation in front', { thread: id, agentPlus: agentFront() });
+      } finally {
+        await letGo();
+        model.release();
+      }
+      await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.isActive && x.input && x.input.viewType && /chatgpt/.test(x.input.viewType));
+        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`).catch(() => 0);
+    });
+
     await step('a conversation\'s tab brought back to the front', async () => {
       const t = threads[0];
       const toFront = async (label, want, from) => {

@@ -831,6 +831,8 @@ const turnsEnded = new Map();
 const keepNewest = (map) => { while (map.size > TURNS_KEPT) map.delete(map.keys().next().value); };
 /* Turn id -> the conversation it is a turn of, from this window's turn/started notifications. */
 const turnThreads = new Map();
+/* Conversation -> when this window heard its first turn start, for a conversation this window saw no turn of before. */
+const firstTurns = new Map();
 
 /*
  * A page shows the conversation its newest turn belongs to, which is what a panel opened on the new-conversation route
@@ -855,6 +857,10 @@ function noteTurn(msg) {
     turnsEnded.set(thread, Date.now());
     keepNewest(turnsEnded);
   } else {
+    if (!turnsRunning.has(thread) && !turnsEnded.has(thread)) {
+      firstTurns.set(thread, Date.now());
+      keepNewest(firstTurns);
+    }
     turnsRunning.set(thread, { at: Date.now(), heard: true });
     keepNewest(turnsRunning);
     for (const rec of registry.values()) followed(rec, thread);
@@ -883,6 +889,7 @@ function followAfterReload(rec) {
   const to = [...rec.started].reverse().find(turnBegun) || rec.thread || '';
   const own = to && to === namedBy(rec.uri) ? to : '';
   rec.follow = { starts: new Set(rec.starts), threads: new Set(rec.started), up: false, to: own ? '' : to, own };
+  if (!to && isNewPanel(rec)) Object.assign(rec.follow, { broke: Date.now(), turn: rec.turn });
   if (deps && deps.log) {
     const where = rec.follow.to ? `is to go to conversation ${rec.follow.to} once it is up`
       : own ? `opens conversation ${own} by itself, which the tab's URI names` : 'has no conversation to go to yet';
@@ -893,6 +900,31 @@ function followAfterReload(rec) {
 function followed(rec, thread) {
   if (!rec.follow || !thread || !rec.follow.threads.has(thread) || !turnBegun(thread)) return;
   rec.follow.to = thread !== namedBy(rec.uri) ? thread : '';
+  goFollowed(rec);
+}
+/*
+ * A New tab's page that broke as its first message went out, before it showed that message's turn, began a
+ * conversation this extension cannot tie to it: Codex's host started that conversation for the page, and the page never
+ * said which turn it shows. The page loaded again is sent to the conversation whose first turn this window heard start
+ * in the BEGUN_MS before the page was loaded again, once Codex lists it, if it is the only listed one shown by no page.
+ * Codex names a new conversation in a thread of its own, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just moved to it, which is also what a New
+ * tab's page retaining its new conversation looks like. With none or several, once the page shows a turn or a
+ * conversation of its own, or after BEGUN_WAIT_MS, the page stays where it is.
+ */
+const BEGUN_MS = 15000;
+const BEGUN_WAIT_MS = 60000;
+function begunBeforeBreak(rec, now) {
+  const f = rec.follow, at = f.broke;
+  if (f.to || f.own || rec.thread || rec.turn !== f.turn || Date.now() - at > BEGUN_WAIT_MS) { delete f.broke; return; }
+  const shown = new Set();
+  for (const r of registry.values()) { if (r.thread) shown.add(r.thread); for (const id of r.started) shown.add(id); }
+  const ids = [...firstTurns].filter(([id, t]) => t <= at && at - t <= BEGUN_MS && now.has(id) && !shown.has(id) && (sidebar !== id || sidebarBefore.has(id)))
+    .map(([id]) => id);
+  if (!ids.length) return;
+  delete f.broke;
+  if (ids.length > 1) return;
+  f.to = ids[0];
+  if (deps && deps.log) deps.log(`the page loaded again in a tab is to go to conversation ${f.to}, which began in this window just before the page broke and no page shows`);
   goFollowed(rec);
 }
 function goFollowed(rec) {
@@ -1050,7 +1082,8 @@ function leave(thread) {
 /*
  * Each page's newest started thread that has reached Codex's list (`now`, by id) becomes what its panel shows, and the
  * older ones it supersedes are dropped. One not in the list yet waits, and so does every thread of a page that started
- * none: a page is never matched to a conversation by anything but its own thread start or the turn it shows.
+ * none: a page is matched to a conversation only by its own thread start or the turn it shows, except a New tab's page
+ * that broke before it showed its first turn (begunBeforeBreak).
  */
 function settle(now) {
   for (const [panel, rec] of registry) {
@@ -1072,6 +1105,7 @@ function settle(now) {
       break;
     }
   }
+  for (const rec of registry.values()) if (rec.follow && rec.follow.broke) begunBeforeBreak(rec, now);
   rememberShown();
 }
 
