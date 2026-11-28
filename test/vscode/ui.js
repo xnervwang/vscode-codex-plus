@@ -3134,6 +3134,235 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await showList();
     });
 
+    /*
+     * A supervisor conversation passes on a message for the user through Agent Plus's deliver(): it goes to Codex's
+     * app-server as a user message (src/patching.js deliver), past the message box, whose draft stays as it is. The page
+     * hides its first line, the supervisor's, and puts a badge at the top of the bubble with a link that opens the
+     * supervisor's conversation; the bubble is purple, lighter again behind the sentence the supervisor marked
+     * (src/page/codex-extras-page.js markSupervisors). The supervisor here is a conversation of a source the test helper
+     * registers as "claude-code", which records what Agent Plus asks it to reveal.
+     */
+    const SUPERVISOR = { sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', state: 'idle', activity: 'stopped', running: false,
+      unseen: false, lastActiveAt: Date.now() - 60000 };
+    const supLine = `Sent by the supervisor "${SUPERVISOR.title}" (${SUPERVISOR.sessionId}) for the user:`;
+    const supRollout = (id) => {
+      const sessions = path.join(profile.codexHome, 'sessions');
+      try {
+        const file = fs.readdirSync(sessions, { recursive: true }).map((r) => path.join(sessions, String(r))).find((f) => f.endsWith(`${id}.jsonl`));
+        return fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean);
+      } catch (_) { return []; }
+    };
+    /* From the user message holding `text` on: the turn starts, user messages and turn ends of the rollout, in order. */
+    const supTurnsFrom = (id, text) => {
+      const rows = supRollout(id);
+      const at = rows.findIndex((r) => r.type === 'response_item' && (r.payload || {}).role === 'user'
+        && (r.payload.content || []).some((c) => String(c.text || '').includes(text)));
+      if (at < 0) return null;
+      return rows.slice(at).map((r) => {
+        const p = r.payload || {};
+        if (r.type === 'event_msg' && /^(task_started|task_complete|turn_aborted)$/.test(p.type)) return p.type;
+        if (r.type === 'response_item' && p.type === 'message' && p.role === 'user') return `user ${(p.content || []).map((c) => c.text || '').join('').split('\n')[0].slice(0, 60)}`;
+        return '';
+      }).filter(Boolean);
+    };
+    /* The newest bubble holding `want` that carries the badge, as the page draws it. */
+    const supOnPage = (f, want) => (f ? f.evaluate((w) => {
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
+      if (!b) return null;
+      const part = (n) => b.querySelector(`[data-codex-extras-sup="${n}"]`);
+      const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+      const line = [...b.querySelectorAll('span')].find((s) => /^Sent by the supervisor /.test(s.textContent));
+      const cs = getComputedStyle(b);
+      const anchor = b.closest('[data-content-search-unit-key]');
+      const stamp = anchor && anchor.querySelector(':scope > .codex-extras-stamp-user');
+      /* Where a stamp's text ends, rather than its line, which spans the whole message. */
+      const textRight = (s) => { const r = document.createRange(); r.selectNodeContents(s); return Math.round(r.getBoundingClientRect().right); };
+      const others = [...document.querySelectorAll('.codex-extras-stamp-user')].filter((s) => s !== stamp && s.getClientRects().length && s.textContent).map(textRight);
+      const badge = b.querySelector('[data-codex-extras="sup-badge"]');
+      const hl = globalThis.CSS && CSS.highlights && CSS.highlights.get('codex-extras-sup-note');
+      return { full: part('full') && part('full').textContent, open: part('open') && part('open').textContent, short: part('short') && part('short').textContent,
+        fullShown: shown(part('full')), openShown: shown(part('open')), shortShown: shown(part('short')), badgeFirst: b.firstElementChild === badge,
+        lineThere: !!line, lineShown: shown(line), bar: cs.borderInlineStartColor, barWidth: cs.borderInlineStartWidth, bg: cs.backgroundColor,
+        notes: hl ? [...hl].map((r) => r.toString()) : null, edge: b.classList.contains('codex-extras-user-edge'),
+        stamp: stamp && stamp.textContent ? { text: stamp.textContent, right: textRight(stamp), bottom: Math.round(stamp.getBoundingClientRect().bottom) } : null,
+        badgeTop: Math.round(badge.getBoundingClientRect().top), otherStampRights: [...new Set(others)], width: innerWidth };
+    }, want).catch(() => null) : null);
+    const registerSupervisor = () => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
+      const changed = new vscode.EventEmitter();
+      const st = globalThis.__cxpSupervisor = { list: arg, revealed: [], changed };
+      const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', onDidChangeConversations: changed.event,
+        listConversations: async () => [], listAllConversations: async () => st.list.map((c) => Object.assign({}, c)),
+        reveal: async (sessionId, row) => { st.revealed.push({ sessionId, title: row && row.title }); return true; } });
+      st.registration = r.registration;
+      changed.fire();
+      return { accepted: r.accepted, reason: r.reason };`, [Object.assign({ cwd: path.join(path.dirname(profile.folder), 'supervisor-elsewhere') }, SUPERVISOR)]);
+    const unregisterSupervisor = () => call('const st = globalThis.__cxpSupervisor; if (st && st.registration) st.registration.dispose(); delete globalThis.__cxpSupervisor; return true;').catch(() => {});
+    const supRevealed = () => call('return globalThis.__cxpSupervisor ? globalThis.__cxpSupervisor.revealed.slice() : [];');
+    const deliverAsSupervisor = (id, body) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
+      return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: id, text: `${supLine}\n${body}` });
+    const RGB = { darkBar: 'rgb(192, 132, 252)', darkBg: 'rgb(42, 35, 51)', lightBar: 'rgb(147, 51, 234)', lightBg: 'rgb(247, 241, 254)' };
+
+    await step('a message a supervisor sent for the user', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const id = threads[0].id;
+      const reg = await registerSupervisor();
+      check(!!reg && reg.accepted, 'a source standing for the supervisor\'s agent registers with Agent Plus from the test helper', reg);
+      const box = codex.locator(COMPOSER).first();
+      const boxText = () => box.innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
+      const DRAFT = 'A half-written thought about the cache, not sent yet';
+      try {
+        await tabNamed(title).click();
+        await until(async () => (await frontPage()) === codex, 10000, 300);
+        await intoComposer(codex);
+        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+        await page.keyboard.press('Backspace');
+        await page.keyboard.type(DRAFT);
+        const typed = await until(async () => (await boxText()) === DRAFT, 5000, 200);
+        check(!!typed, 'a draft of the user\'s own is in the message box', await boxText());
+        const body = 'Run the nightly export again and keep the old flag for now.\nThen tell me how long it took. (the supervisor\'s arrangement)';
+        const said = await deliverAsSupervisor(id, body);
+        check(!!said && said.outcome === 'submitted', 'Agent Plus\'s deliver() hands the supervisor\'s message to Codex Plus, which reports it submitted', said);
+        const reached = await until(() => model.sent('Run the nightly export again') > 0, 20000, 300);
+        /* The request's body is JSON, where the line's quotes are escaped, so the part after the title is looked for. */
+        const lineTail = `(${SUPERVISOR.sessionId}) for the user:`;
+        check(!!reached && model.sent(lineTail) > 0, 'the message reaches the model as a user message, the supervisor\'s line included', { reached: !!reached, line: model.sent(lineTail) });
+        const ended = await until(() => { const t = supTurnsFrom(id, 'Run the nightly export again'); return t && t.includes('task_complete') && t.slice(0, t.indexOf('task_complete') + 1); }, 30000, 500);
+        check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
+          'in a turn of its own, started for it, which ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
+        check((await boxText()) === DRAFT, 'and the draft in the message box is left exactly as the user left it', await boxText());
+        const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s; }, 20000, 500)
+          || await supOnPage(codex, 'Run the nightly export again');
+        check(!!drawn && drawn.badgeFirst && drawn.full === `🧭 Sent for you by the supervisor “${SUPERVISOR.title}”` && drawn.fullShown
+          && drawn.open === 'Open the supervisor ↗' && drawn.openShown && !drawn.shortShown,
+        'the page draws a badge at the top of the message saying, in English as the user\'s own messages here are, which supervisor sent it, and a link to open it', drawn);
+        check(!!drawn && drawn.lineThere && !drawn.lineShown, 'the supervisor\'s line is in the message but not shown', drawn);
+        check(!!drawn && drawn.bar === RGB.darkBar && drawn.barWidth === '3px' && drawn.bg === RGB.darkBg && !drawn.edge,
+          'the bubble has a purple bar and a faint purple ground, in place of the bar of the user\'s own messages', drawn);
+        check(!!drawn && Array.isArray(drawn.notes) && drawn.notes.length === 1 && drawn.notes[0] === 'Then tell me how long it took. (the supervisor\'s arrangement)',
+          'the sentence the supervisor marked as its arrangement is tinted lighter, and nothing else', drawn && drawn.notes);
+        check(!!drawn && !!drawn.stamp && drawn.stamp.bottom <= drawn.badgeTop + 1 && drawn.otherStampRights.includes(drawn.stamp.right),
+          'its time stays where the user\'s own messages have theirs, in the same column, with the badge just after it', drawn && { stamp: drawn.stamp, badgeTop: drawn.badgeTop, others: drawn.otherStampRights });
+        await shot('supervisor-message');
+        await setting('supervisorBadgeLanguage', 'chinese');
+        const zh = await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === '打开主管对话 ↗' && x; }, 15000, 500)
+          || await supOnPage(codex, 'Run the nightly export again');
+        check(!!zh && zh.full === `🧭 主管「${SUPERVISOR.title}」代你发送` && zh.open === '打开主管对话 ↗',
+          'with codexPlus.supervisorBadgeLanguage set to Chinese the badge is in Chinese, the supervisor\'s title as it stands', zh);
+        await setting('supervisorBadgeLanguage', undefined);
+        await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === 'Open the supervisor ↗'; }, 15000, 500);
+
+        await codex.locator('[data-codex-extras-sup="open"]').last().click();
+        const revealed = await until(async () => { const r = await supRevealed(); return r && r.length && r; }, 15000, 300);
+        check(!!revealed && revealed.length === 1 && revealed[0].sessionId === SUPERVISOR.sessionId && revealed[0].title === SUPERVISOR.title,
+          'a click on the link opens the supervisor\'s conversation, in its own agent, through agentPlus.openConversation', revealed || await supRevealed());
+
+        const theme = (name) => call('await vscode.workspace.getConfiguration(\'workbench\').update(\'colorTheme\', arg, vscode.ConfigurationTarget.Global); return true;', name);
+        await theme('Default Light Modern');
+        const light = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.bar === RGB.lightBar && s; }, 15000, 500)
+          || await supOnPage(codex, 'Run the nightly export again');
+        check(!!light && light.bar === RGB.lightBar && light.bg === RGB.lightBg, 'in a light theme the bar is a deeper purple and the ground a very faint one', light);
+        await shot('supervisor-message-light');
+        await theme('Default Dark Modern');
+        await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.bar === RGB.darkBar; }, 15000, 500);
+
+        /* In Codex's sidebar dragged narrow, the badge is the compass and the supervisor's title alone, and opens it too. */
+        await openNotes();
+        await call('vscode.commands.executeCommand("codexPlus.openThreadInSidebar", arg); return true;', id);
+        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want)
+          && !!document.querySelector('[data-codex-extras="sup-badge"]'), 60000, 'Run the nightly export again');
+        check(!!side, 'Codex\'s sidebar shows the conversation with the badge on the supervisor\'s message');
+        if (side) {
+          const auxWidth = () => page.evaluate(() => { const b = document.getElementById('workbench.parts.auxiliarybar'); return b ? Math.round(b.getBoundingClientRect().width) : 0; });
+          const auxTo = async (to) => {
+            const edge = await page.evaluate(() => {
+              const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+              const e = [...document.querySelectorAll('.monaco-sash.vertical')].map((x) => x.getBoundingClientRect()).find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+              return e && { x: (e.left + e.right) / 2, y: b.top + b.height / 2, width: b.width };
+            });
+            if (!edge) return;
+            await page.mouse.move(edge.x, edge.y);
+            await page.mouse.down();
+            await page.mouse.move(edge.x + (edge.width - to), edge.y, { steps: 10 });
+            await page.mouse.up();
+          };
+          const was = await auxWidth();
+          await auxTo(300);
+          const narrow = await until(async () => { const s = await supOnPage(side, 'Run the nightly export again'); return s && s.width < 560 && s.shortShown && s; }, 15000, 500)
+            || await supOnPage(side, 'Run the nightly export again');
+          check(!!narrow && narrow.shortShown && narrow.short === `🧭 ${SUPERVISOR.title}` && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
+            'in Codex\'s sidebar narrowed to 300 px the badge is cut down to the compass and the supervisor\'s title', narrow);
+          await shot('supervisor-message-narrow');
+          const short = side.locator('[data-codex-extras-sup="short"]').last();
+          /* Where the badge is over a few frames, for a click that does not land. */
+          const frames = () => short.evaluate((e) => new Promise((done) => {
+            const out = [];
+            const take = () => { const r = e.getBoundingClientRect(); out.push([Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]);
+              if (out.length < 6) requestAnimationFrame(take); else done({ rects: out, hidden: document.hidden, connected: e.isConnected }); };
+            requestAnimationFrame(take);
+            setTimeout(() => done({ rects: out, hidden: document.hidden, connected: e.isConnected, noFrames: out.length < 6 }), 3000);
+          })).catch((x) => String(x));
+          /* Codex's sidebar page, opened by the command and not touched since, has been seen to draw no animation frame
+             and to take no pointer input until it draws again. A pointer over the page first; if it still draws no frame,
+             the click event is dispatched on the badge, which checks what the badge does; a real click on the full
+             badge's link was made in the tab above. */
+          await side.locator('body').hover({ position: { x: 8, y: 8 }, force: true }).catch(() => {});
+          const f = await frames();
+          const still = !!f && f.noFrames && !f.hidden && f.connected;
+          const clicked = !still && await short.click({ timeout: 8000 }).then(() => true, () => false);
+          if (still) {
+            note(`${stepNow}: Codex's sidebar page drew no animation frame, so the click event was dispatched on the narrow badge`);
+            await short.dispatchEvent('click');
+          } else if (!clicked) check(false, 'the narrow badge can be clicked in Codex\'s sidebar', await frames());
+          const again = await until(async () => { const r = await supRevealed(); return r && r.length >= 2 && r; }, 15000, 300);
+          check(!!again && again[1].sessionId === SUPERVISOR.sessionId, 'and a click on it opens the supervisor\'s conversation too', again || await supRevealed());
+          if (was) await auxTo(was);
+        }
+        await exec('workbench.action.closeAuxiliaryBar');
+      } finally {
+        await unregisterSupervisor();
+        await tabNamed(title).click().catch(() => {});
+        if (await until(async () => (await frontPage()) === codex, 10000, 300)) {
+          await intoComposer(codex).catch(() => {});
+          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+          await page.keyboard.press('Backspace');
+        }
+      }
+    });
+
+    /* A supervisor's message while a turn runs goes into that turn, as a message the user typed then would with
+       chatgpt.followUpQueueMode "steer": the model reads it at its next request, and the turn is not stopped. */
+    await step('a message a supervisor sent while the turn runs', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const id = threads[0].id;
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      const ASK = 'Look at the batch size of the export, please (a turn the supervisor joins).';
+      const BODY = 'Also check the timeout while you are at it.';
+      model.hold();
+      const turns = model.turns();
+      try {
+        await intoComposer(codex);
+        await page.keyboard.type(ASK);
+        await page.keyboard.press('Enter');
+        if (!await until(() => model.turns() > turns, 20000, 300)) throw new Error('the message reached no model');
+        const heard = await until(() => call(`${OWN} return own('patching').turnHeard(arg).running;`, id), 15000, 300);
+        check(!!heard, 'this window has heard the turn start', heard);
+        const said = await deliverAsSupervisor(id, BODY);
+        check(!!said && said.outcome === 'submitted', 'the supervisor\'s message sent while the turn runs is reported submitted', said);
+        const inTurn = await until(() => { const t = supTurnsFrom(id, ASK); return t && t.some((x) => x.startsWith('user Sent by the supervisor')) && t; }, 20000, 300);
+        check(!!inTurn && !inTurn.some((x) => /task_complete|turn_aborted|task_started/.test(x)),
+          'it goes into the running turn as a user message, while that turn is still running, and no other turn starts', inTurn || supTurnsFrom(id, ASK));
+        const drawn = await until(async () => { const s = await supOnPage(codex, BODY); return s && s.fullShown && s; }, 20000, 500);
+        check(!!drawn && !drawn.lineShown, 'the page draws it with the badge in that turn, its first line hidden', drawn || await supOnPage(codex, BODY));
+        await shot('supervisor-message-mid-turn');
+      } finally { model.release(); }
+      const over = await until(() => { const t = supTurnsFrom(id, ASK); return t && t.includes('task_complete') && t; }, 30000, 500);
+      check(!!over && over.filter((x) => x === 'task_complete').length === 1 && !over.includes('turn_aborted') && !over.includes('task_started'),
+        'the turn then ends once, completed rather than interrupted, with the supervisor\'s message in it', over || supTurnsFrom(id, ASK));
+      check(model.sent(BODY) > 0 && model.bodyWith(BODY).includes(ASK), 'and the model was given the message with the user\'s own in the same turn',
+        { sent: model.sent(BODY) });
+    });
+
     /* A question the work plan puts while a turn still runs reaches the user only with the turn's last reply, so until
        then the conversation is not waiting for them: its tab's dot stays green, and Agent Plus does not count it, tell the
        other windows it waits, or show a notification. Once the turn ends, the dot turns red, Agent Plus

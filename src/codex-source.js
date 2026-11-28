@@ -14,7 +14,7 @@
  *   listConversations              every conversation a person started, from the reader's latest snapshot
  *   listAllConversations           the same without the archived ones, for Agent Plus's notices
  *   reveal                         bring one to the front: only a tab already in this window
- *   canDeliver, deliverAnswer      typing an answer into one, through the patch to Codex (src/patching.js)
+ *   canDeliver, deliverAnswer      sending an answer or a supervisor's message to one, through the patch to Codex (src/patching.js)
  *   planNotice, timeZone           the row above the plan (the plugin missing, no Python, its hooks not trusted), which
  *                                  the extension sets, and the reader's time zone, which Codex's page reports
  *
@@ -789,8 +789,9 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     },
     canDeliver(sessionId) { return trusted() && !!patching && patching.canDeliver(sessionId); },
     /*
-     * Codex fills its message box from the route it is navigated with, only when the box is empty, and nothing reports
-     * back which happened, so the outcome is uncertain. Asked again with a delivery id it has seen, it types nothing.
+     * Sent as a user message on Codex's app-server connection, into the running turn if there is one, and through the
+     * message box only where that cannot be (src/patching.js deliver). Asked again with a delivery id it has seen, it
+     * sends nothing.
      */
     deliverAnswer(sessionId, text, opts) { return deliverOnce(sessionId, text, opts); },
     /*

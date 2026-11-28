@@ -21,6 +21,8 @@ const OPEN = 'agentPlus.openConversation';
 const MAX_LIST = 8000;
 const MAX_TITLE = 300;
 const MAX_ID = 200;
+/* How long a conversation asked for by its id alone is waited for in Agent Plus's list, which it builds on demand. */
+const OPEN_WAIT_MS = 5000;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
@@ -65,6 +67,37 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
   /* `version` changes whenever `list` or `on` does, so a page is sent the list again only then. */
   const view = () => ({ on: !!sub, version, list });
 
+  /*
+   * A conversation named by its id alone, whichever agent it belongs to: the supervisor a message's first line names.
+   * Agent Plus builds its list only while something listens, so until the list holds that conversation it is listened
+   * to, for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
+   */
+  async function openSession(sessionId, { waitMs = OPEN_WAIT_MS } = {}) {
+    if (typeof sessionId !== 'string' || !sessionId || sessionId.length > MAX_ID || !offered()) return false;
+    const want = sessionId.toLowerCase();
+    const find = () => {
+      let got = [];
+      try { got = core.allConversations(); } catch (_) { got = []; }
+      return (Array.isArray(got) ? got : []).find((c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want) || null;
+    };
+    const c = find() || await new Promise((resolve) => {
+      let listening = null, timer = null;
+      const done = (x) => {
+        clearTimeout(timer);
+        if (listening) { try { listening.dispose(); } catch (_) { /* gone */ } }
+        resolve(x || null);
+      };
+      timer = setTimeout(() => done(find()), waitMs);
+      try { listening = core.onDidChangeAllConversations(() => { const x = find(); if (x) done(x); }); } catch (e) {
+        log(`listening for Agent Plus's conversations: ${(e && e.message) || e}`);
+        done(null);
+      }
+    });
+    if (!c) return false;
+    await exec(OPEN, { sourceId: text(c.sourceId, MAX_ID), sessionId: c.sessionId, title: text(c.title, MAX_TITLE), cwd: text(c.cwd, 4096) });
+    return true;
+  }
+
   async function open(sourceId, sessionId) {
     if (!sub || typeof sourceId !== 'string' || typeof sessionId !== 'string') return false;
     const c = full.find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
@@ -80,7 +113,7 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
     list = [];
   }
 
-  return { sync, view, open, dispose };
+  return { sync, view, open, openSession, dispose };
 }
 
 module.exports = { createConversationLinks, FEATURE, OPEN };

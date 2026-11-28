@@ -15,8 +15,8 @@
  *
  *   the provider          open a conversation in Codex's sidebar (navigateToRoute), and post to a panel
  *   each panel + thread   a dot on that tab's logo: green while a turn runs, red when one finished and is not read;
- *                         an answer from the Conversations tab put into that conversation's message box as a draft
- *                         (route state prefillPrompt, only if the box is empty), which its page then sends (deliver);
+ *                         an answer from the Conversations tab, or a supervisor's message, sent to that conversation
+ *                         on the app-server connection, or through its message box where that cannot be (deliver);
  *                         a chime when a turn there finishes; a strip with the last turn's
  *                         figures and the tool call running now; and the settings the page draws its time stamps, its
  *                         list of the user's own messages and their colouring from, with the times its rollout gives
@@ -528,12 +528,60 @@ function refreshPlanBars(thread) {
   if (!thread ? side || sidebarPlanBarSent : side === thread) postPlanBarToSidebar(side);
 }
 
-/* Put `text` into the conversation's message box as a draft. Codex's composer takes a draft from the route state it is
-   navigated with, and leaves a box that already has text alone, and nothing reports back which of the two happened.
-   So the outcome is uncertain (the protocol's word for it): the sender keeps the answer and tells the user to look. */
 /*
- * An answer into a conversation shown here, in a tab or in the sidebar: Codex's own route state puts it in the message
- * box as a draft (into an empty box only), and the page script then sends it and reports what it saw
+ * A message for a conversation shown here, in a tab or in the sidebar: an answer from Agent Plus's Answer view, or a
+ * supervisor's message passed on for the user. It goes to the app-server on Codex's own connection (hostRequest), as a
+ * user message, so the message box and any draft in it are left alone and no view is brought forward. Every page
+ * showing the conversation draws it from the notifications that follow.
+ *
+ * While a turn runs, the message is steered into it, as Codex's own page does with chatgpt.followUpQueueMode "steer":
+ * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects; a refusal naming
+ * another turn as the running one is followed by one more try with that turn, and a refusal saying no turn runs by
+ * turn/start. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and sends turn/start,
+ * which the app-server also takes into the running turn (test/turn-steer-probe.js checks both).
+ *
+ * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
+ * and the log says why.
+ */
+const STEER_FOUND = /but found `([^`]{1,100})`/;
+const NO_TURN = /no active turn/i;
+async function deliver(thread, text, { waitMs = ANSWER_WAIT_MS } = {}) {
+  const panel = panelsOf(thread)[0];
+  const inSidebar = !panel && !!thread && sidebarShowing() === thread;
+  if (!canType() || (!panel && !inSidebar)) {
+    return { outcome: 'notReceived', reason: 'neither a Codex tab nor Codex\'s sidebar in this window shows the conversation' };
+  }
+  const sent = await deliverDirect(thread, text, waitMs);
+  if (sent.outcome) return sent;
+  if (deps && deps.log) deps.log(`a message for conversation ${thread} went through its message box instead: ${sent.why}`);
+  return deliverByBox(thread, text, { waitMs, panel });
+}
+/* { outcome } once the app-server has the message or may have it, or { why } when it has to go another way. */
+async function deliverDirect(thread, text, waitMs) {
+  const input = [{ type: 'text', text }];
+  const ask = (method, params) => hostRequest(method, params, { waitMs });
+  const heardTurn = turnsRunning.get(thread);
+  let turn = heardTurn && heardTurn.heard && Date.now() - heardTurn.at < TURN_HEARD_MS ? heardTurn.turn || '' : '';
+  const settled = (r) => (r.outcome === 'done' ? { outcome: 'submitted' }
+    : r.outcome === 'sent' ? { outcome: 'uncertain', reason: 'the app-server did not answer in time' } : null);
+  if (turn) {
+    let r = await ask('turn/steer', { threadId: thread, input, expectedTurnId: turn });
+    const found = r.outcome === 'failed' ? STEER_FOUND.exec(r.reason || '') : null;
+    if (found) {
+      turn = found[1];
+      r = await ask('turn/steer', { threadId: thread, input, expectedTurnId: turn });
+    }
+    const done = settled(r);
+    if (done) return done;
+    if (!(r.outcome === 'failed' && NO_TURN.test(r.reason || ''))) return { why: `turn/steer: ${r.reason || r.outcome}` };
+  }
+  const r = await ask('turn/start', { threadId: thread, input });
+  return settled(r) || { why: `turn/start: ${r.reason || r.outcome}` };
+}
+
+/*
+ * Through the message box, for a Codex whose app-server does not take the message: Codex's own route state puts it in
+ * the message box as a draft (into an empty box only), and the page script then sends it and reports what it saw
  * (src/page/codex-extras-page.js takeAnswer). A page with no such script, or one that does not answer in time, leaves
  * the outcome uncertain: the draft may still be there.
  */
@@ -545,12 +593,7 @@ const ANSWER_OUTCOMES = {
   occupied: { outcome: 'notReceived', reason: 'the message box already holds a draft of yours, which Codex does not overwrite' },
   changed: { outcome: 'uncertain' },
 };
-async function deliver(thread, text, { waitMs = ANSWER_WAIT_MS } = {}) {
-  const panel = panelsOf(thread)[0];
-  const inSidebar = !panel && !!thread && sidebarShowing() === thread;
-  if (!canType() || (!panel && !inSidebar)) {
-    return { outcome: 'notReceived', reason: 'neither a Codex tab nor Codex\'s sidebar in this window shows the conversation' };
-  }
+async function deliverByBox(thread, text, { waitMs = ANSWER_WAIT_MS, panel = panelsOf(thread)[0] } = {}) {
   const path = `/local/${thread}`, route = { prefillPrompt: text, prefillPromptOnlyIfEmpty: true };
   /* The page is told before Codex is asked to put the answer in the box, so that what it finds in the box then is the
      user's own; both go to the page in the order they are posted. A page without this script is not told at all. */
@@ -800,8 +843,13 @@ function viewOf(s = {}) {
   return { type: 'codex-extras-view', timestamps: s.timestamps !== false, navigation: s.conversationNavigation !== false,
     userColor: safeColor(s.userMessageColor), userEdge: s.userMessageEdge !== false, lowContext: s.lowContextOutline !== false,
     replyFigures: s.figures !== false, replyDuration: s.replyDuration !== false, buttons: s.enabled !== false, chime: s.chime !== false, infoButton: s.infoButton !== false,
-    chimeButton: s.chimeButton !== false, contextMeter: s.contextMeter !== false, replyImages: s.replyImages !== false };
+    chimeButton: s.chimeButton !== false, contextMeter: s.contextMeter !== false, replyImages: s.replyImages !== false,
+    supervisorLanguage: SUPERVISOR_LANGUAGES.includes(s.supervisorBadgeLanguage) ? s.supervisorBadgeLanguage : 'auto',
+    displayLanguage: typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '' };
 }
+/* codexPlus.supervisorBadgeLanguage: the words of the badge on a supervisor's message, or 'auto' to follow the user's own
+   messages in that conversation, and VS Code's display language when those do not tell. */
+const SUPERVISOR_LANGUAGES = ['auto', 'chinese', 'english'];
 
 /*
  * The context meter's share is the newest token count in the conversation's rollout (the last model call's input
@@ -872,10 +920,10 @@ function noteTurn(msg) {
       firstTurns.set(thread, Date.now());
       keepNewest(firstTurns);
     }
-    turnsRunning.set(thread, { at: Date.now(), heard: true });
+    const turn = msg.params.turn && msg.params.turn.id;
+    turnsRunning.set(thread, { at: Date.now(), heard: true, turn: typeof turn === 'string' ? turn : '' });
     keepNewest(turnsRunning);
     for (const rec of registry.values()) followed(rec, thread);
-    const turn = msg.params.turn && msg.params.turn.id;
     if (typeof turn === 'string' && turn) {
       turnThreads.set(turn, thread);
       keepNewest(turnThreads);
@@ -1439,6 +1487,12 @@ function installHooks() {
       if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
+    /* The badge on a supervisor's message: the page sends the supervisor's session id, read from the message's first
+       line, and Agent Plus is asked to open that conversation in whichever agent has it. */
+    if (msg && msg.kind === 'openSupervisor' && typeof msg.sessionId === 'string' && deps && typeof deps.openSupervisor === 'function') {
+      Promise.resolve().then(() => deps.openSupervisor(msg.sessionId.slice(0, 200)))
+        .catch((e) => { if (deps.log) deps.log(`opening a supervisor's conversation: ${(e && e.message) || e}`); });
+    }
     /* A link in a reply to another conversation (src/convo-links.js): only the agent and the id come from the page. */
     if (msg && msg.kind === 'openConversation' && typeof msg.sourceId === 'string' && typeof msg.sessionId === 'string'
       && deps && typeof deps.openConversation === 'function') {
@@ -1797,4 +1851,4 @@ module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSide
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _registry: registry, _approvals: approvals,
-  writerConflictLine, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };
+  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };

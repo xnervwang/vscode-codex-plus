@@ -1,0 +1,128 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * An answer or a supervisor's message sent to a Codex conversation on the app-server connection (src/patching.js
+ * deliver): turn/start while no turn runs, turn/steer into the running one, and the message box only when the
+ * app-server cannot take it. Nothing of it goes near the page's message box, so a draft there stays as it is.
+ */
+const fake = require('../fake-vscode');
+
+const TEXT = 'Sent by the supervisor "Lead desk" (0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4c09) for the user:\nRun the tests again.';
+
+module.exports = async ({ eq, tmp }) => {
+  const { vscode } = fake.create();
+  fake.install(vscode);
+  delete require.cache[require.resolve('../../src/patching')];
+  const patching = require('../../src/patching');
+  patching.installHooks();
+  const logged = [];
+  patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
+    vscode, log: (m) => logged.push(m), settings: () => ({ patchCodex: 'off', chime: false, figures: false }),
+    source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
+    context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) } });
+
+  const THREAD = '019a6a10-0000-7000-8000-0000000000b1';
+  const requests = [], page = [];
+  let handler = null, answer = (r) => ({ id: r.id, result: {} });
+  const conn = {
+    registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
+    sendRequest(name, id, method, params) {
+      requests.push({ name, method, params });
+      const a = answer({ id, method, params });
+      if (a) setImmediate(() => handler && handler.onResult(a));
+    },
+  };
+  let revealed = 0;
+  const provider = {
+    codexMcpConnection: conn,
+    sendMessageToPanel: (panel, msg) => page.push(msg.type),
+    navigateToRoute: () => page.push('sidebar route'),
+    postMessageToWebview: (webview, msg) => {
+      if (msg.type !== 'codex-extras-answer') return;
+      page.push(msg.type);
+      setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
+    },
+    postMessageToSidebar: () => {},
+  };
+  const panel = { webview: {}, reveal() { revealed++; }, onDidDispose() {}, iconPath: null };
+  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  const send = async (opts) => {
+    requests.length = 0;
+    page.length = 0;
+    logged.length = 0;
+    revealed = 0;
+    const r = await patching.deliver(THREAD, TEXT, opts);
+    return { outcome: r.outcome, sent: requests.map((q) => [q.method, q.params.expectedTurnId || '']), page: page.slice(), revealed };
+  };
+  const notify = (method, turn) => globalThis.__codexExtrasAppServer('notification', { method, params: { threadId: THREAD, turn: { id: turn } } });
+
+  /* No turn running. */
+  const idle = await send();
+  eq(idle, { outcome: 'submitted', sent: [['turn/start', '']], page: [], revealed: 0 },
+    'with no turn running, the message starts one with turn/start, and the page is sent nothing: no draft, no route, its tab not brought forward');
+  eq([requests[0].name.startsWith('CodexPlus'), requests[0].params], [true, { threadId: THREAD, input: [{ type: 'text', text: TEXT }] }],
+    'under this extension\'s own provider name, as one text input holding the whole message, the supervisor\'s line included');
+
+  /* A turn this window heard start. */
+  notify('turn/started', 'turn-1');
+  eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1']], page: [], revealed: 0 },
+    'while a turn runs, the message is steered into that turn with turn/steer, naming the turn, and no new turn is started');
+
+  /* The turn the window last heard of has been followed by another one. */
+  answer = (r) => (r.method === 'turn/steer' && r.params.expectedTurnId === 'turn-1'
+    ? { id: r.id, error: { code: -32600, message: 'expected active turn id `turn-1` but found `turn-2`' } } : { id: r.id, result: { turnId: 'turn-2' } });
+  eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1'], ['turn/steer', 'turn-2']], page: [], revealed: 0 },
+    'a stale turn id is answered with the running one, and the message is steered into that one');
+
+  /* The turn ended without this window hearing it. */
+  answer = (r) => (r.method === 'turn/steer' ? { id: r.id, error: { code: -32600, message: 'no active turn to steer' } } : { id: r.id, result: {} });
+  eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1'], ['turn/start', '']], page: [], revealed: 0 },
+    'when no turn runs any more, the message starts one');
+
+  /* Once the turn has ended, turn/start again. */
+  answer = (r) => ({ id: r.id, result: {} });
+  notify('turn/completed', 'turn-1');
+  eq((await send()).sent, [['turn/start', '']], 'after turn/completed, a message starts a turn again');
+
+  /* No answer in time: the message may have arrived, so it is not sent another way as well. */
+  answer = () => null;
+  const late = await send({ waitMs: 30 });
+  eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and it is not typed into the message box too');
+
+  /* The app-server refuses: the message box, as before, and a line in the log. */
+  answer = (r) => ({ id: r.id, error: { code: -32600, message: 'thread not found: 019a6a10' } });
+  const refused = await send();
+  eq([refused.outcome, refused.sent, refused.page], ['submitted', [['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
+    'when the app-server refuses it, the message goes through the message box as it did before this');
+  eq(logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), true,
+    'and the log says that it did, and why', logged);
+
+  /* A steer refused for another reason does not start a second turn. */
+  notify('turn/started', 'turn-3');
+  answer = (r) => (r.method === 'turn/steer' ? { id: r.id, error: { code: -32600, message: 'input rejected' } } : { id: r.id, result: {} });
+  const steerRefused = await send();
+  eq([steerRefused.sent, steerRefused.page], [[['turn/steer', 'turn-3']], ['codex-extras-answer', 'navigate-to-route']],
+    'a steer refused for any other reason goes through the message box, without a turn/start');
+  notify('turn/completed', 'turn-3');
+
+  /* A Codex that does not hand over its connection. */
+  answer = (r) => ({ id: r.id, result: {} });
+  delete provider.codexMcpConnection;
+  const none = await send();
+  eq([none.outcome, none.sent, none.page], ['submitted', [], ['codex-extras-answer', 'navigate-to-route']],
+    'without the app-server connection, it goes through the message box');
+  eq(logged.some((l) => /message box instead: turn\/start: this Codex does not hand over its app-server connection/.test(l)), true,
+    'and the log says why', logged);
+  provider.codexMcpConnection = conn;
+  patching._approvals.clear();
+
+  /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
+  const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };
+  eq([lang({}), lang({ supervisorBadgeLanguage: 'chinese', displayLanguage: 'en' }), lang({ supervisorBadgeLanguage: 'english', displayLanguage: 'zh-cn' }),
+    lang({ supervisorBadgeLanguage: 'klingon', displayLanguage: 'zh-tw' })],
+  [['auto', ''], ['chinese', 'en'], ['english', 'zh-cn'], ['auto', 'zh-tw']],
+  'the page is told codexPlus.supervisorBadgeLanguage, auto for anything else, and VS Code\'s display language');
+};
