@@ -3213,7 +3213,7 @@
    * host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
-  var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s (?:arrangement|finding)|what the supervisor found)[)）]/gi;
+  var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
   var SUP_CLASS = 'codex-extras-sup', SUP_HIDE = 'codex-extras-sup-line', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
   var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
   var SUP_LOOK = 5, SUP_NARROW_PX = 560;
