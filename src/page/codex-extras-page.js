@@ -1838,7 +1838,8 @@
   /* What the host last said to show. The defaults are the settings' own defaults, so a page the host has not spoken to
      yet shows what those settings say rather than nothing at all. */
   var view = { timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true, replyFigures: true,
-    replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true };
+    replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true,
+    supervisorLanguage: 'auto', displayLanguage: '' };
   /* Each turn's model, effort and context as the host read them from the rollout, by turn id: { turnId: text }. They
      are placed by the turn id Codex puts on each turn (data-content-search-turn-key), never by position. */
   var hostTurns = {};
@@ -2041,7 +2042,10 @@
     }
     var out;
     var inner = one(el, SEL.bubble);
-    if (inner) {
+    if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
+      /* A supervisor's message: its words without the badge and the hidden first line, after the badge's compass. */
+      out = ('🧭 ' + textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ')).replace(/\s+/g, ' ').trim();
+    } else if (inner) {
       out = words(inner);
     } else {
       out = '';
@@ -2287,9 +2291,9 @@
   function colourAll(users) {
     for (var i = 0; i < users.length; i++) {
       var anchor = users[i].node, bubble = one(anchor, SEL.bubble);
-      var hook = !!(bubble && bubble.getAttribute(HOOK) !== null);
-      flag(anchor, INK_CLASS, !!view.userColor && !hook);
-      flag(bubble || anchor, EDGE_CLASS, view.userEdge !== false && !hook);
+      var hook = !!(bubble && bubble.getAttribute(HOOK) !== null), sup = !!users[i].sup;
+      flag(anchor, INK_CLASS, !!view.userColor && !hook && !sup);
+      flag(bubble || anchor, EDGE_CLASS, view.userEdge !== false && !hook && !sup);
     }
   }
 
@@ -3186,6 +3190,225 @@
   }
 
   /*
+   * ── A message a supervisor sent for the user ──
+   *
+   * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming it:
+   * Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is what the
+   * model reads. On the page it is hidden, and a badge at the top of the bubble, just below the message's time, says
+   * who sent it, with a link that opens that conversation (the host asks Agent Plus, kind 'openSupervisor'). The bubble
+   * gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor marked
+   * as its own arrangement or finding a lighter tint again. A narrow page shows the badge as the compass and the
+   * supervisor's title alone, which opens the conversation too.
+   *
+   * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
+   * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
+   * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
+   * tints the line that holds the sentence instead, by a class.
+   *
+   * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow the
+   * language most of the user's own last SUP_LOOK messages here are in, and VS Code's display language when those do
+   * not tell. The supervisor's title is shown as it stands.
+   */
+  var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
+  var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s (?:arrangement|finding)|what the supervisor found)[)）]/gi;
+  var SUP_CLASS = 'codex-extras-sup', SUP_HIDE = 'codex-extras-sup-line', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
+  var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
+  var SUP_LOOK = 5, SUP_NARROW_PX = 560;
+  var SUP_WORDS = {
+    zh: { badge: function (t) { return t ? '🧭 主管「' + t + '」代你发送' : '🧭 主管代你发送'; },
+      short: function (t) { return '🧭 ' + (t || '主管'); }, open: '打开主管对话 ↗', tip: '打开主管对话' },
+    en: { badge: function (t) { return t ? '🧭 Sent for you by the supervisor “' + t + '”' : '🧭 Sent for you by a supervisor'; },
+      short: function (t) { return '🧭 ' + (t || 'Supervisor'); }, open: 'Open the supervisor ↗', tip: 'Open the supervisor\'s conversation' },
+  };
+  var SUP_CSS = '.' + SUP_CLASS + '{border-inline-start:3px solid #c084fc !important;padding-inline-start:8px !important;background-color:#2a2333 !important;}'
+    + '.' + SUP_HIDE + '{display:none !important;}'
+    + '[' + MARK + '="' + SUP_BADGE + '"]{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 6px;font-size:.85em;line-height:1.6;'
+    + 'text-align:start;font-weight:normal;user-select:none;}'
+    + '[' + SUP_PART + '="full"],[' + SUP_PART + '="short"]{padding:0 9px;border-radius:9999px;border:1px solid #c084fc;background:#3b2a52;color:#e9d5ff;'
+    + 'overflow-wrap:anywhere;}'
+    + '[' + SUP_PART + '="short"]{display:none;cursor:pointer;}'
+    + '[' + SUP_PART + '="open"]{color:#a78bfa;text-decoration:underline;cursor:pointer;white-space:nowrap;}'
+    + '@media (max-width:' + SUP_NARROW_PX + 'px){[' + SUP_PART + '="full"],[' + SUP_PART + '="open"]{display:none;}[' + SUP_PART + '="short"]{display:inline-block;}}'
+    + '::highlight(' + SUP_HIGHLIGHT + '){background-color:#3d2f58;color:#e3c8ff;}'
+    + '.' + SUP_NOTE_LINE + '{background-color:#3d2f58;color:#e3c8ff;border-radius:4px;}'
+    + 'body.vscode-light .' + SUP_CLASS + ',body.vscode-high-contrast-light .' + SUP_CLASS + '{border-inline-start-color:#9333ea !important;background-color:#f7f1fe !important;}'
+    + 'body.vscode-light [' + SUP_PART + '="full"],body.vscode-light [' + SUP_PART + '="short"],body.vscode-high-contrast-light [' + SUP_PART + '="full"],'
+    + 'body.vscode-high-contrast-light [' + SUP_PART + '="short"]{border-color:#9333ea;background:#ede3fd;color:#6b21a8;}'
+    + 'body.vscode-light [' + SUP_PART + '="open"],body.vscode-high-contrast-light [' + SUP_PART + '="open"]{color:#7c3aed;}'
+    + 'body.vscode-light ::highlight(' + SUP_HIGHLIGHT + '),body.vscode-high-contrast-light ::highlight(' + SUP_HIGHLIGHT + '){background-color:#e6d6fb;color:#581c87;}'
+    + 'body.vscode-light .' + SUP_NOTE_LINE + ',body.vscode-high-contrast-light .' + SUP_NOTE_LINE + '{background-color:#e6d6fb;color:#581c87;}';
+
+  /* The supervisor a bubble's first line names, with the elements that hide that line, or null for any other bubble. */
+  function supervisorOf(bubble) {
+    if (!bubble) return null;
+    var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
+    for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
+    if (!block) return null;
+    var line = block, br = null, first = (block.children || [])[0];
+    if (first && first.tagName === 'SPAN' && first.nextSibling && first.nextSibling.nodeName === 'BR') { line = first; br = first.nextSibling; }
+    var text = String(line.textContent || ''), head = text.split('\n')[0].trim();
+    var m = SUP_LINE.exec(head);
+    if (!m) return null;
+    var whole = text.trim() === head;
+    return { title: m[1] || '', id: m[2].toLowerCase(), root: root, hide: whole ? line : null, br: whole ? br : null };
+  }
+
+  /* 'zh' or 'en' for the words of one message: Han characters against Latin words, leaving out what looks like code. */
+  var HAN = /[\u3400-\u9fff\uf900-\ufaff]/g, CODEISH = /[\/\\._:=@#`<>{}\[\]0-9]/;
+  function languageOfText(text) {
+    var s = String(text || ''), han = (s.match(HAN) || []).length, latin = 0, toks = s.split(/\s+/);
+    for (var i = 0; i < toks.length; i++) if (toks[i] && !CODEISH.test(toks[i])) latin += (toks[i].match(/[A-Za-z]+/g) || []).length;
+    return han > latin ? 'zh' : latin > han ? 'en' : '';
+  }
+  /* The badge's language for this page: the setting, else the user's own last messages, else VS Code's language. */
+  var supLanguage = 'en';
+  function supervisorLanguage(users) {
+    if (view.supervisorLanguage === 'chinese') return 'zh';
+    if (view.supervisorLanguage === 'english') return 'en';
+    var votes = { zh: 0, en: 0 }, looked = 0;
+    for (var i = users.length - 1; i >= 0 && looked < SUP_LOOK; i--) {
+      var bubble = one(users[i].node, SEL.bubble);
+      if (users[i].sup || (bubble && bubble.getAttribute(HOOK) !== null)) continue;
+      looked++;
+      var lang = languageOfText(bodyWords(users[i].node, i === users.length - 1));
+      if (lang) votes[lang]++;
+    }
+    if (votes.zh !== votes.en) return votes.zh > votes.en ? 'zh' : 'en';
+    return /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
+  }
+
+  /* The badge at the top of the bubble, built again only when its words change. */
+  function badgeOn(bubble, s, lang) {
+    var el = null, kids = bubble.children || [];
+    for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === SUP_BADGE) el = kids[i];
+    var w = SUP_WORDS[lang] || SUP_WORDS.en, key = lang + '|' + s.id + '|' + s.title;
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute(MARK, SUP_BADGE);
+    }
+    if (el.getAttribute(MARK + '-key') !== key) {
+      el.setAttribute(MARK + '-key', key);
+      el.textContent = '';
+      var open = function (ev) {
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { /* none */ }
+        post({ kind: 'openSupervisor', sessionId: s.id });
+      };
+      var part = function (name, text, link) {
+        var p = document.createElement('span');
+        p.setAttribute(SUP_PART, name);
+        p.textContent = text;
+        if (link) {
+          p.setAttribute('role', 'link');
+          p.setAttribute('tabindex', '0');
+          p.setAttribute('title', w.tip);
+          p.addEventListener('click', open);
+          p.addEventListener('keydown', function (ev) { if (ev && ev.key === 'Enter') open(ev); });
+        }
+        el.appendChild(p);
+      };
+      part('full', w.badge(s.title), false);
+      part('short', w.short(s.title), true);
+      part('open', w.open, true);
+    }
+    if (bubble.firstChild !== el) bubble.insertBefore(el, bubble.firstChild);
+  }
+
+  /* The ranges of the sentences the supervisor marked in one text node: from the end of the sentence before to the end
+     of the mark. */
+  var STOP = /[。！？!?]/;
+  function noteSpans(text) {
+    var out = [], m;
+    SUP_NOTE.lastIndex = 0;
+    while ((m = SUP_NOTE.exec(text))) {
+      var j = m.index;
+      while (j > 0 && /\s/.test(text.charAt(j - 1))) j--;
+      if (j > 0 && (STOP.test(text.charAt(j - 1)) || text.charAt(j - 1) === '.')) j--;
+      var start = 0;
+      for (var k = j - 1; k >= 0; k--) {
+        var c = text.charAt(k);
+        if (STOP.test(c) || (c === '.' && /\s/.test(text.charAt(k + 1)))) { start = k + 1; break; }
+      }
+      while (start < m.index && /\s/.test(text.charAt(start))) start++;
+      var end = m.index + m[0].length;
+      if (STOP.test(text.charAt(end)) || text.charAt(end) === '.') end++;
+      out.push([start, end]);
+    }
+    return out;
+  }
+  function textNodesIn(el, out) {
+    var kids = el.childNodes || [];
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType === 3) out.push(n);
+      else if (n.nodeType === 1 && !isOurs(n) && !(n.classList && n.classList.contains(SUP_HIDE))) textNodesIn(n, out);
+    }
+    return out;
+  }
+
+  var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
+  function markSupervisors(users) {
+    var on = view.buttons !== false, n = 0, hidden = 0, ranges = [], lines = [];
+    var sheetEl = one(document, 'style[' + MARK + '="' + SUP_SHEET + '"]');
+    var hl = globalThis.CSS && globalThis.CSS.highlights && typeof globalThis.Highlight === 'function' ? globalThis.CSS.highlights : null;
+    var found = [];
+    for (var i = 0; i < users.length; i++) {
+      var bubble = on ? one(users[i].node, SEL.bubble) : null;
+      var s = bubble ? supervisorOf(bubble) : null;
+      users[i].sup = s;
+      if (s) found.push({ bubble: bubble, s: s });
+    }
+    supLanguage = on && found.length ? supervisorLanguage(users) : supLanguage;
+    if (found.length && document.head && !sheetEl) {
+      sheetEl = document.createElement('style');
+      sheetEl.setAttribute(MARK, SUP_SHEET);
+      sheetEl.textContent = SUP_CSS;
+      document.head.appendChild(sheetEl);
+    }
+    for (var f = 0; f < found.length; f++) {
+      var b = found[f].bubble, sup = found[f].s;
+      n++;
+      flag(b, SUP_CLASS, true);
+      if (sup.hide) { flag(sup.hide, SUP_HIDE, true); if (sup.br) flag(sup.br, SUP_HIDE, true); hidden++; }
+      badgeOn(b, sup, supLanguage);
+      var texts = textNodesIn(sup.root, []);
+      for (var t = 0; t < texts.length; t++) {
+        var spans = noteSpans(String(texts[t].nodeValue || ''));
+        for (var q = 0; q < spans.length; q++) {
+          if (hl) {
+            try { var r = document.createRange(); r.setStart(texts[t], spans[q][0]); r.setEnd(texts[t], spans[q][1]); ranges.push(r); } catch (e) { /* the node moved */ }
+          } else if (texts[t].parentNode) lines.push(texts[t].parentNode);
+        }
+      }
+    }
+    /* What an earlier pass marked on a message that is no longer one of these, or on all of them once off. */
+    var keep = found.map(function (x) { return x.bubble; });
+    var marked = all(document, '.' + SUP_CLASS);
+    for (var k = 0; k < marked.length; k++) if (keep.indexOf(marked[k]) < 0) flag(marked[k], SUP_CLASS, false);
+    var badges = all(document, '[' + MARK + '="' + SUP_BADGE + '"]');
+    for (var g = 0; g < badges.length; g++) if (keep.indexOf(badges[g].parentNode) < 0) badges[g].remove();
+    var hides = all(document, '.' + SUP_HIDE);
+    for (var h = 0; h < hides.length; h++) {
+      var owner = hides[h].closest ? hides[h].closest(SEL.bubble) : null;
+      if (keep.indexOf(owner) < 0) flag(hides[h], SUP_HIDE, false);
+    }
+    var tinted = all(document, '.' + SUP_NOTE_LINE);
+    for (var l = 0; l < tinted.length; l++) if (lines.indexOf(tinted[l]) < 0) flag(tinted[l], SUP_NOTE_LINE, false);
+    for (var a = 0; a < lines.length; a++) flag(lines[a], SUP_NOTE_LINE, true);
+    if (hl) {
+      try {
+        if (ranges.length) {
+          var set = new globalThis.Highlight();
+          for (var z = 0; z < ranges.length; z++) set.add(ranges[z]);
+          hl.set(SUP_HIGHLIGHT, set);
+        } else hl.delete(SUP_HIGHLIGHT);
+      } catch (e) { /* left as it was */ }
+    }
+    if (!found.length && sheetEl) sheetEl.remove();
+    supCounts = { messages: n, lineHidden: hidden, badges: all(document, '[' + MARK + '="' + SUP_BADGE + '"]').length,
+      notes: hl ? ranges.length : lines.length, highlight: !!hl, language: n ? supLanguage : null };
+  }
+
+  /*
    * Tells the host the id Codex puts on the newest turn this page shows, each time it changes. The host recorded which
    * conversation each started turn belongs to, and a tab opened on Codex's new-conversation route has no other way of
    * saying which conversation it went on to show. Codex first draws a turn under a placeholder key, which the host
@@ -3216,6 +3439,7 @@
     if (!list) { dropNav(); return; }
     noteShownTurn(list);
     var users = stampAll(list);
+    markSupervisors(users);
     colourAll(users);
     try { linkAll(list); } catch (e) { /* the links wait for the next pass */ }
     if (view.navigation) buildNav(users); else dropNav();
@@ -3339,6 +3563,9 @@
       images: { media: imageCounts.media, links: imageCounts.links, hidden: imageCounts.hidden, setting: view.replyImages !== false },
       /* Prompts a Stop hook gave the model, folded to one line. */
       hookPrompts: { folded: hookCount },
+      /* Messages a supervisor sent for the user: how many, how many had their first line hidden, the badges drawn, the
+         marked sentences tinted and by which means, and the badge's language. */
+      supervisor: supCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },
     };
@@ -3407,7 +3634,9 @@
         userColor: typeof m.userColor === 'string' ? m.userColor : '', userEdge: m.userEdge !== false,
         lowContext: m.lowContext !== false, replyFigures: m.replyFigures !== false, replyDuration: m.replyDuration !== false, buttons: m.buttons !== false,
         chime: m.chime !== false, infoButton: m.infoButton !== false, chimeButton: m.chimeButton !== false,
-        contextMeter: m.contextMeter !== false, replyImages: m.replyImages !== false };
+        contextMeter: m.contextMeter !== false, replyImages: m.replyImages !== false,
+        supervisorLanguage: m.supervisorLanguage === 'chinese' || m.supervisorLanguage === 'english' ? m.supervisorLanguage : 'auto',
+        displayLanguage: typeof m.displayLanguage === 'string' ? m.displayLanguage.slice(0, 20) : '' };
       /* Turned on from this page's own button: one chime, so the user hears at once whether sound comes out. */
       if (chimeAsked) { chimeAsked = false; if (!wasOn && view.chime) chime('done'); }
       if (!anythingOn() && view.buttons === false) showWarn(false);

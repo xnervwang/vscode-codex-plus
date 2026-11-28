@@ -132,7 +132,7 @@ async function offerReloadForStale() {
 /* The settings Codex's pages draw from: those of viewOf in src/patching.js, and
    conversationLinks, which a page gets together with the list of conversations (src/convo-links.js). */
 const PAGE_SETTINGS = ['enabled', 'timestamps', 'conversationNavigation', 'userMessageColor', 'userMessageEdge', 'lowContextOutline',
-  'turnFigures', 'replyDuration', 'chime', 'infoButton', 'chimeButton', 'contextMeter', 'replyImages', 'conversationLinks'];
+  'turnFigures', 'replyDuration', 'chime', 'infoButton', 'chimeButton', 'contextMeter', 'replyImages', 'conversationLinks', 'supervisorBadgeLanguage'];
 function settings() {
   const c = cfg();
   const on = c.get('enabled', true);
@@ -158,6 +158,8 @@ function settings() {
     replyImages: on && c.get('replyImages', true),
     conversationLinks: on && c.get('conversationLinks', true),
     planBar: on && c.get('planBar', true),
+    supervisorBadgeLanguage: c.get('supervisorBadgeLanguage', 'auto'),
+    displayLanguage: String((vscode.env && vscode.env.language) || ''),
   };
 }
 
@@ -619,6 +621,11 @@ async function activate(context) {
         copy: async (value, label) => { await vscode.env.clipboard.writeText(value); vscode.window.setStatusBarMessage(`Copied ${label}`, 3000); },
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
+        openSupervisor: async (sessionId) => {
+          if (await convoLinks.openSession(sessionId)) return;
+          say(`the supervisor's conversation ${sessionId} a message names is not among the conversations Agent Plus knows`);
+          noticeTime.info(vscode, 'Codex Plus: the supervisor\'s conversation that sent this message is not among the conversations Agent Plus knows of.');
+        },
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id) });
     } catch (e) { say(`patching: ${e.message}`); }

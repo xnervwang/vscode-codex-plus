@@ -1377,6 +1377,54 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       model.script(null);
     }
 
+    /* ═══ a message a supervisor sent for the user (src/page/codex-extras-page.js markSupervisors) ═══ */
+    const SUP_LINE = 'Sent by the supervisor "Night desk" (feedf00d-3333-4444-8555-666666666666) for the user:';
+    const supDeliver = (id, body) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
+      return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: id, text: `${SUP_LINE}\n${body}` });
+    const supBubble = (want, f = codex) => f.evaluate((w) => {
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
+      if (!b) return null;
+      const anchor = b.closest('[data-content-search-unit-key]') || b;
+      anchor.scrollIntoView({ block: 'center', container: 'nearest' });
+      return true;
+    }, want).catch(() => null);
+    const supBox = async (f = codex) => {
+      const b = await boxIn(f, '[data-codex-extras="sup-badge"]');
+      const fb = await (await f.frameElement()).boundingBox();
+      if (!b || !fb) return b;
+      const top = Math.max(fb.y, b.y - 60);
+      return { x: fb.x, y: top, width: fb.width, height: Math.min(fb.y + fb.height, b.y + 220) - top };
+    };
+    const SUP_BODY = 'Run the nightly export again and keep the old flag for now. Then tell me how long it took. (the supervisor\'s arrangement) I will approve what it asks.';
+    await look('supervisor-message', {
+      expect: 'The last message on the user\'s side was sent for the user by a supervisor conversation, "Night desk". Its time is above it, at the right, in the same column as the times of the user\'s own messages. '
+        + 'At the top of its bubble a pill reads "🧭 Sent for you by the supervisor “Night desk”", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
+        + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, instead of the blue bar of the user\'s own messages, '
+        + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar.',
+    }, async () => {
+      const said = await supDeliver(t0.id, SUP_BODY);
+      if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
+      if (!await until(async () => { await toBottom(); return supBubble('Run the nightly export again'); }, 30000, 500)) throw new Error('no badge was drawn on the supervisor\'s message');
+      await until(() => model.sent('Run the nightly export again') > 0, 20000, 500);
+      await sleep(2500);
+      await supBubble('Run the nightly export again');
+      await sleep(800);
+      return supBox();
+    });
+    await look('supervisor-message-light', {
+      expect: 'The same message in the Default Light Modern theme: the bar down its left edge is a deeper purple, its ground a very faint purple on the light background, '
+        + 'the pill has dark purple text and a purple border, the link is purple, and the marked sentence\'s ground is a slightly stronger purple; every part is easy to read.',
+      unchanged: 'The same conversation, now in the light theme.',
+    }, async () => {
+      await setting('colorTheme', 'Default Light Modern', 'workbench');
+      await sleep(2000);
+      await supBubble('Run the nightly export again');
+      await sleep(800);
+      return supBox();
+    });
+    await setting('colorTheme', 'Default Dark Modern', 'workbench');
+    await sleep(1500);
+
     /* ═══ a wake-up ═══ */
     await look('wake-ups-off', {
       expect: 'In the Custom token mode with codexPlus.wakeUps off, a wake-up that falls due is not sent: a minute and a half later the conversation still ends '
@@ -1679,6 +1727,25 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         if (!box || !ab) return ab;
         const top = Math.max(ab.y, box.y - 30);
         return { x: ab.x, y: top, width: ab.width, height: Math.min(ab.y + ab.height, box.y + box.height + 30) - top };
+      });
+      await look('supervisor-message-narrow', {
+        expect: 'In the same narrow sidebar, a message a supervisor sent for the user, at the bottom of the conversation: its time at the right as on the user\'s own messages, '
+          + 'and at the top of its bubble a pill with the compass and the supervisor\'s title alone, "🧭 Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
+          + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it.',
+        unchanged: 'The sidebar shows the same conversation, at the same width.',
+      }, async () => {
+        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
+        if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
+        const said = await supDeliver(t1.id, 'Check the timeout of the export too. (the supervisor\'s arrangement)');
+        if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
+        if (!await until(async () => { await toBottom(side); return supBubble('Check the timeout of the export', side); }, 30000, 500)) throw new Error('no badge was drawn in the sidebar');
+        await sleep(2500);
+        await supBubble('Check the timeout of the export', side);
+        await sleep(800);
+        const b = await boxIn(side, '[data-codex-extras="sup-badge"]'), ab = await part(PARTS.auxiliary);
+        if (!b || !ab) return ab;
+        const top = Math.max(ab.y, b.y - 60);
+        return { x: ab.x, y: top, width: ab.width, height: Math.min(ab.y + ab.height, b.y + 200) - top };
       });
       if (auxBefore) await auxTo(auxBefore);
     }

@@ -25,7 +25,7 @@ Agent Plus's Work plan view shows a conversation's [work plan](docs/work-plan.md
 
 ### The brief and plan questions
 
-Codex writes a [brief](docs/work-plan.md#the-brief) for each conversation with a summary and status. Click a conversation in Agent Plus's Conversations view to see its brief in the Answer view. Use the Answer view to [answer a question](docs/work-plan.md#answering-a-plan-question) Codex has put on a plan row; when the conversation's message box is empty, your answer goes into the box and is sent as if you had pressed Enter.
+Codex writes a [brief](docs/work-plan.md#the-brief) for each conversation with a summary and status. Click a conversation in Agent Plus's Conversations view to see its brief in the Answer view. Use the Answer view to [answer a question](docs/work-plan.md#answering-a-plan-question) Codex has put on a plan row; your answer is sent to the conversation as your message, and a draft in its message box stays as it is.
 
 ![Agent Plus's Conversations view with a plan question, and the conversation's brief in the Answer view](images/shots/answer-view.png)
 

@@ -59,6 +59,24 @@ module.exports = async ({ eq, tmp, root }) => {
   await links.open('claude-code', X);
   eq(ran.length, 0, 'and a conversation not in that list, or under another agent, is not opened');
 
+  /* A supervisor's conversation, named by its id alone (openSession). */
+  eq([await links.openSession(Z.toUpperCase()), ran.pop()],
+    [true, ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: Z, title: '回归测试 CSV和 JSON', cwd: '/w/z' }]],
+    'a conversation named by its id alone is found under whichever agent has it, in any case, and opened with its title and folder');
+  {
+    const later = coreWith([]);
+    const lone = createConversationLinks({ core: later, enabled: () => false, onChange: () => {}, exec: async (...a) => { ran.push(a); } });
+    const asked = lone.openSession(Z, { waitMs: 2000 });
+    await new Promise((r) => setImmediate(r));
+    const listening = later.listeners.size;
+    later.list = everyone;
+    later.fire();
+    eq([listening, await asked, ran.pop() && true, later.listeners.size, lone.view().on], [1, true, true, 0, false],
+      'with the links off, Agent Plus\'s list is listened to until it holds the conversation, and then no longer, the links staying off');
+    eq(await lone.openSession(Y, { waitMs: 20 }), false, 'and a conversation it does not hold in time is not opened');
+    eq([ran.length, later.listeners.size], [0, 0], 'nothing runs for it, and nothing is left listening');
+  }
+
   on = false;
   links.sync();
   eq([links.view().on, links.view().list, core.listeners.size, core.disposed], [false, [], 0, 1], 'turned off, it stops listening and hands the pages no list');

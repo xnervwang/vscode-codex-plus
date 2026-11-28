@@ -232,7 +232,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   };
   /* Everything the reply may hold: the message's own envelope, the version, the words for a time's source, and the
      selectors - which are constants of the script, already in its source, and the reason the reply is useful at all. */
-  const ALLOWED = new Set(['codex-extras', 'selfcheck', 'check-1', pkg.version, 'clock', 'rollout', 'both', 'none',
+  const ALLOWED = new Set(['codex-extras', 'selfcheck', 'check-1', pkg.version, 'clock', 'rollout', 'both', 'none', 'zh', 'en',
     '[data-app-action-timeline-scroll]', '[data-request-input-activity-root]', 'body',
     '[data-codex-approval-surface]:not([data-app-shell-active-page="false"] *)']);
   eq([...new Set(strings(first))].filter((s) => !ALLOWED.has(s)), [],
