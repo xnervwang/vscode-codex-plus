@@ -81,8 +81,8 @@ let state = { active: false, reason: 'not checked yet', provider: null };
  *   uri       its tab's URI, fragment included, as the host patch kept it, or '' with an older patch
  *   follow    where a page this extension loaded again, or a restored page Codex has not had ready, is to be sent
  *             once Codex's code in it runs (followAfterReload, goFollowed); its `to` is '' while there is nowhere to go yet
- *   temporary true for a New tab opened as a temporary conversation until Agent Plus has answered whether it takes the
- *             conversation the page began (expectTemporary)
+ *   temporary for a New tab opened as a temporary conversation, when that was asked for, until Agent Plus has answered
+ *             whether it takes the conversation the page began (expectTemporary)
  * }
  * A page outside this map is one of the sidebar's: Codex opens every editor panel through one of the two places the
  * patch hands panels over from.
@@ -101,12 +101,15 @@ let sidebar = '';
 const sidebarBefore = new Map();
 /*
  * A temporary conversation asked for in a New tab or in the sidebar (expectTemporary): when it was asked for, or 0.
- * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary; the sidebar's next move to a conversation
- * after the request, within TEMPORARY_SIDEBAR_MS, names the conversation it began.
+ * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary; the sidebar's next move, within
+ * TEMPORARY_SIDEBAR_MS, to a conversation begun after the request names the conversation it began. A conversation
+ * Codex lists as begun more than TEMPORARY_SLACK_MS before the request is an existing one, never handed over: Codex
+ * keeps some begin times to the second.
  */
 let temporaryTab = 0, temporarySidebar = 0;
 const TEMPORARY_WAIT_MS = 15000;
 const TEMPORARY_SIDEBAR_MS = 30 * 60e3;
+const TEMPORARY_SLACK_MS = 1000;
 const approvals = createApprovals();
 /* How many answers the user owed at the last redraw, per conversation, so a chime rings on a new one rather than on
    every pass while the same request is still waiting. */
@@ -1383,7 +1386,6 @@ function onAccountNotification(fn) {
   return { dispose: () => onAccount.delete(fn) };
 }
 
-/* `thread` is the one the tab's URI names, null for any other panel; `route` is the route Codex opened it on. */
 /*
  * Temporary conversations (src/temporary.js). expectTemporary(where) marks the next New tab Codex opens, or the
  * sidebar's next conversation, as temporary. A tab so marked shows the hourglass at once, before its conversation is
@@ -1393,11 +1395,23 @@ function onAccountNotification(fn) {
 function expectTemporary(where) {
   if (where === 'sidebar') temporarySidebar = Date.now();
   else temporaryTab = Date.now();
+  if (deps && deps.log) deps.log(`a temporary conversation is asked for in ${where === 'sidebar' ? 'Codex\'s sidebar' : 'a New tab'}`);
 }
 const temporaryNow = (thread) => { try { return !!(thread && deps && deps.isTemporary && deps.isTemporary(thread)); } catch (_) { return false; } };
+/* Whether Codex lists `id` as begun before `asked` (deps.createdAt, 0 for one it does not list yet). */
+function begunBefore(id, asked) {
+  let at = 0;
+  try { at = deps && deps.createdAt ? Number(deps.createdAt(id)) || 0 : 0; } catch (_) { at = 0; }
+  return at > 0 && at < asked - TEMPORARY_SLACK_MS;
+}
+const notHanded = (id) => { if (deps && deps.log) deps.log(`conversation ${id} was begun before the temporary conversation was asked for, so it is not handed to Agent Plus`); };
+function handTemporary(id, asked) {
+  if (!deps || !deps.onTemporaryBegun) return Promise.resolve(null);
+  if (begunBefore(id, asked)) { notHanded(id); return Promise.resolve(null); }
+  return Promise.resolve(deps.onTemporaryBegun(id)).catch(() => null);
+}
 function temporaryBegun(rec, id) {
-  const asked = deps && deps.onTemporaryBegun ? Promise.resolve(deps.onTemporaryBegun(id)).catch(() => null) : Promise.resolve(null);
-  asked.then(() => { rec.temporary = false; refreshPanels().catch(() => { /* the next poll draws it */ }); });
+  handTemporary(id, rec.temporary).then(() => { rec.temporary = 0; refreshPanels().catch(() => { /* the next poll draws it */ }); });
 }
 /* The hourglass on each New tab marked temporary whose conversation is not known yet. */
 function titleTemporaryTabs() {
@@ -1406,12 +1420,13 @@ function titleTemporaryTabs() {
     try { const t = withTemporary(panel.title || 'Codex'); if (panel.title !== t) panel.title = t; } catch (_) { /* disposed */ }
   }
 }
+/* `thread` is the one the tab's URI names, null for any other panel; `route` is the route Codex opened it on. */
 function adoptPanel(panel, thread, provider, route) {
   if (provider) state.provider = provider;
   if (!panel || registry.has(panel)) return;
   const id = thread ? String(thread) : '';
   const rec = { thread: id, opened: id, route: typeof route === 'string' ? route : '', starts: new Set(), started: [], titled: '', turn: '', uri: uriOfPanel(panel) };
-  if (temporaryTab && !id && isNewPanel(rec) && Date.now() - temporaryTab < TEMPORARY_WAIT_MS) { rec.temporary = true; temporaryTab = 0; }
+  if (temporaryTab && !id && isNewPanel(rec) && Date.now() - temporaryTab < TEMPORARY_WAIT_MS) { rec.temporary = temporaryTab; temporaryTab = 0; }
   registry.set(panel, rec);
   restoreShown(panel, rec);
   state.active = true;
@@ -1704,12 +1719,14 @@ function installHooks() {
       return;
     }
     if (!params.following) return;
-    /* sidebarChanged redraws the pages too (activate), which sends the sidebar's page its conversation's times. */
+    /* A move to an existing conversation, one picked from Codex's own history, leaves the request waiting for a new one. */
     if (thread && temporarySidebar && !panelsOf(thread).length) {
       const asked = temporarySidebar;
-      temporarySidebar = 0;
-      if (Date.now() - asked < TEMPORARY_SIDEBAR_MS && deps.onTemporaryBegun) Promise.resolve(deps.onTemporaryBegun(thread)).catch(() => {});
+      if (Date.now() - asked >= TEMPORARY_SIDEBAR_MS) temporarySidebar = 0;
+      else if (begunBefore(thread, asked)) notHanded(thread);
+      else { temporarySidebar = 0; handTemporary(thread, asked); }
     }
+    /* sidebarChanged redraws the pages too (activate), which sends the sidebar's page its conversation's times. */
     if (thread && !panelsOf(thread).length) {
       sidebarBefore.delete(thread);
       sidebarBefore.set(thread, sidebar);
