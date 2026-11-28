@@ -5,12 +5,12 @@
 'use strict';
 /*
  * Loaded into the window test/vscode/ui.js drives, as a development extension. ui.js cannot reach the vscode API from
- * outside the window, so it writes a request file into the folder CODEX_PLUS_UI_CONTROL names and this extension runs
- * the request's body with `vscode` in scope and writes the result back. Files rather than a socket, because the
- * window is reloaded during the run: the extension host restarts, and the requests left in the folder wait for the next
- * one. Each extension host writes host-<pid>.json when it is up, with the folder its window has open, and
- * host-<pid>.stopping when it is told to stop. A request that names a folder is run only by the window with that folder
- * open, which lets the windows of one run share the control folder.
+ * outside the window, so it writes a request file into the control folder named by the environment variable
+ * CODEX_PLUS_UI_CONTROL, and this extension runs the request's body with `vscode` in scope and writes the result back.
+ * Files rather than a socket, because the window is reloaded during the run: the extension host restarts, and the
+ * requests left in the folder wait for the next extension host. Each extension host writes host-<pid>.json when it is
+ * up, with the folder its window has open. A request that names a folder is run only by the window that has it open,
+ * so the windows of one run can share the control folder.
  */
 const fs = require('fs');
 const path = require('path');
@@ -61,8 +61,7 @@ function activate(context) {
   write(`host-${process.pid}.json`, { pid: process.pid, at: Date.now(), version: vscode.version, platform: process.platform, folder: own });
 }
 
-/* The window stops sending an extension host events when it tells the host to stop, so once host-<pid>.stopping is
-   there nothing in that host hears the window. */
+/* The window stops sending an extension host events when it tells the host to stop, before deactivate runs. */
 function deactivate() {
   const dir = process.env.CODEX_PLUS_UI_CONTROL;
   if (dir) try { fs.writeFileSync(path.join(dir, `host-${process.pid}.stopping`), String(Date.now())); } catch (_) { /* the test then waits for the process to exit */ }
