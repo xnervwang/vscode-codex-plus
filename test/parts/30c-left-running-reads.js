@@ -114,11 +114,15 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
       running: [{ thread: ID(42), kind: 'command', pid: 77, start: '100', startMs: 0, cmd: 'make', name: '', session: '', job: '' }],
       codex: '', holders: [{ thread: ID(42), pid: 78, start: '100', kind: 'terminal', label: 'terminal pts/3 in ~/w', detail: ['process 78'], ancestors: [5, 1] }] };
     const write = (o) => fs.writeFileSync(file, typeof o === 'string' ? o : JSON.stringify(o));
+    put(78, { comm: 'codex', argv: ['codex', 'resume'] });
     write(other);
     const taken = counting(['readdirSync', 'readFileSync'], () => left.scan({ proc: procDir, sessionsDir, share, now: T0 + left.SHARE_MS - 1 }));
     eq([taken.out.threads, taken.out.bg, taken.out.running, taken.out.holders], [other.threads, other.bg, other.running, other.holders],
       'a scan another window wrote less than SHARE_MS ago is taken as it is');
     eq(taken.calls.filter(([, f]) => typeof f === 'string' && f.startsWith(procDir)).length, 0, 'without reading /proc');
+    write({ ...other, holders: [...other.holders, { ...other.holders[0], thread: ID(43), pid: 79, label: 'terminal pts/4 in ~/w', detail: ['process 79'] }] });
+    eq(left.scan({ proc: procDir, sessionsDir, share, now: T0 + 1 }).holders, other.holders,
+      'but a holder whose process has exited since is left out of it, since it holds no lock any more');
     const passed = (why, o, now) => {
       write(o);
       eq(left.scan({ proc: procDir, sessionsDir, share, now }).threads, mine.threads, why);

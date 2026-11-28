@@ -411,7 +411,10 @@ function sharedOf(text, { proc, sessions, codex, now }) {
   if (!Array.isArray(d.detached) || !d.detached.every(isDetachedEntry)) return null;
   if (!Array.isArray(d.running) || !d.running.every(isRunningEntry)) return null;
   if (!Array.isArray(d.holders) || !d.holders.every(writerLocks.isHolder)) return null;
-  return { available: d.available, threads: d.threads, bg: d.bg, detached: d.detached, running: d.running, holders: d.holders };
+  /* A holder that has exited since holds no lock. Without this, a window reloaded within SHARE_MS of its old extension
+     host's last scan takes that host's app-server, gone with it, for another window's. */
+  const holders = d.holders.filter((h) => fs.existsSync(path.join(proc, String(h.pid))));
+  return { available: d.available, threads: d.threads, bg: d.bg, detached: d.detached, running: d.running, holders };
 }
 const isProcessEntry = (e) => !!e && Number.isInteger(e.pid) && e.pid > 0 && typeof e.start === 'string' && Number.isFinite(e.startMs);
 const isDetachedEntry = (e) => isProcessEntry(e) && THREAD_ID.test(e.thread) && typeof e.cmd === 'string';
