@@ -3462,6 +3462,34 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const cardOf = (question) => codex.locator('[data-codex-composer-request-navigation]').filter({ hasText: question }).first();
       /* The card has a box of its own for a written answer inside the same composer, ahead of the message box. */
       const messageBox = () => codex.locator(`${COMPOSER}:not([data-codex-composer-request-navigation] *)`).first();
+      const boxSays = () => messageBox().evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
+      /*
+       * Types `text` into the message box and sends it with Enter. Codex's question card takes the focus whenever Codex
+       * draws it, and keys that reach the card do nothing unless they are an option's number or an arrow. So the box is
+       * read back before Enter and again after it: text not all in the box, or still there after Enter, did not go out,
+       * and the box is emptied and the text typed again, at most twice more. Resolves to the try that sent it (0 for
+       * none), with what the box held and what had the focus after each try that did not.
+       */
+      const focusNow = () => codex.evaluate(() => { const e = document.activeElement;
+        return e ? `${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[${e.getAttribute('role')}]` : ''}${e.closest('[data-codex-composer-request-navigation]') ? ' in the card' : ''}` : 'none'; })
+        .catch(() => 'not known');
+      const sendFromBox = async (text) => {
+        const missed = [];
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          await messageBox().click();
+          await page.keyboard.type(text);
+          if (await until(async () => (await boxSays()) === text, 3000, 100)) {
+            await messageBox().press('Enter');
+            if (await until(async () => (await boxSays()) === '', 5000, 100)) return { tries: attempt, missed };
+          }
+          missed.push({ box: await boxSays(), focus: await focusNow() });
+          await messageBox().click();
+          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+          await page.keyboard.press('Backspace');
+          await until(async () => (await boxSays()) === '', 3000, 100);
+        }
+        return { tries: 0, missed };
+      };
       const red = (d) => !!d && d.waiting >= 6;
       /* Codex's chatgpt.followUpQueueMode is "queue" by default, which keeps a message sent while a turn runs for a turn
          of its own; with "steer" it goes into the running turn. Its Ctrl+Shift+Enter, which does the same for
@@ -3511,13 +3539,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             { turn: turnAsking(question), card: await card.isVisible().catch(() => false), ...lastRows() });
         } else if (answer === 'typed') {
           const typed = `Take ${OPTIONS[0]} (${name}).`;
-          await messageBox().click();
-          await page.keyboard.type(typed);
-          await page.keyboard.press('Enter');
-          const sent = await until(() => { const t = turnAsking(question); return t && t.users.some((u) => u.includes(typed) && !u.includes(REPLY_BLOCK)) && t; }, 15000, 500);
+          const { tries, missed } = await sendFromBox(typed);
+          if (tries > 1) note(`${name}: the answer went out from the message box at try ${tries}; after each try before it, the box held and the focus was on: ${JSON.stringify(missed)}`);
+          const sent = tries > 0 && await until(() => { const t = turnAsking(question); return t && t.users.some((u) => u.includes(typed) && !u.includes(REPLY_BLOCK)) && t; }, 15000, 500);
           await followUps(undefined);
           check(!!sent && !sent.ended, `${name}: with chatgpt.followUpQueueMode "steer", a message typed into the message box, the card left alone, goes into the running turn as a plain user message`,
-            { turn: turnAsking(question), card: await card.isVisible().catch(() => false), ...lastRows() });
+            { tries, missed, turn: turnAsking(question), card: await card.isVisible().catch(() => false), ...lastRows() });
         }
         /* Behind notes.txt when the turn ends, since Agent Plus does not count the conversation in front. */
         await openNotes();
@@ -4075,7 +4102,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(rows.length === 4 && /Essential features/.test(rows[1] || '') && /the work plan and time-zone note, plus notes for reply images or a supervisor/.test(rows[1] || ''),
         'four modes, each with a line under its name saying what it runs', rows);
       await shot('token-mode-list');
-      await list.filter({ hasText: 'Essential features' }).first().click();
+      /* The list closes when the focus leaves it, as VS Code's quick picks do, and a row of a closed list is never
+         visible. So a list found closed is opened again from the entry, at most twice, with what had the focus. */
+      const essential = list.filter({ hasText: 'Essential features' }).first();
+      const lost = [];
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        if (await essential.isVisible().catch(() => false) && await essential.click({ timeout: 5000 }).then(() => true, () => false)) break;
+        lost.push(await page.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName.toLowerCase()}${e.className ? `.${String(e.className).split(' ')[0]}` : ''}` : 'none'; }).catch(() => 'not known'));
+        if (attempt === 3) break;
+        await entry.click();
+        await list.first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+      }
+      if (lost.length) note(`the token mode: the list of modes had closed before its row could be clicked ${lost.length} time(s), with the focus on ${JSON.stringify(lost)}, so it was opened again`);
       const after = await until(() => { const h = hooks(); return h && h[2] === false && h; }, 15000, 250);
       check(JSON.stringify(after) === '[true,true,false]',
         'choosing Essential features rewrites the hooks\' settings at once: the work plan and the time zone on, the brief off', after);
@@ -5821,8 +5859,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       retried(await pick(pair[1], ['Mark as Unread']), 'Mark as Unread');
       await call('await vscode.commands.executeCommand("codexPlus.markThreadUnread", arg); return true;', pair[0].id);
       const marked = await until(async () => { const e = await Promise.all(pair.map(envelopesOf)); return e.every(everywhere) && e; }, 20000, 500);
+      /* Each panel the patch holds, with the conversation it took the panel to show and the title it last gave the tab,
+         tells a panel taken for another conversation, a title given without the envelope, and a title VS Code did not
+         show apart. */
       check(!!marked, 'both, marked unread, carry the envelope on their tabs, and the one behind the unread mark on its row in Agent Plus\'s session list, before the reload',
-        marked || await Promise.all(pair.map(envelopesOf)));
+        marked || { marks: await Promise.all(pair.map(envelopesOf)), focused: await focused(),
+          panels: await panelTrace().then((r) => r && r.panels, (e) => String(e)) });
       if (!await focused()) note(`the window does not have the system's focus on ${process.platform}, where nothing in front counts as read, so a lost mark could not show here`);
 
       await setting('loadRestoredTabs', true);
