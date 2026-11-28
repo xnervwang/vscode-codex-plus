@@ -1420,6 +1420,51 @@ function titleTemporaryTabs() {
     try { const t = withTemporary(panel.title || 'Codex'); if (panel.title !== t) panel.title = t; } catch (_) { /* disposed */ }
   }
 }
+/* A new page for `webview`, built from the html it has, or from `opts.html` (src/broken-pages.js); `opts.file` is the
+   module the page could not load. */
+function loadAgain(webview, opts) {
+  const rec = recordOfWebview(webview);
+  if (!brokenPages) {
+    brokenPages = require('./broken-pages').createBrokenPages({ log: (l) => { if (deps && deps.log) deps.log(l); },
+      waitMs: deps && Number.isFinite(deps.reloadWaitMs) ? deps.reloadWaitMs : undefined });
+  }
+  const where = !rec ? 'in Codex\'s sidebar' : rec.thread ? `in the tab of conversation ${rec.thread}` : 'in a tab of a conversation not started yet';
+  brokenPages.report({ webview, key: rec ? rec.uri || where : 'sidebar', where, ...opts })
+    .then((r) => { if (r === 'loaded' && rec && [...registry.values()].includes(rec)) followAfterReload(rec); })
+    .catch(() => {});
+}
+
+/*
+ * Codex puts its "Codex could not start" in a page that has not told it it is ready within 30 seconds of getting its
+ * html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
+ * another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a slow machine.
+ * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. VS Code's webview takes its
+ * html through an accessor on its class, so an accessor of the same name on the webview itself sees Codex set that
+ * page, and the html before it, and passes every value on.
+ */
+const GAVE_UP = /<title>Codex could not start<\/title>/;
+function watchGaveUp(panel) {
+  let webview = null;
+  try { webview = panel.webview; } catch (_) { return; }
+  if (!webview || typeof webview !== 'object' || Object.prototype.hasOwnProperty.call(webview, 'html')) return;
+  let d = null;
+  for (let o = Object.getPrototypeOf(webview); o && !d; o = Object.getPrototypeOf(o)) d = Object.getOwnPropertyDescriptor(o, 'html') || null;
+  if (!d || typeof d.get !== 'function' || typeof d.set !== 'function') return;
+  try {
+    Object.defineProperty(webview, 'html', {
+      configurable: true,
+      enumerable: d.enumerable,
+      get() { return d.get.call(this); },
+      set(value) {
+        let before = '';
+        try { before = String(d.get.call(this) || ''); } catch (_) { /* disposed, which the setter reports */ }
+        d.set.call(this, value);
+        if (GAVE_UP.test(String(value)) && before && !GAVE_UP.test(before)) loadAgain(webview, { html: before });
+      },
+    });
+  } catch (_) { /* the webview stays as VS Code made it */ }
+}
+
 /* `thread` is the one the tab's URI names, null for any other panel; `route` is the route Codex opened it on. */
 function adoptPanel(panel, thread, provider, route) {
   if (provider) state.provider = provider;
@@ -1428,6 +1473,7 @@ function adoptPanel(panel, thread, provider, route) {
   const rec = { thread: id, opened: id, route: typeof route === 'string' ? route : '', starts: new Set(), started: [], titled: '', turn: '', uri: uriOfPanel(panel) };
   if (temporaryTab && !id && isNewPanel(rec) && Date.now() - temporaryTab < TEMPORARY_WAIT_MS) { rec.temporary = temporaryTab; temporaryTab = 0; }
   registry.set(panel, rec);
+  watchGaveUp(panel);
   restoreShown(panel, rec);
   state.active = true;
   state.reason = 'Codex handed over its panels';
@@ -1634,16 +1680,7 @@ function installHooks() {
       }
     }
     if (msg && msg.kind === 'brokenPage' && msg.reason === 'module' && webview) {
-      const rec = recordOfWebview(webview);
-      const file = typeof msg.file === 'string' && /^[\w.-]{1,120}$/.test(msg.file) ? msg.file : '';
-      if (!brokenPages) {
-        brokenPages = require('./broken-pages').createBrokenPages({ log: (l) => { if (deps && deps.log) deps.log(l); },
-          waitMs: deps && Number.isFinite(deps.reloadWaitMs) ? deps.reloadWaitMs : undefined });
-      }
-      const where = !rec ? 'in Codex\'s sidebar' : rec.thread ? `in the tab of conversation ${rec.thread}` : 'in a tab of a conversation not started yet';
-      brokenPages.report({ webview, key: rec ? rec.uri || where : 'sidebar', where, file })
-        .then((r) => { if (r === 'loaded' && rec && [...registry.values()].includes(rec)) followAfterReload(rec); })
-        .catch(() => {});
+      loadAgain(webview, { file: typeof msg.file === 'string' && /^[\w.-]{1,120}$/.test(msg.file) ? msg.file : '' });
     }
     if (msg && msg.kind === 'writerConflict' && deps && deps.log) {
       const line = writerConflictLine(msg);

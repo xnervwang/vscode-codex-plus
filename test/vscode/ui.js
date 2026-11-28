@@ -5627,9 +5627,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * webview tab's page only once it is shown, and notices go only to the conversations this window's app-server has
      * loaded (thread/loaded/list). The end of a detached command is recorded for the conversation behind and, to show
      * that this window sends notices at all, for the one in front. Codex gives up on a page not shown within 30 seconds
-     * and puts "Codex could not start" in it, so a click after that loads nothing until the conversation is opened
-     * again. With codexPlus.loadRestoredTabs on, the tab behind is shown for a moment at the start, so it gets its
-     * notice before anyone clicks it, and draws when clicked later. It runs near the end, since each reload leaves behind
+     * and puts "Codex could not start" in it, and Codex Plus gives the page back the html Codex replaced, so a click
+     * after that draws the conversation, which then gets its notice. With codexPlus.loadRestoredTabs on, the tab behind
+     * is shown for a moment at the start, so it gets its notice before anyone clicks it, and draws when clicked later.
+     * It runs near the end, since each reload leaves behind
      * the pages the steps above hold, but before the extension host restarts for the last step: once that restart had run,
      * on Linux the conversation in front was not loaded again after the reload.
      */
@@ -5726,26 +5727,17 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       note(`codexPlus.loadRestoredTabs off: after the reload and before the tab behind is clicked, the app-server has loaded ${JSON.stringify(unclicked)}`);
       check(model.sent(`sleep ${pid.behind}`) === 0 && Array.isArray(unclicked) && !unclicked.includes(behind.id),
         'and the conversation behind is not loaded, and gets none, while its tab has not been shown', { sent: model.sent(`sleep ${pid.behind}`), loaded: unclicked });
-      const gaveUp = () => frameWhere(() => document.title === 'Codex could not start', 20000);
       await sleep(Math.max(0, restoredAt + 40000 - Date.now()));
+      const gaveUpLine = `Codex gave up on the page in the tab of conversation ${behind.id} before it started`;
+      const rebuilt = await until(() => { const l = codexLog(); return l.includes(gaveUpLine) && l.includes(`loaded the page in the tab of conversation ${behind.id} again`); }, 20000, 500);
+      check(!!rebuilt, 'Codex gives up on the page of the tab behind, not shown within 30 seconds of the reload, and Codex Plus gives it its page again',
+        codexLog().split('\n').filter((l) => l.includes(behind.id)).slice(-6));
       check(await toFront(behind), 'a click more than 30 seconds after the reload brings the tab behind to the front', await tabs());
-      const failed = await gaveUp();
-      await sleep(15000);
-      const loadedAfter = await loadedNow();
-      note(`codexPlus.loadRestoredTabs off: once the tab behind is clicked, the app-server has loaded ${JSON.stringify(loadedAfter)}`);
+      const reached = await until(() => model.sent(`sleep ${pid.behind}`) > 0, 90000, 1000);
       await shot('restored-behind-clicked');
-      check(!!failed && model.sent(`sleep ${pid.behind}`) === 0 && Array.isArray(loadedAfter) && !loadedAfter.includes(behind.id),
-        'and its tab shows Codex\'s own "Codex could not start", so the conversation is still not loaded and gets no notice',
-        { page: await pageSays(await frontPage()), sent: model.sent(`sleep ${pid.behind}`), loaded: loadedAfter, toasts: await toasts() });
-      /* served() first: until VS Code has served the files that page asked for, the page opened next can find VS Code's
-         queue for them full. */
-      await served();
-      await call(`const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input && x.input.uri && x.input.uri.path === arg);
-        if (t) await vscode.window.tabGroups.close(t); return !!t;`, `/local/${behind.id}`);
-      await exec('codexPlus.openThreadInTab', behind.id);
-      const reopened = await until(() => model.sent(`sleep ${pid.behind}`) > 0, 90000, 1000);
-      check(!!reopened, 'opened again in a tab of its own, it is loaded and gets the notice that waited for it',
-        { sent: model.sent(`sleep ${pid.behind}`), loaded: await loadedNow(), page: await pageSays(await frontPage()), broken: await brokenInFront(), tabs: await tabs() });
+      check(!!reached && !await gaveUpInFront(),
+        'and the tab draws a page of Codex\'s, so the conversation is loaded and gets the notice that waited for it',
+        { sent: model.sent(`sleep ${pid.behind}`), loaded: await loadedNow(), page: await pageSays(await frontPage()), broken: await brokenInFront(), toasts: await toasts() });
 
       await toFront(front);
       await setting('loadRestoredTabs', true);
