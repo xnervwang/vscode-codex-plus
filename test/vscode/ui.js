@@ -3944,7 +3944,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
        did on CI when the module that draws the conversation failed to load. Codex Plus loads the page again
        (src/broken-pages.js) and sends the new page to the conversation that message began (src/patching.js
        begunBeforeBreak). The step holds back the page's reports of the turn it shows and reports the page broken the
-       way the page script does, right after the message is sent, so the page breaks at that moment every time. */
+       way the page script does once the message has reached the made-up model, so the page breaks at that moment every
+       time. */
     await step('a New tab\'s page loaded again as its first message goes out', async () => {
       const fresh = await newTabPage();
       if (!fresh) throw new Error('the tab bar button opened no new conversation page');
@@ -3965,9 +3966,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         await page.keyboard.type(text);
         const logAt = ownLog().length;
         await page.keyboard.press('Enter');
-        await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
+        /* Codex's page broke on CI once Codex had begun the conversation, as it went to draw it; the message reaching the
+           made-up model is that point here. */
         check(!!await until(() => model.turns() > turns, 20000, 300), 'the first message reaches the made-up model', model.seen.slice(-3));
         const id = await until(() => rolloutWith(text), 20000, 500);
+        await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
         const said = () => ownLog().slice(logAt).split('\n').filter((l) => /loaded the page|the page loaded again|sent the page loaded again/.test(l));
         const reloaded = await until(() => said().some((l) => /^\S+ loaded the page .* again$/.test(l)), 20000, 300);
         await letGo();
