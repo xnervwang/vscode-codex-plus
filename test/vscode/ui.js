@@ -3140,11 +3140,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * hides its first line, the supervisor's, and puts a badge at the top of the bubble with a link that opens the
      * supervisor's conversation; the bubble is purple, lighter again behind the sentence the supervisor marked
      * (src/page/codex-extras-page.js markSupervisors). The supervisor here is a conversation of a source the test helper
-     * registers as "claude-code", which records what Agent Plus asks it to reveal.
+     * registers as "claude-code", which lists it as the lead supervisor of this conversation under a title of its own
+     * (stewardsOf), and records what Agent Plus asks it to reveal. The badge names it by that title, not the line's.
      */
     const SUPERVISOR = { sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', state: 'idle', activity: 'stopped', running: false,
       unseen: false, lastActiveAt: Date.now() - 60000 };
     const supLine = `Sent by the supervisor "${SUPERVISOR.title}" (${SUPERVISOR.sessionId}) for the user:`;
+    const LEAD = `${SUPERVISOR.title} (lead)`;
     const supRollout = (id) => {
       const sessions = path.join(profile.codexHome, 'sessions');
       try {
@@ -3188,14 +3190,17 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         badgeTop: Math.round(badge.getBoundingClientRect().top), otherStampRights: [...new Set(others)], width: innerWidth };
     }, want).catch(() => null) : null);
     const registerSupervisor = () => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
-      const changed = new vscode.EventEmitter();
-      const st = globalThis.__cxpSupervisor = { list: arg, revealed: [], changed };
-      const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', onDidChangeConversations: changed.event,
+      const changed = new vscode.EventEmitter(), stewards = new vscode.EventEmitter();
+      const st = globalThis.__cxpSupervisor = { list: arg.list, revealed: [], changed };
+      const r = ap.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['stewardList'], onDidChangeConversations: changed.event,
+        onDidChangeStewards: stewards.event,
+        stewardsOf: (sourceId) => (sourceId === 'codex' ? [{ sourceId: 'claude-code', sessionId: arg.list[0].sessionId, title: arg.lead, lead: true }] : []),
         listConversations: async () => [], listAllConversations: async () => st.list.map((c) => Object.assign({}, c)),
         reveal: async (sessionId, row) => { st.revealed.push({ sessionId, title: row && row.title }); return true; } });
       st.registration = r.registration;
       changed.fire();
-      return { accepted: r.accepted, reason: r.reason };`, [Object.assign({ cwd: path.join(path.dirname(profile.folder), 'supervisor-elsewhere') }, SUPERVISOR)]);
+      stewards.fire();
+      return { accepted: r.accepted, reason: r.reason };`, { list: [Object.assign({ cwd: path.join(path.dirname(profile.folder), 'supervisor-elsewhere') }, SUPERVISOR)], lead: LEAD });
     const unregisterSupervisor = () => call('const st = globalThis.__cxpSupervisor; if (st && st.registration) st.registration.dispose(); delete globalThis.__cxpSupervisor; return true;').catch(() => {});
     const supRevealed = () => call('return globalThis.__cxpSupervisor ? globalThis.__cxpSupervisor.revealed.slice() : [];');
     const deliverAsSupervisor = (id, body) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
@@ -3230,11 +3235,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
           'in a turn of its own, started for it, which ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
         check((await boxText()) === DRAFT, 'and the draft in the message box is left exactly as the user left it', await boxText());
-        const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s; }, 20000, 500)
+        const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
-        check(!!drawn && drawn.badgeFirst && drawn.full === `🧭 Sent for you by the supervisor “${SUPERVISOR.title}”` && drawn.fullShown
+        check(!!drawn && drawn.badgeFirst && drawn.full === `🧭 Sent for you by the supervisor “${LEAD}”` && drawn.fullShown
           && drawn.open === 'Open the supervisor ↗' && drawn.openShown && !drawn.shortShown,
-        'the page draws a badge at the top of the message saying, in English as the user\'s own messages here are, which supervisor sent it, and a link to open it', drawn);
+        'the page draws a badge at the top of the message saying, in English as the user\'s own messages here are, which supervisor sent it, '
+          + 'by the title Agent Plus gives that supervisor of this conversation, and a link to open it', drawn);
         check(!!drawn && drawn.lineThere && !drawn.lineShown, 'the supervisor\'s line is in the message but not shown', drawn);
         check(!!drawn && drawn.bar === RGB.darkBar && drawn.barWidth === '3px' && drawn.bg === RGB.darkBg && !drawn.edge,
           'the bubble has a purple bar and a faint purple ground, in place of the bar of the user\'s own messages', drawn);
@@ -3246,15 +3252,15 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         await setting('supervisorBadgeLanguage', 'chinese');
         const zh = await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === '打开主管对话 ↗' && x; }, 15000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
-        check(!!zh && zh.full === `🧭 主管「${SUPERVISOR.title}」代你发送` && zh.open === '打开主管对话 ↗',
+        check(!!zh && zh.full === `🧭 主管「${LEAD}」代你发送` && zh.open === '打开主管对话 ↗',
           'with codexPlus.supervisorBadgeLanguage set to Chinese the badge is in Chinese, the supervisor\'s title as it stands', zh);
         await setting('supervisorBadgeLanguage', undefined);
         await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === 'Open the supervisor ↗'; }, 15000, 500);
 
         await codex.locator('[data-codex-extras-sup="open"]').last().click();
         const revealed = await until(async () => { const r = await supRevealed(); return r && r.length && r; }, 15000, 300);
-        check(!!revealed && revealed.length === 1 && revealed[0].sessionId === SUPERVISOR.sessionId && revealed[0].title === SUPERVISOR.title,
-          'a click on the link opens the supervisor\'s conversation, in its own agent, through agentPlus.openConversation', revealed || await supRevealed());
+        check(!!revealed && revealed.length === 1 && revealed[0].sessionId === SUPERVISOR.sessionId,
+          'a click on the link opens the supervisor\'s conversation, in the agent Agent Plus names it under, through agentPlus.openConversation', revealed || await supRevealed());
 
         const theme = (name) => call('await vscode.workspace.getConfiguration(\'workbench\').update(\'colorTheme\', arg, vscode.ConfigurationTarget.Global); return true;', name);
         await theme('Default Light Modern');
@@ -3289,7 +3295,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           await auxTo(300);
           const narrow = await until(async () => { const s = await supOnPage(side, 'Run the nightly export again'); return s && s.width < 560 && s.shortShown && s; }, 15000, 500)
             || await supOnPage(side, 'Run the nightly export again');
-          check(!!narrow && narrow.shortShown && narrow.short === `🧭 ${SUPERVISOR.title}` && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
+          check(!!narrow && narrow.shortShown && narrow.short === `🧭 ${LEAD}` && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
             'in Codex\'s sidebar narrowed to 300 px the badge is cut down to the compass and the supervisor\'s title', narrow);
           await shot('supervisor-message-narrow');
           const short = side.locator('[data-codex-extras-sup="short"]').last();

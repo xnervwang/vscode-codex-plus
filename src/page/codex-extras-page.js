@@ -16,6 +16,8 @@
  *     told and loads the page again.
  *   - The id of the newest turn shown goes to the host, which is how a tab Codex opened for a new conversation is
  *     matched to the conversation it goes on to show.
+ *   - The session ids of the supervisors named on the first line of messages go to the host, which answers with the
+ *     supervisors' titles for the badges on those messages.
  *   - A chime plays when the host says a turn finished, Codex stopped for permission, or the model asked something,
  *     for the conversation shown here.
  *   - The strip shows the figures the host sends for this conversation: the last turn's duration, how much of the
@@ -3207,7 +3209,8 @@
    *
    * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow the
    * language most of the user's own last SUP_LOOK messages here are in, and VS Code's display language when those do
-   * not tell. The supervisor's title is shown as it stands.
+   * not tell. The supervisor's title is shown as it stands: the one Agent Plus gives for that session id, which the
+   * host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s (?:arrangement|finding)|what the supervisor found)[)）]/gi;
@@ -3346,6 +3349,17 @@
   }
 
   var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
+  /* The host's titles by session id, and the ids last asked about. */
+  var supTitles = {}, supAsked = '';
+  function askSupervisors(found) {
+    var ids = [];
+    for (var i = 0; i < found.length; i++) if (ids.indexOf(found[i].s.id) < 0) ids.push(found[i].s.id);
+    ids.sort();
+    var key = ids.join(',');
+    if (!ids.length || key === supAsked) return;
+    supAsked = key;
+    post({ kind: 'supervisorAsk', ids: ids });
+  }
   function markSupervisors(users) {
     var on = view.buttons !== false, n = 0, hidden = 0, ranges = [], lines = [];
     var sheetEl = one(document, 'style[' + MARK + '="' + SUP_SHEET + '"]');
@@ -3358,6 +3372,11 @@
       if (s) found.push({ bubble: bubble, s: s });
     }
     supLanguage = on && found.length ? supervisorLanguage(users) : supLanguage;
+    askSupervisors(found);
+    for (var u = 0; u < found.length; u++) {
+      var known = own(supTitles, found[u].s.id) ? supTitles[found[u].s.id] : '';
+      if (known) found[u].s.title = known;
+    }
     if (found.length && document.head && !sheetEl) {
       sheetEl = document.createElement('style');
       sheetEl.setAttribute(MARK, SUP_SHEET);
@@ -3642,6 +3661,12 @@
       if (!anythingOn() && view.buttons === false) showWarn(false);
       ready();
       placeBar();
+    } else if (m.type === 'codex-extras-supervisors') {
+      supTitles = {};
+      if (m.titles && typeof m.titles === 'object') {
+        Object.keys(m.titles).forEach(function (k) { if (typeof m.titles[k] === 'string') supTitles[String(k).toLowerCase()] = m.titles[k].slice(0, 200); });
+      }
+      ready();
     } else if (m.type === 'codex-extras-conversations') {
       var self = m.self && typeof m.self === 'object' ? m.self : {};
       convos.on = m.on === true && Array.isArray(m.list);
