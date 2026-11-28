@@ -56,6 +56,8 @@ const tokenMode = require('./src/token-mode');
 const archiveSweep = require('./src/archive-sweep');
 const windowEntries = require('./src/window-entries');
 const { withoutEnvelope } = require('./src/title-marks');
+const temporary = require('./src/temporary');
+const { withoutTemporary } = temporary;
 const { envelope } = require('./src/envelope');
 
 const CONFIG = 'codexPlus';
@@ -485,6 +487,9 @@ async function activate(context) {
     say('the Codex source is registered with Agent Plus');
     context.subscriptions.push(link.registration);
   }
+  /* Which conversations are temporary, as that Agent Plus keeps them; their tabs show the hourglass (src/temporary.js). */
+  const temp = temporary.createTemporary({ core: link.registered ? link.core : null, sourceId: 'codex', log: say });
+  context.subscriptions.push(temp.onDidChange(() => patching.refreshPanels().catch(() => { /* the next poll draws it */ })));
   /* Links in Codex's page to the other conversations a reply names (src/convo-links.js), through the Agent Plus this
      source is registered with. */
   const convoLinks = createConversationLinks({ core: link.registered ? link.core : null, log: say,
@@ -540,7 +545,7 @@ async function activate(context) {
   const userTimes = (id) => reader.request('userTimes', { home: files.codexHome(), id });
   /* How long Codex's pages took to open, from Codex's own log; read only when Show Status or its command asks. */
   const opens = openTimes.createOpenTimes(openTimes.whereLogs(context.logUri && context.logUri.fsPath));
-  registerCommands(context, { source, memory, say, link, opens, account });
+  registerCommands(context, { source, memory, say, link, opens, account, temp });
 
   /* Wake-ups the model set with the work plan's set_wakeup, queued for this window's conversations when due
      (src/wakeup.js). Only over Codex's own connection: hostRequest answers 'unavailable' until the patch hands it over,
@@ -614,7 +619,8 @@ async function activate(context) {
         copy: async (value, label) => { await vscode.env.clipboard.writeText(value); vscode.window.setStatusBarMessage(`Copied ${label}`, 3000); },
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
-        planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action) });
+        planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
+        isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id) });
     } catch (e) { say(`patching: ${e.message}`); }
   };
   whenTrusted();
@@ -676,7 +682,7 @@ function ownTabBar() {
     settings().enabled !== false && !!codex && codexManifest.carries(codex.packageJSON));
 }
 
-function registerCommands(context, { source, memory, say, link, opens, account }) {
+function registerCommands(context, { source, memory, say, link, opens, account, temp = temporary.createTemporary() }) {
   const reg = (name, fn) => context.subscriptions.push(vscode.commands.registerCommand(`${CONFIG}.${name}`, fn));
   /* A conversation as a command is given it: its id, the context of a session list row, or Agent Plus's. */
   const threadArg = (arg) => (typeof arg === 'string' ? arg : arg && typeof arg.threadId === 'string' ? arg.threadId
@@ -910,11 +916,12 @@ function registerCommands(context, { source, memory, say, link, opens, account }
     const id = threadArg(arg) || inFront();
     if (!id) return;
     await snapshotIn();
-    /* The envelope a tab or row draws for an unread reply is never part of the name, here or in what is saved. */
+    /* The envelope a tab or row draws for an unread reply, and the hourglass of a temporary conversation, are never
+       part of the name, here or in what is saved. */
     const stored = (reader.thread(id) || {}).title || '';
-    const was = withoutEnvelope(stored);
+    const was = withoutTemporary(withoutEnvelope(stored));
     const name = await vscode.window.showInputBox({ prompt: 'A new title for this Codex conversation', value: was, valueSelection: [0, was.length] });
-    const next = withoutEnvelope(name || '').trim();
+    const next = withoutTemporary(withoutEnvelope(name || '')).trim();
     if (name === undefined || !next || next === stored) return;
     done('rename it', await threadRename.renameThread(askAppServer, id, next));
   });
@@ -1112,7 +1119,7 @@ function registerCommands(context, { source, memory, say, link, opens, account }
   };
   const baseFeatures = Object.getOwnPropertyDescriptor(source, 'features').get;
   Object.defineProperty(source, 'features', { configurable: true, enumerable: true,
-    get: () => baseFeatures().concat(['sessions', 'sessionImport', 'sessionSeen', 'accountInfo']) });
+    get: () => baseFeatures().concat(['sessions', 'sessionImport', 'sessionSeen', 'accountInfo'], temp.has() ? ['temporary'] : []) });
   /* Deletes what the list asks to, except a conversation that is open or running here, open in another window or held
      open by another Codex process, or that has a sub-agent in that state. The list has already asked the user. */
   const deleteForList = async (ids) => {
@@ -1142,6 +1149,26 @@ function registerCommands(context, { source, memory, say, link, opens, account }
     }
     if (gone.length) await forgetDeleted(gone);
     source._poll({ tell: true });
+    return results;
+  };
+  /* A temporary conversation Agent Plus asks to delete once it has been closed for a while: refused unless Agent Plus
+     still has it as temporary, then deleted as the list deletes a conversation, with the same checks that nothing has
+     it open. Its scratch folders, and its sub-agents', go with it (src/temporary.js); its repository files, worktrees
+     and the detached agents it started stay. */
+  const deleteTemporary = async (ids) => {
+    const results = [], ours = [];
+    for (const id of ids) {
+      if (temp.isTemporary(id)) ours.push(id);
+      else results.push({ sessionId: id, outcome: 'refused', reason: 'Agent Plus does not have it as a temporary conversation' });
+    }
+    const family = new Map(ours.map((id) => [id, [id, ...subAgentsOf(id)]]));
+    for (const r of ours.length ? await deleteForList(ours) : []) {
+      if (r.outcome === 'done') {
+        const stuck = (family.get(r.sessionId) || [r.sessionId]).flatMap((x) => temporary.removeScratch(files.codexHome(), x));
+        if (stuck.length) say(`Could not remove every scratch folder of temporary conversation ${r.sessionId}: ${stuck.join('; ')}`);
+      }
+      results.push(r);
+    }
     return results;
   };
   let importWait = '';
@@ -1175,17 +1202,20 @@ function registerCommands(context, { source, memory, say, link, opens, account }
         }
         if (!trusted()) return { results: ids.map((id) => failed(id, 'Codex Plus changes nothing in Restricted Mode', 'refused')) };
         if (action === 'create') {
+          /* A New page has no conversation until its first message, so the answer names none: a temporary one is
+             handed to Agent Plus once its page has begun it (src/patching.js expectTemporary). */
+          if (opts.temporary === true && temp.has()) patching.expectTemporary(opts.where === 'sidebar' ? 'sidebar' : 'tab');
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.newInSidebar' : 'codexPlus.newInTab');
           return { results: [{ sessionId: '', outcome: 'done' }] };
         }
         if (action === 'rename') {
-          const id = ids[0], name = withoutEnvelope(String(opts.title || '')).replace(/\s+/g, ' ').trim();
+          const id = ids[0], name = withoutTemporary(withoutEnvelope(String(opts.title || ''))).replace(/\s+/g, ' ').trim();
           if (!id || !name) return { results: ids.map((x) => failed(x, 'no title', 'refused')) };
           const r = await threadRename.renameThread(askAppServer, id, name);
           source._poll();
           return { results: [r.outcome === 'done' ? { sessionId: id, outcome: 'done' } : failed(id, r.reason)] };
         }
-        if (action === 'delete') { await snapshotIn(); return { results: await deleteForList(ids) }; }
+        if (action === 'delete') { await snapshotIn(); return { results: await (opts.temporary === true ? deleteTemporary(ids) : deleteForList(ids)) }; }
         if (GOALS[action]) {
           const [method, more] = GOALS[action];
           const answers = await askAppServerEach(ids.map((id) => [method, Object.assign({ threadId: id, origin: 'user' }, more)]));

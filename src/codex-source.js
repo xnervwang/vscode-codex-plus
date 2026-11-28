@@ -47,6 +47,7 @@ const { createSeen } = require('./seen');
 const { oncePerDelivery } = require('./core-link');
 const { KINDS, LEFT_EVERY_MS, SHARE_DIR } = require('./left-running');
 const { withoutEnvelope } = require('./title-marks');
+const { withoutTemporary } = require('./temporary');
 const waitingMarks = require('./waiting-marks');
 
 /* A turn whose rollout has been silent this long is no longer running, whatever its last line says: the process that
@@ -142,7 +143,7 @@ function conversationOf(thread, { unread, openHere, now = Date.now(), state = nu
   const why = decide || soon ? reasonOf(waiting && waiting.reason) : asking ? { kind: 'question' } : planned ? { kind: 'planQuestion' } : null;
   return {
     sessionId: thread.id,
-    title: withoutEnvelope(thread.title) || '(untitled)',
+    title: withoutTemporary(withoutEnvelope(thread.title)) || '(untitled)',
     cwd: thread.cwd,
     state: word,
     activity: waits ? 'waiting' : working ? 'working' : after.length ? 'background' : 'stopped',
@@ -242,7 +243,7 @@ function threadOfCodexTab(vscode, patching, tab) {
   if (tab.isActive) {
     const group = ((vscode.window.tabGroups && vscode.window.tabGroups.all) || []).find((g) => g.activeTab === tab);
     const shown = group ? ask(patching, 'shownIn', [group.viewColumn], null) : null;
-    if (shown && shown.fresh && withoutEnvelope(shown.title) === withoutEnvelope(label)) return shown.thread;
+    if (shown && shown.fresh && withoutTemporary(withoutEnvelope(shown.title)) === withoutTemporary(withoutEnvelope(label))) return shown.thread;
   }
   return unnamedTabThread(vscode, patching);
 }

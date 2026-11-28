@@ -25,6 +25,7 @@
  */
 const tabs = require('./codex-tabs');
 const { withoutEnvelope } = require('./title-marks');
+const { withoutTemporary } = require('./temporary');
 
 const OPEN_KEY = 'codexPlus.openTabs';
 const CLOSED_KEY = 'codexPlus.recentlyClosed';
@@ -104,7 +105,7 @@ class TabMemory {
       if (swap) this.replaced.delete(named);
       let t = swap && now - swap.at <= CLOSE_PAIR_MS ? swap.thread : '';
       if (!t && named) { try { t = this.nowShowing(named) || named; } catch (_) { t = named; } }
-      if (t) closed.push({ thread: t, title: this.titleOf(t) || withoutEnvelope(tab.label), at: now });
+      if (t) closed.push({ thread: t, title: this.titleOf(t) || withoutTemporary(withoutEnvelope(tab.label)), at: now });
       this.closeOrder.push({ codex: true, thread: t });
     }
     if (this.codexClosedAt === now) {

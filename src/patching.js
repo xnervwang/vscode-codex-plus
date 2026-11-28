@@ -58,6 +58,7 @@ const { iconsFor } = require('./logo-dot');
 const { createApprovals } = require('./approvals');
 const { envelope, onEnvelopeChange } = require('./envelope');
 const { withoutEnvelope, withEnvelope } = require('./title-marks');
+const { withTemporary, withoutTemporary } = require('./temporary');
 
 /* By a conversation's activity, in Claude Code Plus's colours and at its size (radius 5.5 in a 24-unit box): green
    working, a green ring with only background work left, red waiting for the user, and none stopped. */
@@ -80,6 +81,8 @@ let state = { active: false, reason: 'not checked yet', provider: null };
  *   uri       its tab's URI, fragment included, as the host patch kept it, or '' with an older patch
  *   follow    where a page this extension loaded again, or a restored page Codex has not had ready, is to be sent
  *             once Codex's code in it runs (followAfterReload, goFollowed); its `to` is '' while there is nowhere to go yet
+ *   temporary true for a New tab opened as a temporary conversation until Agent Plus has answered whether it takes the
+ *             conversation the page began (expectTemporary)
  * }
  * A page outside this map is one of the sidebar's: Codex opens every editor panel through one of the two places the
  * patch hands panels over from.
@@ -96,6 +99,14 @@ let last = new Map();
 let sidebar = '';
 /* What `sidebar` was before each broadcast moved it, by the conversation it moved to. */
 const sidebarBefore = new Map();
+/*
+ * A temporary conversation asked for in a New tab or in the sidebar (expectTemporary): when it was asked for, or 0.
+ * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary; the sidebar's next move to a conversation
+ * after the request, within TEMPORARY_SIDEBAR_MS, names the conversation it began.
+ */
+let temporaryTab = 0, temporarySidebar = 0;
+const TEMPORARY_WAIT_MS = 15000;
+const TEMPORARY_SIDEBAR_MS = 30 * 60e3;
 const approvals = createApprovals();
 /* How many answers the user owed at the last redraw, per conversation, so a chime rings on a new one rather than on
    every pass while the same request is still waiting. */
@@ -276,8 +287,8 @@ function shownIn(viewColumn) {
 function newPanelThreadsTitled(title) {
   const out = new Set();
   /* Compared without envelopes: right after one appears or goes, VS Code can still report the old tab label. */
-  const want = withoutEnvelope(title);
-  if (want) for (const rec of registry.values()) if (isNewPanel(rec) && rec.thread && withoutEnvelope(rec.titled) === want) out.add(rec.thread);
+  const want = withoutTemporary(withoutEnvelope(title));
+  if (want) for (const rec of registry.values()) if (isNewPanel(rec) && rec.thread && withoutTemporary(withoutEnvelope(rec.titled)) === want) out.add(rec.thread);
   return [...out];
 }
 
@@ -1095,6 +1106,7 @@ function settle(now) {
         const was = rec.thread;
         rec.thread = id;
         rec.titled = '';
+        if (rec.temporary) temporaryBegun(rec, id);
         /* In 26.1117 the page of a New tab retains the conversation it started, which reads as the sidebar going to it
            (window broadcasts in src/host.js). */
         if (sidebar === id) sidebar = sidebarBefore.get(id) || '';
@@ -1163,6 +1175,7 @@ async function refreshPanels() {
   titles.clear();
   for (const [id, c] of now) if (c && typeof c.title === 'string') titles.set(id, c.title);
   settle(now);
+  titleTemporaryTabs();
   const panels = byThread();
   showArchived(now, panels);
   /* The net under the two signals that end a request. It is weighed against the rollout's own answer rather than
@@ -1240,8 +1253,10 @@ async function refreshPanels() {
       /* The tab is titled by its conversation, kept in step as Codex names or renames it: Codex itself titles only a
          tab opened on an existing conversation, once, so one started in a tab stays "Codex". A reply not seen adds the
          envelope after the title, which is cut first so the envelope always shows. */
-      const bare = c && c.title && c.title !== '(untitled)' ? withoutEnvelope(c.title).slice(0, TITLE_MAX) : '';
-      const title = bare ? withEnvelope(bare, dots && !!(c && c.unseen), mark) : '';
+      const bare = c && c.title && c.title !== '(untitled)' ? withoutTemporary(withoutEnvelope(c.title)).slice(0, TITLE_MAX) : '';
+      const enveloped = bare ? withEnvelope(bare, dots && !!(c && c.unseen), mark) : '';
+      const rec0 = registry.get(panel);
+      const title = enveloped && (temporaryNow(thread) || (rec0 && rec0.temporary)) ? withTemporary(enveloped) : enveloped;
       if (title) {
         try { if (panel.title !== title) panel.title = title; } catch (_) { /* disposed */ }
         const rec = registry.get(panel);
@@ -1295,11 +1310,34 @@ function onAccountNotification(fn) {
 }
 
 /* `thread` is the one the tab's URI names, null for any other panel; `route` is the route Codex opened it on. */
+/*
+ * Temporary conversations (src/temporary.js). expectTemporary(where) marks the next New tab Codex opens, or the
+ * sidebar's next conversation, as temporary. A tab so marked shows the hourglass at once, before its conversation is
+ * known, and once it is known Agent Plus is asked to take it (deps.onTemporaryBegun); from then on Agent Plus's answer
+ * (deps.isTemporary) decides the hourglass.
+ */
+function expectTemporary(where) {
+  if (where === 'sidebar') temporarySidebar = Date.now();
+  else temporaryTab = Date.now();
+}
+const temporaryNow = (thread) => { try { return !!(thread && deps && deps.isTemporary && deps.isTemporary(thread)); } catch (_) { return false; } };
+function temporaryBegun(rec, id) {
+  const asked = deps && deps.onTemporaryBegun ? Promise.resolve(deps.onTemporaryBegun(id)).catch(() => null) : Promise.resolve(null);
+  asked.then(() => { rec.temporary = false; refreshPanels().catch(() => { /* the next poll draws it */ }); });
+}
+/* The hourglass on each New tab marked temporary whose conversation is not known yet. */
+function titleTemporaryTabs() {
+  for (const [panel, rec] of registry) {
+    if (!rec.temporary || rec.thread) continue;
+    try { const t = withTemporary(panel.title || 'Codex'); if (panel.title !== t) panel.title = t; } catch (_) { /* disposed */ }
+  }
+}
 function adoptPanel(panel, thread, provider, route) {
   if (provider) state.provider = provider;
   if (!panel || registry.has(panel)) return;
   const id = thread ? String(thread) : '';
   const rec = { thread: id, opened: id, route: typeof route === 'string' ? route : '', starts: new Set(), started: [], titled: '', turn: '', uri: uriOfPanel(panel) };
+  if (temporaryTab && !id && isNewPanel(rec) && Date.now() - temporaryTab < TEMPORARY_WAIT_MS) { rec.temporary = true; temporaryTab = 0; }
   registry.set(panel, rec);
   restoreShown(panel, rec);
   state.active = true;
@@ -1314,6 +1352,7 @@ function adoptPanel(panel, thread, provider, route) {
       for (const fn of [...onClosed]) { try { fn(rec.thread, rec.opened); } catch (_) { /* the others still hear it */ } }
     });
   } catch (_) { registry.delete(panel); return; }
+  if (rec.temporary) titleTemporaryTabs();
   setTimeout(refreshPanels, 500);
 }
 
@@ -1575,6 +1614,11 @@ function installHooks() {
     }
     if (!params.following) return;
     /* sidebarChanged redraws the pages too (activate), which sends the sidebar's page its conversation's times. */
+    if (thread && temporarySidebar && !panelsOf(thread).length) {
+      const asked = temporarySidebar;
+      temporarySidebar = 0;
+      if (Date.now() - asked < TEMPORARY_SIDEBAR_MS && deps.onTemporaryBegun) Promise.resolve(deps.onTemporaryBegun(thread)).catch(() => {});
+    }
     if (thread && !panelsOf(thread).length) {
       sidebarBefore.delete(thread);
       sidebarBefore.set(thread, sidebar);
@@ -1749,6 +1793,6 @@ function activate(context, opts) {
 
 module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
-  figuresOf, usageOf, compactThread, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, approvalsOf,
+  figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _registry: registry, _approvals: approvals,
   writerConflictLine, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };

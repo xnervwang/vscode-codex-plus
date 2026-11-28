@@ -53,6 +53,14 @@ Delete is available only for conversations archived in the list and asks for con
 
 Codex deletes the conversation's log and its sub-agents' logs. For each deleted conversation, Codex Plus removes its work plan, wake-ups, title colour and entry in this window's recently closed tabs. The Codex Plus output channel lists each deleted conversation on its own line.
 
+## Temporary conversations
+
+Agent Plus tracks which conversations are temporary and hides them from every view of its session list. It deletes them after you close them, with a delay set by `agentPlus.temporaryConversations.deleteAfterMinutes` (default: 10 minutes).
+
+When you start a temporary Codex conversation in a tab from the session list, its title starts with ⏳ before you type anything. Codex Plus registers the conversation as temporary with Agent Plus once your first message gives it an ID; if you request a temporary conversation in Codex's sidebar, Codex Plus registers the next conversation you start there. The hourglass appears in tab titles while Agent Plus has the conversation as temporary, but Rename never shows or saves it as part of the name; choosing Keep removes the hourglass and makes the conversation ordinary again.
+
+When Agent Plus requests deletion, Codex Plus checks that the conversation is still temporary and applies the same checks as Delete in the list: neither the conversation nor any of its sub-agents can be open or running in this window, or open in another VS Code window or another Codex process. If a check fails, Codex Plus deletes nothing and tells Agent Plus why so it can retry later; if the checks pass, Codex deletes the conversation's log and its sub-agents' logs, and Codex Plus removes the conversation's work plan, wake-ups, title colour and recently closed entry, as it does for Delete. Codex Plus also removes the work plan plugin's folders for the conversation and its sub-agents under `$CODEX_HOME/scratch`, but leaves your repository files, any git worktrees the conversation created and any detached agents it started.
+
 ## Goals
 
 Ask Codex to set a goal in the conversation. Codex starts another turn whenever the conversation is idle and the goal is active. Codex stops starting turns when the goal is complete, blocked or paused, or when Codex reaches a usage limit or the goal exhausts its token budget.
