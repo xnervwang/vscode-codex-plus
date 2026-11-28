@@ -3,8 +3,8 @@
 # installed. On each of the three, this workflow installs the newest VS Code and the Codex build that
 # CODEX_PLUS_UI_CODEX (below) picks, and runs Codex Plus in a real window: test/vscode/run.js drives the window, checks
 # what it shows, and compares crops of this extension's elements with the approved copies for that platform. A full run
-# takes over two hours of runner time, so a push to main runs check.yml only. This workflow runs once a day, since VS
-# Code, Codex and Agent Plus, which this extension depends on, can all change without a commit here, and before each
+# takes over two hours of runner time, so a push to main runs check.yml only. This workflow runs once a day, since
+# VS Code, Codex and Agent Plus, which this extension depends on, can all change without a commit here, and before each
 # release, called by release.yml.
 #
 # The results folder of each platform and shard of the window test steps (see jobs.run below) is kept as an artifact
