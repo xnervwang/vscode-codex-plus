@@ -8,24 +8,19 @@
  * closed (its docs/protocol.md). Agent Plus keeps the list of which conversations are temporary; this extension draws
  * the hourglass before their tab titles and deletes a temporary conversation's own files when Agent Plus asks.
  *
- * The hourglass is drawn, never stored, like the envelope (src/title-marks.js): a title typed in a rename box, or one
- * written while the conversation was temporary, is stripped of it wherever it stands.
+ * The hourglass is drawn, never stored, like the envelope (src/title-marks.js, which draws it): a title typed in a
+ * rename box, or one written while the conversation was temporary, is stripped of it wherever it stands. Only the
+ * hourglass: the shared withoutMarks() would also take out a crown or a bell typed into a Codex title.
  */
 const fs = require('fs');
 const path = require('path');
+const { HOURGLASS, withTemporary } = require('./title-marks');
 
-const HOURGLASS = '⏳';
-const HOURGLASSES = /⏳[︎️]?/gu;
+const HOURGLASSES = new RegExp(`${HOURGLASS}[\\uFE0E\\uFE0F]?`, 'gu');
 
 /** `title` without any hourglass, each run of spaces joined into one, the ends trimmed. */
 function withoutTemporary(title) {
   return String(title == null ? '' : title).replace(HOURGLASSES, ' ').replace(/\s{2,}/g, ' ').trim();
-}
-
-/** `title` with one hourglass and a space before it. */
-function withTemporary(title) {
-  const t = withoutTemporary(title);
-  return t ? `${HOURGLASS} ${t}` : HOURGLASS;
 }
 
 /*
