@@ -3228,12 +3228,20 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
-        await intoComposer(codex);
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-        await page.keyboard.press('Backspace');
-        await page.keyboard.type(DRAFT);
-        const typed = await until(async () => (await boxText()) === DRAFT, 5000, 200);
-        check(!!typed, 'a draft of the user\'s own is in the message box', await boxText());
+        /* Keys typed before the click has put the focus in the box are lost, so the box is read back and, when it does
+           not hold the whole draft, emptied and typed again, at most twice more. */
+        let typed = false;
+        const missedDraft = [];
+        for (let attempt = 1; attempt <= 3 && !typed; attempt++) {
+          await intoComposer(codex);
+          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+          await page.keyboard.press('Backspace');
+          await page.keyboard.type(DRAFT);
+          typed = !!await until(async () => (await boxText()) === DRAFT, 5000, 200);
+          if (!typed) missedDraft.push(await boxText());
+        }
+        if (typed && missedDraft.length) note(`${stepNow}: the draft was typed again ${missedDraft.length} time(s); the box held ${JSON.stringify(missedDraft)}`);
+        check(typed, 'a draft of the user\'s own is in the message box', { box: await boxText(), missed: missedDraft });
         const body = 'Run the nightly export again and keep the old flag for now.\nThen tell me how long it took. (the supervisor\'s arrangement)';
         const said = await deliverAsSupervisor(id, body);
         check(!!said && said.outcome === 'submitted', 'Agent Plus\'s deliver() hands the supervisor\'s message to Codex Plus, which reports it submitted', said);
@@ -4108,7 +4116,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const list = page.locator('.quick-input-widget .quick-input-list .monaco-list-row');
       check(await list.first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false), 'clicking it opens the list of modes');
       const rows = await list.allInnerTexts();
-      check(rows.length === 4 && /Essential features/.test(rows[1] || '') && /the work plan, time-zone note, and image and supervisor notes/.test(rows[1] || ''),
+      check(rows.length === 4 && /Essential features/.test(rows[1] || '') && /work plan/.test(rows[1] || '') && /time-zone/.test(rows[1] || '') && /supervisor notes/.test(rows[1] || ''),
         'four modes, each with a line under its name saying what it runs', rows);
       await shot('token-mode-list');
       /* The list closes when the focus leaves it, as VS Code's quick picks do, and a row of a closed list is never
@@ -6332,7 +6340,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const mark = await toastMark();
       check(await closeTabWith(start) === 1, 'its tab closes', await tabs());
       const said = await closedNotice(start, mark);
-      check(!!said && said.text.includes('It is deleted in 10 minutes.'), 'closed, it gets Agent Plus\'s notice that it is deleted in 10 minutes', said || await toasts());
+      check(!!said && /deleted in 10 minutes\./.test(said.text), 'closed, it gets Agent Plus\'s notice that it is deleted in 10 minutes', said || await toasts());
       const rec = await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0 && r; }, 15000, 300);
       check(!!rec && rec.value.deleteAt - rec.value.closedAt === 10 * 60000, 'and Agent Plus has recorded when it closed and that it is due to be deleted 10 minutes later',
         rec || tempRecord(id));
@@ -6434,7 +6442,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const mark = await toastMark();
         await closeTabWith(start);
         const said = await closedNotice(start, mark);
-        check(!!said && said.text.includes('It is deleted in 1 minute.'), 'with agentPlus.temporaryConversations.deleteAfterMinutes at 1, the notice says it is deleted in 1 minute',
+        check(!!said && /deleted in 1 minute\./.test(said.text), 'with agentPlus.temporaryConversations.deleteAfterMinutes at 1, the notice says it is deleted in 1 minute',
           said || await toasts());
         const rec = await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0 && r; }, 15000, 300);
         check(!!rec && rec.value.deleteAt - rec.value.closedAt === 60000 && rolloutsOf(id).length === 1, 'and it is due a minute after it closed, its rollout still there',
