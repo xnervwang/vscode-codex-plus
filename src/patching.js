@@ -874,8 +874,8 @@ function viewOf(s = {}) {
     supervisorLanguage: SUPERVISOR_LANGUAGES.includes(s.supervisorBadgeLanguage) ? s.supervisorBadgeLanguage : 'auto',
     displayLanguage: typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '' };
 }
-/* codexPlus.supervisorBadgeLanguage: the words of the badge on a supervisor's message, or 'auto' to follow the user's own
-   messages in that conversation, and VS Code's display language when those do not tell. */
+/* codexPlus.supervisorBadgeLanguage: the words of the badge on a supervisor's message, or 'auto' to follow VS Code's
+   display language. */
 const SUPERVISOR_LANGUAGES = ['auto', 'chinese', 'english'];
 
 /*

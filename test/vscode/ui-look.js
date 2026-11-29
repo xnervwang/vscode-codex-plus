@@ -1398,7 +1398,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const SUP_BODY = 'Run the nightly export again and keep the old flag for now. Then tell me how long it took. (the supervisor\'s arrangement) I will approve what it asks.';
     await look('supervisor-message', {
       expect: 'The last message on the user\'s side was sent for the user by a supervisor conversation, "Night desk". Its time is above it, at the right, in the same column as the times of the user\'s own messages. '
-        + 'At the top of its bubble a pill reads "🧭 Sent for you by the supervisor “Night desk”", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
+        + 'At the top of its bubble a pill reads "🧭 Instruction from supervisor Night desk", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
         + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, instead of the blue bar of the user\'s own messages, '
         + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar.',
     }, async () => {

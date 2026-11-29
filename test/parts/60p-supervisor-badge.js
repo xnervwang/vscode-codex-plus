@@ -63,15 +63,15 @@ module.exports = async ({ eq, root }) => {
     const sup = message(dom, 't1', [LINE('夜班主管'), '导出任务又失败了。先看日志里第一条报错，再改重试次数。（主管的安排）改完告诉我。']);
     conversation(dom, [own, own2, sup]);
     const page = pageUnder(root, dom);
-    page.view();
+    page.view({ displayLanguage: 'zh-cn' });
     eq([sup.bubble.classList.contains('codex-extras-sup'), sup.bubble.classList.contains('codex-extras-user-edge'),
       own.bubble.classList.contains('codex-extras-sup'), own.bubble.classList.contains('codex-extras-user-edge')], [true, false, false, true],
     'a message whose first line is a supervisor\'s gets the supervisor\'s mark and not the bar of the user\'s own messages, which keep theirs');
     eq([hidden(sup.spans[0]), hidden(sup.brs[0]), hidden(sup.spans[1])], [true, true, false],
       'its first line, the span and the <br> after it, is hidden, and the rest of the message is not');
     eq([sup.bubble.firstChild === badgeOf(sup.bubble), parts(sup.bubble)],
-      [true, { full: '🧭 主管「夜班主管」代你发送', short: '🧭 夜班主管', open: '打开主管对话 ↗' }],
-      'a badge goes at the top of the bubble, in Chinese since the user\'s own messages here are, with the supervisor\'s title as it stands');
+      [true, { full: '🧭 主管「夜班主管」的指示', short: '🧭 夜班主管', open: '打开主管对话 ↗' }],
+      'a badge goes at the top of the bubble, in Chinese since VS Code\'s display language is, with the supervisor\'s title as it stands');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
     const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
@@ -87,13 +87,13 @@ module.exports = async ({ eq, root }) => {
     const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]');
     eq(!!sheet && ['@media (max-width:560px)', 'body.vscode-light', '::highlight(codex-extras-sup-note)', '#c084fc'].every((x) => sheet.textContent.includes(x)), true,
       'one stylesheet draws it: purple, its own colours in the light themes, the badge cut down on a narrow page, and the tinted sentences');
-    page.view();
+    page.view({ displayLanguage: 'zh-cn' });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
       'the page asks the host once for the title of the supervisor its messages name, by session id alone');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
-    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」代你发送', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
+    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
     eq(parts(sup.bubble).short, '🧭 夜班主管', 'and with no title from the host, the one on the line');
     page.view({ buttons: false });
@@ -112,35 +112,19 @@ module.exports = async ({ eq, root }) => {
     page.view(view);
     return parts(sup.bubble);
   };
-  eq(languageWith({ own: ['Can you find where the retry delay is set?', 'Run the tests.'] }),
-    { full: '🧭 Sent for you by the supervisor “Lead desk”', short: '🧭 Lead desk', open: 'Open the supervisor ↗' },
-    'when the user\'s own messages are mostly English, so is the badge');
-  eq(languageWith({ own: ['Run npm test', '把 src/patching.js 里的超时改成 8 秒', '好的，继续'] }).open, '打开主管对话 ↗',
-    'when most of them are Chinese, it is Chinese; file names and code in a Chinese message do not count as English words');
-  eq([languageWith({ own: [], view: { displayLanguage: 'zh-cn' } }).open, languageWith({ own: [], view: { displayLanguage: 'en' } }).open,
-    languageWith({ own: ['好的', 'ok'], view: { displayLanguage: 'zh-tw' } }).open, languageWith({ own: ['42', '/tmp/x.log'], view: { displayLanguage: 'en-us' } }).open],
-  ['打开主管对话 ↗', 'Open the supervisor ↗', '打开主管对话 ↗', 'Open the supervisor ↗'],
-  'with none of the user\'s own messages to go by, or as many each way, or none that says, it follows VS Code\'s display language');
-  eq([languageWith({ own: ['帮我看看', '继续'], view: { supervisorLanguage: 'english' } }).open,
-    languageWith({ own: ['Run the tests.'], view: { supervisorLanguage: 'chinese', displayLanguage: 'en' } }).open],
-  ['Open the supervisor ↗', '打开主管对话 ↗'], 'codexPlus.supervisorBadgeLanguage set to English or Chinese decides it whatever the messages say');
-  {
-    const dom = createDom();
-    const others = ['Fix it', 'Ship it', 'Check it', 'Test it', 'Run it'].map((t, i) => message(dom, `e${i}`, [t]));
-    const old = ['一', '二', '三', '四', '五', '六'].map((t, i) => message(dom, `c${i}`, [`第${t}条消息，都是中文。`]));
-    const sup = message(dom, 's', [LINE('Lead desk'), 'Go on.']);
-    conversation(dom, [...old, ...others, sup]);
-    pageUnder(root, dom).view();
-    eq(parts(sup.bubble).open, 'Open the supervisor ↗', 'only the user\'s last five messages count, so older ones in another language do not');
-  }
-  {
-    const dom = createDom();
-    const sups = [0, 1, 2].map((i) => message(dom, `s${i}`, [LINE('Lead desk'), '主管写的中文。']));
-    const own = message(dom, 'o', ['Thanks, go on.']);
-    conversation(dom, [own, ...sups]);
-    pageUnder(root, dom).view();
-    eq(parts(sups[2].bubble).open, 'Open the supervisor ↗', 'a supervisor\'s own messages do not count as the user\'s');
-  }
+  eq(languageWith({ own: ['Can you find where the retry delay is set?', 'Run the tests.'], view: { displayLanguage: 'en' } }),
+    { full: '🧭 Instruction from supervisor Lead desk', short: '🧭 Lead desk', open: 'Open the supervisor ↗' },
+    'with VS Code in English, so is the badge');
+  eq([languageWith({ own: [], view: { displayLanguage: 'zh-cn' } }).open, languageWith({ own: [], view: { displayLanguage: 'zh-tw' } }).open,
+    languageWith({ own: [], view: { displayLanguage: 'en-us' } }).open, languageWith({ own: [], view: {} }).open],
+  ['打开主管对话 ↗', '打开主管对话 ↗', 'Open the supervisor ↗', 'Open the supervisor ↗'],
+  'set to auto, it follows VS Code\'s display language: Chinese for any zh, English for any other and when the page was told none');
+  eq([languageWith({ own: ['把 src/patching.js 里的超时改成 8 秒', '好的，继续'], view: { displayLanguage: 'en' } }).open,
+    languageWith({ own: ['Can you find where the retry delay is set?'], view: { displayLanguage: 'zh-cn' } }).open],
+  ['Open the supervisor ↗', '打开主管对话 ↗'], 'the language of the user\'s own messages in the conversation does not change it');
+  eq([languageWith({ own: [], view: { supervisorLanguage: 'english', displayLanguage: 'zh-cn' } }).open,
+    languageWith({ own: [], view: { supervisorLanguage: 'chinese', displayLanguage: 'en' } }).open],
+  ['Open the supervisor ↗', '打开主管对话 ↗'], 'codexPlus.supervisorBadgeLanguage set to English or Chinese decides it whatever VS Code\'s language');
 
   /* ── other shapes ── */
   {
@@ -156,7 +140,7 @@ module.exports = async ({ eq, root }) => {
     eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-extras-sup')], [false, false],
       'a message that quotes such a line further down is the user\'s own');
     eq([parts(untitled.bubble), hidden(untitled.spans[0])],
-      [{ full: '🧭 Sent for you by a supervisor', short: '🧭 Supervisor', open: 'Open the supervisor ↗' }, true],
+      [{ full: '🧭 Instruction from a supervisor', short: '🧭 Supervisor', open: 'Open the supervisor ↗' }, true],
       'a line without a title, in the older wording, is recognised too, and the badge names no one');
     eq(untitled.spans[1].classList.contains('codex-extras-sup-note-line'), true,
       'on a page without the Custom Highlight API, the line holding a marked sentence is tinted instead');

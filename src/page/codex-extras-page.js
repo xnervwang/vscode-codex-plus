@@ -3207,20 +3207,19 @@
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
-   * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow the
-   * language most of the user's own last SUP_LOOK messages here are in, and VS Code's display language when those do
-   * not tell. The supervisor's title is shown as it stands: the one Agent Plus gives for that session id, which the
+   * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow VS
+   * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session id, which the
    * host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
   var SUP_CLASS = 'codex-extras-sup', SUP_HIDE = 'codex-extras-sup-line', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
   var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
-  var SUP_LOOK = 5, SUP_NARROW_PX = 560;
+  var SUP_NARROW_PX = 560;
   var SUP_WORDS = {
-    zh: { badge: function (t) { return t ? '🧭 主管「' + t + '」代你发送' : '🧭 主管代你发送'; },
+    zh: { badge: function (t) { return t ? '🧭 主管「' + t + '」的指示' : '🧭 主管的指示'; },
       short: function (t) { return '🧭 ' + (t || '主管'); }, open: '打开主管对话 ↗', tip: '打开主管对话' },
-    en: { badge: function (t) { return t ? '🧭 Sent for you by the supervisor “' + t + '”' : '🧭 Sent for you by a supervisor'; },
+    en: { badge: function (t) { return t ? '🧭 Instruction from supervisor ' + t : '🧭 Instruction from a supervisor'; },
       short: function (t) { return '🧭 ' + (t || 'Supervisor'); }, open: 'Open the supervisor ↗', tip: 'Open the supervisor\'s conversation' },
   };
   var SUP_CSS = '.' + SUP_CLASS + '{border-inline-start:3px solid #c084fc !important;padding-inline-start:8px !important;background-color:#2a2333 !important;}'
@@ -3256,27 +3255,11 @@
     return { title: m[1] || '', id: m[2].toLowerCase(), root: root, hide: whole ? line : null, br: whole ? br : null };
   }
 
-  /* 'zh' or 'en' for the words of one message: Han characters against Latin words, leaving out what looks like code. */
-  var HAN = /[\u3400-\u9fff\uf900-\ufaff]/g, CODEISH = /[\/\\._:=@#`<>{}\[\]0-9]/;
-  function languageOfText(text) {
-    var s = String(text || ''), han = (s.match(HAN) || []).length, latin = 0, toks = s.split(/\s+/);
-    for (var i = 0; i < toks.length; i++) if (toks[i] && !CODEISH.test(toks[i])) latin += (toks[i].match(/[A-Za-z]+/g) || []).length;
-    return han > latin ? 'zh' : latin > han ? 'en' : '';
-  }
-  /* The badge's language for this page: the setting, else the user's own last messages, else VS Code's language. */
+  /* The badge's language for this page: the setting, else VS Code's display language. */
   var supLanguage = 'en';
-  function supervisorLanguage(users) {
+  function supervisorLanguage() {
     if (view.supervisorLanguage === 'chinese') return 'zh';
     if (view.supervisorLanguage === 'english') return 'en';
-    var votes = { zh: 0, en: 0 }, looked = 0;
-    for (var i = users.length - 1; i >= 0 && looked < SUP_LOOK; i--) {
-      var bubble = one(users[i].node, SEL.bubble);
-      if (users[i].sup || (bubble && bubble.getAttribute(HOOK) !== null)) continue;
-      looked++;
-      var lang = languageOfText(bodyWords(users[i].node, i === users.length - 1));
-      if (lang) votes[lang]++;
-    }
-    if (votes.zh !== votes.en) return votes.zh > votes.en ? 'zh' : 'en';
     return /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
   }
 
@@ -3371,7 +3354,7 @@
       users[i].sup = s;
       if (s) found.push({ bubble: bubble, s: s });
     }
-    supLanguage = on && found.length ? supervisorLanguage(users) : supLanguage;
+    supLanguage = on && found.length ? supervisorLanguage() : supLanguage;
     askSupervisors(found);
     for (var u = 0; u < found.length; u++) {
       var known = own(supTitles, found[u].s.id) ? supTitles[found[u].s.id] : '';

@@ -398,12 +398,12 @@
             "english"
           ],
           "enumDescriptions": [
-            "The language most of your own recent messages in that conversation are in, or VS Code's display language when they do not tell.",
+            "VS Code's display language.",
             "Chinese.",
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "With the patch: the language of the badge on a message a supervisor conversation sent for you, which says who sent it and opens that conversation. The supervisor's title is shown as it is."
+          "markdownDescription": "With the patch: the language of the badge on a message from a supervisor conversation, which names the supervisor and opens that conversation. The supervisor's title is shown as it is."
         },
         "codexPlus.lowContextOutline": {
           "type": "boolean",
