@@ -81,7 +81,7 @@ module.exports = async ({ eq, root }) => {
       'a badge goes at the top of the bubble, in Chinese as VS Code\'s display language is Chinese, and shows the supervisor\'s title as it stands');
     eq([compassFirst(partEl(sup.bubble, 'full')), compassFirst(partEl(sup.bubble, 'short')), compassFirst(partEl(sup.bubble, 'open')),
       badgeOf(sup.bubble).textContent.includes('\u{1F9ED}')], [true, true, false, false],
-    'the badge and its narrow form start with a drawn compass, not the 🧭 character that a machine without an emoji font shows as a box; the link has none');
+    'the badge\'s full and narrow forms each start with a drawn compass, the link beside them does not, and the badge holds no 🧭 character');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
     const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
@@ -169,7 +169,7 @@ module.exports = async ({ eq, root }) => {
     eq(rows.map((r) => [svgIn(r).length, svgIn(r).length === 1 && svgIn(r)[0].getAttribute('data-codex-extras') === 'sup-compass',
       r.textContent.includes('\u{1F9ED}'), r.textContent.replace(/\s+/g, ' ').trim()]),
     [[0, false, false, 'Can you find where the retry delay is set?'], [1, true, false, 'Run the tests again.']],
-    'in the list of the user\'s messages, the row of a supervisor\'s message starts with the same drawn compass and its words, without the badge or the first line; '
-      + 'the user\'s own row has no compass');
+    'in the list of the user\'s messages, the row for the supervisor\'s message shows the badge\'s drawn compass and then the message\'s own words, '
+      + 'without the badge text or the hidden first line, while the row for the user\'s own message has no compass');
   }
 };

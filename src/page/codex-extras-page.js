@@ -2038,7 +2038,7 @@
    * that element away. `live` is for the newest message, which can still be arriving.
    */
   var wordCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
-  /* Whether a message of the user's is one a supervisor sent, which this script has given a badge. */
+  /* Whether this script has given `el` a supervisor's badge (see "A message a supervisor sent for the user"). */
   function fromSupervisor(el) {
     var inner = one(el, SEL.bubble);
     return !!(inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]'));
@@ -2051,7 +2051,7 @@
     var out;
     var inner = one(el, SEL.bubble);
     if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
-      /* A supervisor's message: its words, leaving out the badge and the hidden first line. Its row draws the compass. */
+      /* A supervisor's message: its words, leaving out the badge and the hidden "Sent by the supervisor …" line. */
       out = textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ').replace(/\s+/g, ' ').trim();
     } else if (inner) {
       out = words(inner);
@@ -3212,9 +3212,9 @@
    * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
    * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, ending with a note
    * such as "(what the supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
-   * messages, start with a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
-   * emoji font shows as an empty box; it is the one OpenCode Agent Plus draws. A narrow page shows the badge as the
-   * compass and the supervisor's title alone.
+   * messages, carry a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
+   * emoji font shows as an empty box; OpenCode Agent Plus draws the same compass. A page no wider than SUP_NARROW_PX
+   * shows the badge as the compass and the supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
@@ -3236,7 +3236,7 @@
     en: { badge: function (t) { return t ? 'Instruction from supervisor ' + t : 'Instruction from a supervisor'; },
       short: function (t) { return t || 'Supervisor'; }, open: 'Open the supervisor ↗', tip: 'Open the supervisor\'s conversation' },
   };
-  /* A 16-unit compass, its ring and needle in the colour of the text around it, sized to that text. */
+  /* A compass, a ring with a needle, that takes the colour and size of the text around it. */
   var SUP_COMPASS = 'sup-compass';
   function compassIcon() {
     var svg = document.createElementNS(SVG_NS, 'svg');

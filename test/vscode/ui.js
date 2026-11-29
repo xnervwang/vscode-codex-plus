@@ -3192,7 +3192,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const others = [...document.querySelectorAll('.codex-extras-stamp-user')].filter((s) => s !== stamp && s.getClientRects().length && s.textContent).map(textRight);
       const badge = b.querySelector('[data-codex-extras="sup-badge"]');
       const hl = globalThis.CSS && CSS.highlights && CSS.highlights.get('codex-extras-sup-note');
-      /* The drawn compass at the start of a part: present, drawn (a box about the size of the text), and in the text's colour. */
       const compass = (n) => { const e = part(n), svg = e && e.firstElementChild;
         if (!svg || svg.tagName.toLowerCase() !== 'svg' || svg.getAttribute('data-codex-extras') !== 'sup-compass') return null;
         const r = svg.getBoundingClientRect();
@@ -3267,7 +3266,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           + 'under the title Agent Plus gives it for this conversation, with a link beside it that opens it', drawn);
         check(!!drawn && !!drawn.compassFull && drawn.compassFull.w >= 8 && drawn.compassFull.w <= 20 && drawn.compassFull.h === drawn.compassFull.w
           && drawn.compassFull.color && !drawn.compassOpen && !drawn.emoji,
-        'the badge starts with a drawn compass about the size of its text and in its colour, not the 🧭 character, and the link has none',
+        'the badge starts with a drawn compass, square, about as tall as its text and in its colour; '
+          + 'the link beside it has no compass, and the badge has no 🧭 character',
         drawn && { compass: drawn.compassFull, open: drawn.compassOpen, emoji: drawn.emoji });
         check(!!drawn && drawn.lineThere && !drawn.lineShown, 'the supervisor\'s line is in the message but not shown', drawn);
         check(!!drawn && drawn.bar === RGB.darkBar && drawn.barWidth === '3px' && drawn.bg === RGB.darkBg && !drawn.edge,
