@@ -395,13 +395,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   eq([patching.safeColor('#90EE90'), patching.safeColor('lightgreen'), patching.safeColor('rgb(144,238,144)'),
     patching.safeColor('red;background:url(x)'), patching.safeColor('')],
   ['#90EE90', 'lightgreen', 'rgb(144,238,144)', '', ''], 'only a plain CSS colour is passed on to the page');
+  /* The fields of the view message with nothing set, and with `fields` instead. The page's own defaults are checked
+     against the first in test/parts/40e-settings-table.js. */
+  const unset = patching.viewOf({});
+  const unsetBut = (fields) => Object.fromEntries(Object.keys(unset).map((k) => [k, k in fields ? fields[k] : unset[k]]));
   eq(patching.viewOf({ timestamps: false, conversationNavigation: true, userMessageColor: ' #abc ', userMessageEdge: false }),
-    { type: 'codex-extras-view', timestamps: false, navigation: true, userColor: '#abc', userEdge: false, lowContext: true, replyFigures: true, replyDuration: true,
-      buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true, supervisorLanguage: 'auto', displayLanguage: '' },
+    unsetBut({ timestamps: false, navigation: true, userColor: '#abc', userEdge: false }),
     'the settings reach the page as one message, with the colour trimmed');
-  eq(patching.viewOf({}), { type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true, replyFigures: true, replyDuration: true,
-    buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true, supervisorLanguage: 'auto', displayLanguage: '' },
-    'and a setting nobody has touched reads as on, the same way the page itself defaults');
+  eq([Object.keys(unset).filter((k) => unset[k] === false), unset.userColor, unset.supervisorLanguage, unset.displayLanguage], [[], '', 'auto', ''],
+    'and a setting nobody has touched reads as on');
 
   const posted = [];
   const provider = { postMessageToWebview: (w, m) => posted.push(m) };

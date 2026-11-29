@@ -59,6 +59,8 @@ const { createApprovals } = require('./approvals');
 const { envelope, onEnvelopeChange } = require('./envelope');
 const { withoutEnvelope, withEnvelope } = require('./title-marks');
 const { withTemporary, withoutTemporary } = require('./temporary');
+const settingsTable = require('./settings-table');
+const { safeColor } = settingsTable;
 
 /* By a conversation's activity, in Claude Code Plus's colours and at its size (radius 5.5 in a 24-unit box): green
    working, a green ring with only background work left, red waiting for the user, and none stopped. */
@@ -858,25 +860,14 @@ function selfCheckLines(answer) {
   return lines;
 }
 
-/** A CSS colour the user typed, or '' for anything else: nothing but a colour may reach the page's stylesheet. */
-function safeColor(value) {
-  const v = String(value || '').trim();
-  if (/^#[0-9a-fA-F]{3,8}$/.test(v) || /^[a-zA-Z]{3,30}$/.test(v) || /^(rgb|rgba|hsl|hsla)\([0-9.,%\s/deg]+\)$/.test(v)) return v;
-  return '';
-}
-
-/* The page script has the same defaults built in, for the time before this message reaches it. */
+/* What Codex's pages are sent of the settings `s`, as settings() gives them. The page script has the same defaults
+   built in, for the time before this message reaches it. */
 function viewOf(s = {}) {
-  return { type: 'codex-extras-view', timestamps: s.timestamps !== false, navigation: s.conversationNavigation !== false,
-    userColor: safeColor(s.userMessageColor), userEdge: s.userMessageEdge !== false, lowContext: s.lowContextOutline !== false,
-    replyFigures: s.figures !== false, replyDuration: s.replyDuration !== false, buttons: s.enabled !== false, chime: s.chime !== false, infoButton: s.infoButton !== false,
-    chimeButton: s.chimeButton !== false, contextMeter: s.contextMeter !== false, replyImages: s.replyImages !== false,
-    supervisorLanguage: SUPERVISOR_LANGUAGES.includes(s.supervisorBadgeLanguage) ? s.supervisorBadgeLanguage : 'auto',
-    displayLanguage: typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '' };
+  const view = { type: 'codex-extras-view' };
+  for (const row of settingsTable.VIEW) view[row.page] = settingsTable.toPage(row, s[row.name]);
+  view.displayLanguage = typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '';
+  return view;
 }
-/* codexPlus.supervisorBadgeLanguage: the words of the badge on a supervisor's message, or 'auto' to follow VS Code's
-   display language. */
-const SUPERVISOR_LANGUAGES = ['auto', 'chinese', 'english'];
 
 /*
  * The context meter's share is the newest token count in the conversation's rollout (the last model call's input

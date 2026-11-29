@@ -54,6 +54,7 @@ const skillsConfig = require('./src/skills-config');
 const contextWindow = require('./src/context-window');
 const codexManifest = require('./src/manifest');
 const tokenMode = require('./src/token-mode');
+const settingsTable = require('./src/settings-table');
 const archiveSweep = require('./src/archive-sweep');
 const windowEntries = require('./src/window-entries');
 const { withoutEnvelope } = require('./src/title-marks');
@@ -130,36 +131,18 @@ async function offerReloadForStale() {
  * kept up to date; with the switch off it does not take an applied patch out of Codex's files, which only the remove
  * command does.
  */
-/* The settings Codex's pages draw from: those of viewOf in src/patching.js, and
-   conversationLinks, which a page gets together with the list of conversations (src/convo-links.js). */
-const PAGE_SETTINGS = ['enabled', 'timestamps', 'conversationNavigation', 'userMessageColor', 'userMessageEdge', 'lowContextOutline',
-  'turnFigures', 'replyDuration', 'chime', 'infoButton', 'chimeButton', 'contextMeter', 'replyImages', 'conversationLinks', 'supervisorBadgeLanguage'];
+/* The settings Codex's pages draw from, by the page column of src/settings-table.js. */
+const PAGE_SETTINGS = settingsTable.PAGE_SETTINGS;
 function settings() {
   const c = cfg();
-  const on = c.get('enabled', true);
+  const s = settingsTable.read((k, d) => c.get(k, d));
   const removed = !!(memento && memento.get(patching.PATCH_REMOVED_KEY) === true);
   return {
-    enabled: on,
+    ...s,
     workPlan: runs('workPlan'),
     hideBackgroundSessions: c.get('hideBackgroundSessions', true),
     recentClosedSessions: c.get('recentClosedSessions', 10),
-    reopenDroppedTabs: c.get('reopenDroppedTabs', true),
-    patchCodex: on && !removed ? 'on' : 'off',
-    chime: on && c.get('chime', true),
-    figures: on && c.get('turnFigures', true),
-    replyDuration: on && c.get('replyDuration', true),
-    timestamps: on && c.get('timestamps', true),
-    conversationNavigation: on && c.get('conversationNavigation', true),
-    userMessageColor: on ? c.get('userMessageColor', '') : '',
-    userMessageEdge: on && c.get('userMessageEdge', true),
-    lowContextOutline: on && c.get('lowContextOutline', true),
-    infoButton: on && c.get('infoButton', true),
-    chimeButton: on && c.get('chimeButton', true),
-    contextMeter: on && c.get('contextMeter', true),
-    replyImages: on && c.get('replyImages', true),
-    conversationLinks: on && c.get('conversationLinks', true),
-    planBar: on && c.get('planBar', true),
-    supervisorBadgeLanguage: c.get('supervisorBadgeLanguage', 'auto'),
+    patchCodex: s.enabled && !removed ? 'on' : 'off',
     displayLanguage: String((vscode.env && vscode.env.language) || ''),
   };
 }
