@@ -6285,7 +6285,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!ended, 'and its reply arrives', { thread: id });
       return id ? { id, start } : null;
     };
-    /* Whether this window's Codex has `id` loaded, as its app-server lists it; null when it does not answer. */
+    /* Asks this window's app-server whether it has `id` loaded; null when it does not answer. */
     const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
       return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
     /*

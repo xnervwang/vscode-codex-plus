@@ -29,7 +29,7 @@ module.exports = ({ eq, tmp }) => {
   seen();
   eq(states, [false, false, false, false, true],
     'filled only once the backfill_state row says complete');
-  /* The queries backfillDone() makes while fn() runs. */
+  /* The backfill_state queries backfillDone() makes while fn() runs. */
   const queried = (fn) => {
     const sql = [];
     const prepare = DatabaseSync.prototype.prepare;

@@ -68,9 +68,9 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
   const view = () => ({ on: !!sub, version, list });
 
   /*
-   * Opens a conversation of any agent given only its id, such as the supervisor a message's first line names. Agent
-   * Plus builds its list only while something listens, so the list is listened to until it holds that conversation,
-   * for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
+   * Opens a conversation of any agent given only its id, such as the supervisor a message's first line names
+   * (src/supervisors.js). Agent Plus builds its list only while something listens, so the list is listened to until it
+   * holds that conversation, for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
    */
   async function openSession(sessionId, { waitMs = OPEN_WAIT_MS } = {}) {
     if (typeof sessionId !== 'string' || !sessionId || sessionId.length > MAX_ID || !offered()) return false;

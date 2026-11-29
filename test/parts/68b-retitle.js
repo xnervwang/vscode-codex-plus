@@ -166,7 +166,7 @@ module.exports = async ({ eq, tmp, root }) => {
   call(A, 'Asked for once', now);
   k = ask(A, 'Asked for once');
   await quiet(data).tick();
-  eq(asked > 0, true, 'a request in it does');
+  eq(asked > 0, true, 'a tick with a request in the folder does');
   for (const n of left()) fs.unlinkSync(path.join(folder, n));
 
   eq([rt.cleanTitle('  a\tb  📩'), rt.cleanTitle('✉️ c 👑'), rt.cleanTitle('')], ['a b', 'c', ''], 'cleanTitle takes out the marks and extra spaces');

@@ -931,7 +931,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     if (!id) return;
     await snapshotIn();
     /* The envelope a tab or row draws for an unread reply, and the hourglass of a temporary conversation, are never
-       part of the name, here or in what is saved. */
+       part of the name, in the rename box or in what is saved. */
     const stored = (reader.thread(id) || {}).title || '';
     const was = withoutTemporary(withoutEnvelope(stored));
     const name = await vscode.window.showInputBox({ prompt: 'A new title for this Codex conversation', value: was, valueSelection: [0, was.length] });
@@ -1156,8 +1156,9 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       const subs = subAgentsOf(id);
       const r = await askAppServer('thread/delete', { threadId: id });
       const already = r.outcome === 'failed' && /^no rollout found for thread id/.test(r.reason || '');
-      /* Codex itself refuses to delete a conversation whose writer lock another process holds. That is how this finds
-         a Codex process holdersOf cannot see: one started since the last scan, or one on a system without /proc/locks. */
+      /* Codex itself refuses to delete a conversation whose writer lock another process holds. That is how
+         deleteForList finds a Codex process holdersOf cannot see: one started since the last scan, or one on a system
+         without /proc/locks. */
       const writer = r.outcome === 'failed' ? /^thread (\S+) already has an active writer/.exec(r.reason || '') : null;
       if (writer) {
         const who = writer[1].toLowerCase() === String(id).toLowerCase() ? 'it' : `its sub-agent "${nameOf(writer[1])}"`;
@@ -1173,10 +1174,10 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     source._poll({ tell: true });
     return results;
   };
-  /* Agent Plus asks for a temporary conversation to be deleted once it has been closed for a while. The request is
-     refused unless Agent Plus still has it as temporary; otherwise deleteForList deletes it, with its checks that
-     nothing has it open. Its scratch folders, and its sub-agents', go with it (src/temporary.js); its repository
-     files, worktrees and the detached agents it started stay. */
+  /* Agent Plus asks for a temporary conversation to be deleted once it has been closed for a while. If Agent Plus
+     still has it as temporary, deleteForList deletes it, with its checks that nothing has it open; otherwise the
+     request is refused. Its scratch folders, and its sub-agents', go with it (src/temporary.js); its repository
+     files, worktrees, and the detached commands and claude --bg sessions it started stay. */
   const deleteTemporary = async (ids) => {
     const results = [], ours = [];
     for (const id of ids) {
@@ -1224,8 +1225,9 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         }
         if (!trusted()) return { results: ids.map((id) => failed(id, 'Codex Plus changes nothing in Restricted Mode', 'refused')) };
         if (action === 'create') {
-          /* A New page has no conversation until its first message, so the answer gives no id. Agent Plus is handed
-             the temporary conversation once Codex has started it (src/patching.js expectTemporary). */
+          /* A New page has no conversation until its first message, so the result of create gives no id. For a
+             temporary one, Agent Plus is handed the conversation once Codex has started it (src/patching.js
+             expectTemporary). */
           if (opts.temporary === true && temp.has()) patching.expectTemporary(opts.where === 'sidebar' ? 'sidebar' : 'tab');
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.newInSidebar' : 'codexPlus.newInTab');
           return { results: [{ sessionId: '', outcome: 'done' }] };

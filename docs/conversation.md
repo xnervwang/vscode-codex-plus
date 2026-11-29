@@ -30,25 +30,25 @@ When a command your conversation started detached (with `nohup` or `setsid`) sto
 
 ## Messages from a supervisor
 
-A supervisor is another conversation, such as one in Claude Code, that you've given this Codex conversation to look after. Supervisors are managed by Claude Code Plus, and Agent Plus, Codex Plus's companion extension, lists the supervisors of each conversation.
+A supervisor is another conversation, such as one in Claude Code, that you've asked to look after this Codex conversation. Supervisors are managed by Claude Code Plus, and Agent Plus, Codex Plus's companion extension, lists the supervisors of each conversation.
 
 A supervisor can pass your words on to Codex. Codex Plus sends them as a user message without using the message box, so any draft you have there stays as it is. If a turn is running, the message goes into that turn.
 
 ### The badge
 
-The message starts with `Sent by the supervisor "<title>" (<session id>) for the user:`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time, for example `🧭 Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. In Chinese, the badge reads `🧭 主管「Night desk」的指示` and the link reads `打开主管对话 ↗`.
+The message starts with `Sent by the supervisor "<title>" (<session id>) for the user:`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time, for example `🧭 Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. When the badge is in Chinese (see the setting below), it reads `🧭 主管「Night desk」的指示` and the link reads `打开主管对话 ↗`.
 
-The badge shows the supervisor's title from Agent Plus for this conversation or, if Agent Plus hasn't supplied one, the title on the first line of the message. The title appears in its original language.
+The badge shows the supervisor's title from Agent Plus for this Codex conversation or, if Agent Plus hasn't supplied one, the title on the first line of the message. The title appears in its original language.
 
 Click the link to open the supervisor's conversation through Agent Plus in the agent it belongs to, such as Claude Code. If Agent Plus doesn't know the conversation, you'll see a notice saying so. On a page 560 px wide or narrower (including a narrow Codex sidebar), the badge shows only the compass and the supervisor's title: `🧭 Night desk`. The link is hidden, and you can click the badge to open the conversation.
 
 ### Colours and settings
 
-Supervisor messages have a purple bar down the leading edge and a faint purple fill in place of the blue bar and fill on your own messages. Light themes use a deeper purple for the bar and badge. `codexPlus.userMessageColor` does not colour the text of supervisor messages. A sentence the supervisor marked with `(the supervisor's arrangement)`, `(what the supervisor found)`, `（主管的安排）` or `（主管查到的）` has a stronger purple highlight than the rest of the message.
+Supervisor messages have a purple bar down the leading edge and a faint purple fill in place of the bar and blue fill on your own messages. Light themes use a deeper purple for the bar and badge. `codexPlus.userMessageColor` does not colour the text of supervisor messages. A sentence the supervisor marked as its own arrangement or finding, with `(the supervisor's arrangement)`, `(what the supervisor found)`, `（主管的安排）` or `（主管查到的）`, has a stronger purple highlight than the rest of the message.
 
 Use `codexPlus.supervisorBadgeLanguage` to set the language of the badge and link. The default, `auto`, uses Chinese for any Chinese display language in VS Code and English otherwise; you can override it with `chinese` or `english`.
 
-The badge and purple styling appear whenever `codexPlus.enabled` is on. Neither has a separate off switch.
+The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enabled`). Neither has a separate off switch.
 
 ## Links to your other conversations
 

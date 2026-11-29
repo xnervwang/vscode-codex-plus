@@ -150,7 +150,8 @@ function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, rename, tru
   }
 
   /* One look at the folder. trusted() is called only once the folder holds something: tick runs every TICK_MS, and in
-     a window running a replaced build trusted() reads every other window's entry. */
+     a window whose build a newer install has replaced, trusted() reads every other window's entry
+     (src/window-entries.js). */
   async function tick() {
     const d = folder();
     let names;

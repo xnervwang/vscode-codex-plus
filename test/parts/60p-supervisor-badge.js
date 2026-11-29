@@ -95,7 +95,7 @@ module.exports = async ({ eq, root }) => {
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
     eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
-    eq(parts(sup.bubble).short, '🧭 夜班主管', 'and with no title from the host, the one on the line');
+    eq(parts(sup.bubble).short, '🧭 夜班主管', 'with no title from the host, the badge keeps the one on the line');
     page.view({ buttons: false });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
       hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-extras="sup-style"]'), page.win.CSS.highlights.has('codex-extras-sup-note')],

@@ -790,8 +790,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     canDeliver(sessionId) { return trusted() && !!patching && patching.canDeliver(sessionId); },
     /*
      * Sent as a user message on Codex's app-server connection, into the running turn if there is one, and through the
-     * message box only where that cannot be (src/patching.js deliver). Asked again with a delivery id it has seen, it
-     * sends nothing.
+     * message box only where the app-server does not take it (src/patching.js deliver). Asked again with a delivery id
+     * it has seen, it sends nothing.
      */
     deliverAnswer(sessionId, text, opts) { return deliverOnce(sessionId, text, opts); },
     /*

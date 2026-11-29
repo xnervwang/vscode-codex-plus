@@ -267,7 +267,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     [true, true, true], 'a colour marks the message and reaches the page as a rule of this script\'s own stylesheet');
   eq(!!sheet && sheet.textContent.includes('.codex-extras-user-edge{border-inline-start:3px solid')
     && sheet.textContent.includes('background-color:color-mix(in srgb,var(--vscode-charts-blue,#3794ff) 10%,transparent) !important;}'), true,
-  'the bubble with the bar is filled with the theme\'s blue at a tenth, the same strength as a supervisor\'s purple');
+  'the bubble with the bar is filled with the theme\'s blue at a tenth');
   eq(ours(dom).every((e) => !Object.keys(e.style).length || e.getAttribute('data-codex-extras') === 'nav-list'
     || e.getAttribute('data-codex-extras') === 'nav-row'),
   true, 'nothing of Codex\'s is given an inline style, and this script\'s own only where a row is shown or hidden');

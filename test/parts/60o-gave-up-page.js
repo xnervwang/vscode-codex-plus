@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
- * its html, which is what a tab restored behind another gets when nobody shows it in time. The patch sees Codex set that
- * page on a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced
- * (src/broken-pages.js), so the page starts when its tab is shown. The webview here keeps its html behind an accessor on
+ * its html. A tab restored behind another gets that when nobody shows it in time. The patch sees Codex set that page on
+ * a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced (src/broken-pages.js), so
+ * the page starts when its tab is shown. The webview here keeps its html behind an accessor on
  * its class, as VS Code's does.
  */
 const path = require('path');
@@ -45,7 +45,7 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   const again = /^<html>codex page<\/html><!-- Codex Plus loaded this page again at \d+ -->$/;
 
-  /* A restored tab: Codex gave the page its html before the patch was handed the panel. */
+  /* A restored tab: its page already has its html when the patch gets the panel. */
   const early = new Webview();
   early.html = '<html>codex page</html>';
   open(THREAD, early);

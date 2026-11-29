@@ -59,7 +59,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await links.open('claude-code', X);
   eq(ran.length, 0, 'and a conversation not in that list, or under another agent, is not opened');
 
-  /* A supervisor's conversation, named by its id alone (openSession). */
+  /* openSession: a conversation opened by its id alone. */
   eq([await links.openSession(Z.toUpperCase()), ran.pop()],
     [true, ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: Z, title: '回归测试 CSV和 JSON', cwd: '/w/z' }]],
     'an id alone, in any case, finds the conversation under whichever agent has it and opens it with its title and folder');
