@@ -45,7 +45,7 @@ const tabs = require('./codex-tabs');
 const install = require('./plugin-install');
 const { createSeen } = require('./seen');
 const { oncePerDelivery } = require('./core-link');
-const { KINDS, LEFT_EVERY_MS, SHARE_DIR } = require('./left-running');
+const { KINDS, LEFT_EVERY_MS, SHARE_DIR, SHARE_MS, IDLE_SHARE_MS, QUIET_MS } = require('./left-running');
 const { withoutEnvelope } = require('./title-marks');
 const { withoutTemporary } = require('./temporary');
 const waitingMarks = require('./waiting-marks');
@@ -279,6 +279,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
    * Codex's is as close as it gets, and it is what Agent Plus's question a moment later turns on.
    */
   let leftSidebar = false;
+  const windowFocused = () => !(vscode.window.state && vscode.window.state.focused === false);
+  let wasFocused = windowFocused();
   /* The conversation Codex's sidebar shows while one of its views is visible: a hidden sidebar is not in front, whatever
      it last went to. A stand-in patch without that answer is taken at its last conversation. */
   const sidebarInFront = () => {
@@ -316,7 +318,16 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       if (groups && typeof groups[name] === 'function') { try { subs.push(groups[name](tabsChanged)); } catch (_) { /* no tab events here */ } }
     }
     if (typeof vscode.window.onDidChangeWindowState === 'function') {
-      try { subs.push(vscode.window.onDidChangeWindowState((s) => { if (s && s.focused && markFront()) changed.fire(); })); } catch (_) { /* none */ }
+      try {
+        subs.push(vscode.window.onDidChangeWindowState((s) => {
+          const back = !!(s && s.focused) && !wasFocused;
+          wasFocused = !!(s && s.focused);
+          /* The scan taken while no window was focused may be nearly a minute old (pollLeft): ask again now, or on the
+             next poll if a scan is under way. */
+          if (back) { leftAt = 0; pollLeft(); }
+          if (s && s.focused && markFront()) changed.fire();
+        }));
+      } catch (_) { /* none */ }
     }
     /* An approval request and its answer change `activity` without writing anything the poll could find. The marks are
        read again too, so the mark of a request answered here clears at once. */
@@ -510,6 +521,11 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
    * The worker's last scan for what conversations left running: { available, threads: { [id]: [kinds] }, detached,
    * running }, or null before the first one. Scans run from the poll, one at a time and no more often than leftEveryMs,
    * and the views are told only when the result for a known thread changes.
+   *
+   * While this window is not focused, /proc can be read and no conversation has written for QUIET_MS, it takes the scan
+   * another window shared up to IDLE_SHARE_MS old, rather than SHARE_MS (src/left-running.js scan). With no window
+   * focused and nothing being written, /proc is then read about once a minute, and a window coming back to the front
+   * asks again at once.
    */
   let leftSeen = null, leftKey = '', leftAt = 0, leftRun = null;
   const leftKeyOf = (seenNow) => {
@@ -519,6 +535,12 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       (seenNow.detached || []).filter((d) => known.has(d.thread)).map((d) => `${d.thread}.${d.pid}.${d.start}`),
       (seenNow.running || []).filter((d) => known.has(d.thread)).map((d) => `${d.thread}.${d.kind}.${d.pid}.${d.start}.${d.name}`),
       (seenNow.holders || []).filter((d) => known.has(d.thread)).map((d) => `${d.thread}.${d.pid}.${d.start}.${d.label}`)]);
+  };
+  /* Whether no conversation has written its rollout for `ms`, by the database's update times in the last snapshot. */
+  const quietFor = (ms) => {
+    let last = 0;
+    for (const t of reader.threads() || []) if (t.updatedMs > last) last = t.updatedMs;
+    return Date.now() - last >= ms;
   };
   function pollLeft() {
     if (leftRun || Date.now() - leftAt < leftEveryMs) return;
@@ -531,7 +553,9 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     }
     /* Only the machine's own /proc is shared with the other windows, never a made-up one. */
     const share = procDir === '/proc' ? path.join(install.planDir(files.codexHome()), SHARE_DIR) : '';
-    leftRun = reader.request('leftRunning', { home: files.codexHome(), proc: procDir, sessionsDir: claudeSessions, share }).then((r) => {
+    /* Only where the last scan read /proc: without it a scan reads a few session records and there is little to save. */
+    const shareMs = !windowFocused() && leftSeen && leftSeen.available === true && quietFor(QUIET_MS) ? IDLE_SHARE_MS : SHARE_MS;
+    leftRun = reader.request('leftRunning', { home: files.codexHome(), proc: procDir, sessionsDir: claudeSessions, share, shareMs }).then((r) => {
       leftSeen = r && r.threads && typeof r.threads === 'object' ? r : null;
       const key = leftKeyOf(leftSeen);
       if (key !== leftKey) { leftKey = key; changed.fire(); }
