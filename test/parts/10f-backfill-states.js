@@ -27,8 +27,21 @@ module.exports = ({ eq, tmp }) => {
   seen();
   db.exec("update backfill_state set status = 'complete'");
   seen();
-  db.close();
   eq(states, [false, false, false, false, true],
     'filled only once the backfill_state row says complete');
+  /* The queries backfillDone() makes while fn() runs. */
+  const queried = (fn) => {
+    const sql = [];
+    const prepare = DatabaseSync.prototype.prepare;
+    DatabaseSync.prototype.prepare = function (text) { if (/backfill_state/.test(text)) sql.push(text); return prepare.call(this, text); };
+    try { return { out: fn(), n: sql.length }; } finally { DatabaseSync.prototype.prepare = prepare; }
+  };
+  const again = queried(() => files.backfillDone(home));
+  eq([again.out, again.n], [true, 0], 'asked again with nothing committed since, it gives the same answer without querying the database');
+  db.exec("update backfill_state set status = 'running'");
+  const after = queried(() => files.backfillDone(home));
+  eq([after.out, after.n > 0], [false, true], 'a commit from another connection makes it query again and see the new status');
+  db.close();
+  files.closeAll();
   fs.rmSync(home, { recursive: true, force: true });
 };

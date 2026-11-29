@@ -89,19 +89,33 @@ function readStat(file) {
   return n < STAT_BUF.length ? STAT_BUF.toString('latin1', 0, n) : read(file, 'latin1');
 }
 
-/* pid -> { comm, state, ppid, sid, start } for every process whose stat can be read; sid is its session, start is in
-   clock ticks since boot. */
+/*
+ * pid -> { comm, state, ppid, sid, start } for every process whose stat can be read; sid is its session, start is in
+ * clock ticks since boot. The fields after the comm are those that splitting the rest of the line at each space gives,
+ * and only the four kept are cut out of it: a scan reads every process on the machine, thousands of them.
+ */
 function processes(proc = '/proc') {
   const out = new Map();
   let names;
   try { names = fs.readdirSync(proc).filter((n) => /^\d+$/.test(n)); } catch (_) { return out; }
+  const root = path.join(proc);
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
   for (const n of names) {
-    const s = readStat(path.join(proc, n, 'stat'));
+    const s = readStat(prefix + n + path.sep + 'stat');
     if (!s) continue;
     const open = s.indexOf('('), close = s.lastIndexOf(')');
     if (open < 0 || close < open) continue;
-    const f = s.slice(close + 2).split(' ');
-    out.set(Number(n), { comm: s.slice(open + 1, close), state: f[0], ppid: Number(f[1]), sid: Number(f[3]), start: f[19] });
+    let at = Math.min(close + 2, s.length), field = 0, state, ppid, sid, start;
+    for (let i = at; i <= s.length && field <= 19; i++) {
+      if (i < s.length && s.charCodeAt(i) !== 32) continue;
+      if (field === 0) state = s.slice(at, i);
+      else if (field === 1) ppid = s.slice(at, i);
+      else if (field === 3) sid = s.slice(at, i);
+      else if (field === 19) start = s.slice(at, i);
+      field++;
+      at = i + 1;
+    }
+    out.set(Number(n), { comm: s.slice(open + 1, close), state, ppid: Number(ppid), sid: Number(sid), start });
   }
   return out;
 }

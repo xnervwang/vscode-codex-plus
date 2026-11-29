@@ -86,6 +86,7 @@ function closeAll() {
   for (const db of open.values()) { try { db.close(); } catch (_) { /* already closed */ } }
   open.clear();
   listed = null;
+  backfill = null;
 }
 
 /*
@@ -297,15 +298,24 @@ function goals(home = codexHome()) {
  * not reached is missing from the threads table or not yet marked archived. Every Codex this extension supports
  * creates that table first and writes its row later, so a database without the table or without a row is one Codex is
  * still building, and does not count as filled. The table is looked up first because a failed query closes the
- * connection that the cached thread list depends on.
+ * connection that the cached thread list depends on. The answer is asked for on every poll, so while the database's
+ * data_version on that connection is unchanged, the one given last is given again, as listThreads does.
  */
+let backfill = null;
 function backfillDone(home = codexHome()) {
   const file = stateDbPath(home);
   if (!file) return false;
+  const version = dataVersion(file);
+  if (version && backfill && backfill.file === file && backfill.db === version.db && backfill.value === version.value) return backfill.done;
+  backfill = null;
   const table = queryFile(file, "select name from sqlite_master where type = 'table' and name = 'backfill_state'");
-  if (!table || !table.length) return false;
-  const rows = queryFile(file, 'select status from backfill_state');
-  return !rows || (rows.length > 0 && rows.every((r) => String(r.status) === 'complete'));
+  let done = false;
+  if (table && table.length) {
+    const rows = queryFile(file, 'select status from backfill_state');
+    done = !rows || (rows.length > 0 && rows.every((r) => String(r.status) === 'complete'));
+  }
+  if (version && open.get(file) === version.db) backfill = { file, db: version.db, value: version.value, done };
+  return done;
 }
 
 /** Threads with something the user has not read: thread id -> first unread turn id ('' for the whole thread). */

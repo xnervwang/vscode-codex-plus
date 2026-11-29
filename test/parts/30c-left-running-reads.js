@@ -73,6 +73,42 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
       'and gives what reading it whole gives');
   });
 
+  await section('stat lines of every shape', async () => {
+    /* What splitting the rest of the line at each space gives, which processes() has to keep giving. */
+    const split = (s) => {
+      const open = s.indexOf('('), close = s.lastIndexOf(')');
+      const f = s.slice(close + 2).split(' ');
+      return [s.slice(open + 1, close), f[0], String(Number(f[1])), String(Number(f[3])), String(f[19])];
+    };
+    const shapes = tmp('stat-shapes');
+    const lines = [
+      `1 (a b) S 7 0 9 ${Array(15).fill(4).join(' ')} 123 0 0\n`,
+      `2 (x) y) R 1 2 3 ${Array(15).fill(0).join(' ')} 456\n`,
+      '3 (short) S 1',
+      '4 (end)',
+      '5 (end) ',
+      `6 (gaps) S  2 0 ${Array(16).fill(0).join(' ')} 789 0\n`,
+    ];
+    const texts = new Map(lines.map((l, i) => [i + 1, l]));
+    const self = path.join('/proc', String(process.pid));
+    if (fs.existsSync(path.join(self, 'stat'))) {
+      for (const n of fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x)).slice(0, 300)) {
+        try { texts.set(100000 + Number(n), fs.readFileSync(path.join('/proc', n, 'stat'), 'latin1')); } catch (_) { /* gone */ }
+      }
+    } else note('no /proc here, so only made-up stat lines were compared');
+    for (const [pid, text] of texts) {
+      fs.mkdirSync(path.join(shapes, String(pid)), { recursive: true });
+      fs.writeFileSync(path.join(shapes, String(pid), 'stat'), text);
+    }
+    const got = left.processes(shapes);
+    const differ = [...texts].filter(([pid, text]) => {
+      const e = got.get(pid);
+      return !e || JSON.stringify([e.comm, e.state, String(e.ppid), String(e.sid), String(e.start)]) !== JSON.stringify(split(text));
+    }).map(([pid]) => pid);
+    eq([got.size, differ], [texts.size, []],
+      'every stat line, made-up ones of odd shapes and copies of this machine\'s, gives the comm, state, parent, session and start that splitting it at each space gives');
+  });
+
   await section('the environ of each process', async () => {
     const environs = new Map();
     const once = () => counting(['readFileSync'], () => left.snapshot({ proc: procDir, records: [], environs }));

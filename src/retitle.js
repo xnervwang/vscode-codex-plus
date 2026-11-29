@@ -149,12 +149,14 @@ function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, rename, tru
     }
   }
 
-  /* One look at the folder. */
+  /* One look at the folder. trusted() is asked only once there is something in it: it runs every TICK_MS, and in a
+     window running a replaced build it reads every other window's entry. */
   async function tick() {
-    if (!trusted()) return;
     const d = folder();
     let names;
     try { names = fs.readdirSync(d); } catch (_) { return; }
+    if (!names.length) { firstSeen.clear(); return; }
+    if (!trusted()) return;
     sweep(d, names);
     const here = new Set(shownHere() || []);
     const work = [];
