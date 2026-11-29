@@ -778,7 +778,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     if (!codex) throw new Error('the conversation did not open, so the steps inside it cannot run');
     await look('conversation-stamps', {
       expect: 'At the top of the conversation: a time (HH:MM:SS, or with MM/DD before it for another day) above each message of the user and above each reply; beside each reply\'s time its context share, model and effort, '
-        + 'as "ctx 13% · gpt-6.1-sol high"; the user\'s messages have a coloured bar down their leading edge. No time is cut off or overlaps the text.',
+        + 'as "ctx 13% · gpt-6.1-sol high"; the user\'s messages have a coloured bar down their leading edge and a faint blue ground behind them. No time is cut off or overlaps the text.',
     }, async () => {
       await toTop();
       const fb = await (await codex.frameElement()).boundingBox();
@@ -863,7 +863,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     });
     await noteButton().click().catch(() => {});
     await look('user-message-color', {
-      expect: 'With codexPlus.userMessageColor set to #90EE90 the text of the user\'s own messages is light green; the replies keep their colour, and the messages keep their bar down the leading edge.',
+      expect: 'With codexPlus.userMessageColor set to #90EE90 the text of the user\'s own messages is light green; the replies keep their colour, and the messages keep their bar down the leading edge and their faint blue ground.',
       unchanged: 'The script clicked the note button again after the step before, so it is no longer struck through.',
     }, async () => {
       await setting('userMessageColor', '#90EE90');
@@ -1399,8 +1399,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await look('supervisor-message', {
       expect: 'The last message on the user\'s side was sent for the user by a supervisor conversation, "Night desk". Its time is above it, at the right, in the same column as the times of the user\'s own messages. '
         + 'At the top of its bubble a pill reads "🧭 Instruction from supervisor Night desk", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
-        + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, instead of the blue bar of the user\'s own messages, '
-        + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar.',
+        + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, instead of the blue bar and faint blue ground of the user\'s own messages, '
+        + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar and a faint blue ground as light as this one\'s purple.',
     }, async () => {
       const said = await supDeliver(t0.id, SUP_BODY);
       if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
@@ -1413,7 +1413,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     });
     await look('supervisor-message-light', {
       expect: 'The same message in the Default Light Modern theme: the bar down its left edge is a deeper purple, its ground a very faint purple on the light background, '
-        + 'the pill has dark purple text and a purple border, the link is purple, and the marked sentence\'s ground is a slightly stronger purple; every part is easy to read.',
+        + 'the pill has dark purple text and a purple border, the link is purple, and the marked sentence\'s ground is a slightly stronger purple; every part is easy to read. '
+        + 'The user\'s own messages above have a very faint blue ground, as faint as this one\'s purple, and their text is easy to read on it.',
       unchanged: 'The same conversation, now in the light theme.',
     }, async () => {
       await setting('colorTheme', 'Default Light Modern', 'workbench');

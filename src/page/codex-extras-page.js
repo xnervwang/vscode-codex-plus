@@ -1865,6 +1865,7 @@
   var lastPass = { fromClock: 0, fromRollout: 0, unstamped: 0, hostTimes: 0, linedUp: false };
 
   var INK_CLASS = 'codex-extras-user-ink', EDGE_CLASS = 'codex-extras-user-edge';
+  var OWN_FILL = 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) 10%,transparent)';
   /*
    * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time in a reply whose stamp
    * carries it, so the reply shows one time. It is on the stamp rather than on Codex's element because Codex's render
@@ -2473,10 +2474,12 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
+    /* The fill is the theme's blue at a tenth, about the share of purple in a supervisor's message (SUP_CSS), so the
+       two kinds of message read as a pair in a dark theme and a light one. */
     if (view.userEdge !== false) {
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '
         + 'var(--vscode-focusBorder,var(--vscode-textLink-foreground,#4493f8)) !important;'
-        + 'padding-inline-start:8px !important;}';
+        + 'padding-inline-start:8px !important;background-color:' + OWN_FILL + ' !important;}';
     }
     if (view.lowContext !== false) {
       css += '.' + LOW_CLASS + '{outline:1px solid var(--vscode-editorWarning-foreground,#cca700) !important;'
