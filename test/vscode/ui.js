@@ -74,7 +74,7 @@
  *   installed    when the build this window runs counts as one a newer install has replaced, the conversation is still
  *                told when a detached command it started ends
  *   temporary    a temporary conversation started from Agent Plus's New bar, its command and Codex's sidebar: "⏳ Codex"
- *                on its tab at once and the hourglass before its title after, no row in Agent Plus's list; once closed,
+ *                on its tab at once, then the hourglass before its title, and no row in Agent Plus's list; once closed,
  *                Keep makes it ordinary, and Delete Now or the end of its grace period deletes its rollout and scratch
  *                folder, though not while it is open again or another process holds it. An existing conversation is
  *                never made temporary
@@ -3144,12 +3144,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
 
     /*
      * A supervisor conversation passes on a message for the user through Agent Plus's deliver(): it goes to Codex's
-     * app-server as a user message (src/patching.js deliver), past the message box, whose draft stays as it is. The page
-     * hides its first line, the supervisor's, and puts a badge at the top of the bubble with a link that opens the
-     * supervisor's conversation; the bubble is purple, lighter again behind the sentence the supervisor marked
-     * (src/page/codex-extras-page.js markSupervisors). The supervisor here is a conversation of a source the test helper
-     * registers as "claude-code", which lists it as the lead supervisor of this conversation under a title of its own
-     * (stewardsOf), and records what Agent Plus asks it to reveal. The badge names it by that title, not the line's.
+     * app-server as a user message (src/patching.js deliver) without going through the message box, so the draft there
+     * stays. The page hides its first line, the supervisor's, and puts a badge at the top of the bubble with a link that
+     * opens the supervisor's conversation; the bubble is purple, with a stronger purple behind the sentence the
+     * supervisor marked (src/page/codex-extras-page.js markSupervisors). Here the supervisor belongs to a source the test
+     * helper registers as "claude-code". That source lists it as this conversation's lead supervisor, under its own
+     * title (stewardsOf), and records what Agent Plus asks it to reveal. The badge names it by that title, not the line's.
      */
     const SUPERVISOR = { sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', state: 'idle', activity: 'stopped', running: false,
       unseen: false, lastActiveAt: Date.now() - 60000 };
@@ -3175,7 +3175,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return '';
       }).filter(Boolean);
     };
-    /* The newest bubble holding `want` that carries the badge, as the page draws it. */
+    /* The newest message bubble with the badge whose text includes `want`, as the page draws it. */
     const supOnPage = (f, want) => (f ? f.evaluate((w) => {
       const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
       if (!b) return null;
@@ -3236,19 +3236,19 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const said = await deliverAsSupervisor(id, body);
         check(!!said && said.outcome === 'submitted', 'Agent Plus\'s deliver() hands the supervisor\'s message to Codex Plus, which reports it submitted', said);
         const reached = await until(() => model.sent('Run the nightly export again') > 0, 20000, 300);
-        /* The request's body is JSON, where the line's quotes are escaped, so the part after the title is looked for. */
+        /* The request's body is JSON, where the line's quotes are escaped, so the test looks for the part after the title. */
         const lineTail = `(${SUPERVISOR.sessionId}) for the user:`;
         check(!!reached && model.sent(lineTail) > 0, 'the message reaches the model as a user message, the supervisor\'s line included', { reached: !!reached, line: model.sent(lineTail) });
         const ended = await until(() => { const t = supTurnsFrom(id, 'Run the nightly export again'); return t && t.includes('task_complete') && t.slice(0, t.indexOf('task_complete') + 1); }, 30000, 500);
         check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
-          'in a turn of its own, started for it, which ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
-        check((await boxText()) === DRAFT, 'and the draft in the message box is left exactly as the user left it', await boxText());
+          'it starts a turn of its own, which then ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
+        check((await boxText()) === DRAFT, 'and the draft in the message box is unchanged', await boxText());
         const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
         check(!!drawn && drawn.badgeFirst && drawn.full === `🧭 Instruction from supervisor ${LEAD}` && drawn.fullShown
           && drawn.open === 'Open the supervisor ↗' && drawn.openShown && !drawn.shortShown,
-        'the page draws a badge at the top of the message saying, in English as VS Code\'s display language is, which supervisor it is from, '
-          + 'by the title Agent Plus gives that supervisor of this conversation, and a link to open it', drawn);
+        'the page puts a badge at the top of the message naming the supervisor, in English as VS Code\'s display language is, '
+          + 'under the title Agent Plus gives it for this conversation, with a link beside it that opens it', drawn);
         check(!!drawn && drawn.lineThere && !drawn.lineShown, 'the supervisor\'s line is in the message but not shown', drawn);
         check(!!drawn && drawn.bar === RGB.darkBar && drawn.barWidth === '3px' && drawn.bg === RGB.darkBg && !drawn.edge,
           'the bubble has a purple bar and a faint purple ground, in place of the bar of the user\'s own messages', drawn);
@@ -3317,8 +3317,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           })).catch((x) => String(x));
           /* Codex's sidebar page, opened by the command and not touched since, has been seen to draw no animation frame
              and to take no pointer input until it draws again. A pointer over the page first; if it still draws no frame,
-             the click event is dispatched on the badge, which checks what the badge does; a real click on the full
-             badge's link was made in the tab above. */
+             the click event is dispatched on the badge instead. That still checks what the badge does; a real click on
+             the full badge's link was made in the tab above. */
           await side.locator('body').hover({ position: { x: 8, y: 8 }, force: true }).catch(() => {});
           const f = await frames();
           const still = !!f && f.noFrames && !f.hidden && f.connected;
@@ -3365,7 +3365,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!said && said.outcome === 'submitted', 'the supervisor\'s message sent while the turn runs is reported submitted', said);
         const inTurn = await until(() => { const t = supTurnsFrom(id, ASK); return t && t.some((x) => x.startsWith('user Sent by the supervisor')) && t; }, 20000, 300);
         check(!!inTurn && !inTurn.some((x) => /task_complete|turn_aborted|task_started/.test(x)),
-          'it goes into the running turn as a user message, while that turn is still running, and no other turn starts', inTurn || supTurnsFrom(id, ASK));
+          'it goes into the running turn as a user message before that turn ends, and no other turn starts', inTurn || supTurnsFrom(id, ASK));
         const drawn = await until(async () => { const s = await supOnPage(codex, BODY); return s && s.fullShown && s; }, 20000, 500);
         check(!!drawn && !drawn.lineShown, 'the page draws it with the badge in that turn, its first line hidden', drawn || await supOnPage(codex, BODY));
         await shot('supervisor-message-mid-turn');
@@ -3473,8 +3473,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       /*
        * Types `text` into the message box and sends it with Enter. Codex's question card takes the focus whenever Codex
        * draws it, and keys that reach the card do nothing unless they are an option's number or an arrow. So the box is
-       * read back before Enter and again after it: text not all in the box, or still there after Enter, did not go out,
-       * and the box is emptied and the text typed again, at most twice more. Resolves to the try that sent it (0 for
+       * read back before Enter and again after it. If it does not hold all of the text before Enter, or still holds it
+       * after, the text did not go out: the box is emptied and the text typed again, at most twice more. Resolves to the try that sent it (0 for
        * none), with what the box held and what had the focus after each try that did not.
        */
       const focusNow = () => codex.evaluate(() => { const e = document.activeElement;
@@ -4110,7 +4110,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         'four modes, each with a line under its name saying what it runs', rows);
       await shot('token-mode-list');
       /* The list closes when the focus leaves it, as VS Code's quick picks do, and a row of a closed list is never
-         visible. So a list found closed is opened again from the entry, at most twice, with what had the focus. */
+         visible. So a list found closed is opened again from the entry, at most twice, and a note says what had the focus. */
       const essential = list.filter({ hasText: 'Essential features' }).first();
       const lost = [];
       for (let attempt = 1; attempt <= 3; attempt++) {
@@ -4222,9 +4222,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     /* A New tab's page that breaks as its first message goes out, before it says which turn it shows, as Codex's page
        did on CI when the module that draws the conversation failed to load. Codex Plus loads the page again
        (src/broken-pages.js) and sends the new page to the conversation that message began (src/patching.js
-       begunBeforeBreak). The step holds back the page's reports of the turn it shows and reports the page broken the
-       way the page script does once the message has reached the made-up model, so the page breaks at that moment every
-       time. */
+       begunBeforeBreak). The step holds back what the page says about the turn it shows, and once the message has
+       reached the made-up model it reports the page broken as the page script would, so the page breaks at that
+       moment every time. */
     await step('a New tab\'s page loaded again as its first message goes out', async () => {
       const fresh = await newTabPage();
       if (!fresh) throw new Error('the tab bar button opened no new conversation page');
@@ -4247,8 +4247,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
            would move where this window's new lines start. */
         const logFrom = Date.now();
         await page.keyboard.press('Enter');
-        /* Codex's page broke on CI once Codex had begun the conversation, as it went to draw it; the message reaching the
-           made-up model is that point here. */
+        /* On CI the page broke after Codex had begun the conversation; here the message reaching the made-up model marks
+           that point. */
         check(!!await until(() => model.turns() > turns, 20000, 300), 'the first message reaches the made-up model', model.seen.slice(-3));
         const id = await until(() => rolloutWith(text), 20000, 500);
         await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
@@ -5633,9 +5633,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * and puts "Codex could not start" in it, and Codex Plus gives the page back the html Codex replaced, so a click
      * after that draws the conversation, which then gets its notice. With codexPlus.loadRestoredTabs on, the tab behind
      * is shown for a moment at the start, so it gets its notice before anyone clicks it, and draws when clicked later.
-     * It runs near the end, since each reload leaves behind
-     * the pages the steps above hold, but before the extension host restarts for the last step: once that restart had run,
-     * on Linux the conversation in front was not loaded again after the reload.
+     * It runs near the end, since each reload leaves behind the pages the steps above hold, but before the extension
+     * host restarts for the last step: once that restart had run, on Linux the conversation in front was not loaded
+     * again after the reload.
      */
     await step('a notice for a tab restored behind another', async () => {
       const pair = [threads[0], threads[1]];
@@ -5733,7 +5733,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await sleep(Math.max(0, restoredAt + 40000 - Date.now()));
       const gaveUpLine = `Codex gave up on the page in the tab of conversation ${behind.id} before it started`;
       const rebuilt = await until(() => { const l = codexLog(); return l.includes(gaveUpLine) && l.includes(`loaded the page in the tab of conversation ${behind.id} again`); }, 20000, 500);
-      check(!!rebuilt, 'Codex gives up on the page of the tab behind, not shown within 30 seconds of the reload, and Codex Plus gives it its page again',
+      check(!!rebuilt, 'Codex gives up on the page of the tab behind, and Codex Plus restores it',
         codexLog().split('\n').filter((l) => l.includes(behind.id)).slice(-6));
       check(await toFront(behind), 'a click more than 30 seconds after the reload brings the tab behind to the front', await tabs());
       const reached = await until(() => model.sent(`sleep ${pid.behind}`) > 0, 90000, 1000);
@@ -5860,9 +5860,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       retried(await pick(pair[1], ['Mark as Unread']), 'Mark as Unread');
       await call('await vscode.commands.executeCommand("codexPlus.markThreadUnread", arg); return true;', pair[0].id);
       const marked = await until(async () => { const e = await Promise.all(pair.map(envelopesOf)); return e.every(everywhere) && e; }, 20000, 500);
-      /* Each panel the patch holds, with the conversation it took the panel to show and the title it last gave the tab,
-         tells a panel taken for another conversation, a title given without the envelope, and a title VS Code did not
-         show apart. */
+      /* On failure the report lists the patch's panels, each with the conversation it shows and the title the patch
+         last gave its tab. That tells three causes apart: a panel taken for another conversation, a title given without
+         the envelope, and a title VS Code did not show. */
       check(!!marked, 'both, marked unread, carry the envelope on their tabs, and the one behind the unread mark on its row in Agent Plus\'s session list, before the reload',
         marked || { marks: await Promise.all(pair.map(envelopesOf)), focused: await focused(),
           panels: await panelTrace().then((r) => r && r.panels, (e) => String(e)) });
@@ -6165,7 +6165,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
 
     /*
      * Temporary conversations (src/temporary.js), which Agent Plus keeps out of its session list and deletes a while
-     * after they are closed. Agent Plus keeps which conversations are temporary in its project's file under
+     * after they are closed. Agent Plus records the temporary conversations in its project's file under
      * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
      * the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary conversation's rollout
      * and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus writes to that file or its
@@ -6205,7 +6205,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     const rowAnywhere = (id) => sl.evaluate((key) => [...document.querySelectorAll('.sl-row')].some((r) => r.dataset.key === key), slKey(id)).catch(() => null);
     const closeTabWith = (start) => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label.includes(arg));
       if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, start);
-    /* Agent Plus's notice, shown since `mark`, that the temporary conversation whose title starts with `start` was closed. */
+    /* Waits for the notice Agent Plus shows when a temporary conversation is closed: one shown since `mark`, about the
+       conversation whose title starts with `start`. */
     const closedNotice = (start, mark, ms = 30000) => until(async () => (await toastLog()).log
       .find((x) => x.at >= mark && x.text.includes(`Temporary conversation "${start}`)), ms, 300);
     /* Clicks `label` on that notice: on its toast, or in VS Code's notification list once the toast has moved there. */
@@ -6275,10 +6276,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const id = await until(() => rolloutWith(text), 20000, 500);
       const start = text.slice(0, 20);
       const named = await until(async () => { const t = await frontTab(); return t && t.label.startsWith(`⏳ ${start}`) && t; }, 30000, 500);
-      check(!!named, 'once Codex names the conversation, the tab is titled by it, after the hourglass', { thread: id, tab: await frontTab(), patch: await panelTrace() });
+      check(!!named, 'once Codex names the conversation, the tab shows that name after the hourglass', { thread: id, tab: await frontTab(), patch: await panelTrace() });
       const taken = !!id && await until(async () => await isTemp(id) === true, 20000, 300);
       const rec = id ? tempRecord(id) : null;
-      check(!!taken && openRecord(rec) && rec.value.by === 'source', 'and Codex Plus has handed it to Agent Plus, which has it as an open temporary conversation its source started',
+      check(!!taken && openRecord(rec) && rec.value.by === 'source', 'and Agent Plus has taken it from Codex Plus as an open temporary conversation started by its source',
         { thread: id, record: rec });
       const ended = await until(() => fresh.evaluate((r) => document.body.innerText.includes(r), REPLY).catch(() => false), 30000, 500);
       check(!!ended, 'and its reply arrives', { thread: id });
@@ -6289,8 +6290,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
     /*
      * A process holding `id`'s writer lock, with the kind of lock Codex takes (as in "a conversation open in another
-     * app"), taken while nothing else holds it. Codex removes the lock file when it lets go, so a lock taken on a file
-     * that has since been removed is let go of and taken again on the file the path names. It says "busy" and exits
+     * app"), taken while nothing else holds it. Codex removes the lock file when it lets go, so if the file this process
+     * locked has since been removed, it lets go and locks the file now at that path. It says "busy" and exits
      * when another process holds the lock.
      */
     const holdLock = (py, id) => {
@@ -6317,7 +6318,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       tempOne = await startTemporary('toggle', 'Outline the cache warm-up for the next release.');
       if (!tempOne) return;
       const { id } = tempOne;
-      /* With it in front, the list would draw its row as the current one: no current row means the list has it and
+      /* With it in front, the list would mark its row as the current one, so no current row means the list knows it and
          leaves it out. */
       const front = await until(async () => agentFront() === `codex ${id}` && drawnCurrent(await currentRows(), ''), 20000, 500);
       check(!!front, 'Agent Plus has it in front, and the session list then draws no row as the current one', { agentPlus: agentFront(), rows: await currentRows() });
@@ -6333,7 +6334,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const said = await closedNotice(start, mark);
       check(!!said && said.text.includes('It is deleted in 10 minutes.'), 'closed, it gets Agent Plus\'s notice that it is deleted in 10 minutes', said || await toasts());
       const rec = await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0 && r; }, 15000, 300);
-      check(!!rec && rec.value.deleteAt - rec.value.closedAt === 10 * 60000, 'and Agent Plus has written when it was closed and when, 10 minutes later, it is due to be deleted',
+      check(!!rec && rec.value.deleteAt - rec.value.closedAt === 10 * 60000, 'and Agent Plus has recorded when it closed and that it is due to be deleted 10 minutes later',
         rec || tempRecord(id));
       if (!await showList()) throw new Error('the session list did not open');
       check(await rowAnywhere(id) === false, 'closed, it is not under Recently closed, nor anywhere else in the session list', await slRow(id, 'closed'));
@@ -6363,7 +6364,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0; }, 15000, 300), 'and Agent Plus writes when it was closed', tempRecord(id));
       await exec('codexPlus.openThreadInTab', id);
       const again = await until(async () => { const x = await frontTab(); return x && x.label.startsWith(`⏳ ${start}`) && x; }, 30000, 500);
-      check(!!again, 'opened again in a tab by its id, its tab shows the hourglass before its title', { tab: await frontTab() });
+      check(!!again, 'opened again by its id, it gets a tab with the hourglass before its title', { tab: await frontTab() });
       check(!!await until(() => openRecord(tempRecord(id)), 30000, 300), 'and Agent Plus takes it as open again: its closing and due times go back to 0', tempRecord(id));
       const before = (tempRecord(id) || {}).at || 0;
       await onNotice(start, 'Delete Now');
@@ -6396,7 +6397,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           return (open || left().length > 0) && { open, left: left(), record: r };
         }, 90000, 500);
         check(!!spared2 && rolloutsOf(id).length === 1 && await isTemp(id) === true,
-          'Delete Now while another process holds its writer lock deletes nothing either: Agent Plus finds it open there or is told so, and the rollout stays',
+          'Delete Now while another process holds its writer lock leaves the rollout too, since Agent Plus finds the conversation open there or is told so',
           spared2 || { record: tempRecord(id), left: left(), rollouts: rolloutsOf(id) });
       } finally {
         await holder.letGo();
@@ -6459,7 +6460,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
          no such time for one archived 25 days ago. */
       const old = ARCHIVED[0];
       const oldAsked = await apCall('return await ap.addTemporary(\'codex\', arg, { by: \'supervisor\' });', old.id);
-      check(!!oldAsked && oldAsked.ok === false && await isTemp(old.id) === false, 'and so is one archived 25 days ago', { answer: oldAsked, temporary: await isTemp(old.id) });
+      check(!!oldAsked && oldAsked.ok === false && await isTemp(old.id) === false, 'and Agent Plus refuses one archived 25 days ago too', { answer: oldAsked, temporary: await isTemp(old.id) });
       /* A temporary conversation asked for in Codex's sidebar is the next one begun there, not one already there that
          the sidebar is sent to. */
       if (!await showList()) throw new Error('the session list did not open');
@@ -6482,7 +6483,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await toSidebar(t.id);
       const passed = await until(() => ownLog().includes(`conversation ${t.id} was begun before the temporary conversation was asked for`), 30000, 500);
       check(!!passed && await isTemp(t.id) === false,
-        'with a temporary conversation asked for in Codex\'s sidebar, an existing conversation the sidebar is then sent to is not handed to Agent Plus, and Codex Plus says why in its log',
+        'with a temporary conversation asked for in Codex\'s sidebar, sending the sidebar to an existing conversation does not hand that one to Agent Plus, and Codex Plus logs why',
         { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id)).slice(-5) });
       await exec('codexPlus.newInSidebar');
       const side = await frameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);

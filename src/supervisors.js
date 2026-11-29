@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The supervisor a message's first line names, for the badge Codex's page draws on that message
- * (src/page/codex-extras-page.js markSupervisors): its title and the agent it belongs to, which the badge's link opens.
- * The line gives the supervisor's session id. The supervisor is looked for among the ones Agent Plus lists for the
+ * Looks up the supervisor whose session id a message's first line gives, for the badge Codex's page draws on that
+ * message (src/page/codex-extras-page.js markSupervisors): its title, and the agent whose conversation the badge's
+ * link opens. The supervisor is looked for among the ones Agent Plus lists for the
  * conversation the message is in (stewardsOf, feature 'stewardList'), and then among every agent's conversations
  * (allConversations), which Agent Plus fills only while something listens to it; Codex Plus listens while
  * codexPlus.conversationLinks is on (src/convo-links.js).
@@ -20,7 +20,7 @@ const MAX_TITLE = 200;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function createSupervisors({ core = null, links = null, exec = async () => {}, log = () => {} } = {}) {
-  /* { sourceId, sessionId, title, cwd } of supervisor `id` of conversation `thread`, or null. */
+  /* Supervisor `id` of conversation `thread` as { sourceId, sessionId, title, cwd }, or null. */
   function named(thread, id) {
     const want = String(id || '').toLowerCase();
     if (!core || !want || want.length > MAX_ID) return null;
@@ -47,8 +47,8 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return out;
   };
 
-  /* Opens supervisor `id` in its own agent. One not found yet is waited for in every agent's conversations
-     (src/convo-links.js openSession). Resolves to whether it was opened. */
+  /* Opens supervisor `id` in its own agent. If Agent Plus does not name it yet, openSession waits for it among every
+     agent's conversations (src/convo-links.js). Resolves to whether it was opened. */
   async function open(thread, id) {
     const s = named(thread, id);
     if (s) {
@@ -58,7 +58,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return !!(links && typeof links.openSession === 'function' && await links.openSession(String(id || '')));
   }
 
-  /* Fires when the answers may have changed: Agent Plus's supervisors did. */
+  /* Calls `fn` when Agent Plus's supervisors change, which can change these answers. */
   function onChange(fn) {
     if (!core || typeof core.onDidChangeStewards !== 'function') return { dispose() {} };
     try { return core.onDidChangeStewards(fn) || { dispose() {} }; } catch (e) {

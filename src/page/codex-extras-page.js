@@ -3202,7 +3202,7 @@
    * model reads. On the page it is hidden, and a badge at the top of the bubble, just below the message's time, says
    * who sent it, with a link that opens that conversation (the host asks Agent Plus, kind 'openSupervisor'). The bubble
    * gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor marked
-   * as its own arrangement or finding a lighter tint again. A narrow page shows the badge as the compass and the
+   * as its own arrangement or finding a stronger tint. A narrow page shows the badge as the compass and the
    * supervisor's title alone, which opens the conversation too.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
@@ -3211,8 +3211,8 @@
    * tints the line that holds the sentence instead, by a class.
    *
    * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow VS
-   * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session id, which the
-   * host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
+   * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
+   * id, which the host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
@@ -3258,7 +3258,6 @@
     return { title: m[1] || '', id: m[2].toLowerCase(), root: root, hide: whole ? line : null, br: whole ? br : null };
   }
 
-  /* The badge's language for this page: the setting, else VS Code's display language. */
   var supLanguage = 'en';
   function supervisorLanguage() {
     if (view.supervisorLanguage === 'chinese') return 'zh';
@@ -3266,7 +3265,7 @@
     return /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
   }
 
-  /* The badge at the top of the bubble, built again only when its words change. */
+  /* Puts the badge at the top of the bubble, rebuilding it only when its words change. */
   function badgeOn(bubble, s, lang) {
     var el = null, kids = bubble.children || [];
     for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === SUP_BADGE) el = kids[i];
@@ -3385,7 +3384,8 @@
         }
       }
     }
-    /* What an earlier pass marked on a message that is no longer one of these, or on all of them once off. */
+    /* Clears the marks an earlier pass left on messages that are no longer a supervisor's, or on every message once the
+       additions are off. */
     var keep = found.map(function (x) { return x.bubble; });
     var marked = all(document, '.' + SUP_CLASS);
     for (var k = 0; k < marked.length; k++) if (keep.indexOf(marked[k]) < 0) flag(marked[k], SUP_CLASS, false);

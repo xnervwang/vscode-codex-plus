@@ -490,7 +490,7 @@ async function activate(context) {
     say('the Codex source is registered with Agent Plus');
     context.subscriptions.push(link.registration);
   }
-  /* Which conversations are temporary, as that Agent Plus keeps them; their tabs show the hourglass (src/temporary.js). */
+  /* Agent Plus's list of temporary conversations, whose tabs show the hourglass (src/temporary.js). */
   const temp = temporary.createTemporary({ core: link.registered ? link.core : null, sourceId: 'codex', log: say });
   context.subscriptions.push(temp.onDidChange(() => patching.refreshPanels().catch(() => { /* the next poll draws it */ })));
   /* Links in Codex's page to the other conversations a reply names (src/convo-links.js), through the Agent Plus this
@@ -500,7 +500,7 @@ async function activate(context) {
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(convoLinks);
   convoLinks.sync();
-  /* The supervisor a message's first line names, for its badge in Codex's page (src/supervisors.js). */
+  /* Titles and links for the badges Codex's page puts on supervisors' messages (src/supervisors.js). */
   const supervisors = createSupervisors({ core: link.registered ? link.core : null, links: convoLinks, log: say,
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(supervisors.onChange(() => patching.refreshSupervisors()));
@@ -1173,10 +1173,10 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     source._poll({ tell: true });
     return results;
   };
-  /* A temporary conversation Agent Plus asks to delete once it has been closed for a while: refused unless Agent Plus
-     still has it as temporary, then deleted as the list deletes a conversation, with the same checks that nothing has
-     it open. Its scratch folders, and its sub-agents', go with it (src/temporary.js); its repository files, worktrees
-     and the detached agents it started stay. */
+  /* Agent Plus asks for a temporary conversation to be deleted once it has been closed for a while. The request is
+     refused unless Agent Plus still has it as temporary; otherwise deleteForList deletes it, with its checks that
+     nothing has it open. Its scratch folders, and its sub-agents', go with it (src/temporary.js); its repository
+     files, worktrees and the detached agents it started stay. */
   const deleteTemporary = async (ids) => {
     const results = [], ours = [];
     for (const id of ids) {
@@ -1224,8 +1224,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         }
         if (!trusted()) return { results: ids.map((id) => failed(id, 'Codex Plus changes nothing in Restricted Mode', 'refused')) };
         if (action === 'create') {
-          /* A New page has no conversation until its first message, so the answer names none: a temporary one is
-             handed to Agent Plus once its page has begun it (src/patching.js expectTemporary). */
+          /* A New page has no conversation until its first message, so the answer names none. Agent Plus is handed
+             the temporary conversation once Codex has started it (src/patching.js expectTemporary). */
           if (opts.temporary === true && temp.has()) patching.expectTemporary(opts.where === 'sidebar' ? 'sidebar' : 'tab');
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.newInSidebar' : 'codexPlus.newInTab');
           return { results: [{ sessionId: '', outcome: 'done' }] };

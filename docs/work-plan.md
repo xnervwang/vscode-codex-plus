@@ -22,7 +22,7 @@ Codex is also asked for a summary when there is none, after a top-level plan row
 
 ### Answering a plan question
 
-Codex can put questions on rows of its work plan. You answer these plan questions in Agent Plus's Answer view. Your answer is sent to the conversation as your message without going through its message box, so a draft there stays as it is. While a turn runs, the answer goes into that turn, and the model reads it at its next step. A Codex build that does not take a message this way gets the answer in the message box instead, only when the box is empty, sent as Enter would send it.
+Codex can put questions on rows of its work plan. You answer these plan questions in Agent Plus's Answer view. Your answer goes straight to the conversation as a user message, leaving any draft in the message box untouched. If a turn is running, the model reads your answer at its next step in that turn. If Codex cannot accept the message this way or declines it, the answer goes into the message box only if the box is empty and is then sent as if you had pressed `Enter`.
 
 The answer goes to the conversation's Codex tab, or to Codex's sidebar when the sidebar shows the conversation. The Answer view says whether the answer was sent, left as a draft, or refused because the box held a draft of yours. This needs the patch. Without the patch, the answer stays in the Answer view.
 

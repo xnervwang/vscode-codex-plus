@@ -22,11 +22,33 @@ Resting on a rail row shows its time and first 220 characters together in a box 
 
 ## Your messages and hook prompts
 
-Your messages have a bar down their leading edge in the theme's focus colour. `codexPlus.userMessageEdge` turns the bar off. `codexPlus.userMessageColor` sets their text colour to a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`. An empty value, the default, keeps Codex's colour.
+Your messages have a bar down their leading edge in the theme's focus colour and a light fill of the theme's blue behind them. `codexPlus.userMessageEdge` turns both off. `codexPlus.userMessageColor` sets their text colour to a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`. An empty value, the default, keeps Codex's colour.
 
 A Stop hook can prompt Codex to continue a turn. Its bubble appears on your side with "Hook feedback" underneath. Codex Plus folds it to one dim line. It drops the bubble background and skips your message bar and text colour. Folding has no separate setting. Click the line to show the whole prompt, then click it again to fold it.
 
 When a command your conversation started detached (with `nohup` or `setsid`) stops, Codex Plus queues a notice in that conversation. If your conversation started a background Claude Code session (`claude --bg`), Codex Plus queues a notice in that conversation when the session finishes, fails, waits for an answer or is stopped. In both cases, Codex receives the notice as a user message. The notice starts with "Codex Plus notice, not a message from the user" and folds and expands like a Stop hook's prompt. For more on detached commands and `claude --bg` sessions, see [Status dots and unread replies](session-list.md#status-dots-and-unread-replies).
+
+## Messages from a supervisor
+
+A supervisor is another conversation, such as one in Claude Code, that you've given this Codex conversation to look after. Claude Code Plus keeps your supervisors. Agent Plus, the companion extension to Codex Plus, lists them for each conversation.
+
+A supervisor can pass your words on to Codex. Codex Plus sends them as a user message without using the message box, so any draft you have there stays as it is. If a turn is running, the message goes into that turn.
+
+### The badge
+
+The message starts with `Sent by the supervisor "<title>" (<session id>) for the user:`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time, for example `🧭 Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. In Chinese, the badge reads `🧭 主管「Night desk」的指示` and the link reads `打开主管对话 ↗`.
+
+The badge shows the supervisor's title from Agent Plus for this conversation or, if Agent Plus hasn't supplied one, the title on the first line of the message. The title appears in its original language.
+
+Click the link to open the supervisor's conversation through Agent Plus in the agent it belongs to, such as Claude Code. If Agent Plus doesn't know the conversation, you'll see a notice saying so. On a page 560 px wide or narrower (including a narrow Codex sidebar), the badge shows only the compass and the supervisor's title: `🧭 Night desk`. The link is hidden, and you can click the badge to open the conversation.
+
+### Colours and settings
+
+Supervisor messages have a purple bar down the leading edge and a faint purple fill in place of the blue bar and fill on your own messages. Light themes use a deeper purple for the bar and badge. `codexPlus.userMessageColor` does not colour the text of supervisor messages. A sentence the supervisor marked with `(the supervisor's arrangement)`, `(what the supervisor found)`, `（主管的安排）` or `（主管查到的）` has a stronger purple highlight than the rest of the message.
+
+Use `codexPlus.supervisorBadgeLanguage` to set the language of the badge and link. The default, `auto`, uses Chinese for any Chinese display language in VS Code and English otherwise. Set it to `chinese` or `english` to use that language regardless of VS Code's display language.
+
+The badge and purple styling appear whenever `codexPlus.enabled` is on. Neither has a separate off switch.
 
 ## Links to your other conversations
 

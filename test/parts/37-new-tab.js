@@ -163,8 +163,8 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   const r = await patching.deliver(NEW, 'an answer', { waitMs: 50 });
   eq([r.outcome, toPanel(one).map((m) => m.type).filter((t) => t === 'codex-extras-answer' || t === 'navigate-to-route')],
     ['uncertain', ['codex-extras-answer', 'navigate-to-route']],
-    'so an answer for it goes into that tab, here through its message box since this window has no app-server connection, '
-      + 'and its page, which here never answers, leaves it uncertain');
+    'so an answer for it goes into that tab, through its message box as this window has no app-server connection, '
+      + 'and the outcome is uncertain, since the page never answers here');
   globalThis.__codexExtrasAppServer('request', { id: 41, method: 'item/commandExecution/requestApproval', params: { threadId: NEW } });
   say(one.webview, true);
   eq([patching._approvals.threads(), patching._approvals.decideCount(), patching.approvalsOf(SIDEBAR).decide], [[NEW], 1, 0],

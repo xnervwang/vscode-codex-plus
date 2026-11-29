@@ -69,20 +69,19 @@ module.exports = async ({ eq, tmp }) => {
   /* A turn this window heard start. */
   notify('turn/started', 'turn-1');
   eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1']], page: [], revealed: 0 },
-    'while a turn runs, the message is steered into that turn with turn/steer, naming the turn, and no new turn is started');
+    'while a turn runs, turn/steer puts the message into that turn, naming it, and no new turn starts');
 
   /* The turn the window last heard of has been followed by another one. */
   answer = (r) => (r.method === 'turn/steer' && r.params.expectedTurnId === 'turn-1'
     ? { id: r.id, error: { code: -32600, message: 'expected active turn id `turn-1` but found `turn-2`' } } : { id: r.id, result: { turnId: 'turn-2' } });
   eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1'], ['turn/steer', 'turn-2']], page: [], revealed: 0 },
-    'a stale turn id is answered with the running one, and the message is steered into that one');
+    'a turn/steer naming a stale turn is refused with the running turn\'s id, and the message is steered into that turn');
 
   /* The turn ended without this window hearing it. */
   answer = (r) => (r.method === 'turn/steer' ? { id: r.id, error: { code: -32600, message: 'no active turn to steer' } } : { id: r.id, result: {} });
   eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1'], ['turn/start', '']], page: [], revealed: 0 },
     'when no turn runs any more, the message starts one');
 
-  /* Once the turn has ended, turn/start again. */
   answer = (r) => ({ id: r.id, result: {} });
   notify('turn/completed', 'turn-1');
   eq((await send()).sent, [['turn/start', '']], 'after turn/completed, a message starts a turn again');
@@ -90,13 +89,13 @@ module.exports = async ({ eq, tmp }) => {
   /* No answer in time: the message may have arrived, so it is not sent another way as well. */
   answer = () => null;
   const late = await send({ waitMs: 30 });
-  eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and it is not typed into the message box too');
+  eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and the message box is left alone');
 
-  /* The app-server refuses: the message box, as before, and a line in the log. */
+  /* The app-server refuses: the message box instead, and a line in the log. */
   answer = (r) => ({ id: r.id, error: { code: -32600, message: 'thread not found: 019a6a10' } });
   const refused = await send();
   eq([refused.outcome, refused.sent, refused.page], ['submitted', [['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
-    'when the app-server refuses it, the message goes through the message box as it did before this');
+    'when the app-server refuses it, the message goes through the message box instead');
   eq(logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), true,
     'and the log says that it did, and why', logged);
 
@@ -119,7 +118,7 @@ module.exports = async ({ eq, tmp }) => {
   provider.codexMcpConnection = conn;
   patching._approvals.clear();
 
-  /* The supervisors' titles a page asks for, answered for the conversation it shows, and sent again only when they change. */
+  /* A page asks for the supervisors' titles; it is answered for the conversation it shows, and again only when they change. */
   const ownWebview = { id: 'tab' }, toPage = [];
   const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-extras-supervisors') toPage.push([w.id, m.titles]); } });
   const panel2 = { webview: ownWebview, reveal() {}, onDidDispose() {}, iconPath: null };
@@ -140,7 +139,7 @@ module.exports = async ({ eq, tmp }) => {
   eq(toPage.pop(), ['tab', { 'sup-a': 'Night desk', 'sup-b': 'Day desk' }], 'and once a title changes, it is sent the new ones');
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
   await new Promise((r) => setImmediate(r));
-  eq(opened, [['sup-a', THREAD]], 'a click on a badge opens that supervisor, as one of the conversation the page shows');
+  eq(opened, [['sup-a', THREAD]], 'a click on a badge opens that supervisor, looked up among the supervisors of the conversation the page shows');
 
   /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
   const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };

@@ -33,7 +33,7 @@ function pageUnder(root, dom, { highlights = true } = {}) {
   };
 }
 
-/* A user message whose lines are `lines`, as Codex draws it; `flat` puts the whole text in one text node instead. */
+/* A user message as Codex draws it, one span per line; `flat` puts the whole text in one text node instead. */
 function message(dom, key, lines, { flat = false } = {}) {
   const kids = [];
   if (flat) kids.push(dom.text(lines.join('\n')));
@@ -83,10 +83,10 @@ module.exports = async ({ eq, root }) => {
     const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
     const text = sup.spans[1].firstChild.nodeValue;
     eq(notes && notes.ranges.map((r) => [r.node === sup.spans[1].firstChild, text.slice(r.start, r.end)]), [[true, '先看日志里第一条报错，再改重试次数。（主管的安排）']],
-      'the sentence the supervisor marked as its arrangement is the one range tinted, from the sentence before it to its mark');
+      'only the marked sentence is tinted: one range, from the end of the sentence before to the end of the mark');
     const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]');
     eq(!!sheet && ['@media (max-width:560px)', 'body.vscode-light', '::highlight(codex-extras-sup-note)', '#c084fc'].every((x) => sheet.textContent.includes(x)), true,
-      'one stylesheet draws it: purple, its own colours in the light themes, the badge cut down on a narrow page, and the tinted sentences');
+      'one stylesheet of its own holds the purple, the light themes\' colours, the narrow-page badge and the tint of the marked sentences');
     page.view({ displayLanguage: 'zh-cn' });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
@@ -118,7 +118,7 @@ module.exports = async ({ eq, root }) => {
   eq([languageWith({ own: [], view: { displayLanguage: 'zh-cn' } }).open, languageWith({ own: [], view: { displayLanguage: 'zh-tw' } }).open,
     languageWith({ own: [], view: { displayLanguage: 'en-us' } }).open, languageWith({ own: [], view: {} }).open],
   ['打开主管对话 ↗', '打开主管对话 ↗', 'Open the supervisor ↗', 'Open the supervisor ↗'],
-  'set to auto, it follows VS Code\'s display language: Chinese for any zh, English for any other and when the page was told none');
+  'set to auto, it follows VS Code\'s display language: Chinese for any zh, and English for any other language or when the page was given none');
   eq([languageWith({ own: ['把 src/patching.js 里的超时改成 8 秒', '好的，继续'], view: { displayLanguage: 'en' } }).open,
     languageWith({ own: ['Can you find where the retry delay is set?'], view: { displayLanguage: 'zh-cn' } }).open],
   ['Open the supervisor ↗', '打开主管对话 ↗'], 'the language of the user\'s own messages in the conversation does not change it');

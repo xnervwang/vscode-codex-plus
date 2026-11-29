@@ -8,9 +8,9 @@
  * closed (its docs/protocol.md). Agent Plus keeps the list of which conversations are temporary; this extension draws
  * the hourglass before their tab titles and deletes a temporary conversation's own files when Agent Plus asks.
  *
- * The hourglass is drawn, never stored, like the envelope (src/title-marks.js, which draws it): a title typed in a
- * rename box, or one written while the conversation was temporary, is stripped of it wherever it stands. Only the
- * hourglass: the shared withoutMarks() would also take out a crown or a bell typed into a Codex title.
+ * Like the envelope, the hourglass is drawn by src/title-marks.js and never stored: a title typed in a rename box, or
+ * one written while the conversation was temporary, is stripped of it wherever it stands. Only the hourglass: the
+ * shared withoutMarks() would also take out a crown or a bell typed into a Codex title.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,8 +26,8 @@ function withoutTemporary(title) {
 /*
  * The folders the work plan plugin keeps for conversation `id` under $CODEX_HOME/scratch: one per working folder the
  * conversation was in, named as codex-plugin/agent-work-plan/hooks/plan_agent.py scratch_dir names it, with the id as
- * the last part. Every folder of that name is found, whatever its parent, so a conversation whose working folder is
- * recorded differently in Codex's state database still has its folder found.
+ * the last part. Every folder of that name is found, whatever its parent, so it does not matter how Codex's state
+ * database records the conversation's working folder.
  */
 function scratchDirsOf(codexHome, id) {
   const top = path.join(codexHome, 'scratch');
@@ -36,7 +36,7 @@ function scratchDirsOf(codexHome, id) {
   return parents.map((p) => path.join(top, p, id)).filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } });
 }
 
-/** Removes the folders scratchDirsOf finds. Resolves to the folders that could not be removed, with why. */
+/** Removes the folders scratchDirsOf finds, and returns each one it could not remove with the error. */
 function removeScratch(codexHome, id) {
   const stuck = [];
   for (const d of scratchDirsOf(codexHome, id)) {
@@ -47,7 +47,7 @@ function removeScratch(codexHome, id) {
 
 /*
  * What this extension asks Agent Plus about temporary conversations, through the members `core` gives when its
- * features include 'temporary'. With an Agent Plus that has none of them, nothing is temporary and adding one is refused.
+ * features include 'temporary'. With an Agent Plus that lacks them, isTemporary is false for every id and add refuses.
  */
 function createTemporary({ core = null, sourceId = 'codex', log = () => {} } = {}) {
   const has = () => !!(core && Array.isArray(core.features) && core.features.includes('temporary')

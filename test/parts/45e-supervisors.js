@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The supervisor a message's first line names (src/supervisors.js): looked for among the supervisors Agent Plus lists for
- * the conversation, then among every agent's conversations; its title goes on the badge, and its agent opens it.
+ * src/supervisors.js finds the supervisor a message's first line names, first among the supervisors Agent Plus lists
+ * for the conversation and then among every agent's conversations. Its title goes on the badge, and its agent opens it.
  */
 const SUP = '7c1e2d3f-2222-7000-8000-0000000000d1';
 const THREAD = '01a2f3f3-0000-7000-8000-0000000000d2';
@@ -24,7 +24,7 @@ module.exports = async ({ eq }) => {
   const sup = createSupervisors({ core, links, exec: async (...a) => { ran.push(a); } });
 
   eq([sup.named(THREAD, SUP.toUpperCase()), asked], [{ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', cwd: '' }, [['codex', THREAD]]],
-    'a supervisor Agent Plus lists for the conversation is found there first, by its session id in any case, with the title Agent Plus gives');
+    'a supervisor Agent Plus lists for the conversation is found in that list first, its session id matched in any case, under the title Agent Plus gives it');
   stewards = [];
   eq(sup.named(THREAD, SUP), { sourceId: 'claude-code', sessionId: SUP, title: 'Night desk', cwd: '/w/z' },
     'one it does not list is looked for among every agent\'s conversations');
@@ -34,10 +34,10 @@ module.exports = async ({ eq }) => {
 
   stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: false, lead: true }];
   eq([await sup.open(THREAD, SUP), ran.pop()], [true, ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', cwd: '' }]],
-    'opening it runs Agent Plus\'s Open with the agent Agent Plus names it under');
+    'opening it runs Agent Plus\'s Open with the supervisor\'s own agent');
   stewards = [];
   eq([await sup.open(THREAD, SUP), ran.pop()], [true, ['openSession', SUP]],
-    'one Agent Plus does not name yet is waited for in every agent\'s conversations');
+    'if Agent Plus does not name it yet, opening it waits for it among every agent\'s conversations');
   eq(await sup.open(THREAD, 'feedf00d-0000-4000-8000-000000000000'), false, 'and one never found is not opened');
 
   const ping = [];

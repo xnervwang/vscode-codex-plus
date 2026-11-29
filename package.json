@@ -403,7 +403,7 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "With the patch: the language of the badge on a message from a supervisor conversation, which names the supervisor and opens that conversation. The supervisor's title is shown as it is."
+          "markdownDescription": "With the patch: the language of the badge on a supervisor's message, which names the sender and links to its conversation. The supervisor's title is never translated."
         },
         "codexPlus.lowContextOutline": {
           "type": "boolean",

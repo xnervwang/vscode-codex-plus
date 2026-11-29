@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Loading a Codex page again when Codex has replaced it with its recovery page ("ChatGPT hit a snag") because one of
- * its own modules failed to load, or with its "Codex could not start" because the page did not tell Codex it was ready
+ * its own modules failed to load, or with its "Codex could not start" because the page did not report itself ready
  * within 30 seconds of getting its html. The page script reports the first (lookForBroken in
  * src/page/codex-extras-page.js), and src/patching.js sees Codex set the second (watchGaveUp), with the html it replaces.
  * The browser keeps a failed module load for the rest of the page's life, so only a new page brings the conversation

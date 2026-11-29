@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Checks what Codex's turn/steer and turn/start do while a turn runs, which a message sent to a conversation relies on
- * (src/patching.js deliver): steered into the running turn, read by the model at its next request, and that turn going
- * on to its end.
+ * Checks what src/patching.js deliver relies on Codex's turn/steer and turn/start to do while a turn runs: put the
+ * message into the running turn, where the model reads it at its next request, and let that turn go on to its end.
  */
 const fs = require('fs');
 const os = require('os');
@@ -31,14 +30,14 @@ module.exports = async ({ eq, note, root }) => {
   const words = require(path.join(root, 'src', 'patching'))._steerWords;
   eq([out.steerIdle.error, words.noTurn.test(out.steerIdle.error || '')], ['no active turn to steer', true],
     'with no turn running, turn/steer is refused with words deliver reads as "start a turn instead"');
-  eq(out.started, ['turn/started <turn> inProgress', 'user First message.'], 'turn/start starts a turn, its message a user message in it');
+  eq(out.started, ['turn/started <turn> inProgress', 'user First message.'], 'turn/start starts a turn, with its message as the turn\'s first user message');
   const stale = words.found.exec((out.steerStale && out.steerStale.error) || '');
   eq([out.steerStale.error, stale && stale[1]], ['expected active turn id `turn-before` but found `<turn>`', '<turn>'],
     'a turn/steer naming another turn is refused with the running turn\'s id, which deliver reads out of the refusal');
   eq([out.steer, out.steerHeard], [{ turnId: '<turn>' }, ['user Steered into the turn.']],
     'turn/steer naming the running turn answers with that turn and puts the message into it as a user message');
   eq([out.startRunning, out.startHeard], [{ turn: '<turn>', status: 'inProgress' }, ['user Started while the turn runs.']],
-    'turn/start while a turn runs starts no second turn: it answers with the running one and puts the message into it, '
+    'turn/start while a turn runs starts no second turn: the message joins the running turn, whose id the answer gives, '
       + 'which is what a window that missed the turn\'s start sends');
   eq(out.ended, ['turn/completed <turn> completed'], 'the turn then ends once, completed rather than interrupted');
   eq(out.lastRequest, ['First message.', 'Steered into the turn.', 'Started while the turn runs.'],

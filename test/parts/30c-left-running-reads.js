@@ -122,7 +122,7 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
     eq(taken.calls.filter(([, f]) => typeof f === 'string' && f.startsWith(procDir)).length, 0, 'without reading /proc');
     write({ ...other, holders: [...other.holders, { ...other.holders[0], thread: ID(43), pid: 79, label: 'terminal pts/4 in ~/w', detail: ['process 79'] }] });
     eq(left.scan({ proc: procDir, sessionsDir, share, now: T0 + 1 }).holders, other.holders,
-      'but a holder whose process has exited since is left out of it, since it holds no lock any more');
+      'but a holder whose process has since exited is left out, as it no longer holds a lock');
     const passed = (why, o, now) => {
       write(o);
       eq(left.scan({ proc: procDir, sessionsDir, share, now }).threads, mine.threads, why);

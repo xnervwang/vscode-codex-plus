@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root }) => {
   globalThis.__codexExtrasPanel(plain, null, provider, '/extension/panel/new');
   eq(plain.title, 'Codex', 'the New tab opened after it is an ordinary one');
   await begin(tab, NEW, 'Draft the notes');
-  eq([handed, tab.title], [[NEW], '⏳ Draft the notes'], 'the conversation its page begins is handed to Agent Plus, and once taken the tab keeps the hourglass with its title');
+  eq([handed, tab.title], [[NEW], '⏳ Draft the notes'], 'once its page begins a conversation, Agent Plus is handed it, and once Agent Plus takes it the tab keeps the hourglass with its title');
   await begin(plain, PLAIN, 'Plain one');
   eq([handed, plain.title], [[NEW], 'Plain one'], 'the ordinary tab\'s conversation is not handed over and has no hourglass');
 
@@ -79,7 +79,7 @@ module.exports = async ({ eq, tmp, root }) => {
   temporary.add(NEW);
   conversations = conversations.map((c) => (c.sessionId === NEW ? { ...c, title: '⏳ ⏳ Draft the notes' } : c));
   await patching.refreshPanels();
-  eq(tab.title, '⏳ Draft the notes', 'a title Codex keeps with an hourglass in it is shown with one');
+  eq(tab.title, '⏳ Draft the notes', 'a title Codex has stored with hourglasses in it is shown with a single one');
   patching.expectTemporary('tab');
   const realNow = Date.now;
   Date.now = () => realNow() + 60000;
@@ -101,10 +101,10 @@ module.exports = async ({ eq, tmp, root }) => {
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: OLD, following: true });
   await tick();
   eq([handed, said.some((l) => l.includes(`conversation ${OLD} was begun before`))], [[], true],
-    'an existing conversation the sidebar goes to after a temporary one was asked for there, one picked from Codex\'s history, is not handed over, and the log says why');
+    'an existing conversation the sidebar goes to after a temporary one was asked for there, one picked from Codex\'s history, is not handed over, with a line in the log saying why');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: SIDE, following: true });
   await tick();
-  eq(handed.includes(SIDE), true, 'the sidebar\'s next new conversation after a temporary one was asked for there is handed to Agent Plus, the request having waited for it');
+  eq(handed.includes(SIDE), true, 'the sidebar\'s next new conversation after a temporary one was asked for there is handed to Agent Plus');
   handed.length = 0;
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: PLAIN, following: true });
   await tick();
