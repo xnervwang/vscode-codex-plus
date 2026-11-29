@@ -7,7 +7,8 @@
  * Finds what a conversation started that is still running after its turn ended. It reads /proc, Claude Code's
  * session records, and the rollout of a conversation that launched a `claude --bg` session.
  * Every function here blocks; they run in the worker thread (src/codex-worker.js), at most once every 10 seconds
- * (LEFT_EVERY_MS), and the windows on this machine share one reading of /proc between them (scan()).
+ * (LEFT_EVERY_MS), and the windows on this machine share one reading of /proc between them (scan()). While no window
+ * is focused, that reading is renewed about once a minute instead (IDLE_SHARE_MS).
  *
  * Codex sets CODEX_THREAD_ID to the thread's id in the environment of every command it runs, and /proc/<pid>/environ
  * keeps the environment a process started with. Whatever such a command starts inherits it, a `codex exec` or a
@@ -397,11 +398,18 @@ function launches(file, cache) {
 /*
  * All windows on this machine, in any editor, would read the same /proc and get the same answer, so they share one scan
  * through SHARE_FILE in `share`, a folder in the plan directory. A window uses a scan written less than SHARE_MS ago;
- * otherwise it scans and writes its result over the file, through a temporary file renamed into place. The file has a
- * folder of its own because the plan directory's time is part of the snapshot's stamp (src/codex-worker.js stampOf),
- * and Agent Plus's watcher and the copy made before an uninstall take every *.json at the top of that directory for a
- * plan. A build that does not know the file scans for itself. The claude --bg launches are not in it: each window
- * reads them from where it left off in the rollouts.
+ * otherwise it scans and writes its result over the file, through a temporary file renamed into place.
+ *
+ * A window that is not focused accepts a scan up to IDLE_SHARE_MS old instead, where /proc can be read and no
+ * conversation has written for QUIET_MS (src/codex-source.js pollLeft). So while any window is focused, that window
+ * renews the file at its own rate and the others read what it found; while none is, the first window to ask after
+ * IDLE_SHARE_MS scans. No window records whether it is focused: the rate lives only in the requests, so a window that
+ * has closed or been killed leaves nothing behind that keeps the others scanning fast.
+ *
+ * The file has a folder of its own because the plan directory's time is part of the snapshot's stamp
+ * (src/codex-worker.js stampOf), and Agent Plus's watcher and the copy made before an uninstall take every *.json at the
+ * top of that directory for a plan. A build that does not know the file scans for itself. The claude --bg launches are
+ * not in it: each window reads them from where it left off in the rollouts.
  */
 const SHARE_DIR = 'shared';
 const SHARE_FILE = 'left-running.json';
@@ -409,14 +417,22 @@ const SHARE_FILE = 'left-running.json';
    older one scans for itself. */
 const SHARE_FORMAT = 3;
 const SHARE_MS = 9000;
+/* A window asks every LEFT_EVERY_MS rounded up to its 3-second poll, 12 seconds, so its fifth request after its own scan
+   finds that scan about 60 seconds old. This is under a minute so that a timer firing a little early does not push the
+   next scan to the sixth request, 72 seconds on. */
+const IDLE_SHARE_MS = 57000;
+/* How long after a conversation last wrote its rollout the rate stays as it is. A detached command's end is noticed only
+   if a scan saw it running (src/detached-ends.js observe), and the turn that starts one writes the rollout as it goes, so
+   a command that runs 12 seconds or more is still seen while nobody is at the machine. */
+const QUIET_MS = 60000;
 const SCANNED_KINDS = new Set(['command', 'detached', 'codexExec', 'claudeWorker']);
 const LISTED_KINDS = new Set(['command', 'codexExec', 'claudeWorker']);
 
-function sharedOf(text, { proc, sessions, codex, now }) {
+function sharedOf(text, { proc, sessions, codex, now, shareMs }) {
   let d;
   try { d = JSON.parse(text); } catch (_) { return null; }
   if (!d || d.format !== SHARE_FORMAT || d.proc !== proc || d.sessions !== sessions || d.codex !== codex || typeof d.available !== 'boolean') return null;
-  if (typeof d.at !== 'number' || !(d.at <= now) || now - d.at >= SHARE_MS) return null;
+  if (typeof d.at !== 'number' || !(d.at <= now) || now - d.at >= shareMs) return null;
   if (!d.threads || typeof d.threads !== 'object' || Array.isArray(d.threads)) return null;
   for (const [id, kinds] of Object.entries(d.threads)) {
     if (!THREAD_ID.test(id) || !Array.isArray(kinds) || !kinds.every((k) => SCANNED_KINDS.has(k))) return null;
@@ -450,16 +466,16 @@ function writeShared(file, text) {
 /*
  * The /proc part of a scan: { available, threads: { [thread id]: [kinds] }, bg (busyBg()), detached and running
  * (snapshot()), holders (the processes holding conversations of `codexHome` open, src/writer-locks.js) }. It is another
- * window's scan when `share` holds one written less than SHARE_MS before `now`.
+ * window's scan when `share` holds one written less than `shareMs` before `now`. A scan made here is stamped with `now`.
  */
-function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = Date.now(), codexHome = '' } = {}) {
+function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = Date.now(), codexHome = '', shareMs = SHARE_MS } = {}) {
   const sessions = path.resolve(sessionsDir || sessionsHome());
   const codex = codexHome ? path.resolve(codexHome) : '';
   const file = share ? path.join(share, SHARE_FILE) : '';
   if (file) {
     let text = null;
     try { text = fs.readFileSync(file, 'utf8'); } catch (_) { text = null; }
-    const got = text === null ? null : sharedOf(text, { proc, sessions, codex, now });
+    const got = text === null ? null : sharedOf(text, { proc, sessions, codex, now, shareMs });
     if (got) return got;
   }
   const procs = processes(proc);
@@ -473,7 +489,7 @@ function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = 
   if (file) {
     /* Made only inside a plan directory that is there: without one the plugin is not installed. */
     try { fs.mkdirSync(share); } catch (_) { /* there already, or no plan directory */ }
-    writeShared(file, JSON.stringify({ format: SHARE_FORMAT, at: Date.now(), proc, sessions, codex, ...out }) + '\n');
+    writeShared(file, JSON.stringify({ format: SHARE_FORMAT, at: now, proc, sessions, codex, ...out }) + '\n');
   }
   return out;
 }
@@ -484,8 +500,9 @@ function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = 
  * the kind claudeBg and as an entry of `running`. `cache` keeps how far each rollout has been read for launches;
  * rollouts no longer passed in are dropped from it.
  */
-function leftRunning({ threads = [], proc = '/proc', sessionsDir, cache = new Map(), environs = null, share = '', now = Date.now(), codexHome = '' } = {}) {
-  const found = scan({ proc, sessionsDir, share, environs, now, codexHome });
+function leftRunning({ threads = [], proc = '/proc', sessionsDir, cache = new Map(), environs = null, share = '', now = Date.now(), codexHome = '',
+  shareMs = SHARE_MS } = {}) {
+  const found = scan({ proc, sessionsDir, share, environs, now, codexHome, shareMs });
   const out = {};
   for (const [id, kinds] of Object.entries(found.threads)) out[id] = [...kinds];
   const jobs = new Map((found.bg || []).map((b) => [b.job, b]));
@@ -510,4 +527,4 @@ function leftRunning({ threads = [], proc = '/proc', sessionsDir, cache = new Ma
 }
 
 module.exports = { snapshot, processes, readRecords, busyBg, launches, scan, leftRunning, isCodexExec, envValue, commandOf, STARTERS, KINDS,
-  LEFT_EVERY_MS, LAUNCH_TAIL, SHARE_DIR, SHARE_FILE, SHARE_FORMAT, SHARE_MS };
+  LEFT_EVERY_MS, LAUNCH_TAIL, SHARE_DIR, SHARE_FILE, SHARE_FORMAT, SHARE_MS, IDLE_SHARE_MS, QUIET_MS };
