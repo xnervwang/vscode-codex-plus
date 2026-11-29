@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The table of the settings settings() hands over (src/settings-table.js). settings(), the redraw of the open pages
- * when a setting changes, and viewOf in src/patching.js are made from it; what is checked here against the table is
- * what cannot be: package.json's declarations, and the page script's own reading of the view message
+ * src/settings-table.js, the table of what settings() hands over. settings(), the redraw of the open pages when a
+ * setting changes, and viewOf in src/patching.js are made from it; what is checked here against the table is what
+ * cannot be: package.json's declarations, and the page script's own reading of the view message
  * (src/page/codex-extras-page.js).
  */
 const fs = require('fs');
@@ -42,6 +42,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const keys = rows.map((r) => r.key);
   eq(Object.keys(declared).filter((k) => !keys.includes(k) && !NOT_ROWS.includes(k)), [],
     'every setting package.json declares is either a row of the table or one of those read where they are used');
+  eq(NOT_ROWS.filter((k) => !declared[k]), [], 'and each of those is still declared');
   eq(keys.filter((k) => NOT_ROWS.includes(k) || !declared[k]), [], 'and every row is a setting package.json declares');
   eq(rows.filter((r) => !same(declared[r.key] && declared[r.key].default, r.default)).map((r) => r.key), [],
     'each with package.json\'s default');
