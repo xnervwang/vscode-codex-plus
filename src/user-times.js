@@ -65,13 +65,22 @@ function textOf(payload) {
   return out;
 }
 
-/** The complete lines of `text`, and the byte length of the part that was whole lines. */
-function wholeLines(text) {
-  const nl = text.lastIndexOf('\n');
-  if (nl < 0) return { lines: [], bytes: 0 };
-  const head = text.slice(0, nl + 1);
-  return { lines: head.split('\n').filter((l) => l.trim()), bytes: Buffer.byteLength(head, 'utf8') };
+/*
+ * The complete lines in `buf`, the bytes of a rollout, and how many bytes those lines take: up to and including the last
+ * newline, which in UTF-8 is never part of another character.
+ */
+function wholeLines(buf) {
+  const bytes = buf.lastIndexOf(0x0a) + 1;
+  if (!bytes) return { lines: [], bytes: 0 };
+  return { lines: buf.toString('utf8', 0, bytes).split('\n').filter((l) => l.trim()), bytes };
 }
+
+/*
+ * Nearly every line of a rollout is a tool call, often a long one; a line that names none of the words timesIn reads
+ * is not parsed. One pass of this over a line costs a quarter of looking for each word in turn.
+ */
+const WORTH = /"(?:compacted|token_count|turn_context|task_started|task_complete|turn_aborted|assistant|user)"/;
+const TURNISH = /"(?:token_count|turn_context|task_started|task_complete|turn_aborted)"/;
 
 /**
  * The times of the user's own messages among `lines`, appended to `into`. `broken` means a message of theirs carried
@@ -80,12 +89,8 @@ function wholeLines(text) {
 function timesIn(lines, into = [], compactions = [], turns = { byId: new Map(), current: '' }) {
   let broken = false;
   for (const line of lines) {
-    /* Nearly every line of a rollout is a tool call; this spares those a JSON parse. */
-    const compacted = line.includes('"compacted"');
-    const turnish = line.includes('"token_count"') || line.includes('"turn_context"') || line.includes('"task_started"')
-      || line.includes('"task_complete"') || line.includes('"turn_aborted"');
-    const reply = line.includes('"assistant"');
-    if (!compacted && !turnish && !reply && !line.includes('"user"')) continue;
+    if (!WORTH.test(line)) continue;
+    const turnish = TURNISH.test(line);
     let row;
     try { row = JSON.parse(line); } catch (_) { continue; }
     if (turnish && row) noteTurn(row, turns);
@@ -171,8 +176,9 @@ function turnFigures(turns) {
   return out;
 }
 
+/* The bytes of `file` from `start` to `end`, fewer if it is shorter now, or null when it cannot be read. */
 function readRange(file, start, end) {
-  if (end <= start) return '';
+  if (end <= start) return Buffer.alloc(0);
   let fd;
   try { fd = fs.openSync(file, 'r'); } catch (_) { return null; }
   try {
@@ -184,7 +190,7 @@ function readRange(file, start, end) {
       if (!n) break;
       got += n;
     }
-    return buf.slice(0, got).toString('utf8');
+    return buf.subarray(0, got);
   } catch (_) { return null; } finally { try { fs.closeSync(fd); } catch (_) { /* closed */ } }
 }
 
@@ -205,9 +211,9 @@ function rolloutMarks(rollout) {
   /* A file smaller than it was is not the same file appended to. */
   if (!have || size < have.size) have = { size: 0, offset: 0, times: [], compactions: [], turns: { byId: new Map(), current: '' }, broken: false };
   if (!have.offset && size > MAX_BYTES) return null;
-  const text = readRange(file, have.offset, size);
-  if (text === null) return null;
-  const { lines, bytes } = wholeLines(text);
+  const buf = readRange(file, have.offset, size);
+  if (buf === null) return null;
+  const { lines, bytes } = wholeLines(buf);
   const found = timesIn(lines, have.times, have.compactions, have.turns);
   const entry = { size, offset: have.offset + bytes, times: found.times, compactions: found.compactions, turns: found.turns,
     broken: have.broken || found.broken || found.times.length > MAX_TIMES };
