@@ -84,7 +84,7 @@ From left to right, the bar shows:
 
 - A list icon and "Plan".
 - One bubble per state with open rows, in this order: doing, waiting, discussing and to do. Each bubble shows the state's icon and row count. Parked rows have no bubble. When all rows are done, a green tick and "All rows done" replace the bubbles.
-- "N to decide" counts this conversation's [plan questions](work-plan.md#answering-a-plan-question) waiting for your answer. Its solid amber background uses the theme's `charts.yellow`, the same colour you see on the question mark beside each of those rows in Agent Plus's Work plan view. Those rows count here only, not in their state's bubble.
+- "N to decide" counts this conversation's [plan questions](work-plan.md#answering-a-plan-question) waiting for your answer. Its solid amber background uses the theme's `charts.yellow`, the same colour you see in Agent Plus's Work plan view on the question mark beside each row that holds one of these questions. Those rows count here only, not in their state's bubble.
 - An arrow.
 
 Below 400 px wide, for example in Codex's sidebar, the bar leaves out "Plan" and the arrow, and "N to decide" shows only the number.

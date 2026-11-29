@@ -46,9 +46,9 @@
  *   a question   Codex's asynchronous question answered while its turn still runs, on its card or by a message typed
  *                into the message box: once the turn has ended there is no red dot on the tab, no waiting dot on the
  *                list row or Agent Plus's panel, and no count. A question left unanswered gets the red dot on the tab,
- *                the red dot of a waiting dialog on the list row and the panel, and the count; its page plays the
- *                question chime. The model's blocking question (request_user_input, in Plan mode): the same signs,
- *                gone once it is answered on its card
+ *                the list row and the panel, and the count; the conversation's page plays the question chime. The
+ *                model's blocking question (request_user_input, in Plan mode): the same signs, gone once it is answered
+ *                on its card
  *   the sidebar  a conversation opened in Codex's sidebar: each reply's stamp inside its column, and this extension's
  *                controls in a line of their own inside the message box when the sidebar is too narrow for them in
  *                Codex's toolbar row
@@ -67,9 +67,9 @@
  *                hook's mark, the hook run here with what Codex sends it; on Linux also a real request, approved there)
  *                gives it the red dot and Agent Plus's count in this window. Archived in the other window, it is left
  *                alone by the daily pass while that window shows it
- *   mid-turn     a question the work plan puts while the turn runs: the dot stays green and the list row gets the red
- *                ring; Agent Plus counts it with the plan's questions, but it is not reported as waiting until the turn
- *                ends
+ *   mid-turn     a question the work plan puts while the turn runs: the tab's dot stays green and the list row gets the
+ *                red ring; Agent Plus counts it with the plan's questions, but does not report the conversation to the
+ *                other windows as waiting until the turn ends
  *   elsewhere    a conversation in a folder the window does not open: in Agent Plus's list of every conversation, and,
  *                marked unread, archived and unarchived, not announced as finished
  *   installed    when the build this window runs counts as one a newer install has replaced, the conversation is still
@@ -3228,8 +3228,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
-        /* Keys typed before the click has put the focus in the box are lost, so the box is read back and, when it does
-           not hold the whole draft, emptied and typed again, at most twice more. */
+        /* Keys typed before the click into the box has put the focus there are lost, so the box is read back and, when it
+           does not hold the whole draft, emptied and typed again, at most twice more. */
         let typed = false;
         const missedDraft = [];
         for (let attempt = 1; attempt <= 3 && !typed; attempt++) {
@@ -3240,7 +3240,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           typed = !!await until(async () => (await boxText()) === DRAFT, 5000, 200);
           if (!typed) missedDraft.push(await boxText());
         }
-        if (typed && missedDraft.length) note(`${stepNow}: the draft was typed again ${missedDraft.length} time(s); the box held ${JSON.stringify(missedDraft)}`);
+        if (typed && missedDraft.length) note(`${stepNow}: the draft was typed again ${missedDraft.length} time(s); after each miss the box held ${JSON.stringify(missedDraft)}`);
         check(typed, 'a draft of the user\'s own is in the message box', { box: await boxText(), missed: missedDraft });
         const body = 'Run the nightly export again and keep the old flag for now.\nThen tell me how long it took. (the supervisor\'s arrangement)';
         const said = await deliverAsSupervisor(id, body);

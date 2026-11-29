@@ -1143,7 +1143,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const outside = (cmd) => ({ call: 'exec_command', args: { cmd, yield_time_ms: 1000, sandbox_permissions: 'require_escalated', justification: 'Start the job outside the sandbox.' } });
     const notices = model.sent('Codex Plus notice');
     await look('approval-waiting', {
-      expect: 'A command asked to run outside the sandbox: Codex shows its approval card in place of the message box, asking whether to run "setsid sleep 40 ..." with its buttons; the tab\'s logo and the conversation\'s row in the session list each carry the red dot of a dialog waiting for the user.',
+      expect: 'A command asked to run outside the sandbox: Codex shows its approval card in place of the message box, asking whether to run "setsid sleep 40 ..." with its buttons; the tab\'s logo and the conversation\'s row in the session list each carry the red dot while the approval card waits for the user.',
     }, async () => {
       model.script(t0.id, [outside('setsid sleep 40 >/dev/null 2>&1 < /dev/null &'), { reply: 'Started the job.' }]);
       await type('Start the detached job and come back.');
@@ -1617,13 +1617,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await away();
     const panelRow = (text) => page.locator('[id="workbench.parts.panel"] .monaco-list-row').filter({ hasText: text }).first();
     await look('conversations-view', {
-      expect: 'Agent Plus\'s Conversations view in the panel lists the Codex conversations of this workspace, with no agent logo since only one agent is installed; this one\'s row is expanded, with its question "Should the default retry delay stay at 30 seconds, or go up to 60?" under it, waiting for the user. '
+      expect: 'Agent Plus\'s Conversations view in the panel lists the Codex conversations of this workspace, with no agent logo since only one agent is installed; one conversation\'s row is expanded, with its question "Should the default retry delay stay at 30 seconds, or go up to 60?" under it, waiting for the user. '
         + 'The status bar reads "Conversations 4" and does not count this one as needing the user, since the user has written in it after the question was asked.',
     }, async () => {
       await exec('agentPlus.showConversations');
       await panelRow(title).waitFor({ state: 'visible', timeout: 30000 });
-      /* Agent Plus opens a running conversation's row by itself only while a turn runs or the conversation needs the
-         user, and this one's question is older than the user's last message. */
+      /* Agent Plus opens a conversation's row by itself only while a turn runs or the conversation needs the user, and
+         this one's question is older than the user's last message. */
       if (await panelRow(title).getAttribute('aria-expanded') === 'false') await panelRow(title).locator('.monaco-tl-twistie').click();
       await panelRow('Should the default retry delay').waitFor({ state: 'visible', timeout: 10000 });
       await sleep(1500);
