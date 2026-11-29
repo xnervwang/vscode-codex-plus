@@ -6562,6 +6562,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         }
         return null;
       };
+      /* Codex's sidebar, left open by a step before, takes the width the new tab's page needs to count as one
+         (newTabPage) on a 1024-pixel screen. */
+      await exec('workbench.action.closeAuxiliaryBar');
       await exec('workbench.action.closeAllEditors');
       const BEGIN = 'Token mode checks begin here.';
       const first = await freshPage();
