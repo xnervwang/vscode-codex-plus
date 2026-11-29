@@ -8,12 +8,13 @@
  * conversation (an editor's app-server, the terminal interface, `codex exec`) takes an exclusive lock on
  * CODEX_HOME/thread-writer-locks/<thread id>.lock (CODEX_HOME is Codex's home folder, and the thread id the
  * conversation's) and keeps it while the conversation stays loaded, idle or not. An app-server lets go up to a minute
- * after the conversation is closed in the editor. The file stays behind once nobody holds the lock, so only a lock held
- * now counts.
+ * after the conversation is closed in the editor. Some Codex builds leave the file behind once nobody holds the lock, so
+ * only a lock held now counts.
  *
  * Linux lists every lock in /proc/locks with the process that took it and the device and inode of the file. Reading
- * /proc/locks takes no lock, so it cannot get in the way of a Codex process opening a conversation. Without /proc/locks
- * nothing is found.
+ * /proc/locks takes no lock, so it cannot get in the way of a Codex process opening a conversation, but the read itself
+ * can wait about a tenth of a second, so it is skipped while no lock file is there. Without /proc/locks nothing is
+ * found.
  *
  * A holder is described by where it sits: under the extension host of a VS Code-family editor (an app-server of the
  * Codex extension), a `codex exec`, a codex program reading a terminal, or none of these. Its ancestors are kept, so
@@ -118,11 +119,12 @@ function placeOf(pid, { all, proc, argvOf, isExec, envOf }) {
  */
 function holders({ codexHome, proc = '/proc', all, argvOf, isExec }) {
   if (!codexHome || !all || !all.size) return [];
-  const held = heldLocks(read(path.join(proc, 'locks'), 'latin1'));
-  if (!held.size) return [];
   const dir = path.join(codexHome, LOCK_DIR);
   let names;
-  try { names = fs.readdirSync(dir); } catch (_) { return []; }
+  try { names = fs.readdirSync(dir).filter((n) => LOCK_FILE.test(n)); } catch (_) { return []; }
+  if (!names.length) return [];
+  const held = heldLocks(read(path.join(proc, 'locks'), 'latin1'));
+  if (!held.size) return [];
   const envOf = (pid) => {
     const out = {};
     for (const kv of String(read(path.join(proc, String(pid), 'environ'), 'latin1') || '').split('\0')) {
