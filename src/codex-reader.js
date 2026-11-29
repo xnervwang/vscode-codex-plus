@@ -10,26 +10,50 @@
  *
  * One request of a kind is in flight at a time, so a slow read is never piled on. When the worker cannot be started, or
  * dies, the same operations run in this thread instead, and the log says so once.
+ *
+ * Every read in the worker is synchronous, so one that never returns (/proc/<pid>/environ of a process stuck in the
+ * kernel, a file on a dead network mount) stops everything queued behind it. After STRIKES requests in a row time out
+ * with no answer from the thread in between, it is given up: worker.terminate() is asked for, which takes effect only
+ * once that read returns, and a new thread is started. What was still waiting on the old one is sent to the new one;
+ * whatever the old one sends from then on is ignored. The kind of request it was stuck in is not sent again while it
+ * is alive, since a new thread would most likely block on the same file, and goes out once it has ended.
  */
 const path = require('path');
 
 const TIMEOUT_MS = 60000;
+/* Requests timed out in a row, with no answer at all from the thread in between, after which it is taken to be stuck.
+   A snapshot is asked for every 3 s and a scan every 10 s, so the second timeout comes within seconds of the first and a
+   stuck thread is given up on about a minute after it stopped answering. */
+const STRIKES = 2;
+/* How many new threads one reader starts. A thread stuck in the kernel cannot be ended and keeps its memory (about
+   25 MB), and a read that is slow rather than stuck would otherwise start over from cold caches every minute or two. */
+const REPLACE_MAX = 3;
 /* How many states read on request to keep. One is a turn's figures, so this is kilobytes, and a list nobody could
    scroll through in one sitting. */
 const HELD_MAX = 200;
 
 class CodexReader {
-  constructor({ log = () => {}, inline = false, workerFile = path.join(__dirname, 'codex-worker.js') } = {}) {
+  constructor({ log = () => {}, inline = false, workerFile = path.join(__dirname, 'codex-worker.js'), timeoutMs = TIMEOUT_MS } = {}) {
     this.log = log;
     this.workerFile = workerFile;
+    this.timeoutMs = timeoutMs;
     this.inline = inline;
     this.worker = null;
+    /* id -> { op, args, resolve, reject, timer, on }: `on` is the thread it was posted to, null while it is held back. */
     this.pending = new Map();
     this.seq = 0;
     this.snap = null;
     this.busy = null;
     this.closed = false;
     this.listeners = new Set();
+    /* Timeouts in a row on the current thread, and the operation of the first of them: the one it is stuck in, since a
+       thread answers in the order it was asked. */
+    this.strikes = 0;
+    this.suspect = '';
+    this.replaced = 0;
+    this.saidMax = false;
+    /* Given-up threads that have not exited yet -> the operation each was stuck in. */
+    this.stuck = new Map();
     /*
      * Rollout states read on request, for threads too old for a snapshot to cover (the history group's rows). Each is
      * stored with the thread's last-updated time and used only while that time is unchanged,
@@ -43,10 +67,15 @@ class CodexReader {
     let Worker;
     try { ({ Worker } = require('worker_threads')); } catch (e) { this.fallBack(`worker threads are not available (${e.message})`); return; }
     try {
-      this.worker = new Worker(this.workerFile);
-      this.worker.on('message', (m) => this.reply(m));
-      this.worker.on('error', (e) => this.fallBack(`the reader thread failed: ${(e && e.message) || e}`));
-      this.worker.on('exit', (code) => { if (!this.closed) this.fallBack(`the reader thread exited (${code})`); });
+      const w = new Worker(this.workerFile);
+      this.worker = w;
+      /* A thread given up on is heard from only when it exits. */
+      w.on('message', (m) => { if (w === this.worker) this.reply(m); });
+      w.on('error', (e) => { if (w === this.worker) this.fallBack(`the reader thread failed: ${(e && e.message) || e}`); });
+      w.on('exit', (code) => {
+        if (w !== this.worker) this.ended(w);
+        else if (!this.closed) this.fallBack(`the reader thread exited (${code})`);
+      });
       this.idle();
     } catch (e) { this.fallBack(`the reader thread could not start (${e.message})`); }
   }
@@ -58,7 +87,7 @@ class CodexReader {
     const w = this.worker;
     this.worker = null;
     if (w) { try { w.terminate(); } catch (_) { /* gone */ } }
-    for (const [id, p] of this.pending) { clearTimeout(p.timer); this.pending.delete(id); this.runInline(p.op, p.args).then(p.resolve, p.reject); }
+    for (const [id, p] of [...this.pending]) if (p.on) this.send(id, p);
   }
 
   runInline(op, args) {
@@ -71,29 +100,101 @@ class CodexReader {
   idle() {
     const w = this.worker;
     if (!w) return;
-    try { if (this.pending.size) w.ref(); else w.unref(); } catch (_) { /* gone */ }
+    let asked = false;
+    for (const p of this.pending.values()) if (p.on === w) { asked = true; break; }
+    try { if (asked) w.ref(); else w.unref(); } catch (_) { /* gone */ }
   }
 
   reply(m) {
+    /* Any answer, even to a request that has timed out, shows the thread is not stuck. */
+    this.strikes = 0;
+    this.suspect = '';
     const p = m && this.pending.get(m.id);
-    if (!p) return;
+    if (!p || p.on !== this.worker) return;
     this.pending.delete(m.id);
     this.idle();
     clearTimeout(p.timer);
     if (m.error) p.reject(new Error(m.error)); else p.resolve(m.result);
   }
 
+  /* Whether `op` is what a given-up thread, still alive, was stuck in. */
+  heldBack(op) {
+    for (const stuckIn of this.stuck.values()) if (stuckIn === op) return true;
+    return false;
+  }
+
+  /* Posts a pending request to the current thread, runs it here when there is none, or leaves it held back. A held-back
+     request is never run in this thread either: the read it would make is the one that has not returned. */
+  send(id, p) {
+    if (this.heldBack(p.op)) { p.on = null; return; }
+    if (this.inline || !this.worker) {
+      this.pending.delete(id);
+      clearTimeout(p.timer);
+      this.runInline(p.op, p.args).then(p.resolve, p.reject);
+      return;
+    }
+    p.on = this.worker;
+    try { this.worker.postMessage({ id, op: p.op, args: p.args }); } catch (e) { this.pending.delete(id); clearTimeout(p.timer); p.reject(e); }
+  }
+
+  expire(id) {
+    const p = this.pending.get(id);
+    if (!p) return;
+    this.pending.delete(id);
+    p.reject(new Error(p.on ? `${p.op} took over ${this.timeoutMs / 1000} seconds`
+      : `${p.op} was not sent: an earlier reader thread is still stuck in one`));
+    if (p.on && p.on === this.worker) {
+      if (!this.strikes) this.suspect = p.op;
+      if (++this.strikes >= STRIKES) this.giveUp();
+    }
+    this.idle();
+  }
+
+  /* The current thread is stuck: start another, unless REPLACE_MAX have been started already. */
+  giveUp() {
+    const old = this.worker, stuckIn = this.suspect;
+    if (this.replaced >= REPLACE_MAX) {
+      if (!this.saidMax) {
+        this.saidMax = true;
+        this.log(`codex reader: the reader thread is stuck in ${stuckIn} and ${REPLACE_MAX} new ones have been started already; waiting for it`);
+      }
+      return;
+    }
+    this.replaced++;
+    this.strikes = 0;
+    this.suspect = '';
+    this.worker = null;
+    this.stuck.set(old, stuckIn);
+    try { old.unref(); } catch (_) { /* gone */ }
+    try { old.terminate(); } catch (_) { /* gone */ }
+    this.log(`codex reader: the reader thread answered none of ${STRIKES} requests in ${this.timeoutMs / 1000} seconds and is taken `
+      + `to be stuck in ${stuckIn}; starting a new one (${this.replaced} of ${REPLACE_MAX}), ${stuckIn} waits until the old one ends`);
+    this.start();
+    for (const [id, p] of [...this.pending]) if (p.on === old) this.send(id, p);
+    this.idle();
+  }
+
+  /* A given-up thread has exited, so the read it was stuck in returned: what was held back for it goes out. */
+  ended(w) {
+    const stuckIn = this.stuck.get(w);
+    if (!this.stuck.delete(w) || this.closed) return;
+    this.log(`codex reader: the reader thread stuck in ${stuckIn} has ended`);
+    for (const [id, p] of [...this.pending]) if (!p.on) this.send(id, p);
+    this.idle();
+  }
+
   /** Runs an operation of src/codex-worker.js and resolves to its result. */
   request(op, args) {
     if (this.closed) return Promise.reject(new Error('closed'));
-    if (this.inline || !this.worker) return this.runInline(op, args);
+    if ((this.inline || !this.worker) && !this.heldBack(op)) return this.runInline(op, args);
     return new Promise((resolve, reject) => {
       const id = ++this.seq;
-      const timer = setTimeout(() => { this.pending.delete(id); this.idle(); reject(new Error(`${op} took over ${TIMEOUT_MS / 1000} seconds`)); }, TIMEOUT_MS);
-      if (typeof timer.unref === 'function') timer.unref();
-      this.pending.set(id, { op, args, resolve, reject, timer });
+      const p = { op, args, resolve, reject, on: null };
+      p.timer = setTimeout(() => this.expire(id), this.timeoutMs);
+      if (typeof p.timer.unref === 'function') p.timer.unref();
+      this.pending.set(id, p);
+      this.send(id, p);
       this.idle();
-      try { this.worker.postMessage({ id, op, args }); } catch (e) { this.pending.delete(id); clearTimeout(timer); reject(e); }
     });
   }
 
@@ -169,9 +270,10 @@ class CodexReader {
     for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('closed')); }
     this.pending.clear();
     if (this.worker) { try { this.worker.terminate(); } catch (_) { /* gone */ } this.worker = null; }
+    this.stuck.clear();
     this.listeners.clear();
     this.held.clear();
   }
 }
 
-module.exports = { CodexReader, TIMEOUT_MS, HELD_MAX };
+module.exports = { CodexReader, TIMEOUT_MS, STRIKES, REPLACE_MAX, HELD_MAX };

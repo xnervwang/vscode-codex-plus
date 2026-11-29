@@ -120,6 +120,9 @@ What bounds a single pass:
 | `DECOMPRESSED_MAX` (`src/codex-files.js`) | 256 MB | Largest decompressed rollout; compressed rollouts are decompressed once per read, however far back in the file the latest turn starts |
 | `STATES_KEPT` (`src/codex-files.js`) | 500 | Rollout states the worker keeps between snapshots. The worker skips a rollout file if it has not changed since the last read and its change time was at least `SETTLED_MS` (2 s, the coarsest file-time tick) old at that read |
 | `HELD_MAX` (`src/codex-reader.js`) | 200 | Conversation states retained after an on-demand read |
+| `TIMEOUT_MS` (`src/codex-reader.js`) | 60 s | How long a request to the worker thread waits for its answer |
+| `STRIKES` (`src/codex-reader.js`) | 2 | Requests timed out in a row, with no answer between, after which the worker thread is taken to be stuck and a new one is started; the kind of request it was stuck in waits until it ends |
+| `REPLACE_MAX` (`src/codex-reader.js`) | 3 | New worker threads one window starts; a thread stuck in the kernel cannot be ended and keeps its memory |
 | `SUBAGENT_WINDOW_MS` (`src/codex-worker.js`) | 2 hours | Sub-agents updated this recently have their rollout read, so their conversation can show one of them still running |
 | `LEFT_EVERY_MS` (`src/left-running.js`) | 10 s | Shortest time between two scans for what conversations left running; each scan reads /proc and Claude Code's session records once, with a single read call per stat file, and reads a process's environ the first time it sees that process |
 | `SHARE_MS` (`src/left-running.js`) | 9 s | Maximum age of a scan written by another editor window that can be reused instead of reading /proc |
