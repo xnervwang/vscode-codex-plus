@@ -3202,8 +3202,8 @@
    * what the model reads. On the page the line is hidden, and a badge at the top of the bubble, just below the
    * message's time, says who sent it, with a link that opens the supervisor's conversation (the page posts kind
    * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
-   * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, with a note such as
-   * "(what the supervisor found)", a stronger tint. A narrow page shows the badge as the compass (🧭) and the
+   * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, ending with a note
+   * such as "(what the supervisor found)", a stronger tint. A narrow page shows the badge as the compass (🧭) and the
    * supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
