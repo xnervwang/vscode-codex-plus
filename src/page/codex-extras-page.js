@@ -3197,13 +3197,14 @@
   /*
    * ── A message a supervisor sent for the user ──
    *
-   * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming it:
-   * Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is what the
-   * model reads. On the page the line is hidden, and a badge at the top of the bubble, just below the message's time,
-   * says who sent it, with a link that opens the supervisor's conversation (the page posts kind 'openSupervisor' and
-   * the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages,
-   * and each sentence the supervisor marked as its own arrangement or finding a stronger tint. A narrow page shows the
-   * badge as the compass and the supervisor's title alone.
+   * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
+   * supervisor: Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is
+   * what the model reads. On the page the line is hidden, and a badge at the top of the bubble, just below the
+   * message's time, says who sent it, with a link that opens the supervisor's conversation (the page posts kind
+   * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
+   * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, with a note such as
+   * "(what the supervisor found)", a stronger tint. A narrow page shows the badge as the compass (🧭) and the
+   * supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with

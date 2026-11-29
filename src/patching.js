@@ -81,7 +81,7 @@ let state = { active: false, reason: 'not checked yet', provider: null };
  *   uri       its tab's URI, fragment included, as the host patch kept it, or '' with an older patch
  *   follow    where a page this extension loaded again, or a restored page Codex has not had ready, is to be sent
  *             once Codex's code in it runs (followAfterReload, goFollowed); its `to` is '' while there is nowhere to go yet
- *   temporary the time a temporary conversation was asked for, on a New tab opened as one, until Agent Plus has
+ *   temporary the time a temporary conversation was asked for, on the New tab opened for it, until Agent Plus has
  *             answered whether it takes the conversation the page began as temporary (expectTemporary)
  * }
  * A page outside this map is one of the sidebar's: Codex opens every editor panel through one of the two places the

@@ -77,8 +77,8 @@
  *                on, in a tab or Codex's sidebar, or from Agent Plus's New Temporary Conversation command: in a tab,
  *                "⏳ Codex" at once, then the hourglass before its title, and no row in Agent Plus's list; once closed,
  *                Keep on Agent Plus's notice makes it ordinary, and Delete Now or the end of its grace period deletes its
- *                rollout and scratch folder, unless it is open again or another process holds its writer lock. An
- *                existing conversation is never made temporary
+ *                rollout and its work plan scratch folder, unless it is open again or another process holds its writer
+ *                lock. An existing conversation is never made temporary
  *   locked       a conversation whose writer lock another process holds: Codex says it is open in another app, Codex
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
  *   broken page  a page that could not load one of Codex's modules, which Codex replaces with its recovery page: a new
@@ -4226,8 +4226,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
        did on CI when the module that draws the conversation failed to load. Codex Plus loads the page again
        (src/broken-pages.js) and sends the new page to the conversation that message began (src/patching.js
        begunBeforeBreak). The step holds back what the page says about the turn it shows, and once the message has
-       reached the made-up model the step sends the broken-page report the page script would send, so the page breaks at
-       that moment every time. */
+       reached the made-up model the step sends the broken-page report the page script would send, so the page counts as
+       broken at that moment every time. */
     await step('a New tab\'s page loaded again as its first message goes out', async () => {
       const fresh = await newTabPage();
       if (!fresh) throw new Error('the tab bar button opened no new conversation page');
@@ -5861,9 +5861,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       retried(await pick(pair[1], ['Mark as Unread']), 'Mark as Unread');
       await call('await vscode.commands.executeCommand("codexPlus.markThreadUnread", arg); return true;', pair[0].id);
       const marked = await until(async () => { const e = await Promise.all(pair.map(envelopesOf)); return e.every(everywhere) && e; }, 20000, 500);
-      /* On failure the report lists the patch's panels, each with the conversation it shows and the title the patch
-         last gave its tab. With the tab envelopes and row marks found above, that tells three causes apart: a panel
-         taken for another conversation, a title given without the envelope, and a title VS Code did not show. */
+      /* On failure the report lists the patch's panels, each with the conversation the patch has for it and the title
+         the patch last gave its tab. With the tab envelopes and row marks found above, that tells three causes apart: a
+         panel taken for another conversation, a title given without the envelope, and a title VS Code did not show. */
       check(!!marked, 'both, marked unread, carry the envelope on their tabs, and the one behind the unread mark on its row in Agent Plus\'s session list, before the reload',
         marked || { marks: await Promise.all(pair.map(envelopesOf)), focused: await focused(),
           panels: await panelTrace().then((r) => r && r.panels, (e) => String(e)) });
