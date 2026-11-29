@@ -6,7 +6,7 @@
 /*
  * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
  * its html, which is what a tab restored behind another gets when nobody shows it in time. The patch sees Codex set that
- * page on a panel it was handed (src/patching.js watchGaveUp) and gives the page back the html it replaced
+ * page on a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced
  * (src/broken-pages.js), so the page starts when its tab is shown. The webview here keeps its html behind an accessor on
  * its class, as VS Code's does.
  */
@@ -80,6 +80,6 @@ module.exports = async ({ eq, tmp, root }) => {
   open(PLAIN, plain);
   plain.html = GAVE_UP;
   await tick(60);
-  eq([plain.html, Object.getOwnPropertyDescriptor(plain, 'html').writable], [GAVE_UP, true], 'a webview whose html is a plain property of its own is left as it is');
+  eq([plain.html, Object.getOwnPropertyDescriptor(plain, 'html').writable], [GAVE_UP, true], 'a webview with html as a plain property of its own is not touched');
   for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } }
 };

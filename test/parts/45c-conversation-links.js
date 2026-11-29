@@ -73,7 +73,7 @@ module.exports = async ({ eq, tmp, root }) => {
     later.fire();
     eq([listening, await asked, ran.pop() && true, later.listeners.size, lone.view().on], [1, true, true, 0, false],
       'with the links off, Agent Plus\'s list is watched only until it holds the conversation, and the links stay off');
-    eq(await lone.openSession(Y, { waitMs: 20 }), false, 'and a conversation it does not hold in time is not opened');
+    eq(await lone.openSession(Y, { waitMs: 20 }), false, 'and one that does not appear in time is not opened');
     eq([ran.length, later.listeners.size], [0, 0], 'nothing runs for it, and nothing is left listening');
   }
 

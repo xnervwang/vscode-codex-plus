@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root }) => {
   patching.expectTemporary('tab');
   const tab = panelOf('temporary new tab');
   globalThis.__codexExtrasPanel(tab, null, provider, '/extension/panel/new');
-  eq(tab.title, '⏳ Codex', 'a New tab opened as temporary shows the hourglass before its page has any conversation');
+  eq(tab.title, '⏳ Codex', 'its tab reads "⏳ Codex" at once, before its page has a conversation');
   const plain = panelOf('ordinary new tab');
   globalThis.__codexExtrasPanel(plain, null, provider, '/extension/panel/new');
   eq(plain.title, 'Codex', 'the New tab opened after it is an ordinary one');
@@ -104,7 +104,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'an existing conversation the sidebar goes to after a temporary one was asked for there, one picked from Codex\'s history, is not handed over, with a line in the log saying why');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: SIDE, following: true });
   await tick();
-  eq(handed.includes(SIDE), true, 'the sidebar\'s next new conversation after a temporary one was asked for there is handed to Agent Plus');
+  eq(handed.includes(SIDE), true, 'the sidebar\'s next new conversation after that is handed to Agent Plus');
   handed.length = 0;
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: PLAIN, following: true });
   await tick();

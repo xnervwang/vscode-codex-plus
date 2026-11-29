@@ -6,8 +6,8 @@
 /*
  * Temporary conversations (src/temporary.js): the hourglass drawn before a title and stripped from one, the work plan
  * plugin's scratch folders of a conversation, what is asked of Agent Plus, and the two actions Agent Plus's session list
- * runs for them: create with temporary: true, and delete with temporary: true, which deletes only a conversation
- * Agent Plus still has as temporary and nothing has open, with its scratch folders.
+ * runs for them, create and delete with temporary: true. Delete deletes only a conversation Agent Plus still has as
+ * temporary and nothing has open, together with its scratch folders.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +25,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ── withTemporary and withoutTemporary ── */
   eq([temporary.withTemporary('Fix the build'), temporary.withTemporary('⏳ Fix the build'), temporary.withTemporary('  Fix  ⏳ the build ⏳️ '), temporary.withTemporary('')],
-    ['⏳ Fix the build', '⏳ Fix the build', '⏳ Fix the build', '⏳'], 'withTemporary leaves exactly one hourglass, and a space, at the start of the title, wherever the title had hourglasses before');
+    ['⏳ Fix the build', '⏳ Fix the build', '⏳ Fix the build', '⏳'], 'withTemporary leaves exactly one hourglass, and a space, at the start of the title');
   eq([temporary.withoutTemporary('⏳ Fix the build'), temporary.withoutTemporary('Fix ⏳︎ the build'), temporary.withoutTemporary(null)], ['Fix the build', 'Fix the build', ''],
     'withoutTemporary takes every hourglass out, in either form');
 
@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root }) => {
   globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const src = control.state.source;
   try {
-    eq(src.features.includes('temporary'), true, 'with an Agent Plus that keeps temporary conversations, the source lists temporary among its features');
+    eq(src.features.includes('temporary'), true, 'the source lists temporary among its features once Agent Plus keeps temporary conversations');
     control.state.commands.length = 0;
     eq(await src.runSessionAction('create', [], { where: 'tab', temporary: true }), { results: [{ sessionId: '', outcome: 'done' }] },
       'create with temporary: true answers with no conversation, as a New page has none until its first message');

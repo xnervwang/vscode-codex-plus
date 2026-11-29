@@ -1156,8 +1156,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       const subs = subAgentsOf(id);
       const r = await askAppServer('thread/delete', { threadId: id });
       const already = r.outcome === 'failed' && /^no rollout found for thread id/.test(r.reason || '');
-      /* Codex itself refuses a conversation whose writer lock another process holds, which is how a Codex process that
-         holdersOf cannot see is found: one started since the last scan, or one on a system without /proc/locks. */
+      /* Codex itself refuses to delete a conversation whose writer lock another process holds. That is how this finds
+         a Codex process holdersOf cannot see: one started since the last scan, or one on a system without /proc/locks. */
       const writer = r.outcome === 'failed' ? /^thread (\S+) already has an active writer/.exec(r.reason || '') : null;
       if (writer) {
         const who = writer[1].toLowerCase() === String(id).toLowerCase() ? 'it' : `its sub-agent "${nameOf(writer[1])}"`;
@@ -1224,7 +1224,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         }
         if (!trusted()) return { results: ids.map((id) => failed(id, 'Codex Plus changes nothing in Restricted Mode', 'refused')) };
         if (action === 'create') {
-          /* A New page has no conversation until its first message, so the answer names none. Agent Plus is handed
+          /* A New page has no conversation until its first message, so the answer gives no id. Agent Plus is handed
              the temporary conversation once Codex has started it (src/patching.js expectTemporary). */
           if (opts.temporary === true && temp.has()) patching.expectTemporary(opts.where === 'sidebar' ? 'sidebar' : 'tab');
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.newInSidebar' : 'codexPlus.newInTab');

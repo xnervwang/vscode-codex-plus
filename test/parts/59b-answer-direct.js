@@ -62,7 +62,7 @@ module.exports = async ({ eq, tmp }) => {
   /* No turn running. */
   const idle = await send();
   eq(idle, { outcome: 'submitted', sent: [['turn/start', '']], page: [], revealed: 0 },
-    'with no turn running, the message starts one with turn/start, and the page is sent nothing: no draft, no route, its tab not brought forward');
+    'with no turn running, the message starts one with turn/start, nothing goes to the page, and its tab is not brought forward');
   eq([requests[0].name.startsWith('CodexPlus'), requests[0].params], [true, { threadId: THREAD, input: [{ type: 'text', text: TEXT }] }],
     'under this extension\'s own provider name, as one text input holding the whole message, the supervisor\'s line included');
 
@@ -71,7 +71,7 @@ module.exports = async ({ eq, tmp }) => {
   eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1']], page: [], revealed: 0 },
     'while a turn runs, turn/steer puts the message into that turn, naming it, and no new turn starts');
 
-  /* The turn the window last heard of has been followed by another one. */
+  /* The window heard turn-1 start, but turn-2 is the one running now. */
   answer = (r) => (r.method === 'turn/steer' && r.params.expectedTurnId === 'turn-1'
     ? { id: r.id, error: { code: -32600, message: 'expected active turn id `turn-1` but found `turn-2`' } } : { id: r.id, result: { turnId: 'turn-2' } });
   eq(await send(), { outcome: 'submitted', sent: [['turn/steer', 'turn-1'], ['turn/steer', 'turn-2']], page: [], revealed: 0 },
@@ -91,7 +91,6 @@ module.exports = async ({ eq, tmp }) => {
   const late = await send({ waitMs: 30 });
   eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and the message box is left alone');
 
-  /* The app-server refuses: the message box instead, and a line in the log. */
   answer = (r) => ({ id: r.id, error: { code: -32600, message: 'thread not found: 019a6a10' } });
   const refused = await send();
   eq([refused.outcome, refused.sent, refused.page], ['submitted', [['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
@@ -131,7 +130,7 @@ module.exports = async ({ eq, tmp }) => {
   depsNow.openSupervisor = async (id, thread) => { opened.push([id, thread]); };
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', ids: ['SUP-A', 'sup-b', 7] }, watcher);
   eq([askedFor, toPage], [[[THREAD, ['sup-a', 'sup-b']]], [['tab', { 'sup-a': 'Night desk', 'sup-b': '' }]]],
-    'a page asking about the supervisors on its messages is answered with their titles, as supervisors of the conversation it shows');
+    'a page asking about the supervisors on its messages gets their titles, looked up for the conversation it shows');
   patching.refreshSupervisors();
   eq(toPage.length, 1, 'asked again with nothing changed, the page is sent nothing');
   names = { 'sup-a': 'Night desk', 'sup-b': 'Day desk' };

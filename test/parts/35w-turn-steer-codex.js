@@ -37,7 +37,7 @@ module.exports = async ({ eq, note, root }) => {
   eq([out.steer, out.steerHeard], [{ turnId: '<turn>' }, ['user Steered into the turn.']],
     'turn/steer naming the running turn answers with that turn and puts the message into it as a user message');
   eq([out.startRunning, out.startHeard], [{ turn: '<turn>', status: 'inProgress' }, ['user Started while the turn runs.']],
-    'turn/start while a turn runs starts no second turn: the message joins the running turn, whose id the answer gives, '
+    'turn/start while a turn runs starts no second turn: the message joins the running turn, '
       + 'which is what a window that missed the turn\'s start sends');
   eq(out.ended, ['turn/completed <turn> completed'], 'the turn then ends once, completed rather than interrupted');
   eq(out.lastRequest, ['First message.', 'Steered into the turn.', 'Started while the turn runs.'],

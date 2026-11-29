@@ -76,7 +76,7 @@
  *   temporary    a temporary conversation started from Agent Plus's New bar, its command and Codex's sidebar: "⏳ Codex"
  *                on its tab at once, then the hourglass before its title, and no row in Agent Plus's list; once closed,
  *                Keep makes it ordinary, and Delete Now or the end of its grace period deletes its rollout and scratch
- *                folder, though not while it is open again or another process holds it. An existing conversation is
+ *                folder, unless it is open again or another process holds it. An existing conversation is
  *                never made temporary
  *   locked       a conversation whose writer lock another process holds: Codex says it is open in another app, Codex
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
@@ -3162,7 +3162,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean);
       } catch (_) { return []; }
     };
-    /* From the user message holding `text` on: the turn starts, user messages and turn ends of the rollout, in order. */
+    /* The rollout's turn starts, user messages and turn ends, in order, starting at the user message that holds `text`. */
     const supTurnsFrom = (id, text) => {
       const rows = supRollout(id);
       const at = rows.findIndex((r) => r.type === 'response_item' && (r.payload || {}).role === 'user'
@@ -3362,7 +3362,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const heard = await until(() => call(`${OWN} return own('patching').turnHeard(arg).running;`, id), 15000, 300);
         check(!!heard, 'this window has heard the turn start', heard);
         const said = await deliverAsSupervisor(id, BODY);
-        check(!!said && said.outcome === 'submitted', 'the supervisor\'s message sent while the turn runs is reported submitted', said);
+        check(!!said && said.outcome === 'submitted', 'the supervisor\'s message sent during the turn comes back submitted', said);
         const inTurn = await until(() => { const t = supTurnsFrom(id, ASK); return t && t.some((x) => x.startsWith('user Sent by the supervisor')) && t; }, 20000, 300);
         check(!!inTurn && !inTurn.some((x) => /task_complete|turn_aborted|task_started/.test(x)),
           'it goes into the running turn as a user message before that turn ends, and no other turn starts', inTurn || supTurnsFrom(id, ASK));
@@ -4247,8 +4247,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
            would move where this window's new lines start. */
         const logFrom = Date.now();
         await page.keyboard.press('Enter');
-        /* On CI the page broke after Codex had begun the conversation; here the message reaching the made-up model marks
-           that point. */
         check(!!await until(() => model.turns() > turns, 20000, 300), 'the first message reaches the made-up model', model.seen.slice(-3));
         const id = await until(() => rolloutWith(text), 20000, 500);
         await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
@@ -5739,7 +5737,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const reached = await until(() => model.sent(`sleep ${pid.behind}`) > 0, 90000, 1000);
       await shot('restored-behind-clicked');
       check(!!reached && !await gaveUpInFront(),
-        'and the tab draws a page of Codex\'s, so the conversation is loaded and gets the notice that waited for it',
+        'and the tab then draws Codex\'s page, and the waiting notice reaches the conversation',
         { sent: model.sent(`sleep ${pid.behind}`), loaded: await loadedNow(), page: await pageSays(await frontPage()), broken: await brokenInFront(), toasts: await toasts() });
 
       await toFront(front);
@@ -6169,7 +6167,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
      * the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary conversation's rollout
      * and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus writes to that file or its
-     * log. With an Agent Plus that keeps no temporary conversations they say so and stop.
+     * log. With an Agent Plus that keeps no temporary conversations, each step notes that and returns.
      */
     const apCall = (body, arg) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; ${body}`, arg);
     const tempKept = async () => {
@@ -6227,8 +6225,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     /*
      * Starts a temporary conversation in a New tab, with the New bar's hourglass ('toggle') or with Agent Plus's New
      * Temporary Conversation ('command'), and sends `text` as its first message, checking the tab's title before and
-     * after and that Agent Plus has the conversation as temporary. Resolves once the reply is in to { id, start }, `start`
-     * being the beginning of the title Codex gives it, or to null when no conversation began.
+     * after and that Agent Plus has the conversation as temporary. Once the reply is in, resolves to { id, start },
+     * `start` being the beginning of the title Codex gives it, or to null when no conversation began.
      */
     const startTemporary = async (how, text) => {
       await settle('before a temporary conversation is started', 0);
@@ -6360,7 +6358,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const { id, start } = t;
       let mark = await toastMark();
       await closeTabWith(start);
-      check(!!await closedNotice(start, mark), 'closed, it gets the notice', await toasts());
+      check(!!await closedNotice(start, mark), 'closing it brings Agent Plus\'s notice', await toasts());
       check(!!await until(() => { const r = tempRecord(id); return r && r.value && r.value.closedAt > 0; }, 15000, 300), 'and Agent Plus writes when it was closed', tempRecord(id));
       await exec('codexPlus.openThreadInTab', id);
       const again = await until(async () => { const x = await frontTab(); return x && x.label.startsWith(`⏳ ${start}`) && x; }, 30000, 500);
@@ -6372,13 +6370,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
          times back to 0. */
       const spared = await until(() => { const r = tempRecord(id); return r && r.at > before && openRecord(r) && r; }, 90000, 500);
       check(!!spared && rolloutsOf(id).length === 1 && await isTemp(id) === true,
-        'Delete Now on that notice, with the conversation open again, deletes nothing: it stays temporary and open, and its rollout stays', { record: tempRecord(id), rollouts: rolloutsOf(id) });
+        'Delete Now on that notice, with the conversation open again, deletes nothing: the conversation stays temporary and open, with its rollout', { record: tempRecord(id), rollouts: rolloutsOf(id) });
       const cp = require('child_process');
       const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
       mark = await toastMark();
       await closeTabWith(start);
       if (!py) { note('no Python 3.7 or later here, so no other process held the temporary conversation\'s writer lock'); return; }
-      check(!!await closedNotice(start, mark), 'closed again, it gets a new notice', await toasts());
+      check(!!await closedNotice(start, mark), 'closing it again brings a new notice', await toasts());
       /* This window's app-server keeps the conversation loaded, and its writer lock, after the tab closes, until the
          connection Codex's pages share unsubscribes from it; it unloads it a minute after that. */
       const unsubscribed = await call(`${OWN} return await own('patching').hostRequest('thread/unsubscribe', { threadId: arg });`, id).catch((e) => String(e));

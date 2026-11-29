@@ -21,7 +21,7 @@ const OPEN = 'agentPlus.openConversation';
 const MAX_LIST = 8000;
 const MAX_TITLE = 300;
 const MAX_ID = 200;
-/* How long openSession waits for a conversation to appear in Agent Plus's list, which Agent Plus builds on demand. */
+/* How long openSession waits for a conversation to appear in Agent Plus's list. */
 const OPEN_WAIT_MS = 5000;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');

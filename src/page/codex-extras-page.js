@@ -16,8 +16,8 @@
  *     told and loads the page again.
  *   - The id of the newest turn shown goes to the host, which is how a tab Codex opened for a new conversation is
  *     matched to the conversation it goes on to show.
- *   - The session ids of the supervisors named on the first line of messages go to the host, which answers with the
- *     supervisors' titles for the badges on those messages.
+ *   - For the badges on messages a supervisor sent, the page sends the host the session ids those messages name, and
+ *     the host answers with the supervisors' titles.
  *   - A chime plays when the host says a turn finished, Codex stopped for permission, or the model asked something,
  *     for the conversation shown here.
  *   - The strip shows the figures the host sends for this conversation: the last turn's duration, how much of the
@@ -2046,7 +2046,7 @@
     var out;
     var inner = one(el, SEL.bubble);
     if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
-      /* A supervisor's message: its words without the badge and the hidden first line, after the badge's compass. */
+      /* A supervisor's message: the compass, then the message's words, leaving out the badge and the hidden first line. */
       out = ('🧭 ' + textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ')).replace(/\s+/g, ' ').trim();
     } else if (inner) {
       out = words(inner);
@@ -2474,7 +2474,7 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
-    /* The fill is the theme's blue at a tenth, about the share of purple in a supervisor's message (SUP_CSS), so the
+    /* The fill is 10% of the theme's blue, about as strong as the purple of a supervisor's message (SUP_CSS), so the
        two kinds of message read as a pair in a dark theme and a light one. */
     if (view.userEdge !== false) {
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '
@@ -3212,7 +3212,7 @@
    *
    * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow VS
    * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
-   * id, which the host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
+   * id (the host is asked with kind 'supervisorAsk' and answers with codex-extras-supervisors), or else the line's.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
@@ -3568,8 +3568,7 @@
       images: { media: imageCounts.media, links: imageCounts.links, hidden: imageCounts.hidden, setting: view.replyImages !== false },
       /* Prompts a Stop hook gave the model, folded to one line. */
       hookPrompts: { folded: hookCount },
-      /* Messages a supervisor sent for the user: how many, how many had their first line hidden, the badges drawn, the
-         marked sentences tinted and by which means, and the badge's language. */
+      /* Messages a supervisor sent for the user, as markSupervisors counted them. */
       supervisor: supCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },

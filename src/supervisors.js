@@ -58,7 +58,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return !!(links && typeof links.openSession === 'function' && await links.openSession(String(id || '')));
   }
 
-  /* Calls `fn` when Agent Plus's supervisors change, which can change these answers. */
+  /* Calls `fn` when Agent Plus's supervisors change. */
   function onChange(fn) {
     if (!core || typeof core.onDidChangeStewards !== 'function') return { dispose() {} };
     try { return core.onDidChangeStewards(fn) || { dispose() {} }; } catch (e) {

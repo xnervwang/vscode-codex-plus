@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Temporary conversations, which Agent Plus keeps out of its session list and deletes some minutes after they are
- * closed (its docs/protocol.md). Agent Plus keeps the list of which conversations are temporary; this extension draws
+ * closed (its docs/protocol.md). Agent Plus decides which conversations are temporary; this extension draws
  * the hourglass before their tab titles and deletes a temporary conversation's own files when Agent Plus asks.
  *
  * Like the envelope, the hourglass is drawn by src/title-marks.js and never stored: a title typed in a rename box, or
@@ -18,14 +18,14 @@ const { HOURGLASS, withTemporary } = require('./title-marks');
 
 const HOURGLASSES = new RegExp(`${HOURGLASS}[\\uFE0E\\uFE0F]?`, 'gu');
 
-/** `title` without any hourglass, each run of spaces joined into one, the ends trimmed. */
+/** Removes every hourglass from `title`, collapses runs of spaces and trims the ends. */
 function withoutTemporary(title) {
   return String(title == null ? '' : title).replace(HOURGLASSES, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
 /*
  * The folders the work plan plugin keeps for conversation `id` under $CODEX_HOME/scratch: one per working folder the
- * conversation was in, named as codex-plugin/agent-work-plan/hooks/plan_agent.py scratch_dir names it, with the id as
+ * conversation was in, named by scratch_dir in codex-plugin/agent-work-plan/hooks/plan_agent.py, with the id as
  * the last part. Every folder of that name is found, whatever its parent, so it does not matter how Codex's state
  * database records the conversation's working folder.
  */

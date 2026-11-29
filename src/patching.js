@@ -101,8 +101,8 @@ let sidebar = '';
 const sidebarBefore = new Map();
 /*
  * When a temporary conversation was last asked for in a New tab or in the sidebar (expectTemporary), or 0.
- * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary; the sidebar's next move, within
- * TEMPORARY_SIDEBAR_MS, to a conversation begun after the request names the conversation it began. A conversation
+ * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary. In the sidebar, the next conversation it moves
+ * to within TEMPORARY_SIDEBAR_MS that was begun after the request is the temporary one. A conversation
  * Codex lists as begun more than TEMPORARY_SLACK_MS before the request is an existing one, never handed over: Codex
  * keeps some begin times to the second.
  */
@@ -1572,9 +1572,9 @@ function installHooks() {
       if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
-    /* The badge on a supervisor's message: the page sends the supervisor's session id, read from the message's first
-       line, and asks for the supervisor's title or has the supervisor's conversation opened (src/supervisors.js), as
-       a supervisor of the conversation the page shows. */
+    /* The badge on a supervisor's message: the page sends the session id read from the message's first line, to get
+       that supervisor's title or to open its conversation (src/supervisors.js), looked up among the supervisors of
+       the conversation the page shows. */
     if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.ids)) {
       const rec = recordOfWebview(webview);
       const ids = [...new Set(msg.ids.filter((x) => typeof x === 'string' && x && x.length <= 200).map((x) => x.toLowerCase()))].slice(0, SUPERVISORS_ASKED);

@@ -30,7 +30,7 @@ module.exports = async ({ eq }) => {
     'one it does not list is looked for among every agent\'s conversations');
   all = [];
   eq([sup.named(THREAD, SUP), sup.titles(THREAD, [SUP.toUpperCase(), 'feedf00d-0000-4000-8000-000000000000'])],
-    [null, { [SUP]: '', 'feedf00d-0000-4000-8000-000000000000': '' }], 'and one found nowhere has no title, so the page keeps the one on the line');
+    [null, { [SUP]: '', 'feedf00d-0000-4000-8000-000000000000': '' }], 'and a supervisor found nowhere gets no title, so the page keeps the title on the line');
 
   stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: false, lead: true }];
   eq([await sup.open(THREAD, SUP), ran.pop()], [true, ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', cwd: '' }]],
@@ -38,7 +38,7 @@ module.exports = async ({ eq }) => {
   stewards = [];
   eq([await sup.open(THREAD, SUP), ran.pop()], [true, ['openSession', SUP]],
     'if Agent Plus does not name it yet, opening it waits for it among every agent\'s conversations');
-  eq(await sup.open(THREAD, 'feedf00d-0000-4000-8000-000000000000'), false, 'and one never found is not opened');
+  eq(await sup.open(THREAD, 'feedf00d-0000-4000-8000-000000000000'), false, 'and a supervisor never found is not opened');
 
   const ping = [];
   sup.onChange(() => ping.push(1));

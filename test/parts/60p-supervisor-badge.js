@@ -71,7 +71,7 @@ module.exports = async ({ eq, root }) => {
       'its first line, the span and the <br> after it, is hidden, and the rest of the message is not');
     eq([sup.bubble.firstChild === badgeOf(sup.bubble), parts(sup.bubble)],
       [true, { full: '🧭 主管「夜班主管」的指示', short: '🧭 夜班主管', open: '打开主管对话 ↗' }],
-      'a badge goes at the top of the bubble, in Chinese since VS Code\'s display language is, with the supervisor\'s title as it stands');
+      'a badge goes at the top of the bubble, in Chinese as VS Code\'s display language is Chinese, and shows the supervisor\'s title as it stands');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
     const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
@@ -136,7 +136,7 @@ module.exports = async ({ eq, root }) => {
     const page = pageUnder(root, dom, { highlights: false });
     page.view({ displayLanguage: 'en' });
     eq([!!badgeOf(flat.bubble), flat.p.classList.contains('codex-extras-sup-line')], [true, false],
-      'a first line Codex did not draw as a line of its own still gets the badge, and is left showing rather than hiding the message with it');
+      'when Codex did not draw the first line on its own, the badge still goes on, and the line is left showing, since hiding it would hide the whole message');
     eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-extras-sup')], [false, false],
       'a message that quotes such a line further down is the user\'s own');
     eq([parts(untitled.bubble), hidden(untitled.spans[0])],
