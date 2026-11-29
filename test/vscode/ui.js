@@ -4242,14 +4242,16 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const turns = model.turns();
         await intoComposer(fresh);
         await page.keyboard.type(text);
-        const logAt = ownLog().length;
+        /* By time rather than by length: the log is every window's Codex Plus.log joined, and another one growing
+           would move where this window's new lines start. */
+        const logFrom = Date.now();
         await page.keyboard.press('Enter');
         /* Codex's page broke on CI once Codex had begun the conversation, as it went to draw it; the message reaching the
            made-up model is that point here. */
         check(!!await until(() => model.turns() > turns, 20000, 300), 'the first message reaches the made-up model', model.seen.slice(-3));
         const id = await until(() => rolloutWith(text), 20000, 500);
         await call(`const h = globalThis.__cxpHeld; h.pass(h.w, { kind: 'brokenPage', reason: 'module', file: 'made-up.js' }); return true;`);
-        const said = () => ownLog().slice(logAt).split('\n').filter((l) => /loaded the page|the page loaded again|sent the page loaded again/.test(l));
+        const said = () => ownLog().split('\n').filter((l) => Date.parse(l.slice(0, 24)) >= logFrom && /loaded the page|the page loaded again|sent the page loaded again/.test(l));
         const reloaded = await until(() => said().some((l) => /^\S+ loaded the page .* again$/.test(l)), 20000, 300);
         await letGo();
         check(!!reloaded && said().some((l) => / has no conversation to go to yet; 0 start/.test(l)),
@@ -5980,6 +5982,187 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     });
 
     /*
+     * A conversation whose writer lock another process holds, as the app-server of the window before holds a
+     * conversation's lock after a reload until it exits. Codex's page shows its notice that the conversation is open in
+     * another app, and Codex Plus's page script clicks the notice's Retry every few seconds. A Python process holds the
+     * lock, with the kind of lock Codex takes, an exclusive flock or on Windows a byte-range lock, on the file Codex
+     * locks (codex-rs/rollout/src/writer_lock.rs). The conversation is one this window's app-server has not loaded
+     * before (lib/fake-home.js HELD).
+     */
+    await step('a conversation open in another app', async () => {
+      const cp = require('child_process');
+      const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
+      if (!py) { note('no Python 3.7 or later here, so no process held a conversation\'s writer lock'); return; }
+      const t = fakeHome.held(profile.codexHome, { folder: profile.folder });
+      const lockFile = path.join(profile.codexHome, 'thread-writer-locks', `${t.id}.lock`);
+      const HOLD = ['import os, sys', 'p = sys.argv[1]', 'os.makedirs(os.path.dirname(p), exist_ok=True)', "f = open(p, 'a+b')",
+        "if os.name == 'nt':", '    import msvcrt', '    f.seek(0)', '    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)',
+        'else:', '    import fcntl', '    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)',
+        "print('held', flush=True)", 'sys.stdin.read()'].join('\n');
+      const holder = cp.spawn(py, ['-c', HOLD, lockFile], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let heard = '';
+      holder.stdout.on('data', (d) => { heard += d; });
+      holder.stderr.on('data', (d) => { heard += d; });
+      const exited = new Promise((r) => holder.on('exit', r));
+      const letGo = async () => { try { holder.stdin.end(); } catch (_) { /* closed */ } await Promise.race([exited, sleep(5000)]); try { holder.kill(); } catch (_) { /* gone */ } };
+      /* The visible Codex page with an alert saying `words` on it, or null. */
+      const alertIn = async (words) => {
+        for (const f of page.frames()) {
+          try {
+            if (!await f.evaluate((w) => [...document.querySelectorAll('[role="alert"]')].some((e) => !!e.offsetParent && e.innerText.includes(w)), words)) continue;
+            const host = f.parentFrame() && await f.parentFrame().frameElement();
+            if (host && await host.isVisible()) return f;
+          } catch (_) { /* gone */ }
+        }
+        return null;
+      };
+      const noticeIn = () => alertIn('This is open in another app');
+      const loaded = () => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
+        return r && r.outcome === 'done' && r.result ? r.result.data : r;`).catch((e) => String(e));
+      /* No other step makes Codex Plus write these lines. ownLog() joins one file per extension host, so an offset into it
+         taken now would not mark where this step began once a file it already holds grows. */
+      const said = () => ownLog().split('\n').filter((l) => /open in another app/.test(l));
+      try {
+        check(!!await until(() => /held/.test(heard), 15000, 200), 'another process holds the conversation\'s writer lock', heard);
+        await exec('codexPlus.openThreadInTab', t.id);
+        const shown = await until(noticeIn, 60000, 500);
+        check(!!shown, 'opened in a tab, its page says the conversation is open in another app', { tabs: await codexTabsNow(), loaded: await loaded() });
+        if (!shown) return;
+        const started = await until(() => said().some((l) => l.includes(`Codex says conversation ${t.id} is open in another app; clicking its Retry`)), 20000, 500);
+        check(!!started, 'Codex Plus starts clicking its Retry and says so in its log', said());
+        await sleep(6000);
+        check(!!await noticeIn() && !JSON.stringify(await loaded()).includes(t.id), 'while the other process holds the lock, the notice stays and this window has not loaded the conversation',
+          { notice: !!await noticeIn(), loaded: await loaded() });
+        await shot('writer-conflict-notice');
+        await letGo();
+        const opened = await until(async () => !await noticeIn() && JSON.stringify(await loaded()).includes(t.id), 30000, 500);
+        check(!!opened, 'once the lock is let go, the conversation opens without the user clicking',
+          { notice: !!await noticeIn(), loaded: await loaded(), said: said() });
+        const cleared = await until(() => said().some((l) => new RegExp(`notice that conversation ${t.id} is open in another app went away after Retry was clicked \\d+ times?`).test(l)), 30000, 500);
+        check(!!cleared, 'and Codex Plus says in its log how many times it clicked Retry', said());
+        const history = await until(async () => !await alertIn('Couldn\'t load messages'), 20000, 500);
+        check(!!history, 'and Codex\'s "Couldn\'t load messages", left by the same conflict, goes too', { history: !!await alertIn('Couldn\'t load messages') });
+        await shot('writer-conflict-opened');
+      } finally {
+        await letGo();
+        await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
+          if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id).catch(() => 0);
+      }
+    });
+
+    /*
+     * Where else a conversation is open, in Agent Plus's session list (src/writer-locks.js): a process holding the
+     * conversation's writer lock, first a stand-in that only takes the lock, then Codex's own terminal interface on it,
+     * started in a pseudo-terminal from the codex program of the Codex extension with --no-daemon.
+     */
+    await step('a conversation another Codex process has open', async () => {
+      if (process.platform !== 'linux') { note('the processes holding Codex\'s writer locks are read from /proc/locks, which only Linux has'); return; }
+      const cp = require('child_process');
+      const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
+      const here = (await hereRows()) || [];
+      const t = fakeHome.THREADS.find((x) => !here.includes(x.id));
+      if (!t || !await showList()) { check(false, 'a conversation not open in this window is in Agent Plus\'s session list', { here }); return; }
+      const lockFile = path.join(profile.codexHome, 'thread-writer-locks', `${t.id}.lock`);
+      const gone = async (what) => check(!!await slRowSays(t.id, (r) => r.stripe !== 'elsewhere' && !r.away, 40000),
+        `${what}: once it lets go, the row is no longer drawn as open somewhere else`, await slRow(t.id));
+      if (py) {
+        const HOLD = ['import os, sys', 'p = sys.argv[1]', 'os.makedirs(os.path.dirname(p), exist_ok=True)', "f = open(p, 'a+b')",
+          'import fcntl', 'fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)', "print('held', flush=True)", 'sys.stdin.read()'].join('\n');
+        const holder = cp.spawn(py, ['-c', HOLD, lockFile], { stdio: ['pipe', 'pipe', 'pipe'] });
+        let heard = '';
+        holder.stdout.on('data', (d) => { heard += d; });
+        const exited = new Promise((r) => holder.on('exit', r));
+        try {
+          check(!!await until(() => /held/.test(heard), 15000, 200), 'a stand-in process holds the conversation\'s writer lock', heard);
+          const away = await slRowSays(t.id, (r) => r.stripe === 'elsewhere' && r.away === 'terminal', 40000);
+          check(!!away, 'held by another process, its row in Agent Plus\'s session list has the outlined stripe and, before its time, the icon of another program', await slRow(t.id));
+          check(!!away && /\bOpen in \S+ process \d+/.test(away.hover), 'and its hover names that process and its id, and, with no turn running, says it is open there, not running', away && away.hover);
+        } finally {
+          try { holder.stdin.end(); } catch (_) { /* closed */ }
+          await Promise.race([exited, sleep(5000)]);
+          try { holder.kill(); } catch (_) { /* gone */ }
+        }
+        await gone('the stand-in');
+      } else note('no Python 3.7 or later here, so no stand-in process held a conversation\'s writer lock');
+
+      const ext = fs.readdirSync(profile.exts).find((d) => d.startsWith('openai.chatgpt-'));
+      const bin = ext ? codexBinary(path.join(profile.exts, ext)) : '';
+      const hasScript = cp.spawnSync('script', ['--version'], { encoding: 'utf8' }).status === 0;
+      if (!bin || !hasScript) { note(`${bin ? 'no script(1) here' : 'no codex program in the Codex extension'}, so Codex's terminal interface was not started on the conversation`); return; }
+      const quote = (x) => `'${String(x).replace(/'/g, "'\\''")}'`;
+      /* The Codex extension's program has no package of its own for the terminal interface, which then runs without
+         Codex's background server only when asked to. */
+      const tui = cp.spawn('script', ['-qfc', `${quote(bin)} --no-daemon resume ${t.id}`, '/dev/null'],
+        { env: { ...env, TERM: 'xterm-256color' }, cwd: profile.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      let screen = '';
+      tui.stdout.on('data', (d) => { screen = (screen + d).slice(-20000); });
+      try {
+        const inTerm = await slRowSays(t.id, (r) => r.stripe === 'elsewhere' && r.away === 'terminal' && /Open in terminal (pts\/\d+|tty\w*)/.test(r.hover), 60000);
+        if (inTerm) check(true, 'Codex\'s terminal interface on the conversation: its row is drawn as open somewhere else, and its hover says in which terminal', inTerm.hover);
+        else {
+          const lw = require('../../src/writer-locks'), lr = require('../../src/left-running');
+          const argvOf = (pid) => { try { return fs.readFileSync(`/proc/${pid}/cmdline`, 'latin1').split('\0'); } catch (_) { return []; } };
+          const holders = lw.holders({ codexHome: profile.codexHome, proc: '/proc', all: lr.processes('/proc'), argvOf, isExec: lr.isCodexExec }).filter((h) => h.thread === t.id);
+          note(`Codex's terminal interface was not shown as holding the conversation within a minute; holders read now: ${JSON.stringify(holders.map((h) => [h.kind, h.label]))}; row: ${JSON.stringify(await slRow(t.id))}; its screen ended: ${screen.replace(/\x1b\[[0-9;?<>]*[A-Za-z~]/g, ' ').replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, ' ').replace(/\s+/g, ' ').slice(-800)}`);
+        }
+      } finally {
+        try { process.kill(-tui.pid, 'SIGTERM'); } catch (_) { try { tui.kill(); } catch (__) { /* gone */ } }
+        await sleep(2000);
+        try { process.kill(-tui.pid, 'SIGKILL'); } catch (_) { /* gone */ }
+      }
+      await gone('Codex\'s terminal interface');
+    });
+
+    /*
+     * A tab whose page Codex replaced with its recovery page because one of its own modules failed to load. The module a
+     * conversation's page loads when it starts is renamed in Codex's folder while a tab is opened on a conversation, so
+     * that page cannot load it; Codex Plus's page script reports the page, the host logs the file it could not load,
+     * and the file gets its name back before the host loads the page again (src/broken-pages.js waits 2 s). The new
+     * page draws the conversation in the same tab.
+     */
+    await step('a page that could not load Codex\'s code', async () => {
+      /* The conversation of the step before, which no other step touches; threads[2] is deleted by "archive and delete". */
+      const t = fakeHome.HELD;
+      if (!walk(path.join(profile.codexHome, 'sessions')).some((f) => f.includes(t.id))) fakeHome.held(profile.codexHome, { folder: profile.folder });
+      const assets = path.join(await call('return vscode.extensions.getExtension("openai.chatgpt").extensionPath;'), 'webview', 'assets');
+      /* The largest of them: Codex has a small module of that name that only imports the one with the code. */
+      const name = fs.readdirSync(assets).filter((n) => /^local-conversation-page-[0-9a-f]+\.js$/.test(n))
+        .sort((x, y) => fs.statSync(path.join(assets, y)).size - fs.statSync(path.join(assets, x)).size)[0];
+      if (!name) { note('this Codex has no local-conversation-page module, so no page was made to fail to load it'); return; }
+      const file = path.join(assets, name), away = file + '.away';
+      const closeIt = () => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
+        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
+      const said = () => ownLog().split('\n').filter((l) => l.includes(`conversation ${t.id}`) && /could not load its code|loaded the page in the tab/.test(l));
+      await closeIt();
+      await settle('a page that could not load Codex\'s code: before the tab was opened', 0);
+      fs.renameSync(file, away);
+      let back = false;
+      const putBack = () => { if (!back) { back = true; try { fs.renameSync(away, file); } catch (_) { /* already back */ } } };
+      try {
+        await exec('codexPlus.openThreadInTab', t.id);
+        /* The error names the module the page imported, which can be a small one that imports this one. */
+        const reported = await until(() => said().some((l) => /could not load its code \([\w.-]+\.js\)\s*$/.test(l)), 30000, 200);
+        putBack();
+        if (!reported) {
+          note(`with ${name} renamed, the page opened on "${t.title}" did not report Codex's recovery page within 30 s, so it was not loaded again; ${JSON.stringify(said())}`);
+          return;
+        }
+        check(true, 'with the module a conversation\'s page needs taken away, its page reports Codex\'s recovery page, and the host logs the file it could not load');
+        const before = (await codexTabsNow()).findIndex((x) => x.route === `/local/${t.id}`);
+        const reloaded = await until(() => said().find((l) => new RegExp(`loaded the page in the tab of conversation ${t.id} again`).test(l)), 30000, 500);
+        check(!!reloaded, 'with the module back, the host loads the page again', said());
+        const page2 = await until(async () => { const f = await frontPage(); const s = await pageSays(f); return s && s.turns >= 1 && s.text.includes(t.title.slice(0, 30)) && f; }, 60000, 1000);
+        const after = (await codexTabsNow()).findIndex((x) => x.route === `/local/${t.id}`);
+        check(!!page2 && after === before, 'and the new page draws the conversation in the same tab, which has kept its position', { before, after, tabs: await codexTabsNow(), page: await pageSays(await frontPage()) });
+        await shot('page-loaded-again-after-its-code-failed-to-load');
+      } finally {
+        putBack();
+        await settle('a page that could not load Codex\'s code: before the tab was closed', 0);
+        await closeIt();
+      }
+    });
+
+    /*
      * Temporary conversations (src/temporary.js), which Agent Plus keeps out of its session list and deletes a while
      * after they are closed. Agent Plus keeps which conversations are temporary in its project's file under
      * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
@@ -6324,187 +6507,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (!said) return;
       await onNotice(start, 'Delete Now');
       check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
-    });
-
-    /*
-     * A conversation whose writer lock another process holds, as the app-server of the window before holds a
-     * conversation's lock after a reload until it exits. Codex's page shows its notice that the conversation is open in
-     * another app, and Codex Plus's page script clicks the notice's Retry every few seconds. A Python process holds the
-     * lock, with the kind of lock Codex takes, an exclusive flock or on Windows a byte-range lock, on the file Codex
-     * locks (codex-rs/rollout/src/writer_lock.rs). The conversation is one this window's app-server has not loaded
-     * before (lib/fake-home.js HELD).
-     */
-    await step('a conversation open in another app', async () => {
-      const cp = require('child_process');
-      const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
-      if (!py) { note('no Python 3.7 or later here, so no process held a conversation\'s writer lock'); return; }
-      const t = fakeHome.held(profile.codexHome, { folder: profile.folder });
-      const lockFile = path.join(profile.codexHome, 'thread-writer-locks', `${t.id}.lock`);
-      const HOLD = ['import os, sys', 'p = sys.argv[1]', 'os.makedirs(os.path.dirname(p), exist_ok=True)', "f = open(p, 'a+b')",
-        "if os.name == 'nt':", '    import msvcrt', '    f.seek(0)', '    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)',
-        'else:', '    import fcntl', '    fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)',
-        "print('held', flush=True)", 'sys.stdin.read()'].join('\n');
-      const holder = cp.spawn(py, ['-c', HOLD, lockFile], { stdio: ['pipe', 'pipe', 'pipe'] });
-      let heard = '';
-      holder.stdout.on('data', (d) => { heard += d; });
-      holder.stderr.on('data', (d) => { heard += d; });
-      const exited = new Promise((r) => holder.on('exit', r));
-      const letGo = async () => { try { holder.stdin.end(); } catch (_) { /* closed */ } await Promise.race([exited, sleep(5000)]); try { holder.kill(); } catch (_) { /* gone */ } };
-      /* The visible Codex page with an alert saying `words` on it, or null. */
-      const alertIn = async (words) => {
-        for (const f of page.frames()) {
-          try {
-            if (!await f.evaluate((w) => [...document.querySelectorAll('[role="alert"]')].some((e) => !!e.offsetParent && e.innerText.includes(w)), words)) continue;
-            const host = f.parentFrame() && await f.parentFrame().frameElement();
-            if (host && await host.isVisible()) return f;
-          } catch (_) { /* gone */ }
-        }
-        return null;
-      };
-      const noticeIn = () => alertIn('This is open in another app');
-      const loaded = () => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
-        return r && r.outcome === 'done' && r.result ? r.result.data : r;`).catch((e) => String(e));
-      /* No other step makes Codex Plus write these lines. ownLog() joins one file per extension host, so an offset into it
-         taken now would not mark where this step began once a file it already holds grows. */
-      const said = () => ownLog().split('\n').filter((l) => /open in another app/.test(l));
-      try {
-        check(!!await until(() => /held/.test(heard), 15000, 200), 'another process holds the conversation\'s writer lock', heard);
-        await exec('codexPlus.openThreadInTab', t.id);
-        const shown = await until(noticeIn, 60000, 500);
-        check(!!shown, 'opened in a tab, its page says the conversation is open in another app', { tabs: await codexTabsNow(), loaded: await loaded() });
-        if (!shown) return;
-        const started = await until(() => said().some((l) => l.includes(`Codex says conversation ${t.id} is open in another app; clicking its Retry`)), 20000, 500);
-        check(!!started, 'Codex Plus starts clicking its Retry and says so in its log', said());
-        await sleep(6000);
-        check(!!await noticeIn() && !JSON.stringify(await loaded()).includes(t.id), 'while the other process holds the lock, the notice stays and this window has not loaded the conversation',
-          { notice: !!await noticeIn(), loaded: await loaded() });
-        await shot('writer-conflict-notice');
-        await letGo();
-        const opened = await until(async () => !await noticeIn() && JSON.stringify(await loaded()).includes(t.id), 30000, 500);
-        check(!!opened, 'once the lock is let go, the conversation opens without the user clicking',
-          { notice: !!await noticeIn(), loaded: await loaded(), said: said() });
-        const cleared = await until(() => said().some((l) => new RegExp(`notice that conversation ${t.id} is open in another app went away after Retry was clicked \\d+ times?`).test(l)), 30000, 500);
-        check(!!cleared, 'and Codex Plus says in its log how many times it clicked Retry', said());
-        const history = await until(async () => !await alertIn('Couldn\'t load messages'), 20000, 500);
-        check(!!history, 'and Codex\'s "Couldn\'t load messages", left by the same conflict, goes too', { history: !!await alertIn('Couldn\'t load messages') });
-        await shot('writer-conflict-opened');
-      } finally {
-        await letGo();
-        await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
-          if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id).catch(() => 0);
-      }
-    });
-
-    /*
-     * Where else a conversation is open, in Agent Plus's session list (src/writer-locks.js): a process holding the
-     * conversation's writer lock, first a stand-in that only takes the lock, then Codex's own terminal interface on it,
-     * started in a pseudo-terminal from the codex program of the Codex extension with --no-daemon.
-     */
-    await step('a conversation another Codex process has open', async () => {
-      if (process.platform !== 'linux') { note('the processes holding Codex\'s writer locks are read from /proc/locks, which only Linux has'); return; }
-      const cp = require('child_process');
-      const py = ['python3', 'python'].find((x) => (cp.spawnSync(x, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' }).stdout || '').trim() === 'True');
-      const here = (await hereRows()) || [];
-      const t = fakeHome.THREADS.find((x) => !here.includes(x.id));
-      if (!t || !await showList()) { check(false, 'a conversation not open in this window is in Agent Plus\'s session list', { here }); return; }
-      const lockFile = path.join(profile.codexHome, 'thread-writer-locks', `${t.id}.lock`);
-      const gone = async (what) => check(!!await slRowSays(t.id, (r) => r.stripe !== 'elsewhere' && !r.away, 40000),
-        `${what}: once it lets go, the row is no longer drawn as open somewhere else`, await slRow(t.id));
-      if (py) {
-        const HOLD = ['import os, sys', 'p = sys.argv[1]', 'os.makedirs(os.path.dirname(p), exist_ok=True)', "f = open(p, 'a+b')",
-          'import fcntl', 'fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)', "print('held', flush=True)", 'sys.stdin.read()'].join('\n');
-        const holder = cp.spawn(py, ['-c', HOLD, lockFile], { stdio: ['pipe', 'pipe', 'pipe'] });
-        let heard = '';
-        holder.stdout.on('data', (d) => { heard += d; });
-        const exited = new Promise((r) => holder.on('exit', r));
-        try {
-          check(!!await until(() => /held/.test(heard), 15000, 200), 'a stand-in process holds the conversation\'s writer lock', heard);
-          const away = await slRowSays(t.id, (r) => r.stripe === 'elsewhere' && r.away === 'terminal', 40000);
-          check(!!away, 'held by another process, its row in Agent Plus\'s session list has the outlined stripe and, before its time, the icon of another program', await slRow(t.id));
-          check(!!away && /\bOpen in \S+ process \d+/.test(away.hover), 'and its hover names that process and its id, and, with no turn running, says it is open there, not running', away && away.hover);
-        } finally {
-          try { holder.stdin.end(); } catch (_) { /* closed */ }
-          await Promise.race([exited, sleep(5000)]);
-          try { holder.kill(); } catch (_) { /* gone */ }
-        }
-        await gone('the stand-in');
-      } else note('no Python 3.7 or later here, so no stand-in process held a conversation\'s writer lock');
-
-      const ext = fs.readdirSync(profile.exts).find((d) => d.startsWith('openai.chatgpt-'));
-      const bin = ext ? codexBinary(path.join(profile.exts, ext)) : '';
-      const hasScript = cp.spawnSync('script', ['--version'], { encoding: 'utf8' }).status === 0;
-      if (!bin || !hasScript) { note(`${bin ? 'no script(1) here' : 'no codex program in the Codex extension'}, so Codex's terminal interface was not started on the conversation`); return; }
-      const quote = (x) => `'${String(x).replace(/'/g, "'\\''")}'`;
-      /* The Codex extension's program has no package of its own for the terminal interface, which then runs without
-         Codex's background server only when asked to. */
-      const tui = cp.spawn('script', ['-qfc', `${quote(bin)} --no-daemon resume ${t.id}`, '/dev/null'],
-        { env: { ...env, TERM: 'xterm-256color' }, cwd: profile.folder, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
-      let screen = '';
-      tui.stdout.on('data', (d) => { screen = (screen + d).slice(-20000); });
-      try {
-        const inTerm = await slRowSays(t.id, (r) => r.stripe === 'elsewhere' && r.away === 'terminal' && /Open in terminal (pts\/\d+|tty\w*)/.test(r.hover), 60000);
-        if (inTerm) check(true, 'Codex\'s terminal interface on the conversation: its row is drawn as open somewhere else, and its hover says in which terminal', inTerm.hover);
-        else {
-          const lw = require('../../src/writer-locks'), lr = require('../../src/left-running');
-          const argvOf = (pid) => { try { return fs.readFileSync(`/proc/${pid}/cmdline`, 'latin1').split('\0'); } catch (_) { return []; } };
-          const holders = lw.holders({ codexHome: profile.codexHome, proc: '/proc', all: lr.processes('/proc'), argvOf, isExec: lr.isCodexExec }).filter((h) => h.thread === t.id);
-          note(`Codex's terminal interface was not shown as holding the conversation within a minute; holders read now: ${JSON.stringify(holders.map((h) => [h.kind, h.label]))}; row: ${JSON.stringify(await slRow(t.id))}; its screen ended: ${screen.replace(/\x1b\[[0-9;?<>]*[A-Za-z~]/g, ' ').replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, ' ').replace(/\s+/g, ' ').slice(-800)}`);
-        }
-      } finally {
-        try { process.kill(-tui.pid, 'SIGTERM'); } catch (_) { try { tui.kill(); } catch (__) { /* gone */ } }
-        await sleep(2000);
-        try { process.kill(-tui.pid, 'SIGKILL'); } catch (_) { /* gone */ }
-      }
-      await gone('Codex\'s terminal interface');
-    });
-
-    /*
-     * A tab whose page Codex replaced with its recovery page because one of its own modules failed to load. The module a
-     * conversation's page loads when it starts is renamed in Codex's folder while a tab is opened on a conversation, so
-     * that page cannot load it; Codex Plus's page script reports the page, the host logs the file it could not load,
-     * and the file gets its name back before the host loads the page again (src/broken-pages.js waits 2 s). The new
-     * page draws the conversation in the same tab.
-     */
-    await step('a page that could not load Codex\'s code', async () => {
-      /* The conversation of the step before, which no other step touches; threads[2] is deleted by "archive and delete". */
-      const t = fakeHome.HELD;
-      if (!walk(path.join(profile.codexHome, 'sessions')).some((f) => f.includes(t.id))) fakeHome.held(profile.codexHome, { folder: profile.folder });
-      const assets = path.join(await call('return vscode.extensions.getExtension("openai.chatgpt").extensionPath;'), 'webview', 'assets');
-      /* The largest of them: Codex has a small module of that name that only imports the one with the code. */
-      const name = fs.readdirSync(assets).filter((n) => /^local-conversation-page-[0-9a-f]+\.js$/.test(n))
-        .sort((x, y) => fs.statSync(path.join(assets, y)).size - fs.statSync(path.join(assets, x)).size)[0];
-      if (!name) { note('this Codex has no local-conversation-page module, so no page was made to fail to load it'); return; }
-      const file = path.join(assets, name), away = file + '.away';
-      const closeIt = () => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
-        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
-      const said = () => ownLog().split('\n').filter((l) => l.includes(`conversation ${t.id}`) && /could not load its code|loaded the page in the tab/.test(l));
-      await closeIt();
-      await settle('a page that could not load Codex\'s code: before the tab was opened', 0);
-      fs.renameSync(file, away);
-      let back = false;
-      const putBack = () => { if (!back) { back = true; try { fs.renameSync(away, file); } catch (_) { /* already back */ } } };
-      try {
-        await exec('codexPlus.openThreadInTab', t.id);
-        /* The error names the module the page imported, which can be a small one that imports this one. */
-        const reported = await until(() => said().some((l) => /could not load its code \([\w.-]+\.js\)\s*$/.test(l)), 30000, 200);
-        putBack();
-        if (!reported) {
-          note(`with ${name} renamed, the page opened on "${t.title}" did not report Codex's recovery page within 30 s, so it was not loaded again; ${JSON.stringify(said())}`);
-          return;
-        }
-        check(true, 'with the module a conversation\'s page needs taken away, its page reports Codex\'s recovery page, and the host logs the file it could not load');
-        const before = (await codexTabsNow()).findIndex((x) => x.route === `/local/${t.id}`);
-        const reloaded = await until(() => said().find((l) => new RegExp(`loaded the page in the tab of conversation ${t.id} again`).test(l)), 30000, 500);
-        check(!!reloaded, 'with the module back, the host loads the page again', said());
-        const page2 = await until(async () => { const f = await frontPage(); const s = await pageSays(f); return s && s.turns >= 1 && s.text.includes(t.title.slice(0, 30)) && f; }, 60000, 1000);
-        const after = (await codexTabsNow()).findIndex((x) => x.route === `/local/${t.id}`);
-        check(!!page2 && after === before, 'and the new page draws the conversation in the same tab, which has kept its position', { before, after, tabs: await codexTabsNow(), page: await pageSays(await frontPage()) });
-        await shot('page-loaded-again-after-its-code-failed-to-load');
-      } finally {
-        putBack();
-        await settle('a page that could not load Codex\'s code: before the tab was closed', 0);
-        await closeIt();
-      }
     });
 
     /*
