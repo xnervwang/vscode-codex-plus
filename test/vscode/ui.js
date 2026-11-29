@@ -383,7 +383,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
   /* The bell, a separate entry Agent Plus dropped after 1.7.0, shows the number of conversations waiting or finished.
      The Conversations entry's "N conversations need you" counts those with a question in their plan and those waiting
      for the user to approve something or answer; its hover, which the entry's aria-label carries, lists the waiting ones
-     last under WAITS_HEAD, one a line for the first ten and then "and N more". */
+     last under WAITS_HEAD, one a line for the first ten and then "and N more". Agent Plus names each conversation once
+     there, and one waiting only on a question in its plan comes under the other head, so whether such a conversation
+     is counted is read from the entry's number (asking). */
   const WAITS_HEAD = 'Waiting for you to approve something or answer:';
   const agentStatus = () => page.evaluate(() => {
     const shown = [...document.querySelectorAll('.statusbar-item')].filter((x) => x.offsetParent);
@@ -2055,13 +2057,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
 
       await agentSetting('notifications.waiting', false);
       await openNotes();
-      counted = await agentCount();
+      counted = await asking();
       mark = await toastMark();
       askInPlan(id, Date.now());
       await exec('agentPlus.refreshWorkPlan');
       const red = await until(async () => ((await dotsOn(title)) || {}).waiting >= 6, 20000, 500);
       await sleep(8000);
-      said = { red: !!red, notifications: await toastsAbout(title, mark), count: [counted, await agentCount()] };
+      said = { red: !!red, notifications: await toastsAbout(title, mark), count: [counted, await asking()] };
       check(said.red && !said.notifications.length && said.count[1] >= Math.max(1, counted),
         'with agentPlus.notifications.waiting off, a question the work plan puts to the user turns the tab\'s dot red, is not announced, and is still counted', said);
       askInPlan(id, Date.now() - OLD_QUESTION_MS);
@@ -2084,9 +2086,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await shot('notifications-off');
       await agentSetting('notifications.enabled', undefined);
       const t0 = Date.now();
-      const again = await until(async () => (await agentCount()) > 0, 45000, 500);
+      const again = await until(async () => (await asking()) > 0, 45000, 500);
       const took = Math.round((Date.now() - t0) / 1000);
-      check(!!again && took <= 10, `turned back on, Agent Plus counts the conversation again at once (here after ${took} s)`, await agentCount());
+      check(!!again && took <= 10, `turned back on, Agent Plus counts the conversation again at once (here after ${took} s)`, await asking());
       askInPlan(id, Date.now() - OLD_QUESTION_MS);
       await exec('agentPlus.refreshWorkPlan');
       await until(async () => ((await dotsOn(title)) || {}).waiting === 0, 20000, 500);
@@ -3072,7 +3074,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
       await openNotes();
-      const counted = await agentCount(), mark = await toastMark();
+      const counted = await asking(), mark = await toastMark();
       askInPlan(id, Date.now());
       await exec('agentPlus.refreshWorkPlan');
       const red = await until(async () => { const d = await dotsOn(title); return d && d.waiting >= 6 && d; }, 20000, 500);
@@ -3081,7 +3083,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!l, 'and its row in Agent Plus\'s session list the red dot of a question asked', l || await slRow(id));
       const p = await panelSays(title, 'waiting', null);
       check(p.ok, 'and the icon of its row in Agent Plus\'s Conversations panel', p.row);
-      check(!!await until(async () => (await agentCount()) > counted, 15000, 500), 'Agent Plus counts it', { before: counted, now: await agentCount() });
+      check(!!await until(async () => (await asking()) > counted, 15000, 500), 'Agent Plus counts it', { before: counted, now: await asking() });
       if (apWaits) {
         const told = await until(() => waitsOn(id, { kind: 'planQuestion' }), 15000, 500);
         await sleep(5000);
@@ -3418,8 +3420,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!red, 'once the turn ends, the tab\'s dot turns red', await dotsOn(title));
       const redRow = await slRowSays(id, (r) => r.dot === 'red');
       check(!!redRow, 'and its row\'s red ring a red dot', redRow || await slRow(id));
-      const counted = mid ? mid.count[0] : 0;
-      check(!!await until(async () => (await agentCount()) > counted, 15000, 500), 'and Agent Plus counts it', { before: counted, now: await agentCount() });
+      check(!!await until(async () => (await asking()) > decided, 15000, 500), 'and Agent Plus counts it', { before: decided, now: await asking() });
       if (apWaits) {
         const told = await until(() => waitsOn(id, { kind: 'planQuestion' }), 15000, 500);
         check(!!told, 'and reports it to the other windows as waiting on a question in its plan', attentionOf(id));
