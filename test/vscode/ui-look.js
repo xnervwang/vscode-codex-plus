@@ -1617,7 +1617,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await away();
     const panelRow = (text) => page.locator('[id="workbench.parts.panel"] .monaco-list-row').filter({ hasText: text }).first();
     await look('conversations-view', {
-      expect: 'Agent Plus\'s Conversations view in the panel lists the Codex conversations of this workspace, with no agent logo since only one agent is installed; this one, opened, shows under it its question "Should the default retry delay stay at 30 seconds, or go up to 60?" waiting for the user. '
+      expect: 'Agent Plus\'s Conversations view in the panel lists the Codex conversations of this workspace, with no agent logo since only one agent is installed; this one\'s row is expanded, with its question "Should the default retry delay stay at 30 seconds, or go up to 60?" under it, waiting for the user. '
         + 'The status bar reads "Conversations 4" and does not count this one as needing the user, since the user has written in it after the question was asked.',
     }, async () => {
       await exec('agentPlus.showConversations');

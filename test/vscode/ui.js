@@ -2085,8 +2085,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await sleep(8000);
       said = { landed: off, red: !!redOff, notifications: await toastsAbout(title, mark), count: [counted, await asking()] };
       check(off && said.red && !!countedOff && !said.notifications.length && said.count[1] > counted,
-        'with agentPlus.notifications.enabled off, neither a reply landing in the background nor a question in the plan is announced, Agent Plus still counts '
-        + 'the question, and the tab still draws its envelope and red dot', said);
+        'with agentPlus.notifications.enabled off, neither a reply landing in the background nor a question in the plan is announced, but Agent Plus still counts '
+        + 'the question and the tab still draws its envelope and red dot', said);
       await shot('notifications-off');
       await agentSetting('notifications.enabled', undefined);
       askInPlan(id, Date.now() - OLD_QUESTION_MS);
@@ -2375,10 +2375,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const red = await until(async () => { const d = await dotsOn(title); return d && d.waiting >= 6 && d; }, 20000, 500);
           check(!!red, `${name}: while Codex waits for the approval, the tab's logo carries the red dot`, await dotsOn(title));
           const redRow = await until(async () => { const r = await slRow(id); return !!r && r.dot === 'red' && r; }, 10000, 300);
-          check(!!redRow, `${name}: and the conversation's row in Agent Plus's session list the red dot of a dialog waiting for the user`, await slRow(id));
+          check(!!redRow, `${name}: and the conversation's row in Agent Plus's session list carries the red dot of a dialog waiting for the user`, await slRow(id));
           if (panel) {
             const p = await panelSays(title, 'dialog', null);
-            check(p.ok, `${name}: and its row in Agent Plus's Conversations panel a red circle`, p.row);
+            check(p.ok, `${name}: and its row in Agent Plus's Conversations panel shows a red circle`, p.row);
           }
           if (await focused()) {
             const more = await until(async () => (await agentCount()) > counted, 10000, 500);
@@ -3388,10 +3388,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     });
 
     /* A question the work plan puts while a turn still runs reaches the user only with the turn's last reply, so until
-       then the conversation is not waiting for them: its tab's dot stays green and its list row gets the red ring, which
-       Agent Plus counts with the plan's questions, but it does not tell the other windows it waits or show a notification.
-       Once the turn ends, the dot turns red, Agent Plus still counts it and tells the other windows that it is waiting on a
-       question in its plan; another window shows that as a notice, and this window, which has the tab, shows none. */
+       then the conversation is not waiting for them: its tab's dot stays green and its list row gets the red ring.
+       Agent Plus counts the question with the plan's questions but does not report the conversation to the other windows
+       as waiting or show a notification. Once the turn ends, the dot turns red, Agent Plus still counts it and tells the
+       other windows that it is waiting on a question in its plan; another window shows that as a notice, and this
+       window, which has the tab, shows none. */
     await step('a question the work plan put while the turn runs', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
@@ -3422,9 +3423,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           reported: attentionOf(id), notifications: await toastsAbout(title, mark) };
         check(mid.read && !!mid.dot && mid.dot.working >= 6 && mid.dot.waiting === 0 && !!mid.row && mid.row.dot === 'redRing' && mid.count[1] <= counted
           && !waitsOn(id, { kind: 'planQuestion' }) && !mid.notifications.length,
-        'a question its work plan puts while the turn still runs leaves the tab\'s dot green and gives its row in Agent Plus\'s session list the red ring of a question '
-          + 'asked while the turn runs; Agent Plus counts it with the plan\'s questions rather than with the waits, and it is not reported to the other windows '
-          + 'as waiting, and not announced', mid);
+        'while the turn still runs, the tab\'s dot stays green and its row in Agent Plus\'s session list gets the red ring of a question asked mid-turn; Agent Plus '
+          + 'counts the question with the plan\'s questions rather than with the waits, and neither reports it to the other windows as waiting nor announces it', mid);
         await shot('plan-question-mid-turn');
       } finally { model.release(); }
       const red = await until(async () => { const d = await dotsOn(title); return d && d.waiting >= 6 && d; }, 30000, 500);
@@ -3581,10 +3581,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         else check(!lit && !!dots && dots.waiting === 0, `${name}: once the turn has ended, the tab's logo has no red dot in the 15 s after`, dots);
         await shot(`question-${name.replace(/\W+/g, '-')}-ended`);
         const l = await slRowSays(id, (r) => (waits ? r.dot === 'red' : !['red', 'redRing'].includes(r.dot)), 10000);
-        check(!!l, `${name}: and the conversation's row in Agent Plus's session list ${waits ? 'has the red dot of a question waiting for the user' : 'has no dot of one waiting'}`,
+        check(!!l, `${name}: and the conversation's row in Agent Plus's session list ${waits ? 'has the red dot of a question waiting for the user' : 'has neither the red dot nor the red ring'}`,
           l || await slRow(id));
         const p = await panelSays(title, waits ? 'dialog' : 'stopped', null);
-        check(p.ok, `${name}: and its row in Agent Plus's Conversations panel ${waits ? 'a red circle: waiting' : 'no circle: stopped, not waiting'}`, p.row);
+        check(p.ok, `${name}: and its row in Agent Plus's Conversations panel ${waits ? 'shows a red circle: waiting' : 'shows no circle: stopped, not waiting'}`, p.row);
         /* Without the system's focus the reply is unread even with its tab in front. */
         if (envelopes(await labelOf(title)) && await slRowSays(id, (r) => r.unread, 10000)) {
           retried(await pick(threads[0], ['Mark as Read']), 'Mark as Read');
@@ -3682,7 +3682,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!l, 'its row in Agent Plus\'s session list carries the red dot of a question waiting for the user', l || await slRow(id));
         check(!!await until(async () => (await agentCount()) > counted, 15000, 500), 'Agent Plus counts it in the status bar', { before: counted, now: await agentCount() });
         const p = await panelSays(title, 'dialog', null);
-        check(p.ok, 'and its row in Agent Plus\'s Conversations panel a red circle', p.row);
+        check(p.ok, 'and its row in Agent Plus\'s Conversations panel shows a red circle', p.row);
         await shot('blocking-question-waiting');
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
@@ -5054,10 +5054,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!await until(async () => (await agentCount()) > counted, 10000, 500), 'and counts it in the status bar', { before: counted, now: await agentCount(), asking: await asking() });
       if (await showList()) {
         const l = await slRowSays(t.id, (r) => r.dot === 'red', 10000);
-        check(!!l, 'and its row in Agent Plus\'s session list the red dot of a dialog waiting for the user', l || await slRow(t.id));
+        check(!!l, 'and its row in Agent Plus\'s session list has the red dot of a dialog waiting for the user', l || await slRow(t.id));
       }
       const p = await panelSays(title, 'dialog', null);
-      check(p.ok, 'and its row in Agent Plus\'s Conversations panel a red circle', p.row);
+      check(p.ok, 'and its row in Agent Plus\'s Conversations panel shows a red circle', p.row);
       await shot('waiting-in-background');
       if (apWaits) {
         const markFront = await toastMark();
@@ -5437,7 +5437,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             'the PermissionRequest hook, run with what Codex sends it, leaves one mark and prints nothing, so the approval goes on as Codex asks it',
             { status: r.status, stdout: r.stdout, stderr: r.stderr, marks: marks() });
           const red = await until(async () => (await rowDot()) === 'red', 20000, 500);
-          check(!!red, 'this window\'s session list then shows the conversation the second window runs with the red dot of a dialog waiting', await rowDot());
+          check(!!red, 'the conversation runs in the second window, and this window\'s session list then gives its row the red dot of a waiting dialog', await rowDot());
           /* A conversation already counted for an unread reply is still counted once when it starts waiting. */
           const countedNow = await until(async () => (await agentCount()) > counted
             || (counted > 0 && reported(T.id).includes('waiting')), 15000, 500);
