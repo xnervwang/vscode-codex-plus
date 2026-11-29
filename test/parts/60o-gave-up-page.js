@@ -58,7 +58,6 @@ module.exports = async ({ eq, tmp, root }) => {
     logged.some((l) => l === `loaded the page in the tab of conversation ${THREAD} again`)], [true, true],
   'and the log has a line for each');
 
-  /* A tab opened while the extension runs, which gets its html after the patch has the panel. */
   const late = new Webview();
   open(OTHER, late);
   late.html = '<html>codex page</html>';

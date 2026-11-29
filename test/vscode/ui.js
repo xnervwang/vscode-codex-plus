@@ -6209,7 +6209,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
        conversation whose title starts with `start`. */
     const closedNotice = (start, mark, ms = 30000) => until(async () => (await toastLog()).log
       .find((x) => x.at >= mark && x.text.includes(`Temporary conversation "${start}`)), ms, 300);
-    /* Clicks `label` on that notice: on its toast, or in VS Code's notification list once the toast has moved there. */
+    /* Clicks `label` on that notice, on its toast or, once the toast has moved there, in VS Code's notification list. */
     const onNotice = async (start, label) => {
       const about = `Temporary conversation "${start}`;
       let n = page.locator('.notification-toast').filter({ hasText: about }).first(), where = 'toast';

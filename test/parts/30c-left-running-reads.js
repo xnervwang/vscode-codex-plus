@@ -74,7 +74,7 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
   });
 
   await section('stat lines of every shape', async () => {
-    /* What splitting the rest of the line at each space gives, which processes() has to keep giving. */
+    /* The fields of a stat line split at each space after the comm, which processes() must match. */
     const split = (s) => {
       const open = s.indexOf('('), close = s.lastIndexOf(')');
       const f = s.slice(close + 2).split(' ');
@@ -106,7 +106,7 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
       return !e || JSON.stringify([e.comm, e.state, String(e.ppid), String(e.sid), String(e.start)]) !== JSON.stringify(split(text));
     }).map(([pid]) => pid);
     eq([got.size, differ], [texts.size, []],
-      'every stat line, made-up ones of odd shapes and copies of this machine\'s, gives the comm, state, parent, session and start that splitting it at each space gives');
+      'for every stat line, made-up ones of odd shapes and copies of this machine\'s, processes() reads the comm, state, parent, session and start that splitting the line at each space would');
   });
 
   await section('the environ of each process', async () => {

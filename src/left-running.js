@@ -91,8 +91,8 @@ function readStat(file) {
 
 /*
  * pid -> { comm, state, ppid, sid, start } for every process whose stat can be read; sid is its session, start is in
- * clock ticks since boot. The fields after the comm are those that splitting the rest of the line at each space gives,
- * and only the four kept are cut out of it: a scan reads every process on the machine, thousands of them.
+ * clock ticks since boot. The fields after the comm are read as if the rest of the line were split at each space, but
+ * only the four kept are cut out: a scan reads every process on the machine, thousands of them.
  */
 function processes(proc = '/proc') {
   const out = new Map();

@@ -112,8 +112,8 @@ module.exports = async ({ bad, eq, note, tmp }) => {
       try { return locks.holders({ codexHome: home, proc: procDir, all, argvOf, isExec: left.isCodexExec }).length; } finally { fs.readFileSync = realRead; }
     };
     eq([count(quiet), reads], [0, 0],
-      'a lock folder with no conversation\'s lock file in it gives no holder without reading /proc/locks, a read that can wait a tenth of a second');
-    eq([count(home), reads], [5, 1], 'with lock files there, /proc/locks is read once and the holders are found as before');
+      'a lock folder holding no conversation\'s lock file gives no holder, and /proc/locks is not read');
+    eq([count(home), reads], [5, 1], 'with lock files there, /proc/locks is read once and all five holders are found');
   });
 
   await section('the scan lists them', async () => {

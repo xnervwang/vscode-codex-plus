@@ -562,10 +562,10 @@ function refreshPlanBars(thread) {
  * showing the conversation draws it from the notifications that follow.
  *
  * While a turn runs, the message is steered into it, as Codex's own page does with chatgpt.followUpQueueMode "steer":
- * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects; a refusal naming
- * another turn as the running one is followed by one more try with that turn, and a refusal saying no turn runs by
- * turn/start. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and sends turn/start,
- * which the app-server also takes into the running turn (test/turn-steer-probe.js checks both).
+ * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects. If the refusal
+ * names another turn as the running one, the steer is tried once more with that turn; if it says no turn runs,
+ * turn/start is sent instead. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and
+ * sends turn/start, which the app-server also takes into the running turn (test/turn-steer-probe.js checks both).
  *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.

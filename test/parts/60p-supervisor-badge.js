@@ -93,7 +93,7 @@ module.exports = async ({ eq, root }) => {
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
       'the page asks the host once for the supervisor\'s title, sending only the session id');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
-    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
+    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
     eq(parts(sup.bubble).short, '🧭 夜班主管', 'and with no title from the host, the one on the line');
     page.view({ buttons: false });

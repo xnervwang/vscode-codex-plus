@@ -37,7 +37,7 @@ module.exports = ({ eq, tmp }) => {
     try { return { out: fn(), n: sql.length }; } finally { DatabaseSync.prototype.prepare = prepare; }
   };
   const again = queried(() => files.backfillDone(home));
-  eq([again.out, again.n], [true, 0], 'asked again with nothing committed since, it gives the same answer without querying the database');
+  eq([again.out, again.n], [true, 0], 'called again with nothing committed since, it returns the same answer without querying the database');
   db.exec("update backfill_state set status = 'running'");
   const after = queried(() => files.backfillDone(home));
   eq([after.out, after.n > 0], [false, true], 'a commit from another connection makes it query again and see the new status');

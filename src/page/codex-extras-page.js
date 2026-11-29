@@ -3203,7 +3203,7 @@
    * who sent it, with a link that opens that conversation (the host asks Agent Plus, kind 'openSupervisor'). The bubble
    * gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor marked
    * as its own arrangement or finding a stronger tint. A narrow page shows the badge as the compass and the
-   * supervisor's title alone, which opens the conversation too.
+   * supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
