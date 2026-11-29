@@ -47,6 +47,6 @@ module.exports = async ({ eq }) => {
 
   const old = createSupervisors({ core: { features: [], stewardsOf() { throw new Error('not offered'); } } });
   let threw = null;
-  try { eq([old.named(THREAD, SUP), await old.open(THREAD, SUP)], [null, false], 'an Agent Plus without these features names no supervisor'); } catch (e) { threw = e; }
+  try { eq([old.named(THREAD, SUP), await old.open(THREAD, SUP)], [null, false], 'an older Agent Plus, without these features, names no supervisor'); } catch (e) { threw = e; }
   eq(threw, null, 'and nothing throws');
 };

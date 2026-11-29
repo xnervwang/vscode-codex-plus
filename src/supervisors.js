@@ -8,7 +8,7 @@
  * message (src/page/codex-extras-page.js markSupervisors): its title, and the agent whose conversation the badge's
  * link opens. The supervisor is looked for among the ones Agent Plus lists for the
  * conversation the message is in (stewardsOf, feature 'stewardList'), and then among every agent's conversations
- * (allConversations), which Agent Plus fills only while something listens to it; Codex Plus listens while
+ * (allConversations), which Agent Plus fills only while something listens to it, as Codex Plus does while
  * codexPlus.conversationLinks is on (src/convo-links.js).
  */
 const { coreHas } = require('./core-link');

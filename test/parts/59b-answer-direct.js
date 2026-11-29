@@ -117,7 +117,6 @@ module.exports = async ({ eq, tmp }) => {
   provider.codexMcpConnection = conn;
   patching._approvals.clear();
 
-  /* A page asks for the supervisors' titles; it is answered for the conversation it shows, and again only when they change. */
   const ownWebview = { id: 'tab' }, toPage = [];
   const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-extras-supervisors') toPage.push([w.id, m.titles]); } });
   const panel2 = { webview: ownWebview, reveal() {}, onDidDispose() {}, iconPath: null };

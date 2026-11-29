@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([again.test(early.html), early.sets], [true, 3], 'and Codex Plus then sets the html it replaced back on the page, once');
   eq([logged.some((l) => l === `Codex gave up on the page in the tab of conversation ${THREAD} before it started, and put its "Codex could not start" in it`),
     logged.some((l) => l === `loaded the page in the tab of conversation ${THREAD} again`)], [true, true],
-  'the log says Codex gave up on that tab\'s page and that the page was loaded again');
+  'and the log has a line for each');
 
   /* A tab opened while the extension runs, which gets its html after the patch has the panel. */
   const late = new Webview();

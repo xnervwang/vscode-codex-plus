@@ -61,7 +61,7 @@ function createTemporary({ core = null, sourceId = 'codex', log = () => {} } = {
       if (!has() || typeof core.onDidChangeTemporary !== 'function') return { dispose() {} };
       return core.onDidChangeTemporary((e) => { if (!e || e.sourceId === sourceId) fn(); });
     },
-    /* Asks Agent Plus to take `id`, a conversation this extension has just begun as temporary. Resolves to { ok, reason }. */
+    /* Hands `id` to Agent Plus as a new temporary conversation. Resolves to { ok, reason }. */
     async add(id) {
       if (!has()) return { ok: false, reason: 'Agent Plus keeps no temporary conversations' };
       let r;

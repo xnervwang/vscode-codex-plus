@@ -75,7 +75,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await begin(other, REFUSED, 'Not taken');
   eq([handed.includes(REFUSED), other.title], [true, 'Not taken'], 'a conversation Agent Plus does not take as temporary loses the hourglass');
 
-  /* ── a title that carries an hourglass of its own, and an older request ── */
+  /* ── hourglasses in Codex's title, and a New tab long after the request ── */
   temporary.add(NEW);
   conversations = conversations.map((c) => (c.sessionId === NEW ? { ...c, title: '⏳ ⏳ Draft the notes' } : c));
   await patching.refreshPanels();
@@ -92,7 +92,7 @@ module.exports = async ({ eq, tmp, root }) => {
   handed.length = 0;
   await begin(olden, OLD_IN_TAB, 'Begun an hour ago');
   eq([handed, olden.title, said.some((l) => l.includes(`conversation ${OLD_IN_TAB} was begun before`))], [[], 'Begun an hour ago', true],
-    'a conversation Codex lists as begun before the request is never handed to Agent Plus, even from a New tab marked temporary, and the log says why');
+    'an existing conversation is never handed to Agent Plus, even from a New tab marked temporary, and the log says why');
 
   /* ── the sidebar ── */
   patching.expectTemporary('sidebar');

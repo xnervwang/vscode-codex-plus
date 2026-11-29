@@ -3149,7 +3149,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * opens the supervisor's conversation; the bubble is purple, with a stronger purple behind the sentence the
      * supervisor marked (src/page/codex-extras-page.js markSupervisors). Here the supervisor belongs to a source the test
      * helper registers as "claude-code". That source lists it as this conversation's lead supervisor, under its own
-     * title (stewardsOf), and records what Agent Plus asks it to reveal. The badge names it by that title, not the line's.
+     * title (stewardsOf), and records what Agent Plus asks it to reveal. The badge uses that title, not the one on the
+     * message's first line.
      */
     const SUPERVISOR = { sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', state: 'idle', activity: 'stopped', running: false,
       unseen: false, lastActiveAt: Date.now() - 60000 };
@@ -3474,8 +3475,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
        * Types `text` into the message box and sends it with Enter. Codex's question card takes the focus whenever Codex
        * draws it, and keys that reach the card do nothing unless they are an option's number or an arrow. So the box is
        * read back before Enter and again after it. If it does not hold all of the text before Enter, or still holds it
-       * after, the text did not go out: the box is emptied and the text typed again, at most twice more. Resolves to the try that sent it (0 for
-       * none), with what the box held and what had the focus after each try that did not.
+       * after, the text did not go out: the box is emptied and the text typed again, at most twice more. Resolves to
+       * the number of the try that sent it (0 for none) and, for each try that did not, what the box held and what had
+       * the focus.
        */
       const focusNow = () => codex.evaluate(() => { const e = document.activeElement;
         return e ? `${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[${e.getAttribute('role')}]` : ''}${e.closest('[data-codex-composer-request-navigation]') ? ' in the card' : ''}` : 'none'; })
@@ -6167,7 +6169,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
      * the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary conversation's rollout
      * and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus writes to that file or its
-     * log. With an Agent Plus that keeps no temporary conversations, each step notes that and returns.
+     * log.
      */
     const apCall = (body, arg) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; ${body}`, arg);
     const tempKept = async () => {

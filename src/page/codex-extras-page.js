@@ -3210,8 +3210,8 @@
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
-   * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow VS
-   * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
+   * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
+   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
    * id (the host is asked with kind 'supervisorAsk' and answers with codex-extras-supervisors), or else the line's.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
@@ -3243,7 +3243,8 @@
     + 'body.vscode-light ::highlight(' + SUP_HIGHLIGHT + '),body.vscode-high-contrast-light ::highlight(' + SUP_HIGHLIGHT + '){background-color:#e6d6fb;color:#581c87;}'
     + 'body.vscode-light .' + SUP_NOTE_LINE + ',body.vscode-high-contrast-light .' + SUP_NOTE_LINE + '{background-color:#e6d6fb;color:#581c87;}';
 
-  /* The supervisor a bubble's first line names, with the elements that hide that line, or null for any other bubble. */
+  /* Finds the supervisor that a bubble's first line names, and the elements that hide that line; null for any other
+     bubble. */
   function supervisorOf(bubble) {
     if (!bubble) return null;
     var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
@@ -3568,7 +3569,6 @@
       images: { media: imageCounts.media, links: imageCounts.links, hidden: imageCounts.hidden, setting: view.replyImages !== false },
       /* Prompts a Stop hook gave the model, folded to one line. */
       hookPrompts: { folded: hookCount },
-      /* Messages a supervisor sent for the user, as markSupervisors counted them. */
       supervisor: supCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },

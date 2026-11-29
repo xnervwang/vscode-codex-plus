@@ -607,10 +607,9 @@ async function deliverDirect(thread, text, waitMs) {
 }
 
 /*
- * Through the message box, for a Codex whose app-server does not take the message: Codex's own route state puts it in
- * the message box as a draft (into an empty box only), and the page script then sends it and reports what it saw
- * (src/page/codex-extras-page.js takeAnswer). A page with no such script, or one that does not answer in time, leaves
- * the outcome uncertain: the draft may still be there.
+ * Codex's own route state puts the message in the message box as a draft (into an empty box only), and the page
+ * script then sends it and reports what it saw (src/page/codex-extras-page.js takeAnswer). A page with no such script,
+ * or one that does not answer in time, leaves the outcome uncertain: the draft may still be there.
  */
 const ANSWER_WAIT_MS = 6000;
 const answering = new Map();

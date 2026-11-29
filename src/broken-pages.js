@@ -26,8 +26,8 @@ const STAMP = /<!-- Codex Plus loaded this page again at \d+ -->$/;
 /*
  * log(line); sleep(ms) -> Promise; now() -> ms. report({ webview, key, where, file }) handles one page's report:
  * `webview` is the page's vscode.Webview, `key` names the page across its loads (its tab's URI, or 'sidebar'), and
- * `where` says in the log which page it is, and `html`, when given, is the html Codex's "Codex could not start" replaced,
- * which the page gets back. Resolves to 'loaded', 'limit' or 'failed'. Reports are handled one at a time.
+ * `where` says in the log which page it is. `html`, when given, is the html Codex's "Codex could not start" replaced;
+ * the page gets it back. Resolves to 'loaded', 'limit' or 'failed'. Reports are handled one at a time.
  */
 function createBrokenPages({ log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, waitMs = WAIT_MS } = {}) {
   const recent = new Map();

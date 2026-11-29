@@ -91,7 +91,7 @@ module.exports = async ({ eq, root }) => {
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
-      'the page asks the host once for the title of the supervisor its messages name, by session id alone');
+      'the page asks the host once for the supervisor\'s title, sending only the session id');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
     eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
