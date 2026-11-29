@@ -77,7 +77,7 @@ function wholeLines(buf) {
 
 /*
  * Nearly every line of a rollout is a tool call, often a long one; a line that names none of the words timesIn reads
- * is not parsed. One pass of this over a line costs a quarter of looking for each word in turn.
+ * is not parsed. Testing a line once against WORTH takes a quarter of the time of looking for each word in turn.
  */
 const WORTH = /"(?:compacted|token_count|turn_context|task_started|task_complete|turn_aborted|assistant|user)"/;
 const TURNISH = /"(?:token_count|turn_context|task_started|task_complete|turn_aborted)"/;
@@ -176,7 +176,7 @@ function turnFigures(turns) {
   return out;
 }
 
-/* The bytes of `file` from `start` to `end`, fewer if it is shorter now, or null when it cannot be read. */
+/* The bytes of `file` from `start` to `end`, fewer if the file now ends before `end`, or null when it cannot be read. */
 function readRange(file, start, end) {
   if (end <= start) return Buffer.alloc(0);
   let fd;

@@ -81,8 +81,8 @@ let state = { active: false, reason: 'not checked yet', provider: null };
  *   uri       its tab's URI, fragment included, as the host patch kept it, or '' with an older patch
  *   follow    where a page this extension loaded again, or a restored page Codex has not had ready, is to be sent
  *             once Codex's code in it runs (followAfterReload, goFollowed); its `to` is '' while there is nowhere to go yet
- *   temporary for a New tab opened as a temporary conversation, when that was asked for, until Agent Plus has answered
- *             whether it takes the conversation the page began (expectTemporary)
+ *   temporary the time a temporary conversation was asked for, on the New tab opened for it, until Agent Plus has
+ *             answered whether it takes the conversation the page began as temporary (expectTemporary)
  * }
  * A page outside this map is one of the sidebar's: Codex opens every editor panel through one of the two places the
  * patch hands panels over from.
@@ -100,9 +100,9 @@ let sidebar = '';
 /* What `sidebar` was before each broadcast moved it, by the conversation it moved to. */
 const sidebarBefore = new Map();
 /*
- * A temporary conversation asked for in a New tab or in the sidebar (expectTemporary): when it was asked for, or 0.
- * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary; the sidebar's next move, within
- * TEMPORARY_SIDEBAR_MS, to a conversation begun after the request names the conversation it began. A conversation
+ * When a temporary conversation was last asked for in a New tab or in the sidebar (expectTemporary), or 0.
+ * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary. In the sidebar, the next conversation it moves
+ * to within TEMPORARY_SIDEBAR_MS that was begun after the request is the temporary one. A conversation
  * Codex lists as begun more than TEMPORARY_SLACK_MS before the request is an existing one, never handed over: Codex
  * keeps some begin times to the second.
  */
@@ -493,9 +493,9 @@ function postConvosToSidebar(thread, all = convosNow()) {
 /* Sends the list of conversations again to every conversation page in this window and to the sidebar, with the titles
    the last redraw read; called when the list itself changes. */
 /*
- * The titles of the supervisors a page found on its messages, by session id, for the badges it draws: as Agent Plus
- * names them for the conversation that page shows (src/supervisors.js). A page asks with the ids it found; it is answered
- * at once and again whenever the answer changes (refreshSupervisors).
+ * A page asks with the session ids of the supervisors its messages name, and gets their titles for its badges, as
+ * Agent Plus names them for the conversation that page shows (src/supervisors.js). It is answered at once and again
+ * whenever the answer changes (refreshSupervisors).
  */
 const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
 const supervisorsAsked = new Map();
@@ -562,10 +562,11 @@ function refreshPlanBars(thread) {
  * showing the conversation draws it from the notifications that follow.
  *
  * While a turn runs, the message is steered into it, as Codex's own page does with chatgpt.followUpQueueMode "steer":
- * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects; a refusal naming
- * another turn as the running one is followed by one more try with that turn, and a refusal saying no turn runs by
- * turn/start. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and sends turn/start,
- * which the app-server also takes into the running turn (test/turn-steer-probe.js checks both).
+ * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects. If the refusal
+ * names another turn as the running one, the steer is tried once more with that turn; if it says no turn runs,
+ * turn/start is sent instead. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and
+ * sends turn/start, which the app-server also takes into the running turn (test/turn-steer-probe.js checks both
+ * methods).
  *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.
@@ -607,10 +608,9 @@ async function deliverDirect(thread, text, waitMs) {
 }
 
 /*
- * Through the message box, for a Codex whose app-server does not take the message: Codex's own route state puts it in
- * the message box as a draft (into an empty box only), and the page script then sends it and reports what it saw
- * (src/page/codex-extras-page.js takeAnswer). A page with no such script, or one that does not answer in time, leaves
- * the outcome uncertain: the draft may still be there.
+ * Codex's own route state puts the message in the message box as a draft (into an empty box only), and the page
+ * script then sends it and reports what it saw (src/page/codex-extras-page.js takeAnswer). A page with no such script,
+ * or one that does not answer in time, leaves the outcome uncertain: the draft may still be there.
  */
 const ANSWER_WAIT_MS = 6000;
 const answering = new Map();
@@ -917,7 +917,7 @@ const turnsEnded = new Map();
 const keepNewest = (map) => { while (map.size > TURNS_KEPT) map.delete(map.keys().next().value); };
 /* Turn id -> the conversation it is a turn of, from this window's turn/started notifications. */
 const turnThreads = new Map();
-/* Conversation -> when this window heard its first turn start, for a conversation this window saw no turn of before. */
+/* Conversation -> when this window first heard a turn of it start. */
 const firstTurns = new Map();
 
 /*
@@ -989,14 +989,14 @@ function followed(rec, thread) {
   goFollowed(rec);
 }
 /*
- * A New tab's page that broke as its first message went out, before it showed that message's turn, began a
- * conversation this extension cannot tie to it: Codex's host started that conversation for the page, and the page never
- * said which turn it shows. The page loaded again is sent to the conversation whose first turn this window heard start
- * in the BEGUN_MS before the page was loaded again or the BEGUN_AFTER_MS after it, once Codex lists it, if it is the only
- * listed one shown by no page. On a slow machine Codex's host starts that first turn only after the page is loaded again.
- * Codex names a new conversation in a thread of its own, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just moved to it, which is also what a New
- * tab's page retaining its new conversation looks like. With none or several, once the page shows a turn or a
- * conversation of its own, or after BEGUN_WAIT_MS, the page stays where it is.
+ * A New tab's page that broke as its first message went out, before it showed that message's turn, began a conversation
+ * this extension cannot tie to it: Codex's host started that conversation for the page, and the page never said which
+ * turn it shows. The page loaded again goes to the one conversation that Codex lists, that no page shows, and whose
+ * first turn this window heard start between BEGUN_MS before the reload and BEGUN_AFTER_MS after it. On a slow machine
+ * Codex's host starts that first turn only after the page is loaded again. Codex generates a new conversation's name in
+ * a separate thread, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just moved
+ * to it, which is also what a New tab's page retaining its new conversation looks like. With none or several, once the
+ * page shows a turn or a conversation of its own, or after BEGUN_WAIT_MS, the page stays where it is.
  */
 const BEGUN_MS = 15000;
 const BEGUN_AFTER_MS = 10000;
@@ -1388,8 +1388,8 @@ function onAccountNotification(fn) {
 
 /*
  * Temporary conversations (src/temporary.js). expectTemporary(where) marks the next New tab Codex opens, or the
- * sidebar's next conversation, as temporary. A tab so marked shows the hourglass at once, before its conversation is
- * known, and once it is known Agent Plus is asked to take it (deps.onTemporaryBegun); from then on Agent Plus's answer
+ * sidebar's next conversation, as temporary. A tab so marked shows the hourglass at once. When its page begins a
+ * conversation, Agent Plus is asked to take it (deps.onTemporaryBegun), and from then on Agent Plus's answer
  * (deps.isTemporary) decides the hourglass.
  */
 function expectTemporary(where) {
@@ -1435,8 +1435,8 @@ function loadAgain(webview, opts) {
 }
 
 /*
- * Codex puts its "Codex could not start" in a page that has not told it it is ready within 30 seconds of getting its
- * html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
+ * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
+ * its html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
  * another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a slow machine.
  * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. VS Code's webview takes its
  * html through an accessor on its class, so an accessor of the same name on the webview itself sees Codex set that
@@ -1572,9 +1572,9 @@ function installHooks() {
       if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
-    /* The badge on a supervisor's message: the page sends the supervisor's session id, read from the message's first
-       line, and asks for the supervisor's title or has the supervisor's conversation opened (src/supervisors.js), as
-       a supervisor of the conversation the page shows. */
+    /* The badge on a supervisor's message: the page sends the session id read from the message's first line, to get
+       that supervisor's title or to open its conversation (src/supervisors.js), looked up among the supervisors of
+       the conversation the page shows. */
     if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.ids)) {
       const rec = recordOfWebview(webview);
       const ids = [...new Set(msg.ids.filter((x) => typeof x === 'string' && x && x.length <= 200).map((x) => x.toLowerCase()))].slice(0, SUPERVISORS_ASKED);
@@ -1756,7 +1756,8 @@ function installHooks() {
       return;
     }
     if (!params.following) return;
-    /* A move to an existing conversation, one picked from Codex's own history, leaves the request waiting for a new one. */
+    /* A move to an existing conversation, one picked from Codex's own history, leaves the request for a temporary
+       conversation waiting for a new one. */
     if (thread && temporarySidebar && !panelsOf(thread).length) {
       const asked = temporarySidebar;
       if (Date.now() - asked >= TEMPORARY_SIDEBAR_MS) temporarySidebar = 0;

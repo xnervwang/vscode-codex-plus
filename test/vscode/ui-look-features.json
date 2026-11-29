@@ -86,7 +86,7 @@
     { "id": "user-messages", "what": "Your own messages marked with a bar down their leading edge, and coloured by codexPlus.userMessageColor",
       "steps": ["conversation-stamps", "user-message-color"], "checks": ["settings that Codex's page follows"],
       "settings": ["codexPlus.userMessageEdge", "codexPlus.userMessageColor"], "commands": [] },
-    { "id": "supervisor-message", "what": "A message a supervisor conversation sent for the user: sent to Codex past the message box, into the running turn if there is one, and drawn with its first line hidden, a badge naming the supervisor with a link that opens it, a purple bar and ground, and a lighter ground behind the sentences the supervisor marked; the badge in Chinese or English as codexPlus.supervisorBadgeLanguage says",
+    { "id": "supervisor-message", "what": "A message a supervisor conversation sends for the user. Codex Plus passes it to Codex past the message box, into the running turn if there is one, and draws it with its first line hidden, a badge naming the supervisor with a link that opens it, a purple bar and ground, and a stronger purple behind the sentences the supervisor marked. The badge is in Chinese or English as codexPlus.supervisorBadgeLanguage says",
       "steps": ["supervisor-message", "supervisor-message-light", "supervisor-message-narrow"], "checks": ["a message a supervisor sent for the user", "a message a supervisor sent while the turn runs"],
       "settings": ["codexPlus.supervisorBadgeLanguage"], "commands": [] },
     { "id": "hook-prompt-fold", "what": "A Stop hook's prompt in the conversation folded to one dim line, unfolded on a click",

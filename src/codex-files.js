@@ -298,8 +298,8 @@ function goals(home = codexHome()) {
  * not reached is missing from the threads table or not yet marked archived. Every Codex this extension supports
  * creates that table first and writes its row later, so a database without the table or without a row is one Codex is
  * still building, and does not count as filled. The table is looked up first because a failed query closes the
- * connection that the cached thread list depends on. The answer is asked for on every poll, so while the database's
- * data_version on that connection is unchanged, the one given last is given again, as listThreads does.
+ * connection that the cached thread list depends on. backfillDone is called on every poll, so while the database's
+ * data_version on that connection is unchanged, it returns the last answer again, as listThreads does.
  */
 let backfill = null;
 function backfillDone(home = codexHome()) {

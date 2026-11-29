@@ -97,7 +97,7 @@ module.exports = async ({ bad, eq, note, tmp }) => {
     eq(locks.holders({ codexHome: tmp('no-locks'), proc: procDir, all, argvOf, isExec: left.isCodexExec }), [], 'and nothing for a Codex home with no lock folder');
   });
 
-  await section('no lock file, no read of /proc/locks', async () => {
+  await section('no conversation lock file, no read of /proc/locks', async () => {
     const all = left.processes(procDir);
     const argvOf = (pid) => { try { return fs.readFileSync(path.join(procDir, String(pid), 'cmdline'), 'latin1').split('\0'); } catch (_) { return []; } };
     const quiet = tmp('codex-home-quiet');
@@ -112,8 +112,8 @@ module.exports = async ({ bad, eq, note, tmp }) => {
       try { return locks.holders({ codexHome: home, proc: procDir, all, argvOf, isExec: left.isCodexExec }).length; } finally { fs.readFileSync = realRead; }
     };
     eq([count(quiet), reads], [0, 0],
-      'a lock folder with no conversation\'s lock file in it gives no holder without reading /proc/locks, a read that can wait a tenth of a second');
-    eq([count(home), reads], [5, 1], 'with lock files there, /proc/locks is read once and the holders are found as before');
+      'a lock folder holding no conversation\'s lock file gives no holder, and /proc/locks is not read');
+    eq([count(home), reads], [5, 1], 'with lock files there, /proc/locks is read once and all five holders are found');
   });
 
   await section('the scan lists them', async () => {

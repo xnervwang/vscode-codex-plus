@@ -6,8 +6,8 @@
 /*
  * Temporary conversations (src/temporary.js): the hourglass drawn before a title and stripped from one, the work plan
  * plugin's scratch folders of a conversation, what is asked of Agent Plus, and the two actions Agent Plus's session list
- * runs for them: create with temporary: true, and delete with temporary: true, which deletes only a conversation
- * Agent Plus still has as temporary and nothing has open, with its scratch folders.
+ * runs for them, create and delete with temporary: true. Delete deletes only a conversation Agent Plus still has as
+ * temporary and nothing has open, together with its scratch folders.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,13 +23,13 @@ module.exports = async ({ eq, tmp, root }) => {
   for (const k of Object.keys(require.cache)) if (k.startsWith(root + path.sep) && !k.includes(`${path.sep}test${path.sep}`)) delete require.cache[k];
   const temporary = require(path.join(root, 'src', 'temporary.js'));
 
-  /* ── the hourglass ── */
+  /* ── withTemporary and withoutTemporary ── */
   eq([temporary.withTemporary('Fix the build'), temporary.withTemporary('⏳ Fix the build'), temporary.withTemporary('  Fix  ⏳ the build ⏳️ '), temporary.withTemporary('')],
-    ['⏳ Fix the build', '⏳ Fix the build', '⏳ Fix the build', '⏳'], 'withTemporary puts one hourglass and a space before the title, wherever the title had any');
+    ['⏳ Fix the build', '⏳ Fix the build', '⏳ Fix the build', '⏳'], 'withTemporary leaves exactly one hourglass, and a space, at the start of the title');
   eq([temporary.withoutTemporary('⏳ Fix the build'), temporary.withoutTemporary('Fix ⏳︎ the build'), temporary.withoutTemporary(null)], ['Fix the build', 'Fix the build', ''],
     'withoutTemporary takes every hourglass out, in either form');
 
-  /* ── scratch folders ── */
+  /* ── scratchDirsOf and removeScratch ── */
   const home = tmp('home');
   const scratch = (cwd, id) => path.join(home, 'scratch', cwd, id);
   for (const d of [scratch('-local-w', ID(1)), scratch('-other', ID(1)), scratch('-local-w', ID(2))]) {
@@ -43,12 +43,12 @@ module.exports = async ({ eq, tmp, root }) => {
     'removeScratch removes them and leaves another conversation\'s');
   eq([temporary.scratchDirsOf(tmp('empty'), ID(1)), temporary.removeScratch(tmp('empty'), ID(1))], [[], []], 'with no scratch folder at all there is nothing to remove');
 
-  /* ── what Agent Plus is asked ── */
+  /* ── createTemporary ── */
   const none = temporary.createTemporary({ core: null });
   eq([none.has(), none.isTemporary(ID(1)), none.ids(), (await none.add(ID(1))).ok], [false, false, [], false],
     'with no Agent Plus, or one without temporary conversations, nothing is temporary and adding one is refused');
   const older = temporary.createTemporary({ core: { features: ['sessionList'] } });
-  eq(older.has(), false, 'an Agent Plus whose features do not include temporary has none');
+  eq(older.has(), false, 'has() is false for an Agent Plus whose features lack temporary');
   const kept = new Set([ID(5)]);
   const added = [];
   const changed = new fake.EventEmitter();
@@ -63,14 +63,14 @@ module.exports = async ({ eq, tmp, root }) => {
   const link = temporary.createTemporary({ core, log: (l) => said.push(l) });
   let heard = 0;
   const sub = link.onDidChange(() => { heard += 1; });
-  eq([link.has(), link.isTemporary(ID(5)), link.isTemporary(ID(6)), link.ids()], [true, true, false, [ID(5)]], 'with one that has them, it says which are temporary');
+  eq([link.has(), link.isTemporary(ID(5)), link.isTemporary(ID(6)), link.ids()], [true, true, false, [ID(5)]], 'with an Agent Plus that keeps them, isTemporary and ids say which conversations are temporary');
   eq([await link.add(ID(6)), await link.add(ID(9)), added.map((a) => a[2].by)], [{ ok: true, reason: '' }, { ok: false, reason: 'not new' }, ['source', 'source']],
     'a conversation this extension began as temporary is handed to Agent Plus as the source\'s, and a refusal is passed on');
   changed.fire({ sourceId: 'claude' });
   eq([heard, said.length], [1, 2], 'a change to another source\'s list is not heard, and each answer has a line in the log');
   sub.dispose();
 
-  /* ── the extension's two actions ── */
+  /* ── the session list's two actions ── */
   fixture.codexHome(home, [
     { id: ID(1), title: 'Temporary', cwd: home, turns: [{}] },
     { id: ID(2), title: 'Ordinary', cwd: home, turns: [{}] },
@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root }) => {
   globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const src = control.state.source;
   try {
-    eq(src.features.includes('temporary'), true, 'with an Agent Plus that keeps temporary conversations, the source lists temporary among its features');
+    eq(src.features.includes('temporary'), true, 'the source lists temporary among its features once Agent Plus keeps temporary conversations');
     control.state.commands.length = 0;
     eq(await src.runSessionAction('create', [], { where: 'tab', temporary: true }), { results: [{ sessionId: '', outcome: 'done' }] },
       'create with temporary: true answers with no conversation, as a New page has none until its first message');
@@ -124,7 +124,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await tick(100);
     eq(await del(3), [[], ['refused: it is open or running']], 'nor is a temporary one open in this window');
     eq(await del(4), [[ID(4)], ['refused: it is open in another Codex process']],
-      'nor one Codex refuses because another Codex process has it open, which is answered as refused for a later try rather than as failed');
+      'nor one Codex refuses because another Codex process has it open; that comes back as refused, so Agent Plus tries again later, not as failed');
     eq([fs.existsSync(scratch('-local-w', ID(2))), fs.existsSync(scratch('-local-w', ID(3))), fs.existsSync(scratch('-local-w', ID(4)))], [true, true, true],
       'and their scratch folders stay');
     eq(await del(1), [[ID(1)], ['done']], 'a temporary conversation nothing has open is deleted in Codex');

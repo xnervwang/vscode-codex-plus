@@ -7,7 +7,7 @@
  * How src/user-times.js reads a rollout: which lines it parses, and where the next read starts. It parses every line
  * that names one of the types and roles it reads, which is the same set of lines as looking for each word in turn. A
  * read ends after the last newline in the bytes read, so a line written in two parts, and a line holding a byte that is
- * not UTF-8, are read in full the next time, and a conversation read in steps gives what one read of the whole gives.
+ * not UTF-8, are read in full the next time, and a conversation read in steps comes out the same as one read of the whole.
  */
 const fs = require('fs');
 const path = require('path');
@@ -37,14 +37,13 @@ module.exports = ({ eq, tmp }) => {
     'not json "user"',
     '',
   ];
-  /* Which lines were looked at before: those naming any of these words, each looked for in turn. */
   const before = (list) => {
     const words = ['"compacted"', '"token_count"', '"turn_context"', '"task_started"', '"task_complete"', '"turn_aborted"', '"assistant"', '"user"'];
     return list.filter((l) => words.some((w) => l.includes(w)));
   };
   const shape = (r) => ({ times: r.times, compactions: r.compactions, broken: r.broken, figures: times.turnFigures(r.turns), turnTimes: times.turnTimes(r.turns) });
   eq(shape(times.timesIn(lines)), shape(times.timesIn(before(lines))),
-    'the lines it parses give what the lines named by any of its words, looked for one at a time, give');
+    'the lines it parses give the same result as the lines that contain any of its words, checked one word at a time');
 
   const dir = tmp('user-times-reads');
   const fresh = (file) => { times.forget(); return times.rolloutMarks(file); };
@@ -55,12 +54,12 @@ module.exports = ({ eq, tmp }) => {
   const late = msg(20, 'user', 'a message written in two parts');
   times.forget();
   fs.writeFileSync(split, whole + late.slice(0, 30));
-  /* Counted at once: the list it gives is the one the next read appends to. */
+  /* Counted now, since the next read appends to the same list. */
   const firstCount = times.rolloutMarks(split).times.length;
   fs.appendFileSync(split, late.slice(30) + '\n');
   const second = JSON.parse(JSON.stringify(times.rolloutMarks(split)));
   eq([firstCount, second, second.times.length], [1, fresh(split), 2],
-    'a line whose end was not written yet is read in full the next time, and the two reads give what one read gives');
+    'a line whose end was not written yet is read in full the next time, and the two reads together equal one read');
 
   /* A byte that is not UTF-8 in a line before the last. */
   const odd = path.join(dir, 'odd-byte.jsonl');
@@ -72,5 +71,5 @@ module.exports = ({ eq, tmp }) => {
   fs.appendFileSync(odd, msg(31, 'user', 'after the odd byte') + '\n');
   const stepped = JSON.parse(JSON.stringify(times.rolloutMarks(odd)));
   eq([stepped && stepped.times.length, stepped], [2, fresh(odd)],
-    'after a line holding a byte that is not UTF-8, the next read starts where the bytes read ended and gives what one read of the whole gives');
+    'after a line holding a byte that is not UTF-8, the next read starts where the bytes read ended, and the result matches one read of the whole');
 };

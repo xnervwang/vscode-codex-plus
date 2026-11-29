@@ -16,8 +16,8 @@
  *     told and loads the page again.
  *   - The id of the newest turn shown goes to the host, which is how a tab Codex opened for a new conversation is
  *     matched to the conversation it goes on to show.
- *   - The session ids of the supervisors named on the first line of messages go to the host, which answers with the
- *     supervisors' titles for the badges on those messages.
+ *   - For the badges on messages a supervisor sent, the page sends the host the session ids those messages name, and
+ *     the host answers with the supervisors' titles.
  *   - A chime plays when the host says a turn finished, Codex stopped for permission, or the model asked something,
  *     for the conversation shown here.
  *   - The strip shows the figures the host sends for this conversation: the last turn's duration, how much of the
@@ -2046,7 +2046,7 @@
     var out;
     var inner = one(el, SEL.bubble);
     if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
-      /* A supervisor's message: its words without the badge and the hidden first line, after the badge's compass. */
+      /* A supervisor's message: the compass, then the message's words, leaving out the badge and the hidden first line. */
       out = ('🧭 ' + textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ')).replace(/\s+/g, ' ').trim();
     } else if (inner) {
       out = words(inner);
@@ -2474,8 +2474,8 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
-    /* The fill is the theme's blue at a tenth, about the share of purple in a supervisor's message (SUP_CSS), so the
-       two kinds of message read as a pair in a dark theme and a light one. */
+    /* The fill on the user's own messages is 10% of the theme's blue, about as strong as the purple of a supervisor's
+       message (SUP_CSS), so the two kinds of message read as a pair in a dark theme and a light one. */
     if (view.userEdge !== false) {
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '
         + 'var(--vscode-focusBorder,var(--vscode-textLink-foreground,#4493f8)) !important;'
@@ -3197,22 +3197,23 @@
   /*
    * ── A message a supervisor sent for the user ──
    *
-   * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming it:
-   * Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is what the
-   * model reads. On the page it is hidden, and a badge at the top of the bubble, just below the message's time, says
-   * who sent it, with a link that opens that conversation (the host asks Agent Plus, kind 'openSupervisor'). The bubble
-   * gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor marked
-   * as its own arrangement or finding a lighter tint again. A narrow page shows the badge as the compass and the
-   * supervisor's title alone, which opens the conversation too.
+   * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
+   * supervisor: Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is
+   * what the model reads. On the page the line is hidden, and a badge at the top of the bubble, just below the
+   * message's time, says who sent it, with a link that opens the supervisor's conversation (the page posts kind
+   * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
+   * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, ending with a note
+   * such as "(what the supervisor found)", a stronger tint. A narrow page shows the badge as the compass (🧭) and the
+   * supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
-   * The badge's words are Chinese or English, as codexPlus.supervisorBadgeLanguage says; set to auto, they follow VS
-   * Code's display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session id, which the
-   * host is asked for (kind 'supervisorAsk', answered by codex-extras-supervisors), or else the line's own.
+   * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
+   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
+   * id (the host is asked with kind 'supervisorAsk' and answers with codex-extras-supervisors), or else the line's.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
@@ -3243,7 +3244,8 @@
     + 'body.vscode-light ::highlight(' + SUP_HIGHLIGHT + '),body.vscode-high-contrast-light ::highlight(' + SUP_HIGHLIGHT + '){background-color:#e6d6fb;color:#581c87;}'
     + 'body.vscode-light .' + SUP_NOTE_LINE + ',body.vscode-high-contrast-light .' + SUP_NOTE_LINE + '{background-color:#e6d6fb;color:#581c87;}';
 
-  /* The supervisor a bubble's first line names, with the elements that hide that line, or null for any other bubble. */
+  /* Finds the supervisor that a bubble's first line names, and the elements that hide that line; null for any other
+     bubble. */
   function supervisorOf(bubble) {
     if (!bubble) return null;
     var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
@@ -3258,7 +3260,6 @@
     return { title: m[1] || '', id: m[2].toLowerCase(), root: root, hide: whole ? line : null, br: whole ? br : null };
   }
 
-  /* The badge's language for this page: the setting, else VS Code's display language. */
   var supLanguage = 'en';
   function supervisorLanguage() {
     if (view.supervisorLanguage === 'chinese') return 'zh';
@@ -3266,7 +3267,7 @@
     return /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
   }
 
-  /* The badge at the top of the bubble, built again only when its words change. */
+  /* Puts the badge at the top of the bubble, rebuilding it only when its words change. */
   function badgeOn(bubble, s, lang) {
     var el = null, kids = bubble.children || [];
     for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === SUP_BADGE) el = kids[i];
@@ -3385,7 +3386,8 @@
         }
       }
     }
-    /* What an earlier pass marked on a message that is no longer one of these, or on all of them once off. */
+    /* Clears the marks an earlier pass left on bubbles whose first line no longer names a supervisor, or on every
+       message once view.buttons is off. */
     var keep = found.map(function (x) { return x.bubble; });
     var marked = all(document, '.' + SUP_CLASS);
     for (var k = 0; k < marked.length; k++) if (keep.indexOf(marked[k]) < 0) flag(marked[k], SUP_CLASS, false);
@@ -3568,8 +3570,6 @@
       images: { media: imageCounts.media, links: imageCounts.links, hidden: imageCounts.hidden, setting: view.replyImages !== false },
       /* Prompts a Stop hook gave the model, folded to one line. */
       hookPrompts: { folded: hookCount },
-      /* Messages a supervisor sent for the user: how many, how many had their first line hidden, the badges drawn, the
-         marked sentences tinted and by which means, and the badge's language. */
       supervisor: supCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },

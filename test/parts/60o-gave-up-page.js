@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * Codex puts its "Codex could not start" in a page that has not told it it is ready within 30 seconds of getting its
- * html, which is what a tab restored behind another gets when nobody shows it in time. The patch sees Codex set that
- * page on a panel it was handed (src/patching.js watchGaveUp) and gives the page back the html it replaced
- * (src/broken-pages.js), so the page starts when its tab is shown. The webview here keeps its html behind an accessor on
+ * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
+ * its html. A tab restored behind another gets that when nobody shows it in time. The patch sees Codex set that page on
+ * a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced (src/broken-pages.js), so
+ * the page starts when its tab is shown. The webview here keeps its html behind an accessor on
  * its class, as VS Code's does.
  */
 const path = require('path');
@@ -45,20 +45,19 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   const again = /^<html>codex page<\/html><!-- Codex Plus loaded this page again at \d+ -->$/;
 
-  /* A restored tab: Codex gave the page its html before the patch was handed the panel. */
+  /* A restored tab: its page already has its html when the patch gets the panel. */
   const early = new Webview();
   early.html = '<html>codex page</html>';
   open(THREAD, early);
-  eq([early.html, early.sets], ['<html>codex page</html>', 1], 'the patch leaves the html of a panel it is handed as it was, and reads it through VS Code\'s own accessor');
+  eq([early.html, early.sets], ['<html>codex page</html>', 1], 'the patch does not touch the html of a panel it takes over, and reads it through VS Code\'s own accessor');
   early.html = GAVE_UP;
   eq(early.sets, 2, 'Codex\'s "Codex could not start" reaches the webview as Codex set it');
   await tick(60);
-  eq([again.test(early.html), early.sets], [true, 3], 'and the page is then given back the html it replaced, once');
+  eq([again.test(early.html), early.sets], [true, 3], 'and Codex Plus then sets the html it replaced back on the page, once');
   eq([logged.some((l) => l === `Codex gave up on the page in the tab of conversation ${THREAD} before it started, and put its "Codex could not start" in it`),
     logged.some((l) => l === `loaded the page in the tab of conversation ${THREAD} again`)], [true, true],
-  'the log says Codex gave up on that tab\'s page and that the page was loaded again');
+  'and the log has a line for each');
 
-  /* A tab opened while the extension runs: the panel is handed over before Codex gives the page its html. */
   const late = new Webview();
   open(OTHER, late);
   late.html = '<html>codex page</html>';
@@ -80,6 +79,6 @@ module.exports = async ({ eq, tmp, root }) => {
   open(PLAIN, plain);
   plain.html = GAVE_UP;
   await tick(60);
-  eq([plain.html, Object.getOwnPropertyDescriptor(plain, 'html').writable], [GAVE_UP, true], 'a webview whose html is a plain property of its own is left as it is');
+  eq([plain.html, Object.getOwnPropertyDescriptor(plain, 'html').writable], [GAVE_UP, true], 'a webview with html as a plain property of its own is not touched');
   for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } }
 };

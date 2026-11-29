@@ -388,7 +388,7 @@
         "codexPlus.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: a bar down the leading edge of **your own messages** in a Codex conversation, in the theme's focus colour, and a light fill of the theme's blue behind them. Off leaves Codex's own bubble as it is."
+          "markdownDescription": "With the patch: **your own messages** in a Codex conversation get a bar down their leading edge in the theme's focus colour and a light fill of its blue. Off leaves Codex's own bubble as it is."
         },
         "codexPlus.supervisorBadgeLanguage": {
           "type": "string",
@@ -403,7 +403,7 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "With the patch: the language of the badge on a message from a supervisor conversation, which names the supervisor and opens that conversation. The supervisor's title is shown as it is."
+          "markdownDescription": "With the patch: the language of the badge on a supervisor's message, which names the sender and links to its conversation. The supervisor's title is never translated."
         },
         "codexPlus.lowContextOutline": {
           "type": "boolean",

@@ -21,7 +21,7 @@ const OPEN = 'agentPlus.openConversation';
 const MAX_LIST = 8000;
 const MAX_TITLE = 300;
 const MAX_ID = 200;
-/* How long a conversation asked for by its id alone is waited for in Agent Plus's list, which it builds on demand. */
+/* How long openSession waits for a conversation to appear in Agent Plus's list. */
 const OPEN_WAIT_MS = 5000;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -68,9 +68,9 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
   const view = () => ({ on: !!sub, version, list });
 
   /*
-   * A conversation named by its id alone, whichever agent it belongs to: the supervisor a message's first line names.
-   * Agent Plus builds its list only while something listens, so until the list holds that conversation it is listened
-   * to, for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
+   * Opens a conversation of any agent given only its id, such as the supervisor a message's first line names
+   * (src/supervisors.js). Agent Plus builds its list only while something listens, so the list is listened to until it
+   * holds that conversation, for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
    */
   async function openSession(sessionId, { waitMs = OPEN_WAIT_MS } = {}) {
     if (typeof sessionId !== 'string' || !sessionId || sessionId.length > MAX_ID || !offered()) return false;

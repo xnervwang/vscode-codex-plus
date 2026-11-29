@@ -91,8 +91,8 @@ function readStat(file) {
 
 /*
  * pid -> { comm, state, ppid, sid, start } for every process whose stat can be read; sid is its session, start is in
- * clock ticks since boot. The fields after the comm are those that splitting the rest of the line at each space gives,
- * and only the four kept are cut out of it: a scan reads every process on the machine, thousands of them.
+ * clock ticks since boot. The fields after the comm are read as if the rest of the line were split at each space, but
+ * only the four kept are cut out: a scan reads every process on the machine, thousands of them.
  */
 function processes(proc = '/proc') {
   const out = new Map();
@@ -425,8 +425,8 @@ function sharedOf(text, { proc, sessions, codex, now }) {
   if (!Array.isArray(d.detached) || !d.detached.every(isDetachedEntry)) return null;
   if (!Array.isArray(d.running) || !d.running.every(isRunningEntry)) return null;
   if (!Array.isArray(d.holders) || !d.holders.every(writerLocks.isHolder)) return null;
-  /* A holder that has exited since holds no lock. Without this, a window reloaded within SHARE_MS of its old extension
-     host's last scan takes that host's app-server, gone with it, for another window's. */
+  /* A holder that has exited since that scan holds no lock. Without the check below, a window reloaded within SHARE_MS
+     of its old extension host's last scan takes that host's app-server, gone with it, for another window's. */
   const holders = d.holders.filter((h) => fs.existsSync(path.join(proc, String(h.pid))));
   return { available: d.available, threads: d.threads, bg: d.bg, detached: d.detached, running: d.running, holders };
 }

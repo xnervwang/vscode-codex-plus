@@ -13,8 +13,8 @@
  *
  * Linux lists every lock in /proc/locks with the process that took it and the device and inode of the file. Reading
  * /proc/locks takes no lock, so it cannot get in the way of a Codex process opening a conversation, but the read itself
- * can wait about a tenth of a second, so it is skipped while no lock file is there. Without /proc/locks nothing is
- * found.
+ * can wait about a tenth of a second, so it is skipped while thread-writer-locks holds no conversation's lock file.
+ * Without /proc/locks nothing is found.
  *
  * A holder is described by where it sits: under the extension host of a VS Code-family editor (an app-server of the
  * Codex extension), a `codex exec`, a codex program reading a terminal, or none of these. Its ancestors are kept, so

@@ -7,7 +7,7 @@
  * Usage: node test/turn-steer-probe.js <codex program>
  *
  * test/parts/35w-turn-steer-codex.js runs this. It runs Codex's own app-server and test/vscode/lib/fake-model.js together
- * in a network namespace of their own, whose loopback is the only network there is, on a throwaway Codex home. It
+ * in a network namespace of their own with only a loopback interface, on a throwaway Codex home. It
  * starts a conversation, holds the model's answer so the turn keeps running, and sends turn/steer and turn/start into
  * that turn the way src/patching.js deliver does.
  */

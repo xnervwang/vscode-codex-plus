@@ -33,7 +33,7 @@ function pageUnder(root, dom, { highlights = true } = {}) {
   };
 }
 
-/* A user message whose lines are `lines`, as Codex draws it; `flat` puts the whole text in one text node instead. */
+/* A user message as Codex draws it, one span per line; `flat` puts the whole text in one text node instead. */
 function message(dom, key, lines, { flat = false } = {}) {
   const kids = [];
   if (flat) kids.push(dom.text(lines.join('\n')));
@@ -71,7 +71,7 @@ module.exports = async ({ eq, root }) => {
       'its first line, the span and the <br> after it, is hidden, and the rest of the message is not');
     eq([sup.bubble.firstChild === badgeOf(sup.bubble), parts(sup.bubble)],
       [true, { full: '🧭 主管「夜班主管」的指示', short: '🧭 夜班主管', open: '打开主管对话 ↗' }],
-      'a badge goes at the top of the bubble, in Chinese since VS Code\'s display language is, with the supervisor\'s title as it stands');
+      'a badge goes at the top of the bubble, in Chinese as VS Code\'s display language is Chinese, and shows the supervisor\'s title as it stands');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
     const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
@@ -83,19 +83,19 @@ module.exports = async ({ eq, root }) => {
     const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
     const text = sup.spans[1].firstChild.nodeValue;
     eq(notes && notes.ranges.map((r) => [r.node === sup.spans[1].firstChild, text.slice(r.start, r.end)]), [[true, '先看日志里第一条报错，再改重试次数。（主管的安排）']],
-      'the sentence the supervisor marked as its arrangement is the one range tinted, from the sentence before it to its mark');
+      'only the marked sentence is tinted: one range, from the end of the sentence before to the end of the mark');
     const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]');
     eq(!!sheet && ['@media (max-width:560px)', 'body.vscode-light', '::highlight(codex-extras-sup-note)', '#c084fc'].every((x) => sheet.textContent.includes(x)), true,
-      'one stylesheet draws it: purple, its own colours in the light themes, the badge cut down on a narrow page, and the tinted sentences');
+      'one stylesheet of its own holds the purple, the light themes\' colours, the narrow-page badge and the tint of the marked sentences');
     page.view({ displayLanguage: 'zh-cn' });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
-      'the page asks the host once for the title of the supervisor its messages name, by session id alone');
+      'the page asks the host once for the supervisor\'s title, sending only the session id');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
-    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the title the host answers with, as Agent Plus names the supervisor, goes on the badge');
+    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
-    eq(parts(sup.bubble).short, '🧭 夜班主管', 'and with no title from the host, the one on the line');
+    eq(parts(sup.bubble).short, '🧭 夜班主管', 'with no title from the host, the badge keeps the one on the line');
     page.view({ buttons: false });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
       hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-extras="sup-style"]'), page.win.CSS.highlights.has('codex-extras-sup-note')],
@@ -118,7 +118,7 @@ module.exports = async ({ eq, root }) => {
   eq([languageWith({ own: [], view: { displayLanguage: 'zh-cn' } }).open, languageWith({ own: [], view: { displayLanguage: 'zh-tw' } }).open,
     languageWith({ own: [], view: { displayLanguage: 'en-us' } }).open, languageWith({ own: [], view: {} }).open],
   ['打开主管对话 ↗', '打开主管对话 ↗', 'Open the supervisor ↗', 'Open the supervisor ↗'],
-  'set to auto, it follows VS Code\'s display language: Chinese for any zh, English for any other and when the page was told none');
+  'set to auto, it follows VS Code\'s display language: Chinese for any zh, and English for any other language or when the page was given none');
   eq([languageWith({ own: ['把 src/patching.js 里的超时改成 8 秒', '好的，继续'], view: { displayLanguage: 'en' } }).open,
     languageWith({ own: ['Can you find where the retry delay is set?'], view: { displayLanguage: 'zh-cn' } }).open],
   ['Open the supervisor ↗', '打开主管对话 ↗'], 'the language of the user\'s own messages in the conversation does not change it');
@@ -136,7 +136,7 @@ module.exports = async ({ eq, root }) => {
     const page = pageUnder(root, dom, { highlights: false });
     page.view({ displayLanguage: 'en' });
     eq([!!badgeOf(flat.bubble), flat.p.classList.contains('codex-extras-sup-line')], [true, false],
-      'a first line Codex did not draw as a line of its own still gets the badge, and is left showing rather than hiding the message with it');
+      'when Codex did not draw the first line on its own, the badge still goes on, and the line is left showing, since hiding it would hide the whole message');
     eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-extras-sup')], [false, false],
       'a message that quotes such a line further down is the user\'s own');
     eq([parts(untitled.bubble), hidden(untitled.spans[0])],
