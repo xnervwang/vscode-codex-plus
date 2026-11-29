@@ -841,7 +841,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return b ? [...b.querySelectorAll('.apb-b')].map((x) => x.getAttribute('data-state') + ' ' + x.textContent.trim()).join() : '';
     }).catch(() => '');
     const PLAN_BAR = 'From the left: a list icon and "Plan" in bold; a small blue-tinted bubble with a blue play icon and 1, for the row in progress; a purple-tinted bubble '
-      + 'with a purple circle and 1, for the row to do; then empty space; at the right a solid orange pill with a question mark and "1 to decide" in dark letters, and an '
+      + 'with a purple circle and 1, for the row to do; then empty space; at the right a solid amber pill with a question mark and "1 to decide" in dark letters, and an '
       + 'arrow. The row waiting for the answer has no bubble of its own: it is the 1 in "1 to decide". ';
     await look('plan-bar', {
       expect: `Just above the message box, as wide as it and 6 px clear of its top edge, the plan bar, one line high with a thin border and rounded corners. ${PLAN_BAR}`
@@ -1143,13 +1143,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const outside = (cmd) => ({ call: 'exec_command', args: { cmd, yield_time_ms: 1000, sandbox_permissions: 'require_escalated', justification: 'Start the job outside the sandbox.' } });
     const notices = model.sent('Codex Plus notice');
     await look('approval-waiting', {
-      expect: 'A command asked to run outside the sandbox: Codex shows its approval card in place of the message box, asking whether to run "setsid sleep 40 ..." with its buttons; the tab\'s logo carries a red dot and the conversation\'s row in the session list the blue dot of a dialog waiting for the user.',
+      expect: 'A command asked to run outside the sandbox: Codex shows its approval card in place of the message box, asking whether to run "setsid sleep 40 ..." with its buttons; the tab\'s logo and the conversation\'s row in the session list each carry the red dot of a dialog waiting for the user.',
     }, async () => {
       model.script(t0.id, [outside('setsid sleep 40 >/dev/null 2>&1 < /dev/null &'), { reply: 'Started the job.' }]);
       await type('Start the detached job and come back.');
       if (!await until(card, 20000, 300)) throw new Error('Codex showed no approval card');
       await until(async () => ((await dotsOn(title)) || {}).waiting >= 6, 20000, 500);
-      await until(async () => (await sideRow()) === 'blue', 10000, 300);
+      await until(async () => (await sideRow()) === 'red', 10000, 300);
       await sleep(1500);
       return union([await tabAndRow(), await bottomBox(360)]);
     });
@@ -1281,7 +1281,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await closeMap();
       await look('plan-bar-light', {
         expect: 'The plan bar above the message box in the Default Light Modern theme, as wide as the box: "Plan" in bold, one purple-tinted bubble with a purple '
-          + 'circle and 1, for the row to do, then empty space, and at the right the solid orange pill with a question mark and "1 to decide" in dark letters, and an '
+          + 'circle and 1, for the row to do, then empty space, and at the right the solid amber pill with a question mark and "1 to decide" in dark letters, and an '
           + 'arrow. Its background and border are the light theme\'s input colours, and every part is readable.',
         unchanged: 'The first row of the plan is done by now, so it has no bubble.',
       }, async () => {
@@ -1782,7 +1782,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await look('plan-bar-sidebar', {
         expect: 'In Codex\'s sidebar on the right, which is narrow, the plan bar of "Why does the nightly export skip archived rows?" just above its message box and as '
           + 'wide as it, in its compact form: the list icon with no "Plan" after it, a blue-tinted bubble with a play icon and 1, a purple-tinted bubble with a circle and 1, '
-          + 'then empty space and, at the right end, a solid orange pill with a question mark and just "1". No arrow. It fits inside the sidebar and covers nothing of '
+          + 'then empty space and, at the right end, a solid amber pill with a question mark and just "1". No arrow. It fits inside the sidebar and covers nothing of '
           + 'the conversation or of the message box.',
       }, async () => {
         fs.writeFileSync(plan1, JSON.stringify({ nodes: [{ title: 'Look at the export logs', state: 'doing', since: iso() },

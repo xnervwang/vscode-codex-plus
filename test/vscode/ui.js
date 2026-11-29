@@ -46,7 +46,7 @@
  *   a question   Codex's asynchronous question answered while its turn still runs, on its card or by a message typed
  *                into the message box: once the turn has ended there is no red dot on the tab, no waiting dot on the
  *                list row or Agent Plus's panel, and no count. A question left unanswered gets the red dot on the tab,
- *                the blue dot of a waiting dialog on the list row and the panel, and the count; its page plays the
+ *                the red dot of a waiting dialog on the list row and the panel, and the count; its page plays the
  *                question chime. The model's blocking question (request_user_input, in Plan mode): the same signs,
  *                gone once it is answered on its card
  *   the sidebar  a conversation opened in Codex's sidebar: each reply's stamp inside its column, and this extension's
@@ -67,8 +67,9 @@
  *                hook's mark, the hook run here with what Codex sends it; on Linux also a real request, approved there)
  *                gives it the red dot and Agent Plus's count in this window. Archived in the other window, it is left
  *                alone by the daily pass while that window shows it
- *   mid-turn     a question the work plan puts while the turn runs: the dot stays green, and it is neither counted nor
- *                reported as waiting until the turn ends
+ *   mid-turn     a question the work plan puts while the turn runs: the dot stays green and the list row gets the red
+ *                ring; Agent Plus counts it with the plan's questions, but it is not reported as waiting until the turn
+ *                ends
  *   elsewhere    a conversation in a folder the window does not open: in Agent Plus's list of every conversation, and,
  *                marked unread, archived and unarchived, not announced as finished
  *   installed    when the build this window runs counts as one a newer install has replaced, the conversation is still
@@ -560,9 +561,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
   };
   /* What the panel draws for each activity (LOOK in Agent Plus's src/conversations-view.js, the session list's dots):
      `waiting` for a question in the work plan, `dialog` for a dialog waiting for the user, such as Codex's approval card
-     or its question. */
+     or its question; both are a red circle. */
   const PANEL = { working: ['codicon-circle-filled', 'green'], background: ['codicon-circle', 'green'], waiting: ['codicon-circle-filled', 'red'],
-    dialog: ['codicon-circle-filled', 'blue'], stopped: ['codicon-blank', ''] };
+    dialog: ['codicon-circle-filled', 'red'], stopped: ['codicon-blank', ''] };
   const panelShows = (r, activity, unseen) => !!r && r.icons.includes(PANEL[activity][0]) && r.tone === PANEL[activity][1]
     && (unseen === null || envelopes(r.badge) === (unseen ? 1 : 0));
   /* Waits for the panel's row of `t` to show `activity`, with the envelope if `unseen` and without it if not (null takes either); then
@@ -1081,7 +1082,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       return f;
     };
     /* What `id`'s row shows, or null when there is none:
-         dot, stripe   as Agent Plus drew them from what this extension reported: green, greenRing, blue, red, redRing or
+         dot, stripe   as Agent Plus drew them from what this extension reported: green, greenRing, red, redRing or
                        none; here, elsewhere, closed or none
          away          the icon before its time for where else it is open: window, terminal or ''
          section, current, title, unread, shown, depth, hover, badges */
@@ -2036,8 +2037,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     };
     const readBack = async () => { await tabNamed(title).click(); return !!await until(async () => (await labelOf(title)) === title, 20000, 500); };
 
-    /* Requirement 8: "finished" and "waiting" can each be turned off without changing the count (requirement 11);
-       agentPlus.notifications.enabled turns off both and the count. */
+    /* Requirement 8: "finished" and "waiting" can each be turned off, and agentPlus.notifications.enabled turns off both,
+       without changing the count (requirement 11). */
     await step('the notification settings', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
@@ -2075,20 +2076,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await agentSetting('notifications.enabled', false);
       mark = await toastMark();
       const off = await finishBehind('Count the skipped tests.');
+      counted = await asking();
       askInPlan(id, Date.now());
       await exec('agentPlus.refreshWorkPlan');
       const redOff = await until(async () => ((await dotsOn(title)) || {}).waiting >= 6, 20000, 500);
+      const countedOff = await until(async () => (await asking()) > counted, 15000, 500);
       await sleep(8000);
-      said = { landed: off, red: !!redOff, notifications: await toastsAbout(title, mark), count: await agentCount() };
-      check(off && said.red && !said.notifications.length && said.count === 0,
-        'with agentPlus.notifications.enabled off, neither a reply landing in the background nor a question in the plan is announced, Agent Plus counts nothing, '
-        + 'and the tab still draws its envelope and red dot', said);
+      said = { landed: off, red: !!redOff, notifications: await toastsAbout(title, mark), count: [counted, await asking()] };
+      check(off && said.red && !!countedOff && !said.notifications.length && said.count[1] > counted,
+        'with agentPlus.notifications.enabled off, neither a reply landing in the background nor a question in the plan is announced, Agent Plus still counts '
+        + 'the question, and the tab still draws its envelope and red dot', said);
       await shot('notifications-off');
       await agentSetting('notifications.enabled', undefined);
-      const t0 = Date.now();
-      const again = await until(async () => (await asking()) > 0, 45000, 500);
-      const took = Math.round((Date.now() - t0) / 1000);
-      check(!!again && took <= 10, `turned back on, Agent Plus counts the conversation again at once (here after ${took} s)`, await asking());
       askInPlan(id, Date.now() - OLD_QUESTION_MS);
       await exec('agentPlus.refreshWorkPlan');
       await until(async () => ((await dotsOn(title)) || {}).waiting === 0, 20000, 500);
@@ -2374,17 +2373,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           note(`${name}: the card reads ${JSON.stringify(shown)}`);
           const red = await until(async () => { const d = await dotsOn(title); return d && d.waiting >= 6 && d; }, 20000, 500);
           check(!!red, `${name}: while Codex waits for the approval, the tab's logo carries the red dot`, await dotsOn(title));
-          const blueRow = await until(async () => { const r = await slRow(id); return !!r && r.dot === 'blue' && r; }, 10000, 300);
-          check(!!blueRow, `${name}: and the conversation's row in Agent Plus's session list the blue dot of a dialog waiting for the user`, await slRow(id));
+          const redRow = await until(async () => { const r = await slRow(id); return !!r && r.dot === 'red' && r; }, 10000, 300);
+          check(!!redRow, `${name}: and the conversation's row in Agent Plus's session list the red dot of a dialog waiting for the user`, await slRow(id));
           if (panel) {
             const p = await panelSays(title, 'dialog', null);
-            check(p.ok, `${name}: and its row in Agent Plus's Conversations panel a blue circle`, p.row);
+            check(p.ok, `${name}: and its row in Agent Plus's Conversations panel a red circle`, p.row);
           }
           if (await focused()) {
+            const more = await until(async () => (await agentCount()) > counted, 10000, 500);
             await sleep(4000);
             const held = { counted: await agentCount(), notification: await toastAbout(title, 'is waiting for you') };
-            check(held.counted <= counted && !held.notification,
-              `${name}: and with the tab in front of the focused window, Agent Plus neither announces nor counts it`, { before: counted, ...held });
+            check(!!more && held.counted > counted && !held.notification,
+              `${name}: and with the tab in front of the focused window, Agent Plus counts it but does not announce it`, { before: counted, ...held });
           }
           await shot(`left-${name.replace(/\W+/g, '-')}-approval`);
           await approve(name);
@@ -3378,10 +3378,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     });
 
     /* A question the work plan puts while a turn still runs reaches the user only with the turn's last reply, so until
-       then the conversation is not waiting for them: its tab's dot stays green, and Agent Plus does not count it, tell the
-       other windows it waits, or show a notification. Once the turn ends, the dot turns red, Agent Plus
-       counts it and tells the other windows that it is waiting on a question in its plan; another window shows that as a
-       notice, and this window, which has the tab, shows none. */
+       then the conversation is not waiting for them: its tab's dot stays green and its list row gets the red ring, which
+       Agent Plus counts with the plan's questions, but it does not tell the other windows it waits or show a notification.
+       Once the turn ends, the dot turns red, Agent Plus still counts it and tells the other windows that it is waiting on a
+       question in its plan; another window shows that as a notice, and this window, which has the tab, shows none. */
     await step('a question the work plan put while the turn runs', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
@@ -3413,7 +3413,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(mid.read && !!mid.dot && mid.dot.working >= 6 && mid.dot.waiting === 0 && !!mid.row && mid.row.dot === 'redRing' && mid.count[1] <= counted
           && !waitsOn(id, { kind: 'planQuestion' }) && !mid.notifications.length,
         'a question its work plan puts while the turn still runs leaves the tab\'s dot green and gives its row in Agent Plus\'s session list the red ring of a question '
-          + 'asked while the turn runs, and it is not counted, not reported to the other windows as waiting, and not announced', mid);
+          + 'asked while the turn runs; Agent Plus counts it with the plan\'s questions rather than with the waits, and it is not reported to the other windows '
+          + 'as waiting, and not announced', mid);
         await shot('plan-question-mid-turn');
       } finally { model.release(); }
       const red = await until(async () => { const d = await dotsOn(title); return d && d.waiting >= 6 && d; }, 30000, 500);
@@ -3553,9 +3554,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           check(!!sent && !sent.ended, `${name}: with chatgpt.followUpQueueMode "steer", a message typed into the message box, the card left alone, goes into the running turn as a plain user message`,
             { tries, missed, turn: turnAsking(question), card: await card.isVisible().catch(() => false), ...lastRows() });
         }
-        /* Behind notes.txt when the turn ends, since Agent Plus does not count the conversation in front. */
-        await openNotes();
-        await sleep(800);
+        /* The tab stays in front as the turn ends: Agent Plus counts a conversation waiting there as any other. */
         await hearChimes(codex);
         model.release();
         const over = await until(() => { const t = turnAsking(question); return t && t.ended && t; }, 30000, 500);
@@ -3570,12 +3569,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         if (waits) check(!!lit, `${name}: once the turn has ended, the tab's logo carries the red dot`, dots);
         else check(!lit && !!dots && dots.waiting === 0, `${name}: once the turn has ended, the tab's logo has no red dot in the 15 s after`, dots);
         await shot(`question-${name.replace(/\W+/g, '-')}-ended`);
-        const l = await slRowSays(id, (r) => (waits ? r.dot === 'blue' : !['blue', 'red', 'redRing'].includes(r.dot)), 10000);
-        check(!!l, `${name}: and the conversation's row in Agent Plus's session list ${waits ? 'has the blue dot of a question waiting for the user' : 'has no dot of one waiting'}`,
+        const l = await slRowSays(id, (r) => (waits ? r.dot === 'red' : !['red', 'redRing'].includes(r.dot)), 10000);
+        check(!!l, `${name}: and the conversation's row in Agent Plus's session list ${waits ? 'has the red dot of a question waiting for the user' : 'has no dot of one waiting'}`,
           l || await slRow(id));
         const p = await panelSays(title, waits ? 'dialog' : 'stopped', null);
-        check(p.ok, `${name}: and its row in Agent Plus's Conversations panel ${waits ? 'a blue circle: waiting' : 'no circle: stopped, not waiting'}`, p.row);
-        /* The reply landed behind another tab, so it is unread, which Agent Plus also counts. */
+        check(p.ok, `${name}: and its row in Agent Plus's Conversations panel ${waits ? 'a red circle: waiting' : 'no circle: stopped, not waiting'}`, p.row);
+        /* Without the system's focus the reply is unread even with its tab in front. */
         if (envelopes(await labelOf(title)) && await slRowSays(id, (r) => r.unread, 10000)) {
           retried(await pick(threads[0], ['Mark as Read']), 'Mark as Read');
           await until(async () => (await labelOf(title)) === title, 15000, 500);
@@ -3604,7 +3603,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         }, 30000, 500);
         check(!!answered && !!await until(async () => { const d = await dotsOn(title); return d && !red(d) && d.working === 0 && d; }, 15000, 500),
           'left unanswered: the user\'s next message, once its turn has ended, takes the red dot away', { answered: !!answered, dots: await dotsOn(title), ...lastRows() });
-        const off = await slRowSays(id, (r) => !['blue', 'red', 'redRing'].includes(r.dot));
+        const off = await slRowSays(id, (r) => !['red', 'redRing'].includes(r.dot));
         check(!!off, 'and its dot from its row in Agent Plus\'s session list', off || await slRow(id));
       } finally {
         model.script(null);
@@ -3617,9 +3616,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     /*
      * The model's blocking question, request_user_input. Codex offers that tool in Plan mode, which its /plan command
      * turns on. It asks this window with item/tool/requestUserInput with isBlocking set and runs no countdown on it, so
-     * it waits for the user (src/approvals.js). Asked with the tab behind a text file, the question gives the tab the
-     * red dot and the list row the blue waiting dot, makes the page play the question chime and is counted by Agent
-     * Plus. Answering it on its card clears the dots, and the turn continues to its reply.
+     * it waits for the user (src/approvals.js). Asked with the tab behind a text file, the question gives the tab and
+     * the list row the red dot, makes the page play the question chime and is counted by Agent Plus. Answering it on
+     * its card clears the dots, and the turn continues to its reply.
      */
     await step('a blocking question from the model', async () => {
       if (!codex) throw new Error('the conversation did not open');
@@ -3668,11 +3667,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!waits, 'Codex Plus takes it as an answer the user owes: Codex runs no countdown on a blocking question', await owed());
         const rang = await until(async () => { const h = await chimesHeard(codex); return h && h.includes('question') && h; }, 15000, 500);
         check(!!rang, 'the conversation\'s page is asked to play the question chime', await chimesHeard(codex));
-        const l = await slRowSays(id, (r) => r.dot === 'blue');
-        check(!!l, 'its row in Agent Plus\'s session list carries the blue dot of a question waiting for the user', l || await slRow(id));
+        const l = await slRowSays(id, (r) => r.dot === 'red');
+        check(!!l, 'its row in Agent Plus\'s session list carries the red dot of a question waiting for the user', l || await slRow(id));
         check(!!await until(async () => (await agentCount()) > counted, 15000, 500), 'Agent Plus counts it in the status bar', { before: counted, now: await agentCount() });
         const p = await panelSays(title, 'dialog', null);
-        check(p.ok, 'and its row in Agent Plus\'s Conversations panel a blue circle', p.row);
+        check(p.ok, 'and its row in Agent Plus\'s Conversations panel a red circle', p.row);
         await shot('blocking-question-waiting');
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
@@ -3685,8 +3684,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const off = await until(async () => { const d = await dotsOn(title); return d && d.waiting === 0 && model.left() === 0 && d; }, 30000, 500);
           check(!!off, `answered on its card with ${OPTIONS[1]}, the red dot leaves the tab and the turn goes on to its reply`, { dots: await dotsOn(title), left: model.left(), owed: await owed() });
           check(((await owed()) || {}).decide === 0, 'and Codex Plus no longer counts an answer owed', await owed());
-          const l = await slRowSays(id, (r) => !['blue', 'red', 'redRing'].includes(r.dot));
-          check(!!l, 'and the blue dot leaves its row in Agent Plus\'s session list', l || await slRow(id));
+          const l = await slRowSays(id, (r) => !['red', 'redRing'].includes(r.dot));
+          check(!!l, 'and the red dot leaves its row in Agent Plus\'s session list', l || await slRow(id));
           await shot('blocking-question-answered');
         }
       } finally {
@@ -5045,11 +5044,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       }
       check(!!await until(async () => (await agentCount()) > counted, 10000, 500), 'and counts it in the status bar', { before: counted, now: await agentCount(), asking: await asking() });
       if (await showList()) {
-        const l = await slRowSays(t.id, (r) => r.dot === 'blue', 10000);
-        check(!!l, 'and its row in Agent Plus\'s session list the blue dot of a dialog waiting for the user', l || await slRow(t.id));
+        const l = await slRowSays(t.id, (r) => r.dot === 'red', 10000);
+        check(!!l, 'and its row in Agent Plus\'s session list the red dot of a dialog waiting for the user', l || await slRow(t.id));
       }
       const p = await panelSays(title, 'dialog', null);
-      check(p.ok, 'and its row in Agent Plus\'s Conversations panel a blue circle', p.row);
+      check(p.ok, 'and its row in Agent Plus\'s Conversations panel a red circle', p.row);
       await shot('waiting-in-background');
       if (apWaits) {
         const markFront = await toastMark();
@@ -5278,9 +5277,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const k = Object.keys(require.cache).find((x) => x.toLowerCase() === file.toLowerCase());
         const ext = k ? require.cache[k].exports : null;`;
       const held = () => call(`${EXT} const r = ext && await ext._holdArchived([arg]); return r ? [...r] : null;`, T.id);
-      /* Puts the conversation's tab in the second window behind notes-b.txt. Agent Plus neither announces nor counts the
-         conversation the focused window shows in front, and in this run the window opened last counts as focused, under
-         xvfb-run and on the CI runners alike. */
+      /* Puts the conversation's tab in the second window behind notes-b.txt. Agent Plus does not announce the conversation
+         the focused window shows in front, and in this run the window opened last counts as focused, under xvfb-run and on
+         the CI runners alike. */
       const tabOfT = () => inB('return vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => ({ column: g.viewColumn, '
         + 'uri: t.input && t.input.uri ? String(t.input.uri) : "" }))).find((t) => t.uri.includes(arg)) || null;', T.id).catch(() => null);
       const coverT = async () => {
@@ -5428,8 +5427,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           check(r.status === 0 && r.stdout === '' && marks().length === 1,
             'the PermissionRequest hook, run with what Codex sends it, leaves one mark and prints nothing, so the approval goes on as Codex asks it',
             { status: r.status, stdout: r.stdout, stderr: r.stderr, marks: marks() });
-          const blue = await until(async () => (await rowDot()) === 'blue', 20000, 500);
-          check(!!blue, 'this window\'s session list then shows the conversation the second window runs with the blue dot of a dialog waiting', await rowDot());
+          const red = await until(async () => (await rowDot()) === 'red', 20000, 500);
+          check(!!red, 'this window\'s session list then shows the conversation the second window runs with the red dot of a dialog waiting', await rowDot());
           /* A conversation already counted for an unread reply is still counted once when it starts waiting. */
           const countedNow = await until(async () => (await agentCount()) > counted
             || (counted > 0 && reported(T.id).includes('waiting')), 15000, 500);
@@ -5496,7 +5495,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
               const awayA = (await toastLogOf(page)).now, awayB = (await toastLogOf(pageB)).now;
               hook({ ...asCodex(turn), hook_event_name: 'PermissionRequest', tool_name: 'Bash',
                 tool_input: { command: 'make lint', description: 'Run the linter outside the sandbox.' } });
-              const red2 = await until(async () => (await rowDot()) === 'blue', 20000, 500);
+              const red2 = await until(async () => (await rowDot()) === 'red', 20000, 500);
               await sleep(8000);
               const quiet = { red: !!red2, here: await waitToasts(page, T.title, awayA), second: await waitToasts(pageB, T.title, awayB) };
               check(quiet.red && !quiet.here.length && !quiet.second.length,
@@ -5551,7 +5550,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             /* Codex runs the hook just before it asks; here it runs just after, and the second window's next poll (every
                three seconds) sees the mark while the request is outstanding. */
             hook({ ...asCodex(turn2), hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: checkCmd, description: 'Check the export outside the sandbox.' } });
-            check(!!await until(async () => (await rowDot()) === 'blue', 20000, 500), 'this window shows it waiting', await rowDot());
+            check(!!await until(async () => (await rowDot()) === 'red', 20000, 500), 'this window shows it waiting', await rowDot());
             await sleep(4000);
             /* The reply after the command is held back, keeping the turn running while the dot is read. Agent Plus's notice sits
                over the bottom right of the window, where the approval's buttons are. */

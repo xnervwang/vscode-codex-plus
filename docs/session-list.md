@@ -16,8 +16,7 @@ Agent Plus uses a dot or ring on each Codex conversation's row to show the statu
 
 - Green dot: a turn is running.
 - Green ring: the turn has ended, but work it started is still running.
-- Blue dot: Codex is waiting for your approval.
-- Red dot: after your last message, a turn added a question for you to the [work plan](work-plan.md). The conversation has stopped.
+- Red dot: Codex is waiting for your approval or for an answer to its question. A red dot also means that after your last message, a turn added a question for you to the [work plan](work-plan.md) and the conversation has stopped.
 - Red ring: after your last message, a turn added a question for you to the work plan. The conversation is still running.
 - No dot: the conversation has stopped.
 
