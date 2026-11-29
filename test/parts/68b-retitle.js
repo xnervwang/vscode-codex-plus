@@ -156,5 +156,18 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(left(), [], `files in retitle/ older than ${rt.STALE_MS / 60e3} minutes are removed`);
   now = realNow;
 
+  /* Whether this window may act is asked only once there is a request to act on. */
+  let asked = 0;
+  const quiet = (dir) => rt.createRetitle({ dir: () => dir, rolloutOf: () => '', tail: () => [], rename: async () => ({ outcome: 'done' }),
+    trusted: () => { asked += 1; return true; }, now: () => now });
+  await quiet(data).tick();
+  await quiet(tmp('retitle-none')).tick();
+  eq(asked, 0, 'a look at an empty retitle/ folder, or at none, does not ask whether this window may act');
+  call(A, 'Asked for once', now);
+  k = ask(A, 'Asked for once');
+  await quiet(data).tick();
+  eq(asked > 0, true, 'a request in it does');
+  for (const n of left()) fs.unlinkSync(path.join(folder, n));
+
   eq([rt.cleanTitle('  a\tb  📩'), rt.cleanTitle('✉️ c 👑'), rt.cleanTitle('')], ['a b', 'c', ''], 'cleanTitle takes out the marks and extra spaces');
 };
