@@ -2474,8 +2474,8 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
-    /* The fill is 10% of the theme's blue, about as strong as the purple of a supervisor's message (SUP_CSS), so the
-       two kinds of message read as a pair in a dark theme and a light one. */
+    /* The fill on the user's own messages is 10% of the theme's blue, about as strong as the purple of a supervisor's
+       message (SUP_CSS), so the two kinds of message read as a pair in a dark theme and a light one. */
     if (view.userEdge !== false) {
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '
         + 'var(--vscode-focusBorder,var(--vscode-textLink-foreground,#4493f8)) !important;'
@@ -3200,10 +3200,10 @@
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming it:
    * Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is what the
    * model reads. On the page it is hidden, and a badge at the top of the bubble, just below the message's time, says
-   * who sent it, with a link that opens that conversation (the host asks Agent Plus, kind 'openSupervisor'). The bubble
-   * gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor marked
-   * as its own arrangement or finding a stronger tint. A narrow page shows the badge as the compass and the
-   * supervisor's title alone.
+   * who sent it, with a link that opens that conversation (the page posts kind 'openSupervisor' and the host asks Agent
+   * Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the
+   * supervisor marked as its own arrangement or finding a stronger tint. A narrow page shows the badge as the compass
+   * and the supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
@@ -3385,8 +3385,8 @@
         }
       }
     }
-    /* Clears the marks an earlier pass left on messages that are no longer a supervisor's, or on every message once the
-       additions are off. */
+    /* Clears the marks an earlier pass left on messages that are no longer a supervisor's, or on every message once
+       view.buttons is off. */
     var keep = found.map(function (x) { return x.bubble; });
     var marked = all(document, '.' + SUP_CLASS);
     for (var k = 0; k < marked.length; k++) if (keep.indexOf(marked[k]) < 0) flag(marked[k], SUP_CLASS, false);

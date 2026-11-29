@@ -73,10 +73,11 @@
  *                marked unread, archived and unarchived, not announced as finished
  *   installed    when the build this window runs counts as one a newer install has replaced, the conversation is still
  *                told when a detached command it started ends
- *   temporary    a temporary conversation started from Agent Plus's New bar, its command and Codex's sidebar: "⏳ Codex"
- *                on its tab at once, then the hourglass before its title, and no row in Agent Plus's list; once closed,
- *                Keep makes it ordinary, and Delete Now or the end of its grace period deletes its rollout and scratch
- *                folder, unless it is open again or another process holds it. An existing conversation is
+ *   temporary    a temporary conversation started from Agent Plus's New bar, in a tab or Codex's sidebar, or from its
+ *                New Temporary Conversation command: "⏳ Codex" on its tab at once, then the hourglass before its title,
+ *                and no row in Agent Plus's list; once closed, Keep on Agent Plus's notice makes it ordinary, and Delete
+ *                Now or the end of its grace period deletes its rollout and scratch folder, unless it is open again or
+ *                another process holds its writer lock. An existing conversation is
  *                never made temporary
  *   locked       a conversation whose writer lock another process holds: Codex says it is open in another app, Codex
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
@@ -382,10 +383,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     .map((x) => x.text);
   /* The bell, a separate entry Agent Plus dropped after 1.7.0, shows the number of conversations waiting or finished.
      The Conversations entry's "N conversations need you" counts those with a question in their plan and those waiting
-     for the user to approve something or answer; its hover, which the entry's aria-label carries, lists the waiting ones
-     last under WAITS_HEAD, one a line for the first ten and then "and N more". Agent Plus names each conversation once
-     there, and one waiting only on a question in its plan comes under the other head, so whether such a conversation
-     is counted is read from the entry's number (asking). */
+     for the user to approve something or answer; its hover, which the entry's aria-label carries, lists the waiting
+     ones last under WAITS_HEAD, one a line for the first ten and then "and N more". Agent Plus names each conversation
+     once there, and one waiting only on a question in its plan comes under the plan-question head rather than
+     WAITS_HEAD, so whether such a conversation is counted is read from the entry's number (asking). */
   const WAITS_HEAD = 'Waiting for you to approve something or answer:';
   const agentStatus = () => page.evaluate(() => {
     const shown = [...document.querySelectorAll('.statusbar-item')].filter((x) => x.offsetParent);
@@ -3145,12 +3146,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     /*
      * A supervisor conversation passes on a message for the user through Agent Plus's deliver(): it goes to Codex's
      * app-server as a user message (src/patching.js deliver) without going through the message box, so the draft there
-     * stays. The page hides its first line, the supervisor's, and puts a badge at the top of the bubble with a link that
-     * opens the supervisor's conversation; the bubble is purple, with a stronger purple behind the sentence the
-     * supervisor marked (src/page/codex-extras-page.js markSupervisors). Here the supervisor belongs to a source the test
-     * helper registers as "claude-code". That source lists it as this conversation's lead supervisor, under its own
-     * title (stewardsOf), and records what Agent Plus asks it to reveal. The badge uses that title, not the one on the
-     * message's first line.
+     * stays. The page hides the message's first line, the supervisor's, and puts a badge at the top of the bubble with
+     * a link that opens the supervisor's conversation; the bubble is purple, with a stronger purple behind the sentence
+     * the supervisor marked (src/page/codex-extras-page.js markSupervisors). Here the supervisor belongs to a source
+     * the test helper registers as "claude-code". That source lists it as the Codex conversation's lead supervisor,
+     * under a title the source gives it (stewardsOf), and records what Agent Plus asks it to reveal. The badge uses
+     * that title, not the one on the message's first line.
      */
     const SUPERVISOR = { sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', state: 'idle', activity: 'stopped', running: false,
       unseen: false, lastActiveAt: Date.now() - 60000 };
@@ -3176,7 +3177,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return '';
       }).filter(Boolean);
     };
-    /* The newest message bubble with the badge whose text includes `want`, as the page draws it. */
+    /* The newest badged message bubble whose text includes `want`, as the page draws it. */
     const supOnPage = (f, want) => (f ? f.evaluate((w) => {
       const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
       if (!b) return null;
@@ -3472,12 +3473,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const messageBox = () => codex.locator(`${COMPOSER}:not([data-codex-composer-request-navigation] *)`).first();
       const boxSays = () => messageBox().evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
       /*
-       * Types `text` into the message box and sends it with Enter. Codex's question card takes the focus whenever Codex
-       * draws it, and keys that reach the card do nothing unless they are an option's number or an arrow. So the box is
-       * read back before Enter and again after it. If it does not hold all of the text before Enter, or still holds it
-       * after, the text did not go out: the box is emptied and the text typed again, at most twice more. Resolves to
-       * the number of the try that sent it (0 for none) and, for each try that did not, what the box held and what had
-       * the focus.
+       * sendFromBox types `text` into the message box and sends it with Enter. Codex's question card takes the focus
+       * whenever Codex draws it, and keys that reach the card do nothing unless they are an option's number or an
+       * arrow. So the box is read back before Enter and again after it. If it does not hold all of the text before
+       * Enter, or still holds it after, the text did not go out: the box is emptied and the text typed again, at most
+       * twice more. Resolves to the number of the try that sent it (0 for none) and, for each try that did not, what
+       * the box held and what had the focus.
        */
       const focusNow = () => codex.evaluate(() => { const e = document.activeElement;
         return e ? `${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[${e.getAttribute('role')}]` : ''}${e.closest('[data-codex-composer-request-navigation]') ? ' in the card' : ''}` : 'none'; })
@@ -4225,7 +4226,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
        did on CI when the module that draws the conversation failed to load. Codex Plus loads the page again
        (src/broken-pages.js) and sends the new page to the conversation that message began (src/patching.js
        begunBeforeBreak). The step holds back what the page says about the turn it shows, and once the message has
-       reached the made-up model it reports the page broken as the page script would, so the page breaks at that
+       reached the made-up model it sends the broken-page report the page script would send, so the page breaks at that
        moment every time. */
     await step('a New tab\'s page loaded again as its first message goes out', async () => {
       const fresh = await newTabPage();
@@ -5861,8 +5862,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await call('await vscode.commands.executeCommand("codexPlus.markThreadUnread", arg); return true;', pair[0].id);
       const marked = await until(async () => { const e = await Promise.all(pair.map(envelopesOf)); return e.every(everywhere) && e; }, 20000, 500);
       /* On failure the report lists the patch's panels, each with the conversation it shows and the title the patch
-         last gave its tab. That tells three causes apart: a panel taken for another conversation, a title given without
-         the envelope, and a title VS Code did not show. */
+         last gave its tab. With the marks above, that tells three causes apart: a panel taken for another conversation,
+         a title given without the envelope, and a title VS Code did not show. */
       check(!!marked, 'both, marked unread, carry the envelope on their tabs, and the one behind the unread mark on its row in Agent Plus\'s session list, before the reload',
         marked || { marks: await Promise.all(pair.map(envelopesOf)), focused: await focused(),
           panels: await panelTrace().then((r) => r && r.panels, (e) => String(e)) });
@@ -6165,11 +6166,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
 
     /*
      * Temporary conversations (src/temporary.js), which Agent Plus keeps out of its session list and deletes a while
-     * after they are closed. Agent Plus records the temporary conversations in its project's file under
-     * <shared home>/session-list, as { by, addedAt, closedAt, deleteAt } in each one's `t`, and runs the grace period and
-     * the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary conversation's rollout
-     * and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus writes to that file or its
-     * log.
+     * after they are closed. Agent Plus records the temporary conversations in its project's file under <shared
+     * home>/session-list, as [{ by, addedAt, closedAt, deleteAt }, the time it was written] in each one's `t`, and runs
+     * the grace period and the deletes; this extension marks the tabs and, when Agent Plus asks, deletes a temporary
+     * conversation's rollout and the work plan plugin's scratch folders for it. The steps wait for what Agent Plus
+     * writes to that file or its log.
      */
     const apCall = (body, arg) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; ${body}`, arg);
     const tempKept = async () => {
@@ -6505,7 +6506,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const mark = await toastMark();
       await toSidebar(t.id);
       const said = await closedNotice(start, mark);
-      check(!!said, 'once the sidebar goes to another conversation, it is closed and gets the notice', await toasts());
+      check(!!said, 'once the sidebar goes to another conversation, the temporary one is closed and gets the notice', await toasts());
       if (!said) return;
       await onNotice(start, 'Delete Now');
       check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
@@ -6563,8 +6564,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         }
         return null;
       };
-      /* Codex's sidebar, left open by a step before, takes the width the new tab's page needs to count as one
-         (newTabPage) on a 1024-pixel screen. */
+      /* Codex's sidebar, left open by a step before, leaves the new tab's page narrower than newTabPage accepts on a
+         1024-pixel screen. */
       await exec('workbench.action.closeAuxiliaryBar');
       await exec('workbench.action.closeAllEditors');
       const BEGIN = 'Token mode checks begin here.';

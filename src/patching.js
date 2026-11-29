@@ -81,7 +81,7 @@ let state = { active: false, reason: 'not checked yet', provider: null };
  *   uri       its tab's URI, fragment included, as the host patch kept it, or '' with an older patch
  *   follow    where a page this extension loaded again, or a restored page Codex has not had ready, is to be sent
  *             once Codex's code in it runs (followAfterReload, goFollowed); its `to` is '' while there is nowhere to go yet
- *   temporary for a New tab opened as a temporary conversation, when that was asked for, until Agent Plus has answered
+ *   temporary when a temporary conversation was asked for, on a New tab opened as one, until Agent Plus has answered
  *             whether it takes the conversation the page began (expectTemporary)
  * }
  * A page outside this map is one of the sidebar's: Codex opens every editor panel through one of the two places the
@@ -565,7 +565,8 @@ function refreshPlanBars(thread) {
  * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects. If the refusal
  * names another turn as the running one, the steer is tried once more with that turn; if it says no turn runs,
  * turn/start is sent instead. A window that missed the turn's start (reloaded mid-turn) knows of no running turn and
- * sends turn/start, which the app-server also takes into the running turn (test/turn-steer-probe.js checks both).
+ * sends turn/start, which the app-server also takes into the running turn (test/turn-steer-probe.js checks both
+ * methods).
  *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.
@@ -988,12 +989,12 @@ function followed(rec, thread) {
   goFollowed(rec);
 }
 /*
- * A New tab's page that broke as its first message went out, before it showed that message's turn, began a
- * conversation this extension cannot tie to it: Codex's host started that conversation for the page, and the page never
- * said which turn it shows. The page loaded again goes to the one conversation that Codex lists, that no page shows,
- * and whose first turn this window heard start between BEGUN_MS before the reload and BEGUN_AFTER_MS after it. On a
- * slow machine Codex's host starts that first turn only after the page is loaded again. Codex names a new conversation
- * in a thread of its own, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just
+ * A New tab's page that broke as its first message went out, before it showed that message's turn, began a conversation
+ * this extension cannot tie to it: Codex's host started that conversation for the page, and the page never said which
+ * turn it shows. The page loaded again goes to the one conversation that Codex lists, that no page shows, and whose
+ * first turn this window heard start between BEGUN_MS before the reload and BEGUN_AFTER_MS after it. On a slow machine
+ * Codex's host starts that first turn only after the page is loaded again. Codex generates a new conversation's name in
+ * a thread of its own, which is not listed. The sidebar's conversation counts as shown unless the sidebar only just
  * moved to it, which is also what a New tab's page retaining its new conversation looks like. With none or several,
  * once the page shows a turn or a conversation of its own, or after BEGUN_WAIT_MS, the page stays where it is.
  */
@@ -1755,7 +1756,8 @@ function installHooks() {
       return;
     }
     if (!params.following) return;
-    /* A move to an existing conversation, one picked from Codex's own history, leaves the request waiting for a new one. */
+    /* A move to an existing conversation, one picked from Codex's own history, leaves the temporary conversation's
+       request waiting for a new one. */
     if (thread && temporarySidebar && !panelsOf(thread).length) {
       const asked = temporarySidebar;
       if (Date.now() - asked >= TEMPORARY_SIDEBAR_MS) temporarySidebar = 0;

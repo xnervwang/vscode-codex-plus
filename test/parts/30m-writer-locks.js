@@ -97,7 +97,7 @@ module.exports = async ({ bad, eq, note, tmp }) => {
     eq(locks.holders({ codexHome: tmp('no-locks'), proc: procDir, all, argvOf, isExec: left.isCodexExec }), [], 'and nothing for a Codex home with no lock folder');
   });
 
-  await section('no lock file, no read of /proc/locks', async () => {
+  await section('no conversation lock file, no read of /proc/locks', async () => {
     const all = left.processes(procDir);
     const argvOf = (pid) => { try { return fs.readFileSync(path.join(procDir, String(pid), 'cmdline'), 'latin1').split('\0'); } catch (_) { return []; } };
     const quiet = tmp('codex-home-quiet');

@@ -156,7 +156,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(left(), [], `files in retitle/ older than ${rt.STALE_MS / 60e3} minutes are removed`);
   now = realNow;
 
-  /* trusted() is called only once there is a request to act on. */
+  /* trusted() is called only when there is a request to act on. */
   let asked = 0;
   const quiet = (dir) => rt.createRetitle({ dir: () => dir, rolloutOf: () => '', tail: () => [], rename: async () => ({ outcome: 'done' }),
     trusted: () => { asked += 1; return true; }, now: () => now });
