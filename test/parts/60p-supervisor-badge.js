@@ -53,6 +53,13 @@ function conversation(dom, messages) {
 const badgeOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-extras') === 'sup-badge') || null;
 const parts = (bubble) => { const b = badgeOf(bubble); return b ? Object.fromEntries(b.children.map((c) => [c.getAttribute('data-codex-extras-sup'), c.textContent])) : null; };
 const hidden = (el) => el.classList.contains('codex-extras-sup-line');
+/* Whether `el` starts with the drawn compass: an svg of a ring and a filled needle, in the colour of the text. */
+const compassFirst = (el) => {
+  const svg = el && el.firstChild;
+  return !!svg && svg.tagName === 'SVG' && svg.getAttribute('data-codex-extras') === 'sup-compass' && svg.getAttribute('stroke') === 'currentColor'
+    && svg.children.map((c) => c.tagName).join(',') === 'CIRCLE,PATH' && svg.children[1].getAttribute('fill') === 'currentColor';
+};
+const partEl = (bubble, name) => badgeOf(bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === name);
 
 module.exports = async ({ eq, root }) => {
   /* ── a supervisor's message among the user's own ── */
@@ -70,8 +77,11 @@ module.exports = async ({ eq, root }) => {
     eq([hidden(sup.spans[0]), hidden(sup.brs[0]), hidden(sup.spans[1])], [true, true, false],
       'its first line, the span and the <br> after it, is hidden, and the rest of the message is not');
     eq([sup.bubble.firstChild === badgeOf(sup.bubble), parts(sup.bubble)],
-      [true, { full: '🧭 主管「夜班主管」的指示', short: '🧭 夜班主管', open: '打开主管对话 ↗' }],
+      [true, { full: '主管「夜班主管」的指示', short: '夜班主管', open: '打开主管 ↗' }],
       'a badge goes at the top of the bubble, in Chinese as VS Code\'s display language is Chinese, and shows the supervisor\'s title as it stands');
+    eq([compassFirst(partEl(sup.bubble, 'full')), compassFirst(partEl(sup.bubble, 'short')), compassFirst(partEl(sup.bubble, 'open')),
+      badgeOf(sup.bubble).textContent.includes('\u{1F9ED}')], [true, true, false, false],
+    'the badge and its narrow form start with a drawn compass, not the 🧭 character that a machine without an emoji font shows as a box; the link has none');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
     const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
@@ -93,9 +103,9 @@ module.exports = async ({ eq, root }) => {
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
       'the page asks the host once for the supervisor\'s title, sending only the session id');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
-    eq(parts(sup.bubble).full, '🧭 主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
+    eq(parts(sup.bubble).full, '主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
     page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
-    eq(parts(sup.bubble).short, '🧭 夜班主管', 'with no title from the host, the badge keeps the one on the line');
+    eq(parts(sup.bubble).short, '夜班主管', 'with no title from the host, the badge keeps the one on the line');
     page.view({ buttons: false });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
       hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-extras="sup-style"]'), page.win.CSS.highlights.has('codex-extras-sup-note')],
@@ -113,18 +123,18 @@ module.exports = async ({ eq, root }) => {
     return parts(sup.bubble);
   };
   eq(languageWith({ own: ['Can you find where the retry delay is set?', 'Run the tests.'], view: { displayLanguage: 'en' } }),
-    { full: '🧭 Instruction from supervisor Lead desk', short: '🧭 Lead desk', open: 'Open the supervisor ↗' },
+    { full: 'Instruction from supervisor Lead desk', short: 'Lead desk', open: 'Open the supervisor ↗' },
     'with VS Code in English, so is the badge');
   eq([languageWith({ own: [], view: { displayLanguage: 'zh-cn' } }).open, languageWith({ own: [], view: { displayLanguage: 'zh-tw' } }).open,
     languageWith({ own: [], view: { displayLanguage: 'en-us' } }).open, languageWith({ own: [], view: {} }).open],
-  ['打开主管对话 ↗', '打开主管对话 ↗', 'Open the supervisor ↗', 'Open the supervisor ↗'],
+  ['打开主管 ↗', '打开主管 ↗', 'Open the supervisor ↗', 'Open the supervisor ↗'],
   'set to auto, it follows VS Code\'s display language: Chinese for any zh, and English for any other language or when the page was given none');
   eq([languageWith({ own: ['把 src/patching.js 里的超时改成 8 秒', '好的，继续'], view: { displayLanguage: 'en' } }).open,
     languageWith({ own: ['Can you find where the retry delay is set?'], view: { displayLanguage: 'zh-cn' } }).open],
-  ['Open the supervisor ↗', '打开主管对话 ↗'], 'the language of the user\'s own messages in the conversation does not change it');
+  ['Open the supervisor ↗', '打开主管 ↗'], 'the language of the user\'s own messages in the conversation does not change it');
   eq([languageWith({ own: [], view: { supervisorLanguage: 'english', displayLanguage: 'zh-cn' } }).open,
     languageWith({ own: [], view: { supervisorLanguage: 'chinese', displayLanguage: 'en' } }).open],
-  ['Open the supervisor ↗', '打开主管对话 ↗'], 'codexPlus.supervisorBadgeLanguage set to English or Chinese decides it whatever VS Code\'s language');
+  ['Open the supervisor ↗', '打开主管 ↗'], 'codexPlus.supervisorBadgeLanguage set to English or Chinese decides it whatever VS Code\'s language');
 
   /* ── other shapes ── */
   {
@@ -140,9 +150,26 @@ module.exports = async ({ eq, root }) => {
     eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-extras-sup')], [false, false],
       'a message that quotes such a line further down is the user\'s own');
     eq([parts(untitled.bubble), hidden(untitled.spans[0])],
-      [{ full: '🧭 Instruction from a supervisor', short: '🧭 Supervisor', open: 'Open the supervisor ↗' }, true],
+      [{ full: 'Instruction from a supervisor', short: 'Supervisor', open: 'Open the supervisor ↗' }, true],
       'a line without a title, in the older wording, is recognised too, and the badge names no one');
     eq(untitled.spans[1].classList.contains('codex-extras-sup-note-line'), true,
       'on a page without the Custom Highlight API, the line holding a marked sentence is tinted instead');
+  }
+
+  /* ── the list of the user's messages ── */
+  {
+    const dom = createDom();
+    const own = message(dom, 'o', ['Can you find where the retry delay is set?']);
+    const sup = message(dom, 's', [LINE('Lead desk'), 'Run the tests again.']);
+    conversation(dom, [own, sup]);
+    const page = pageUnder(root, dom);
+    page.view({ displayLanguage: 'en', navigation: true });
+    const rows = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]');
+    const svgIn = (r) => r.children.filter((c) => c.tagName === 'SVG');
+    eq(rows.map((r) => [svgIn(r).length, svgIn(r).length === 1 && svgIn(r)[0].getAttribute('data-codex-extras') === 'sup-compass',
+      r.textContent.includes('\u{1F9ED}'), r.textContent.replace(/\s+/g, ' ').trim()]),
+    [[0, false, false, 'Can you find where the retry delay is set?'], [1, true, false, 'Run the tests again.']],
+    'in the list of the user\'s messages, the row of a supervisor\'s message starts with the same drawn compass and its words, without the badge or the first line; '
+      + 'the user\'s own row has no compass');
   }
 };

@@ -2038,6 +2038,11 @@
    * that element away. `live` is for the newest message, which can still be arriving.
    */
   var wordCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  /* Whether a message of the user's is one a supervisor sent, which this script has given a badge. */
+  function fromSupervisor(el) {
+    var inner = one(el, SEL.bubble);
+    return !!(inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]'));
+  }
   function bodyWords(el, live) {
     if (!live && wordCache) {
       var hit = wordCache.get(el);
@@ -2046,8 +2051,8 @@
     var out;
     var inner = one(el, SEL.bubble);
     if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
-      /* A supervisor's message: the compass, then the message's words, leaving out the badge and the hidden first line. */
-      out = ('🧭 ' + textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ')).replace(/\s+/g, ' ').trim();
+      /* A supervisor's message: its words, leaving out the badge and the hidden first line. Its row draws the compass. */
+      out = textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ').replace(/\s+/g, ' ').trim();
     } else if (inner) {
       out = words(inner);
     } else {
@@ -2873,16 +2878,17 @@
   }
 
   function buildNav(users) {
-    var nodes = [], texts = [], whens = [], order = [];
+    var nodes = [], texts = [], whens = [], order = [], sups = [];
     for (var i = 0; i < users.length; i++) {
       var text = bodyWords(users[i].node, i === users.length - 1);
       if (!text) continue;
       nodes.push(users[i].node); texts.push(text); whens.push(users[i].when || ''); order.push(i);
+      sups.push(fromSupervisor(users[i].node));
     }
     if (!nodes.length) { dropNav(); return; }
     ensureNav();
     navNodes = nodes;
-    var marks = texts.map(function (t, k) { return whens[k] + '\u0000' + t; });
+    var marks = texts.map(function (t, k) { return whens[k] + '\u0000' + (sups[k] ? 'S' : '') + '\u0000' + t; });
     var rules = rulesFor(users, order);
     var ruleSig = rules.map(function (r) { return r.before + '@' + r.at; }).join(',');
     if (sameRows(nodes, marks) && ruleSig === sigRules) return;
@@ -2897,7 +2903,7 @@
     };
     for (var j = 0; j < nodes.length; j++) {
       placeRules(j);
-      (function (node, text, when) {
+      (function (node, text, when, sup) {
         var row = document.createElement('div');
         row.setAttribute('class', 'codex-extras-row');
         row.setAttribute(MARK, 'nav-row');
@@ -2909,7 +2915,9 @@
           clock.textContent = when;
           row.appendChild(clock);
         }
-        row.appendChild(document.createTextNode((when ? '  ' : '') + (text.length > ROW_CHARS ? text.slice(0, ROW_CHARS) + '\u2026' : text)));
+        if (when) row.appendChild(document.createTextNode('  '));
+        if (sup) row.appendChild(compassIcon());
+        row.appendChild(document.createTextNode(text.length > ROW_CHARS ? text.slice(0, ROW_CHARS) + '\u2026' : text));
         row.addEventListener('mouseenter', function () { showTip(row, (when ? when + '\n' : '') + text.slice(0, TIP_CHARS)); });
         row.addEventListener('mouseleave', hideTip);
         row.addEventListener('click', function (ev) {
@@ -2920,7 +2928,7 @@
         });
         rowsBox.appendChild(row);
         rows.push({ row: row, hay: (when + ' ' + text).toLowerCase() });
-      })(nodes[j], texts[j], whens[j]);
+      })(nodes[j], texts[j], whens[j], sups[j]);
     }
     placeRules(nodes.length);
     applyFilter();
@@ -3203,8 +3211,10 @@
    * message's time, says who sent it, with a link that opens the supervisor's conversation (the page posts kind
    * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
    * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, ending with a note
-   * such as "(what the supervisor found)", a stronger tint. A narrow page shows the badge as the compass (🧭) and the
-   * supervisor's title alone.
+   * such as "(what the supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
+   * messages, start with a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
+   * emoji font shows as an empty box; it is the one OpenCode Agent Plus draws. A narrow page shows the badge as the
+   * compass and the supervisor's title alone.
    *
    * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
    * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
@@ -3221,15 +3231,38 @@
   var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
   var SUP_NARROW_PX = 560;
   var SUP_WORDS = {
-    zh: { badge: function (t) { return t ? '🧭 主管「' + t + '」的指示' : '🧭 主管的指示'; },
-      short: function (t) { return '🧭 ' + (t || '主管'); }, open: '打开主管对话 ↗', tip: '打开主管对话' },
-    en: { badge: function (t) { return t ? '🧭 Instruction from supervisor ' + t : '🧭 Instruction from a supervisor'; },
-      short: function (t) { return '🧭 ' + (t || 'Supervisor'); }, open: 'Open the supervisor ↗', tip: 'Open the supervisor\'s conversation' },
+    zh: { badge: function (t) { return t ? '主管「' + t + '」的指示' : '主管的指示'; },
+      short: function (t) { return t || '主管'; }, open: '打开主管 ↗', tip: '打开主管对话' },
+    en: { badge: function (t) { return t ? 'Instruction from supervisor ' + t : 'Instruction from a supervisor'; },
+      short: function (t) { return t || 'Supervisor'; }, open: 'Open the supervisor ↗', tip: 'Open the supervisor\'s conversation' },
   };
+  /* A 16-unit compass, its ring and needle in the colour of the text around it, sized to that text. */
+  var SUP_COMPASS = 'sup-compass';
+  function compassIcon() {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '1em');
+    svg.setAttribute('height', '1em');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.4');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute(MARK, SUP_COMPASS);
+    var ring = document.createElementNS(SVG_NS, 'circle');
+    ring.setAttribute('cx', '8'); ring.setAttribute('cy', '8'); ring.setAttribute('r', '6.5');
+    var needle = document.createElementNS(SVG_NS, 'path');
+    needle.setAttribute('d', 'M10.9 5.1 9.1 9.1 5.1 10.9 6.9 6.9Z');
+    needle.setAttribute('fill', 'currentColor');
+    needle.setAttribute('stroke', 'none');
+    svg.appendChild(ring);
+    svg.appendChild(needle);
+    return svg;
+  }
   var SUP_CSS = '.' + SUP_CLASS + '{border-inline-start:3px solid #c084fc !important;padding-inline-start:8px !important;background-color:#2a2333 !important;}'
     + '.' + SUP_HIDE + '{display:none !important;}'
     + '[' + MARK + '="' + SUP_BADGE + '"]{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 6px;font-size:.85em;line-height:1.6;'
     + 'text-align:start;font-weight:normal;user-select:none;}'
+    + '[' + MARK + '="' + SUP_COMPASS + '"]{display:inline-block;flex:none;width:1em;height:1em;vertical-align:-0.15em;margin-inline-end:5px;}'
     + '[' + SUP_PART + '="full"],[' + SUP_PART + '="short"]{padding:0 9px;border-radius:9999px;border:1px solid #c084fc;background:#3b2a52;color:#e9d5ff;'
     + 'overflow-wrap:anywhere;}'
     + '[' + SUP_PART + '="short"]{display:none;cursor:pointer;}'
@@ -3283,10 +3316,11 @@
         try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { /* none */ }
         post({ kind: 'openSupervisor', sessionId: s.id });
       };
-      var part = function (name, text, link) {
+      var part = function (name, text, link, compass) {
         var p = document.createElement('span');
         p.setAttribute(SUP_PART, name);
-        p.textContent = text;
+        if (compass) p.appendChild(compassIcon());
+        p.appendChild(document.createTextNode(text));
         if (link) {
           p.setAttribute('role', 'link');
           p.setAttribute('tabindex', '0');
@@ -3296,9 +3330,9 @@
         }
         el.appendChild(p);
       };
-      part('full', w.badge(s.title), false);
-      part('short', w.short(s.title), true);
-      part('open', w.open, true);
+      part('full', w.badge(s.title), false, true);
+      part('short', w.short(s.title), true, true);
+      part('open', w.open, true, false);
     }
     if (bubble.firstChild !== el) bubble.insertBefore(el, bubble.firstChild);
   }

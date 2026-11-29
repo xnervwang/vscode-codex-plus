@@ -36,11 +36,11 @@ A supervisor can pass your words on to Codex. Codex Plus sends them as a user me
 
 ### The badge
 
-The message starts with `Sent by the supervisor "<title>" (<session id>) for the user:`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time, for example `🧭 Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. When the badge is in Chinese (see the setting below), it reads `🧭 主管「Night desk」的指示` and the link reads `打开主管对话 ↗`.
+The message starts with `Sent by the supervisor "<title>" (<session id>) for the user:`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time: a small compass icon, then for example `Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. When the badge is in Chinese (see the setting below), it reads `主管「Night desk」的指示` and the link reads `打开主管 ↗`.
 
 The badge shows the supervisor's title from Agent Plus for this Codex conversation or, if Agent Plus hasn't supplied one, the title on the first line of the message. The title appears in its original language.
 
-Click the link to open the supervisor's conversation through Agent Plus in the agent it belongs to, such as Claude Code. If Agent Plus doesn't know the conversation, you'll see a notice saying so. On a page 560 px wide or narrower (including a narrow Codex sidebar), the badge shows only the compass and the supervisor's title: `🧭 Night desk`. The link is hidden, and you can click the badge to open the conversation.
+Click the link to open the supervisor's conversation through Agent Plus in the agent it belongs to, such as Claude Code. If Agent Plus doesn't know the conversation, you'll see a notice saying so. On a page 560 px wide or narrower (including a narrow Codex sidebar), the badge shows only the compass icon and the supervisor's title, `Night desk`. The link is hidden, and you can click the badge to open the conversation.
 
 ### Colours and settings
 

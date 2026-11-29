@@ -3192,7 +3192,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const others = [...document.querySelectorAll('.codex-extras-stamp-user')].filter((s) => s !== stamp && s.getClientRects().length && s.textContent).map(textRight);
       const badge = b.querySelector('[data-codex-extras="sup-badge"]');
       const hl = globalThis.CSS && CSS.highlights && CSS.highlights.get('codex-extras-sup-note');
-      return { full: part('full') && part('full').textContent, open: part('open') && part('open').textContent, short: part('short') && part('short').textContent,
+      /* The drawn compass at the start of a part: present, drawn (a box about the size of the text), and in the text's colour. */
+      const compass = (n) => { const e = part(n), svg = e && e.firstElementChild;
+        if (!svg || svg.tagName.toLowerCase() !== 'svg' || svg.getAttribute('data-codex-extras') !== 'sup-compass') return null;
+        const r = svg.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), color: getComputedStyle(svg).color === getComputedStyle(e).color }; };
+      return { full: part('full') && part('full').textContent, compassFull: compass('full'), compassShort: compass('short'),
+        compassOpen: !!compass('open'), emoji: badge.textContent.includes('\u{1F9ED}'), open: part('open') && part('open').textContent, short: part('short') && part('short').textContent,
         fullShown: shown(part('full')), openShown: shown(part('open')), shortShown: shown(part('short')), badgeFirst: b.firstElementChild === badge,
         lineThere: !!line, lineShown: shown(line), bar: cs.borderInlineStartColor, barWidth: cs.borderInlineStartWidth, bg: cs.backgroundColor,
         notes: hl ? [...hl].map((r) => r.toString()) : null, edge: b.classList.contains('codex-extras-user-edge'),
@@ -3255,10 +3261,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check((await boxText()) === DRAFT, 'and the draft in the message box is unchanged', await boxText());
         const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
-        check(!!drawn && drawn.badgeFirst && drawn.full === `🧭 Instruction from supervisor ${LEAD}` && drawn.fullShown
+        check(!!drawn && drawn.badgeFirst && drawn.full === `Instruction from supervisor ${LEAD}` && drawn.fullShown
           && drawn.open === 'Open the supervisor ↗' && drawn.openShown && !drawn.shortShown,
         'the page puts a badge at the top of the message naming the supervisor, in English as VS Code\'s display language is, '
           + 'under the title Agent Plus gives it for this conversation, with a link beside it that opens it', drawn);
+        check(!!drawn && !!drawn.compassFull && drawn.compassFull.w >= 8 && drawn.compassFull.w <= 20 && drawn.compassFull.h === drawn.compassFull.w
+          && drawn.compassFull.color && !drawn.compassOpen && !drawn.emoji,
+        'the badge starts with a drawn compass about the size of its text and in its colour, not the 🧭 character, and the link has none',
+        drawn && { compass: drawn.compassFull, open: drawn.compassOpen, emoji: drawn.emoji });
         check(!!drawn && drawn.lineThere && !drawn.lineShown, 'the supervisor\'s line is in the message but not shown', drawn);
         check(!!drawn && drawn.bar === RGB.darkBar && drawn.barWidth === '3px' && drawn.bg === RGB.darkBg && !drawn.edge,
           'the bubble has a purple bar and a faint purple ground, in place of the bar of the user\'s own messages', drawn);
@@ -3268,9 +3278,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           'its time stays where the user\'s own messages have theirs, in the same column, with the badge just after it', drawn && { stamp: drawn.stamp, badgeTop: drawn.badgeTop, others: drawn.otherStampRights });
         await shot('supervisor-message');
         await setting('supervisorBadgeLanguage', 'chinese');
-        const zh = await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === '打开主管对话 ↗' && x; }, 15000, 500)
+        const zh = await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === '打开主管 ↗' && x; }, 15000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
-        check(!!zh && zh.full === `🧭 主管「${LEAD}」的指示` && zh.open === '打开主管对话 ↗',
+        check(!!zh && zh.full === `主管「${LEAD}」的指示` && zh.open === '打开主管 ↗',
           'with codexPlus.supervisorBadgeLanguage set to Chinese the badge is in Chinese, the supervisor\'s title as it stands', zh);
         await setting('supervisorBadgeLanguage', undefined);
         await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === 'Open the supervisor ↗'; }, 15000, 500);
@@ -3313,7 +3323,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           await auxTo(300);
           const narrow = await until(async () => { const s = await supOnPage(side, 'Run the nightly export again'); return s && s.width < 560 && s.shortShown && s; }, 15000, 500)
             || await supOnPage(side, 'Run the nightly export again');
-          check(!!narrow && narrow.shortShown && narrow.short === `🧭 ${LEAD}` && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
+          check(!!narrow && narrow.shortShown && narrow.short === LEAD && !!narrow.compassShort && narrow.compassShort.w >= 8 && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
             'in Codex\'s sidebar narrowed to 300 px the badge is cut down to the compass and the supervisor\'s title', narrow);
           await shot('supervisor-message-narrow');
           const short = side.locator('[data-codex-extras-sup="short"]').last();

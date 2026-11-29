@@ -1398,7 +1398,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const SUP_BODY = 'Run the nightly export again and keep the old flag for now. Then tell me how long it took. (the supervisor\'s arrangement) I will approve what it asks.';
     await look('supervisor-message', {
       expect: 'The last message on the user\'s side was sent for the user by a supervisor conversation, "Night desk". Its time is above it, at the right, in the same column as the times of the user\'s own messages. '
-        + 'At the top of its bubble a pill reads "🧭 Instruction from supervisor Night desk", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
+        + 'At the top of its bubble a pill starts with a small drawn compass, a ring with a needle in the pill\'s light purple, about as tall as the text, and reads "Instruction from supervisor Night desk", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
         + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, '
         + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar and a faint blue ground as light as this bubble\'s purple ground.',
     }, async () => {
@@ -1735,7 +1735,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       });
       await look('supervisor-message-narrow', {
         expect: 'In the same narrow sidebar, a message a supervisor sent for the user, at the bottom of the conversation: its time at the right as on the user\'s own messages, '
-          + 'and at the top of its bubble a pill with the compass and the supervisor\'s title alone, "🧭 Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
+          + 'and at the top of its bubble a pill with the drawn compass and the supervisor\'s title alone, "Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
           + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it.',
         unchanged: 'The sidebar shows the same conversation, at the same width.',
       }, async () => {
