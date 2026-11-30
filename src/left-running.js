@@ -8,7 +8,7 @@
  * session records, and the rollout of a conversation that launched a `claude --bg` session.
  * Every function here blocks; they run in the worker thread (src/codex-worker.js), at most once every 10 seconds
  * (LEFT_EVERY_MS), and the windows on this machine share one reading of /proc between them (scan()). While no window
- * is focused, that reading is renewed about once a minute instead (IDLE_SHARE_MS).
+ * is focused and no conversation is writing, that reading is renewed about once a minute instead (IDLE_SHARE_MS).
  *
  * Codex sets CODEX_THREAD_ID to the thread's id in the environment of every command it runs, and /proc/<pid>/environ
  * keeps the environment a process started with. Whatever such a command starts inherits it, a `codex exec` or a
@@ -29,8 +29,8 @@
  * Brazil's Java server, Xvfb, a `tail -F` nobody stopped. Running a command under `setsid` is asking for a separate
  * job. mfns, which runs demo clusters in namespaces of their own, names its holder processes mfns-holder, not bash.
  * Some tools start a program that makes itself the leader of a session too, such as the usage-data uploader Builder
- * Toolbox starts, so a leader that is not a shell counts only once src/detached-owner.js finds it is the conversation's
- * work (scan()).
+ * Toolbox starts, so a leader that is not a shell stops counting once src/detached-owner.js finds it is not the
+ * conversation's work (scan()).
  *
  * The top process of each detached tree is also listed (`detached` in the scan), and so is every other process counted
  * and every busy claude --bg session (`running`). The Agent map shows both lists, and src/detached-ends.js tells the
@@ -412,10 +412,12 @@ function launches(file, cache) {
  * top of that directory for a plan. A build that does not know the file scans for itself. The claude --bg launches are
  * not in it: each window reads them from where it left off in the rollouts.
  *
- * The file also keeps, in `checked`, whether each detached leader that is not a shell is its conversation's work
- * (judged()), so a program is judged once on this machine while it runs, whichever window scans next. The ones that
- * are not are taken out of `detached` and `threads` and listed in `foreign`, so a build that knows nothing of the check
- * reads the same answer. A file without `checked` was written by a build that does not judge, and is scanned again.
+ * The file also keeps, in `checked`, the verdict on whether each detached leader that is not a shell is its
+ * conversation's work (judged()), so a verdict, once made, holds on this machine while the program runs, whichever
+ * window scans next. The programs that are not their conversation's work are taken out of `detached`, and out of
+ * `threads` when the conversation has no other detached top, and are listed in `foreign`, so a build that knows nothing
+ * of the check reads the same answer. A file without `checked` comes from a build that does not check whose work a
+ * program is, and a window scans again instead of using it.
  */
 const SHARE_DIR = 'shared';
 const SHARE_FILE = 'left-running.json';
@@ -427,9 +429,9 @@ const SHARE_MS = 9000;
    finds that scan about 60 seconds old. This is under a minute so that a timer firing a little early does not push the
    next scan to the sixth request, 72 seconds on. */
 const IDLE_SHARE_MS = 57000;
-/* How long after a conversation last wrote its rollout the rate stays as it is. A detached command's end is noticed only
-   if a scan saw it running (src/detached-ends.js observe), and the turn that starts one writes the rollout as it goes, so
-   a command that runs 12 seconds or more is still seen while nobody is at the machine. */
+/* The rate stays as it is until no conversation has written its rollout for this long. A detached command's end is
+   noticed only if a scan saw it running (src/detached-ends.js observe), and the turn that starts one writes the rollout
+   as it goes, so a command that runs 12 seconds or more is still seen while nobody is at the machine. */
 const QUIET_MS = 60000;
 const SCANNED_KINDS = new Set(['command', 'detached', 'codexExec', 'claudeWorker']);
 const LISTED_KINDS = new Set(['command', 'codexExec', 'claudeWorker']);
@@ -463,8 +465,8 @@ function checkedIn(text) {
 
 /*
  * The detached tops of `snap` split into the conversations' work (`detached`) and the rest (`foreign`), with the
- * verdicts kept (`checked`). A top that leads a session of its own and is not a shell is judged by
- * src/detached-owner.js, once: `before` holds the verdicts of the last scan written to the shared file, and `owners`
+ * verdicts kept (`checked`). A top in `snap.leaders` is judged by src/detached-owner.js, once: `before` holds the
+ * verdicts of the last scan written to the shared file, and `owners`
  * the ones this worker made, for when there is no shared file. One whose conversation has no rollout on disk yet counts
  * and is judged again on the next scan. A conversation left with no detached top loses the kind from `threads`.
  */

@@ -24,8 +24,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const single = { features: ['stewards'], stewardOf: (src, id) => (id === ID(1) ? LEAD : null) };
   const of = (core, id) => createSupervisors({ core }).leadOf(id);
   eq([of(listed, ID(1)), of(listed, ID(2)), of(single, ID(1)), of(single, ID(2)), of(null, ID(1))], [LEAD, null, LEAD, null, null],
-    'the lead is the supervisor Agent Plus marks as such; one that only watches is not, and without Agent Plus there is none');
-  eq(of({ features: ['stewardList'], stewardsOf: () => { throw new Error('gone'); } }, ID(1)), null, 'an Agent Plus that throws names none');
+    'leadOf gives the supervisor Agent Plus marks as the lead, and null for one that only watches or without Agent Plus');
+  eq(of({ features: ['stewardList'], stewardsOf: () => { throw new Error('gone'); } }, ID(1)), null, 'leadOf gives null when Agent Plus throws');
 
   /* The files. */
   const dir = tmp('plans');
@@ -47,6 +47,6 @@ module.exports = async ({ eq, tmp, root }) => {
     'once none leads, the file goes, and no temporary file is left');
   fs.writeFileSync(file(3), JSON.stringify({ format: 1, lead: LEAD }));
   const fresh = createStewardFiles({ dir: () => dir, leadOf: () => null });
-  eq([fresh.sync([ID(3)]), fs.existsSync(file(3))], [1, false], 'a window that starts finds a file an earlier one left and removes it when none leads');
+  eq([fresh.sync([ID(3)]), fs.existsSync(file(3))], [1, false], 'a new window removes a file an earlier window left once no supervisor leads');
   eq(createStewardFiles({ dir: () => path.join(dir, 'none'), leadOf: () => LEAD }).sync([ID(1)]), 0, 'without the plan directory nothing is written');
 };

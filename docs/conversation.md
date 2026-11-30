@@ -22,7 +22,7 @@ Resting on a rail row shows its time and first 220 characters together in a box 
 
 ## Your messages and hook prompts
 
-Your messages have a bar down their leading edge in the theme's focus colour and a light fill of the theme's blue behind them, except in a high contrast theme, which keeps Codex's own bubble. `codexPlus.userMessageEdge` turns both off. `codexPlus.userMessageColor` sets their text colour to a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`. An empty value, the default, keeps Codex's colour.
+Your messages have a bar in the theme's focus colour along their leading edge, even in high contrast themes. In high contrast themes, Codex's own bubble background shows through. In other themes, your messages also have a light fill in the theme's blue. `codexPlus.userMessageEdge` turns both off. `codexPlus.userMessageColor` sets their text colour to a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`. An empty value, the default, keeps Codex's colour.
 
 A Stop hook can prompt Codex to continue a turn. Its bubble appears on your side with "Hook feedback" underneath. Codex Plus folds it to one dim line. It drops the bubble background and skips your message bar and text colour. Folding has no separate setting. Click the line to show the whole prompt, then click it again to fold it.
 

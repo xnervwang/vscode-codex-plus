@@ -29,7 +29,8 @@ const SUBAGENT_WINDOW_MS = 2 * 3600e3;
    and the launcher id each process's environ named. */
 const launchCache = new Map();
 const environs = new Map();
-/* Whether each detached leader seen is its conversation's work, for when there is no shared scan to keep it in. */
+/* Verdicts on whether each detached leader is its conversation's work (src/detached-owner.js), kept here when there is
+   no shared scan to keep them in. */
 const owners = new Map();
 /* The state of each rollout a snapshot read, kept while the file is unchanged (src/codex-files.js cachedRolloutState). */
 const states = new Map();
@@ -122,7 +123,7 @@ const ops = {
         try { found[t.id] = files.cachedRolloutState(t.rollout, states); } catch (_) { /* left out */ }
       }
     }
-    /* Who gave each conversation its title (src/title-record.js), against what this list shows. A conversation whose
+    /* Bring the title records (src/title-record.js) up to date with the titles this list shows. A conversation whose
        rollout has gone is being deleted, and gets no record. */
     try { titleRecord.observe(install.planDir(dir), (threads || []).filter((t) => t.present), { seenAt }); } catch (_) { /* tried again on the next change */ }
     let plans = [];
@@ -160,7 +161,7 @@ const ops = {
   },
   /* What the recent conversations and sub-agents still have running after their turn ended, and which processes hold
      conversations open (src/left-running.js). `share` names the folder where the windows share one scan, or is ''
-     when there is none; `shareMs` is how old a shared scan may be to be used. */
+     when there is none; `shareMs` is the age past which a shared scan is not used. */
   leftRunning({ home: h, proc = '/proc', sessionsDir, share = '', shareMs }) {
     const threads = recentRollouts(at(h));
     const recent = new Map(threads.filter((t) => t.rollout).map((t) => [t.id.toLowerCase(), t.rollout]));

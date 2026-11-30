@@ -9,7 +9,7 @@
  * up to IDLE_SHARE_MS old once a scan has read /proc and no conversation has written for QUIET_MS, and a window that
  * comes back to the front asks again at once (src/codex-source.js pollLeft).
  *
- * The /proc is made up for the test and the times are passed in. A request counts as a scan when it lists the made-up
+ * The test makes up its own /proc and passes the times in. A request counts as a scan when it lists the made-up
  * /proc directory, so the test does not wait.
  */
 const fs = require('fs');
@@ -55,9 +55,9 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
 
   await section('one window', async () => {
     eq(scansOf(newShare('focused'), left.SHARE_MS, 11), [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120],
-      'a focused window asking every 12 seconds reads /proc each time, as its own scan from 12 seconds before is too old to use');
+      'a focused window asking every 12 seconds reads /proc each time: its own last scan is already older than SHARE_MS');
     eq(scansOf(newShare('idle'), left.IDLE_SHARE_MS, 11), [0, 60, 120],
-      'while it is not focused it uses its own scan until that is a minute old, so /proc is read once a minute');
+      'while it is not focused it uses its own scan until that is a minute old');
   });
 
   await section('a focused window and one that is not', async () => {
@@ -127,7 +127,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
         'once a scan has read /proc, a window that is not focused asks for one that may be up to IDLE_SHARE_MS old'],
       [{ available: false, threads: {} }, [], left.SHARE_MS, 'where /proc cannot be read, as on macOS and Windows, it keeps asking for one at most SHARE_MS old'],
       [{ available: true, threads: {} }, wrote(0), left.SHARE_MS,
-        'while a conversation has written in the last QUIET_MS, it keeps asking for one at most SHARE_MS old, so that a detached command its turn starts is seen running'],
+        'while a conversation has written in the last QUIET_MS, it keeps asking for one at most SHARE_MS old, so that a scan sees any detached command started in that turn'],
     ]) {
       const t = sourceWith({ leftEveryMs: 0, answer, threads });
       try {
@@ -150,7 +150,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
       await t.source._leftDone();
       t.windowState.fire({ focused: true });
       t.focus(false);
-      eq(t.asked.length, 2, 'a change of the window state that leaves it focused, and losing the focus, ask nothing');
+      eq(t.asked.length, 2, 'it asks nothing when a window-state event leaves it focused, or when it loses the focus');
       let release;
       t.hold = { promise: new Promise((r) => { release = r; }) };
       t.focus(true);

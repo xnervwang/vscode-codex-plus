@@ -149,7 +149,7 @@ function sweepOrphans(opts = {}) {
   try { closed = fs.readdirSync(path.join(dir, CLOSED_DIR)).filter((n) => PLAN_FILE.test(n)).map((n) => path.join(CLOSED_DIR, n)); } catch (_) { /* none */ }
   for (const name of names.concat(closed)) {
     if (!SIDE_FILE.test(path.basename(name))) continue;
-    // The session id is the name up to its first dot, whichever of the side files it is.
+    // The session id is the name up to its first dot: some side files, such as .title.json, have two.
     const id = path.basename(name).replace(/\..*$/, '');
     if (live.has(id)) { kept++; continue; }
     const file = path.join(dir, name);

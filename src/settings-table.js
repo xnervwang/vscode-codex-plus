@@ -7,7 +7,7 @@
  * The settings that settings() in extension.js reads out of codexPlus, one row each, in package.json's order:
  *
  *   key       the setting's name under codexPlus, as package.json declares it
- *   name      the name settings() hands it over by, where that is not the key
+ *   name      the setting's name in what settings() returns, where it differs from the key
  *   default   package.json's default
  *   switched  false for a setting the main switch (codexPlus.enabled) does not cover. While the switch is off, each of
  *             the others reads as `off`, or as the switch's own value (false) where the row has no `off`
@@ -16,8 +16,8 @@
  *   values    the values a setting may take, where package.json lists them; any other reaches a page as the default
  *   toView    what the value is turned into for a page, for a setting that is neither on/off nor one of `values`
  *
- * The settings read where they are used, and the work plan, which the token mode decides (src/token-mode.js), are not
- * rows. test/parts/40e-settings-table.js checks the rows against package.json and the view fields against those the page
+ * Not rows: the settings read where they are used, and the work plan, which the token mode decides (src/token-mode.js).
+ * test/parts/40e-settings-table.js checks the rows against package.json and the view fields against those the page
  * script reads.
  */
 
@@ -52,8 +52,9 @@ const ROWS = [
 ];
 const SETTINGS = Object.freeze(ROWS.map((r) => Object.freeze({ name: r.key, switched: true, ...r })));
 
-/* The keys whose change redraws Codex's pages, and the rows the view message is made of. */
+/* The keys that redraw Codex's pages when they change. */
 const PAGE_SETTINGS = Object.freeze(SETTINGS.filter((r) => r.page).map((r) => r.key));
+/* The rows the view message is made of. */
 const VIEW = Object.freeze(SETTINGS.filter((r) => typeof r.page === 'string'));
 
 /** Every row's value by its name in settings(), with `get(key, default)` reading a setting under codexPlus. */
@@ -66,7 +67,9 @@ function read(get) {
   }));
 }
 
-/** What a view row's value in settings() reaches the page as; a value left out reads as on, as it does in the page. */
+/**
+ * The value a view row's setting is sent to the page as. An on/off value left out counts as on, as the page takes it.
+ */
 function toPage(row, value) {
   if (row.toView) return row.toView(value);
   if (row.values) return row.values.includes(value) ? value : row.default;

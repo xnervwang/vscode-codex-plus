@@ -191,13 +191,9 @@ async function askAppServer(method, params, { fallback = true } = {}) {
 }
 
 /*
- * Like askAppServer, for several requests in turn. Before the patch has handed Codex's connection over, the remaining
- * ones share a single short-lived app-server instead of starting one each. Resolves to the answers in order.
- */
-/*
  * Renames a conversation through this window's app-server and records who did it (src/title-record.js). The record is
- * written first, so that a window listing the new name before the answer comes does not take the rename for the user's,
- * and put back when Codex does not rename it.
+ * written before the rename: a window that lists the new name before Codex answers would otherwise take the rename for
+ * the user's. When Codex does not rename it, the record is put back.
  */
 async function renameAs(id, name, { by, steward = '' }) {
   const dir = install.planDir(files.codexHome());
@@ -208,6 +204,10 @@ async function renameAs(id, name, { by, steward = '' }) {
   return r;
 }
 
+/*
+ * Like askAppServer, for several requests in turn. Before the patch has handed Codex's connection over, the remaining
+ * ones share a single short-lived app-server instead of starting one each. Resolves to the answers in order.
+ */
 async function askAppServerEach(requests) {
   const out = [];
   for (const [method, params] of requests) {
@@ -1238,8 +1238,9 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         if (action === 'rename') {
           const id = ids[0], name = withoutTemporary(withoutEnvelope(String(opts.title || ''))).replace(/\s+/g, ' ').trim();
           if (!id || !name) return { results: ids.map((x) => failed(x, 'no title', 'refused')) };
-          /* `by` is 'supervisor' for a supervisor's rename, which is held to the rules a conversation's own is; a rename
-             from the list's Rename, or one the user asked a supervisor for, comes as the user's. */
+          /* `by` is 'supervisor' for a supervisor's rename, which is checked against the same rules as a conversation
+             renaming itself; a rename from the list's Rename, or one the user asked a supervisor for, comes as the
+             user's. */
           const by = opts.by === 'supervisor' ? 'supervisor' : 'user';
           if (by === 'supervisor') {
             const why = titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name });

@@ -120,7 +120,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /* The title the fake Codex still lists, so that the worker's list read in the meantime has nothing to write. */
     titles.write(plans, made[0].id, { title: 'First', by: 'extension', at: Date.now() - 86400e3 });
     eq((await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP })).results[0].outcome, 'done',
-      'and one of a title Codex gave goes ahead');
+      'and a supervisor\'s rename of a title Codex gave goes ahead');
     eq(recOf(), ['By the supervisor', 'supervisor', SUP], 'recorded as the supervisor\'s, with its session id');
     const wide = await src.runSessionAction('rename', [made[0].id], { title: '一'.repeat(17), by: 'supervisor', steward: SUP });
     eq([wide.results[0].outcome, /34 wide/.test(wide.results[0].reason)], ['refused', true], 'and a supervisor\'s title wider than 32 is refused');

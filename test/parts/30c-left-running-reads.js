@@ -178,7 +178,7 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
     passed('one written for another Codex home is not', { ...other, codex: '/elsewhere' }, T0 + 1);
     passed('one from a build that listed no holders of the writer locks is not', { ...other, format: 2, holders: undefined }, T0 + 1);
     passed('one listing a holder of a kind it cannot be is not', { ...other, holders: [{ ...other.holders[0], kind: 'desktop' }] }, T0 + 1);
-    passed('one from a build that does not judge whose work a detached program is is not', { ...other, checked: undefined, foreign: undefined }, T0 + 1);
+    passed('one from a build that does not judge detached programs is not', { ...other, checked: undefined, foreign: undefined }, T0 + 1);
     passed('one with a verdict that is neither true nor false is not', { ...other, checked: { [`${ID(42)}:9:100`]: 'yes' } }, T0 + 1);
 
     /* A claude --bg launch is still read from this window's rollouts, against the busy jobs the shared scan names. */

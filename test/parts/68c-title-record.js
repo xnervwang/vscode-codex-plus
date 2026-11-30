@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Who gave each Codex conversation its title (src/title-record.js): the width Agent Plus's scripts count, the record
- * beside the plan, the checks before a rename a conversation or its supervisor asks for, and what a list read makes of
- * a title: Codex's own name for a conversation is Codex's, any other change is the user's, and a record just written is
- * not overwritten from a list read before it. The worker keeps the records as it lists the conversations.
+ * beside the plan, the checks run when a conversation or its supervisor asks for a rename, and what a list read makes
+ * of a title: Codex's own name for a conversation is Codex's, any other change is the user's, and a record just written
+ * is not overwritten from a list read before it. The worker keeps the records as it lists the conversations.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,14 +26,14 @@ module.exports = async ({ eq, tmp, root }) => {
   /* The record. */
   const dir = tmp('plans');
   const now = Date.UTC(2026, 10, 30, 12, 0, 0);
-  eq(tr.read(dir, ID(1)), null, 'a conversation with no record has none');
+  eq(tr.read(dir, ID(1)), null, 'read() gives null for a conversation that has no record');
   const rec = tr.write(dir, ID(1), { title: '⏳ Fix the  build 📩', by: 'supervisor', at: now, steward: ID(9) });
   eq([rec, tr.read(dir, ID(1)), fs.readdirSync(dir)], [{ format: 1, title: 'Fix the build', by: 'supervisor', at: now, steward: ID(9) },
     { format: 1, title: 'Fix the build', by: 'supervisor', at: now, steward: ID(9) }, [`${ID(1)}.title.json`]],
   'the record keeps the title without the marks Codex Plus draws, and only a supervisor\'s carries its session id; no temporary file is left');
   eq(tr.write(dir, ID(2), { title: 'Mine', by: 'user', at: now, steward: ID(9) }).steward, '', 'a rename that is not a supervisor\'s names none');
   fs.writeFileSync(tr.fileOf(dir, ID(3)), JSON.stringify({ format: 1, title: 'x', by: 'someone', at: now }));
-  eq(tr.read(dir, ID(3)), null, 'a record naming no one it knows is not one');
+  eq(tr.read(dir, ID(3)), null, 'a record whose `by` is none of user, self, supervisor and extension is not read');
   tr.restore(dir, ID(1), { title: 'Before', by: 'self', at: now - 1000 });
   tr.restore(dir, ID(2), null);
   eq([tr.read(dir, ID(1)).title, fs.existsSync(tr.fileOf(dir, ID(2)))], ['Before', false],
@@ -56,7 +56,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const day = 86400e3;
   const why = (r, title, asked) => tr.refusal(r, { title, asked, now });
   eq([why(null, 'Short'), why({ by: 'extension', at: now }, 'Short'), why({ by: 'self', at: now - day - 1 }, 'Short')], ['', '', ''],
-    'a title Codex gave, or a rename more than a day old, gives way');
+    'a title Codex gave, or the conversation\'s own rename more than a day old, gives way');
   eq([why(null, '一'.repeat(16) + 'x'), why(null, '一'.repeat(16) + 'x', true)],
     Array(2).fill('the title is 33 wide and the limit is 32, where a Chinese, Japanese or Korean character counts 2; shorten it to 32 or less'),
     'a title wider than 32 is refused, asked for or not, in the words of Agent Plus\'s check_title');
@@ -119,7 +119,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ops.snapshot({ home });
     const by = (n) => (tr.read(plans, ID(n)) || {}).by || null;
     eq([by(11), by(12), by(13), by(14)], ['extension', 'extension', 'user', null],
-      'the worker records a title not named yet and one Codex named as Codex\'s, one named an hour after the start as the user\'s, and none for a sub-agent');
+      'the worker records a title not named yet and one Codex named as Codex\'s, one named an hour and a half after the start as the user\'s, and none for a sub-agent');
     eq(files.listThreads(home).find((x) => x.id === ID(13)).namedMs, at - 1800e3, 'the time a name was set comes from session_index.jsonl');
   } finally {
     if (was === undefined) delete process.env.CODEX_HOME; else process.env.CODEX_HOME = was;

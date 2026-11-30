@@ -6,11 +6,12 @@
 /*
  * The notice sent to a conversation when a detached command it started stops.
  *
- * src/left-running.js lists each detached command at the top of its tree, with its pid and start time, once it is
- * the conversation's work (src/detached-owner.js). Each window remembers the ones its scans have listed. When one is
- * missing from a later scan that could read /proc, the window writes it down in DIR, unless that scan lists it among the
- * programs that are not the conversation's work (`foreign`), which a program whose rollout was not on disk at first
- * can turn out to be. A window that has the conversation loaded (thread/loaded/list) claims the files by renaming
+ * src/left-running.js lists each detached command at the top of its tree, with its pid and start time, unless
+ * src/detached-owner.js finds it is not the conversation's work. Each window remembers the ones its scans have listed.
+ * When one is missing from a later scan that could read /proc, the window writes it down in DIR, unless that scan lists
+ * it in `foreign`, the programs that are not the conversation's work. A program the first scans counted, because its
+ * conversation's rollout was not on disk yet, can end up there. A window that has the conversation loaded
+ * (thread/loaded/list) claims the files by renaming
  * them and queues one notice, as src/wakeup.js does for wake-ups, so Codex sends it once the conversation is idle.
  *
  * This extension did not start the process, so it cannot read its exit code.

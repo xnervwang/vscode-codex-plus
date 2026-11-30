@@ -67,7 +67,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     }
   }
 
-  /* The supervisor that leads conversation `thread`, as { sourceId, sessionId }, or null (src/steward-files.js). */
+  /* The supervisor that leads conversation `thread`, or null; src/steward-files.js writes it down beside the plan. */
   function leadOf(thread) {
     if (!core || !thread) return null;
     const ok = (s) => (s && typeof s.sourceId === 'string' && s.sourceId && typeof s.sessionId === 'string' && s.sessionId

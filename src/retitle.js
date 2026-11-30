@@ -19,10 +19,10 @@
  * The request is believed only when the conversation's own rollout records the call that made it, with the same title,
  * so one conversation cannot rename another. Codex writes that record on its own schedule, which can be after the tool
  * has started, and the rollout is read again for up to VERIFY_MS until the call appears. `asked` says the user asked for
- * this rename, and counts only when the recorded call says so too (retitle.py --asked, or set_title's asked) and the
- * last message the user typed before the call is no more than ASKED_WITHIN_MS older than it. The
- * rename is then checked against who gave the conversation its title (src/title-record.js refusal) and set through
- * this window's app-server, as the session list's Rename does, without the marks Codex Plus draws after a title.
+ * this rename. It counts only when the recorded call carries it too, as retitle.py --asked or set_title's asked, and
+ * the user typed a message in the ASKED_WITHIN_MS before the call. The rename is then checked against who gave the
+ * conversation its title (src/title-record.js refusal) and set through this window's app-server, as the session list's
+ * Rename does, without the marks Codex Plus draws after a title.
  */
 const fs = require('fs');
 const path = require('path');
@@ -72,7 +72,7 @@ function commandOf(args) {
   return Array.isArray(c) ? c.map(String).join(' ') : typeof c === 'string' ? c : '';
 }
 
-/* Whether the last message the user typed among `older` (newest first) came no more than ASKED_WITHIN_MS before `at`. */
+/* Whether the user typed a message among `older` (newest first) within ASKED_WITHIN_MS before `at`. */
 function typedSince(older, at) {
   for (const line of older) {
     if (!line.includes('"message"') || !line.includes('"user"')) continue;
@@ -87,8 +87,8 @@ function typedSince(older, at) {
   return false;
 }
 
-/* 'yes' when `lines` (a rollout's, newest first) hold the call that made `req`; for a request that says the user asked,
-   'stale' when the user's last typed message before that call is too old for it. */
+/* 'yes' when `lines`, a rollout's lines newest first, hold the call that made `req`; for a request that says the user
+   asked, 'stale' when the user typed nothing in the ASKED_WITHIN_MS before that call. */
 function callFor(lines, req) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];

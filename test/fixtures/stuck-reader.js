@@ -5,11 +5,12 @@
 'use strict';
 /*
  * A stand-in for src/codex-worker.js, for test/parts/30n-reader-stuck.js. Every request is answered with this thread's
- * threadId. One whose operation starts with `stuck` and that names `args.fifo` first opens that FIFO for reading,
- * which blocks in the kernel until someone opens it for writing; worker.terminate() cannot end the thread meanwhile.
+ * threadId. A request whose operation starts with `stuck` and whose args name a FIFO (`args.fifo`) first opens that
+ * FIFO for reading, which blocks in the kernel until someone opens it for writing; worker.terminate() cannot end the
+ * thread meanwhile.
  *
  * `args.sab`, an Int32Array over a SharedArrayBuffer, tells the test what happened: [0] is set to this thread's kernel
- * thread id just before the blocking open, and [1] counts the answers this thread has posted.
+ * thread id just before the blocking open, and [1] counts the answers posted by the threads given it.
  */
 const fs = require('fs');
 const { parentPort, threadId } = require('worker_threads');

@@ -201,7 +201,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const theirs = await ask('A title of its own');
     eq([theirs.result.isError, theirs.result.content[0].text, renamed.length], [true, 'Not renamed: the user named this conversation, so it is renamed only '
       + 'when the user asks for it; suggest the new title in your reply instead. Record the suggestion first with set_title and suggest: true.', 0],
-    'a title the user chose is not changed: set_title says so, and how to record a suggestion instead, without asking the window');
+    'a title the user chose is not changed: set_title refuses without asking the window, and says how to record a suggestion instead');
     const noted = await ask('A title of its own', { suggest: true });
     let titling = null;
     try { titling = JSON.parse(fs.readFileSync(path.join(data, `${thread}.titling.json`), 'utf8')); } catch (_) { titling = null; }
@@ -215,7 +215,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'extension', at: Date.now() - 3 * 86400e3, steward: '' }));
     const wide = await ask('一'.repeat(17));
     eq([wide.result.isError, wide.result.content[0].text], [true, 'Not renamed: the title is 34 wide and the limit is 32, where a Chinese, '
-      + 'Japanese or Korean character counts 2; shorten it to 32 or less.'], 'one wider than 32 is refused, saying how wide it is');
+      + 'Japanese or Korean character counts 2; shorten it to 32 or less.'], 'one wider than 32 is refused with its width in the answer');
     fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'user', at: Date.now() - 3 * 86400e3, steward: '' }));
     fs.writeFileSync(rollout, [{ timestamp: new Date(Date.now() - 60e3).toISOString(), type: 'response_item',
       payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Call it "The user asked".' }] } },

@@ -5,10 +5,11 @@
 'use strict';
 /*
  * Whose work a detached program is (src/detached-owner.js), and what a scan does with the answer (src/left-running.js
- * scan): a leader of a session of its own that is not a shell counts for the conversation whose id it carries only when
- * one of the conversation's commands from the half hour before it started names its program, and never when a word
- * after its program's name starts with `__`, the form a tool's helper mode takes. The verdict is made once and kept in the scan the windows share; the programs that are not the conversation's leave the
- * Agent map's list and the conversation's kinds.
+ * scan): a program that leads its own session and is not a shell counts for the conversation whose id it carries only
+ * when one of the conversation's commands from the half hour before it started names its program, and never when a
+ * word after its program's name starts with `__`, the form a tool's helper mode takes. The verdict is made once and
+ * kept in the scan the windows share; the programs that are not the conversation's leave the Agent map's list and the
+ * conversation's kinds.
  *
  * /proc and the rollouts are made up for the test.
  */
@@ -59,9 +60,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([owner.owns(entry('/x/codex amzn __otel-server'), old), owner.owns(entry('make __serve'), write('named.jsonl', [call('make __serve', started - 1000)]))],
     [false, false], 'a program with a word starting with __ after its name is not the conversation\'s, even one a command names');
   eq([owner.owns(entry('make test'), old), owner.owns(entry('/opt/bin/uploader --payload x'), old)], [true, false],
-    'otherwise one a command of the half hour names is, and one none names is not');
+    'otherwise a program a command from the half hour names is the conversation\'s, and one no command names is not');
   eq([owner.owns(entry('/opt/bin/uploader --payload x'), long, { max: 1 << 20 }), owner.owns(entry('uploader'), ''), owner.owns(entry('uploader'), null)],
-    [true, true, null], 'one whose half hour lies past the most read back counts, as does one whose rollout is compressed; with no rollout yet, '
+    [true, true, null], 'one whose half hour starts before the part of the rollout read back counts, as does one whose rollout is compressed; with no rollout yet, '
     + 'it cannot be told');
 
   /* A made-up /proc for a scan. */
@@ -106,7 +107,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const startOf = first.detached.find((e) => e.pid === 20).start;
   eq([d.checked, pids(d.foreign), pids(d.detached), d.threads[ID(1)]],
     [{ [`${ID(1)}:10:${startOf}`]: false, [`${ID(2)}:20:${startOf}`]: true, [`${ID(3)}:30:${startOf}`]: false }, pids(first.foreign), pids(first.detached), undefined],
-    'the shared scan keeps each verdict, and lists what it took out, so a build that does not judge reads the same answer');
+    'the shared scan keeps each verdict, and lists what it took out, so a build without the check reads the same answer');
 
   asked.length = 0;
   const again = left.scan({ proc: procDir, sessionsDir, share, now: now + left.SHARE_MS, rolloutOf });

@@ -18,7 +18,7 @@ for, named by a thread id: the tools write only there.
 set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Codex Plus
 extension reads it in every window and, when it is due, queues the prompt for that conversation (src/wakeup.js there).
 
-set_title hands the new title to plan_common.request_retitle, which checks it (plan_common.check_title), puts a request
+set_title hands the new title to plan_common.request_retitle, which runs plan_common.check_title on it, puts a request
 in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
 there). With suggest it only records the title as a suggestion in the conversation's titling record, as retitle.py
 --suggest does.
@@ -130,15 +130,16 @@ TOOLS = [
                      "properties": {"thread": THREAD}}},
     {"name": "set_title", "description": "Rename this conversation when the retitle skill says to. The VS Code "
      "window hosting it renames it only when the request came from this conversation, and sets the title without "
-     "marks or extra spaces. A title wider than 32 is refused, a Chinese, Japanese or Korean character counting 2, "
-     "and so is one with a date or a word about progress; so is any rename while the user's title stands or within a "
-     "day of the last, unless the user asked for it in this turn. The answer comes within about 15 seconds, at most "
-     "about 25.",
+     "marks or extra spaces. The tool refuses any title wider than 32. Each Chinese, Japanese or Korean character "
+     "counts as 2. Unless the user asked for this rename in this turn, the tool also refuses the rename if the title "
+     "contains a date, a percentage or a word about progress; if the user chose the current title; or if the "
+     "conversation or its supervisor renamed it less than a day ago. The answer comes within about 15 seconds, at "
+     "most about 25.",
      "annotations": dict(ANNOTATIONS, title="Rename this conversation", idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["plan", "title"], "additionalProperties": False, "properties": {
          "plan": PLAN, "title": {"type": "string", "description": "The new title."},
          "asked": {"type": "boolean", "description": "True only when the user asked in this turn, in so many words, for "
-                   "this conversation to be renamed. Such a rename is held only to the width."},
+                   "this conversation to be renamed. When asked is true, the tool checks only the width limit."},
          "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
                      "to the user in your reply. Not together with asked."}}}},
 ]
@@ -208,7 +209,6 @@ def clear_wakeup(args):
     return "Wake-up removed."
 
 
-# Added to a refusal while the user's title stands.
 SUGGEST = " Record the suggestion first with set_title and suggest: true."
 NOTED = ('Not renamed: %s is recorded as a suggestion. Suggest it to the user in your reply, saying why; if the user '
          "agrees, call set_title with it and asked: true.")
@@ -216,7 +216,6 @@ NOTED_AGAIN = "Not noted: %s was suggested here already, at %s; do not suggest i
 
 
 def suggest_title(path, title):
-    """set_title with suggest: notes `title` in the conversation's titling record, as retitle.py --suggest does."""
     session = os.path.basename(path)[:-len(".json")]
     text = " ".join(title.split())
     quoted = json.dumps(text, ensure_ascii=False)

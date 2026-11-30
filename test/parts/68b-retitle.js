@@ -7,8 +7,8 @@
  * A conversation renaming itself (src/retitle.js): the work plan's set_title puts <key>.json in retitle/, one window
  * renames it to <key>.claimed, checks the call in the conversation's own rollout, sets the name and writes
  * <key>.result.json. Before the rename it is checked against who gave the conversation its title (src/title-record.js):
- * a title wider than 32 is refused rather than cut, a title the user chose or one set less than a day ago only gives
- * way to a rename the user asked for, and asking counts only when the recorded call says so too.
+ * a title wider than 32 is refused, a title the user chose or one the conversation or its supervisor set less than a
+ * day ago only gives way to a rename the user asked for, and asking counts only when the recorded call says so too.
  */
 const fs = require('fs');
 const path = require('path');
@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root }) => {
   k = ask(A, long);
   await host.tick();
   eq([result(k) && result(k).outcome, /200 wide and the limit is 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
-    'a title wider than 32 is refused, saying how wide it is, rather than cut');
+    'a title wider than 32 is refused with its width in the answer, and nothing is renamed');
   fs.unlinkSync(path.join(folder, `${k}.result.json`));
 
   /* Who gave the conversation its title. */
@@ -123,7 +123,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const own = await answered('A self chosen title');
   eq([own[0], /the user named this conversation/.test(own[1]), own[2]], ['refused', true, []], 'a title the user chose is not changed by the conversation');
   const unbacked = await answered('A self chosen title', { asked: true });
-  eq([unbacked[0], unbacked[2]], ['refused', []], 'and a request that says the user asked counts only when the recorded call says so too');
+  eq([unbacked[0], unbacked[2]], ['refused', []], 'and a request marked as asked is refused when the recorded call does not say asked');
   /* Asking counts only when the user's own last message before the call is under half an hour old. */
   const typed = (id, text, at) => fs.appendFileSync(rollouts[id], JSON.stringify({ timestamp: iso(at), type: 'response_item',
     payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }) + '\n');
@@ -131,12 +131,12 @@ module.exports = async ({ eq, tmp, root }) => {
   call(A, 'Asked an hour ago', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'Asked an hour ago', asked: true }) });
   const stale = await answered('Asked an hour ago', { asked: true });
   eq([stale[0], /typed nothing in this conversation in the 30 minutes/.test(stale[1])], ['refused', true],
-    'a request the call says the user asked for, an hour after the user last typed, is refused');
+    'a request marked as asked, whose call comes an hour after the user last typed, is refused');
   typed(A, 'Rename this conversation to "The user asked for this".', now - 60e3);
   typed(A, 'Codex Plus notice, not a message from the user: a command stopped.', now - 30e3);
   call(A, 'The user asked for this', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'The user asked for this', asked: true }) });
   eq(await answered('The user asked for this', { asked: true }), ['done', 'renamed', ['user']],
-    'one the call says the user asked for, a minute after the user typed, goes ahead as the user\'s, past a notice that came after');
+    'one a minute after the user typed goes ahead as the user\'s, though a notice came in between');
   typed(A, 'Sent by the supervisor "Night desk" (01a1b0b0-0000-7000-8000-0000000000aa) for the user:\nRename it to "From the supervisor".', now - 20e3);
   for (const f of [rollouts[A]]) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter((l) => !l.includes('a minute after') && !l.includes('Rename this conversation to')).join('\n'));
   call(A, 'From the supervisor', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'From the supervisor', asked: true }) });
@@ -154,7 +154,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([notAsked[0], notAsked[2]], ['refused', []], 'and a command without --asked does not back a request that says the user asked');
   tr.write(data, A, { title: 'Codex named it', by: 'extension', at: now - 3600e3 });
   call(A, 'Its own title now', now);
-  eq(await answered('Its own title now'), ['done', 'renamed', ['self']], 'a title Codex gave it, the conversation may change, as its own');
+  eq(await answered('Its own title now'), ['done', 'renamed', ['self']], 'the conversation may change a title Codex gave it, and the rename counts as its own');
   fs.unlinkSync(tr.fileOf(data, A));
 
   /* Codex refuses. */

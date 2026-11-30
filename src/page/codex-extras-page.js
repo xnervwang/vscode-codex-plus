@@ -2481,10 +2481,10 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
-    /* The fill on the user's own messages is the theme's blue, 18% of it in a dark theme and 12% in a light one, mixed
-       into the input background rather than over the page: Claude Code Plus draws the same share over its message box,
-       whose ground is the input background, so the two extensions show the same colour. A high contrast theme gets no
-       fill and keeps Codex's own bubble. */
+    /* The fill on the user's own messages is the theme's blue mixed into the input background, 18% of it in a dark
+       theme and 12% in a light one. Claude Code Plus mixes the same shares into the input background of its message
+       box, so the two extensions show the same colour. A high contrast theme gets no fill and keeps Codex's own
+       bubble. */
     if (view.userEdge !== false) {
       var plain = 'body:not(.vscode-high-contrast):not(.vscode-high-contrast-light)';
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '

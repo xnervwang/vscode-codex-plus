@@ -19,7 +19,8 @@ const cp = require('child_process');
 
 /* openat's number, which /proc/<pid>/task/<tid>/syscall starts with while a thread is inside it. */
 const OPENAT = { x64: 257, arm64: 56 }[process.arch];
-/* The reader's timeout in this part: a length nothing else asks a timer for. */
+/* The reader's timeout in this part. No other timer here is set to this length, which is how setTimeout below picks
+   out the reader's. */
 const T = 4321000;
 const WAIT_MS = 10000;
 
@@ -116,7 +117,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const first = await within(ask(reader, 'who'));
       const early = ask(reader, 'who');
       early.expire();
-      /* Answered after `early`'s late answer, which was therefore read first. */
+      /* The thread answers in order, so `early`'s late answer has been read by the time this one comes. */
       const between = await within(ask(reader, 'who'));
       const late = ask(reader, 'who');
       late.expire();
@@ -162,7 +163,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const got = await within(held);
       eq([inKernel, heldWhileStuck, expired.error, typeof y.value === 'number' && y.value !== first.value, freed, got.value === y.value,
         logs.some((l) => l.includes('stuck in stuckH has ended'))],
-      [true, true, 'stuckH was not sent: an earlier reader thread is still stuck in one', true, true, true, true],
+      [true, true, 'stuckH was not sent: an earlier reader thread is still stuck in the same operation', true, true, true, true],
       'what the old thread is stuck in is held back while it is alive, without counting against the new thread, and sent to the new one once it ends');
     }
     {
@@ -185,7 +186,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       for (const f of fifos) release(f);
       const late = waiting ? await within(waiting) : { value: undefined };
       eq([allBlocked, new Set(ids).size, kept, said, late.value === ids[ids.length - 1]], [true, REPLACE_MAX + 1, true, 1, true],
-        `at most ${REPLACE_MAX} new threads; after that the stuck one is waited for, which is said once, and answers once its read returns`);
+        `at most ${REPLACE_MAX} new threads; after that the reader keeps the stuck thread, says so once, and the thread answers once its read returns`);
     }
   } finally {
     global.setTimeout = realSet;

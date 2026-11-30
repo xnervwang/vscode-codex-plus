@@ -2506,7 +2506,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           steps: [outside(`'${fakeClaude}' --bg 'Run the suite.'`), { reply: 'Started a session.' }],
           map: { text: /\b1 claude --bg\b/, listed: (r) => r.work.some((x) => x.kind === 'claudeBg' && green(x) && /window test session/.test(x.text) && /job 1a2b3c4d/.test(x.text)) } });
 
-        /* A program a tool starts by itself as the leader of a session of its own, which no command of the conversation
+        /* A helper program a tool starts unasked, leading a session of its own, which no command of the conversation
            names (src/detached-owner.js): the command runs a launcher, and the launcher starts tool-daemon, a node script
            that waits. A link to sleep would not do: a coreutils built as one program picks the tool by the name it is
            run as. It is not the conversation's work, so nothing shows it running and no notice comes when it ends. The
@@ -2549,7 +2549,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           let ends = [];
           try { ends = fs.readdirSync(path.join(PLANS_DIR, 'shared', 'detached-ends')).filter((n) => n.includes(`.${dpid}.`)); } catch (_) { ends = []; }
           const told = model.seen.slice(helperFrom).some((x) => x.context && x.context.said.some((t) => t.includes('Codex Plus notice') && t.includes('tool-daemon')));
-          check(!!missed && !ends.length && !told, `${helperName}: once it has ended and a scan has missed it, no end is written down and no notice is sent`,
+          check(!!missed && !ends.length && !told, `${helperName}: after it ends and a scan no longer lists it, no end notice is written or sent`,
             { ended: !!ended, missed: !!missed, ends, told });
         }
 
@@ -3277,7 +3277,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       /* The lead is written beside the conversation's plan for Agent Plus's injection hook (src/steward-files.js). */
       const stewardFile = path.join(PLANS, `${id}.steward.json`);
       const marked = await until(() => { try { const d = JSON.parse(fs.readFileSync(stewardFile, 'utf8')); return d && d.lead && d.lead.sessionId === SUPERVISOR.sessionId && d; } catch (_) { return null; } }, 15000, 500);
-      check(!!marked, 'with a supervisor leading the conversation, its lead is written beside its plan, so it is not reminded to rename itself', marked);
+      check(!!marked, 'with a supervisor leading the conversation, its lead is written beside its plan for Agent Plus\'s injection hook', marked);
       const box = codex.locator(COMPOSER).first();
       const boxText = () => box.innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
       const DRAFT = 'A half-written thought about the cache, not sent yet';
@@ -5192,7 +5192,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
          window shows the conversation, so it answers the request (src/retitle.js), and the name it sets has no
          envelope. */
       {
-        /* Short enough for the 32 a conversation's own title may take (src/title-record.js). */
+        /* At most 32 wide, the limit for a title a conversation sets itself (src/title-record.js). */
         const own = 'Retry delay, by itself';
         await tabNamed(named).click();
         /* Find the tab's page again, since an earlier step may have rebuilt it. If Codex's sidebar shows the
@@ -5231,7 +5231,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           check(!!await until(() => model.sent('Renamed to ') > said, 30000, 500),
             'and set_title tells the model it was renamed', model.seen.slice(-2).map((x) => x.context));
           const mine = await until(() => { const r = record(); return r && r.title === own && r; }, 10000, 500);
-          check(!!mine && mine.by === 'self', 'a title Codex gave, the conversation changes itself, and the record says it did', record());
+          check(!!mine && mine.by === 'self', 'the conversation changes a title Codex gave, and the record says the conversation did it', record());
           model.script(null);
         }
       }

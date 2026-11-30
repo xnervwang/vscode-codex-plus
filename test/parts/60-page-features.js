@@ -408,7 +408,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     unsetBut({ timestamps: false, navigation: true, userColor: '#abc', userEdge: false }),
     'the settings reach the page as one message, with the colour trimmed');
   eq([Object.keys(unset).filter((k) => unset[k] === false), unset.userColor, unset.supervisorLanguage, unset.displayLanguage], [[], '', 'auto', ''],
-    'and a setting nobody has touched reads as on');
+    'and an on/off setting nobody has touched reads as on');
 
   const posted = [];
   const provider = { postMessageToWebview: (w, m) => posted.push(m) };

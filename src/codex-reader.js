@@ -13,17 +13,18 @@
  *
  * Every read in the worker is synchronous, so one that never returns (/proc/<pid>/environ of a process stuck in the
  * kernel, a file on a dead network mount) stops everything queued behind it. After STRIKES requests in a row time out
- * with no answer from the thread in between, it is given up: worker.terminate() is asked for, which takes effect only
- * once that read returns, and a new thread is started. What was still waiting on the old one is sent to the new one;
- * whatever the old one sends from then on is ignored. The kind of request it was stuck in is not sent again while it
- * is alive, since a new thread would most likely block on the same file, and goes out once it has ended.
+ * with no answer from the thread in between, the reader gives up on it, up to REPLACE_MAX times: it calls
+ * worker.terminate(), which takes effect only once that read returns, and starts a new thread. What was still waiting
+ * on the old thread is sent to the new one, and whatever the old one sends from then on is ignored. The kind of request
+ * the old thread was stuck in is not sent again while that thread is alive, since a new thread would most likely block
+ * on the same file, and goes out once it has ended.
  */
 const path = require('path');
 
 const TIMEOUT_MS = 60000;
-/* Requests timed out in a row, with no answer at all from the thread in between, after which it is taken to be stuck.
-   A snapshot is asked for every 3 s and a scan every 10 s, so the second timeout comes within seconds of the first and a
-   stuck thread is given up on about a minute after it stopped answering. */
+/* Timeouts in a row after which the thread is taken to be stuck. A snapshot is asked for every 3 s and a scan every
+   10 s, so the second timeout comes within seconds of the first and a stuck thread is given up on about a minute after
+   it stopped answering. */
 const STRIKES = 2;
 /* How many new threads one reader starts. A thread stuck in the kernel cannot be ended and keeps its memory (about
    25 MB), and a read that is slow rather than stuck would otherwise start over from cold caches every minute or two. */
@@ -117,7 +118,7 @@ class CodexReader {
     if (m.error) p.reject(new Error(m.error)); else p.resolve(m.result);
   }
 
-  /* Whether `op` is what a given-up thread, still alive, was stuck in. */
+  /* Whether a thread given up on, and still alive, is stuck in `op`. */
   heldBack(op) {
     for (const stuckIn of this.stuck.values()) if (stuckIn === op) return true;
     return false;
@@ -142,7 +143,7 @@ class CodexReader {
     if (!p) return;
     this.pending.delete(id);
     p.reject(new Error(p.on ? `${p.op} took over ${this.timeoutMs / 1000} seconds`
-      : `${p.op} was not sent: an earlier reader thread is still stuck in one`));
+      : `${p.op} was not sent: an earlier reader thread is still stuck in the same operation`));
     if (p.on && p.on === this.worker) {
       if (!this.strikes) this.suspect = p.op;
       if (++this.strikes >= STRIKES) this.giveUp();
@@ -174,7 +175,7 @@ class CodexReader {
     this.idle();
   }
 
-  /* A given-up thread has exited, so the read it was stuck in returned: what was held back for it goes out. */
+  /* A thread given up on has exited: send what was held back for it. */
   ended(w) {
     const stuckIn = this.stuck.get(w);
     if (!this.stuck.delete(w) || this.closed) return;

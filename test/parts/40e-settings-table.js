@@ -5,9 +5,9 @@
 'use strict';
 /*
  * src/settings-table.js, the table of what settings() hands over. settings(), the redraw of the open pages when a
- * setting changes, and viewOf in src/patching.js are made from it; what is checked here against the table is what
- * cannot be: package.json's declarations, and the page script's own reading of the view message
- * (src/page/codex-extras-page.js).
+ * setting changes, and viewOf in src/patching.js are made from it. The checks hold each of them to the table, and the
+ * table to what cannot be made from it: package.json's declarations, and the page script's own reading of the view
+ * message (src/page/codex-extras-page.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,13 +41,13 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the table against package.json ── */
   const keys = rows.map((r) => r.key);
   eq(Object.keys(declared).filter((k) => !keys.includes(k) && !NOT_ROWS.includes(k)), [],
-    'every setting package.json declares is either a row of the table or one of those read where they are used');
+    'every setting package.json declares is either a row of the table or one of NOT_ROWS');
   eq(NOT_ROWS.filter((k) => !declared[k]), [], 'and each of those is still declared');
   eq(keys.filter((k) => NOT_ROWS.includes(k) || !declared[k]), [], 'and every row is a setting package.json declares');
   eq(rows.filter((r) => !same(declared[r.key] && declared[r.key].default, r.default)).map((r) => r.key), [],
     'each with package.json\'s default');
   eq(rows.filter((r) => !same(declared[r.key] && declared[r.key].enum || null, r.values || null)).map((r) => r.key), [],
-    'and with the values package.json lists for it, where it lists any');
+    'and with the values package.json lists for it, if any');
 
   /* ── settings(), made from the table ── */
   const { vscode, control } = fake.create();
@@ -73,12 +73,12 @@ module.exports = async ({ eq, tmp, root }) => {
     const set = Object.fromEntries(others.map((r) => [r.key, other(r)]));
     const on = settingsWith({ ...set, enabled: true });
     eq(others.filter((r) => !same(on[r.name], set[r.key])).map((r) => r.key), [],
-      'with the main switch on, settings() hands over every row by its name, as it is set');
+      'with the main switch on, settings() returns every row but the switch under its name, with the value it is set to');
     const lights = Object.fromEntries(others.map((r) => [r.key, r.switched ? lit(r) : other(r)]));
     const off = settingsWith({ ...lights, enabled: false });
     eq(others.filter((r) => !same(off[r.name], r.switched ? ('off' in r ? r.off : false) : lights[r.key])).map((r) => r.key), [],
       'and with it off, every row the switch covers reads as off and every other as set');
-    eq(off.enabled, false, 'the switch itself reading as it is set');
+    eq(off.enabled, false, 'and the switch itself reads as it is set');
 
     /* ── the redraw of the open pages ── */
     const real = patching.refreshPanels;
@@ -107,7 +107,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'the view message has a field for each page row of the table carried in it, and VS Code\'s display language');
   const flips = table.VIEW.filter((r) => typeof r.default === 'boolean');
   eq(flips.filter((r) => { const v = patching.viewOf({ [r.name]: false }); return Object.keys(unset).some((k) => v[k] !== (k === r.page ? false : unset[k])); })
-    .map((r) => r.key), [], 'and an on/off setting turned off in settings() turns off its own field alone');
+    .map((r) => r.key), [], 'and an on/off setting set to false in settings() makes only its own field false');
   eq(table.VIEW.filter((r) => r.values && patching.viewOf({ [r.name]: 'none of these' })[r.page] !== r.default).map((r) => r.key), [],
     'a value outside a setting\'s list reaches the page as its default');
 
@@ -116,11 +116,11 @@ module.exports = async ({ eq, tmp, root }) => {
   const script = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');
   const defaults = /\bvar view = (\{[^}]*\});/.exec(script);
   const reading = /m\.type === 'codex-extras-view'\) \{[^]*?\bview = (\{[^}]*\});/.exec(script);
-  eq([!!defaults, !!reading], [true, true], 'the page script has its defaults for the view and its reading of the message where they are looked for');
+  eq([!!defaults, !!reading], [true, true], 'the two object literals this check reads, the page\'s defaults and its reading of the view message, are found in the page script');
   if (!defaults || !reading) return;
   eq(sorted(vm.runInNewContext(`(${defaults[1]})`)), sorted(withoutType(unset)),
     'the page\'s own defaults, which it draws from until the host speaks, are the fields and values of a message with nothing set');
   const sent = patching.viewOf({ ...Object.fromEntries(table.VIEW.map((r) => [r.name, other(r)])), displayLanguage: 'zh-CN' });
   eq(sorted(vm.runInNewContext(`(${reading[1]})`, { m: sent })), sorted(withoutType(sent)),
-    'and the page keeps every field of a message with each setting away from its default, under the name the host sent it by');
+    'and the page keeps every field of a message in which each setting differs from its default, under the field name the host used');
 };

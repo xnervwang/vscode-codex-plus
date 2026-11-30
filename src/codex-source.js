@@ -522,10 +522,9 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
    * running }, or null before the first one. Scans run from the poll, one at a time and no more often than leftEveryMs,
    * and the views are told only when the result for a known thread changes.
    *
-   * While this window is not focused, /proc can be read and no conversation has written for QUIET_MS, it takes the scan
-   * another window shared up to IDLE_SHARE_MS old, rather than SHARE_MS (src/left-running.js scan). With no window
-   * focused and nothing being written, /proc is then read about once a minute, and a window coming back to the front
-   * asks again at once.
+   * It takes a scan another window shared up to IDLE_SHARE_MS old, rather than SHARE_MS (src/left-running.js scan),
+   * when this window is not focused, the last scan could read /proc and no conversation has written for QUIET_MS. With
+   * no window focused and nothing being written, /proc is then read about once a minute.
    */
   let leftSeen = null, leftKey = '', leftAt = 0, leftRun = null;
   const leftKeyOf = (seenNow) => {
@@ -536,7 +535,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       (seenNow.running || []).filter((d) => known.has(d.thread)).map((d) => `${d.thread}.${d.kind}.${d.pid}.${d.start}.${d.name}`),
       (seenNow.holders || []).filter((d) => known.has(d.thread)).map((d) => `${d.thread}.${d.pid}.${d.start}.${d.label}`)]);
   };
-  /* Whether no conversation has written its rollout for `ms`, by the database's update times in the last snapshot. */
+  /* True when no conversation has written its rollout for `ms`, going by the update times in the last snapshot. */
   const quietFor = (ms) => {
     let last = 0;
     for (const t of reader.threads() || []) if (t.updatedMs > last) last = t.updatedMs;

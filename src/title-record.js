@@ -9,7 +9,8 @@
  *   { format: 1, title, by: 'user' | 'self' | 'supervisor' | 'extension', at, steward }
  *
  * Agent Plus's scripts read it before a conversation or its supervisor renames the conversation: a title the user chose
- * is not changed without the user asking, and a conversation is renamed at most once a day. Only this extension writes
+ * is not changed without the user asking, and unless the user asks, a conversation is renamed by itself or its
+ * supervisor at most once a day. Only this extension writes
  * it, through write(), which replaces the whole file by renaming a temporary file into place. The `title` is the one
  * Codex shows, without the marks this extension draws after it.
  *
@@ -20,7 +21,8 @@
  *   extension   Codex named it: Codex makes up a name from the first message within a few minutes of it, before which
  *               the title shown is the start of that message
  *
- * The worker compares each conversation's title with its record whenever it lists the conversations (observe()). The
+ * The worker compares each top-level conversation's title with its record whenever it lists the conversations
+ * (observe()). The
  * <id>.titling.json beside it belongs to Agent Plus's scripts; nothing here writes it.
  */
 const fs = require('fs');
@@ -34,7 +36,7 @@ const BY = new Set(['user', 'self', 'supervisor', 'extension']);
 /* The widest title a conversation or a supervisor may set, counted as Agent Plus's scripts count it. */
 const WIDTH_MAX = 32;
 const DAY_MS = 24 * 3600e3;
-/* How soon after a conversation starts Codex has given it the name it makes up; a name set later was set by someone. */
+/* Codex names a conversation within this long of its start; a name that appears later was given by a rename. */
 const NAMED_WITHIN_MS = 10 * 60e3;
 /* A title set this recently is not overwritten from a list read before it was set, or before the rename reached Codex. */
 const SETTLE_MS = 30e3;
@@ -56,13 +58,14 @@ function parse(text) {
   return { format: FORMAT, title: d.title, by: d.by, at: d.at, steward: typeof d.steward === 'string' ? d.steward : '' };
 }
 
-/* The record of conversation `id` in `dir`, or null when there is none that reads as one. */
+/* The record of conversation `id` in `dir`, or null when the file is missing or is not a valid record. */
 const read = (dir, id) => parse(rawOf(dir, id));
 
 /*
- * Writes the record and returns it, or null when `dir` is not there. With `unless`, the file is replaced only while it
- * still holds `unless.was`, the text read before the record was worked out (null for no file), and null is returned
- * otherwise: the worker's list read and a rename in the extension host write the same file from two threads.
+ * Writes the record and returns it, or null when `dir` is not there. With `unless`, the file is replaced only if, just
+ * before the rename, it still holds `unless.was`, the text read before the record was worked out (null for no file),
+ * and null is returned otherwise: the worker's list read and a rename in the extension host write the same file from
+ * two threads.
  */
 function write(dir, id, { title, by, at = Date.now(), steward = '' }, unless = null) {
   const rec = { format: FORMAT, title: plain(title), by: BY.has(by) ? by : 'user', at, steward: by === 'supervisor' ? String(steward || '') : '' };
@@ -89,10 +92,10 @@ function restore(dir, id, rec) {
 const utc = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
 /*
- * Why the rename of a conversation whose record is `rec` to `title`, asked for by the conversation itself or its
- * supervisor, may not go ahead, or '' when it may. `asked` is whether the user asked for this rename in so many words,
- * which Agent Plus's scripts check before they say so; such a rename is held only to the width. The reasons are word for
- * word those of Agent Plus's plan_common.check_title, which also refuses dates and progress words in a title.
+ * Why the conversation whose record is `rec` may not be renamed to `title` by itself or its supervisor; '' when it
+ * may. `asked` is whether the user asked for this rename in so many words, which Agent Plus's scripts check before they
+ * say so; such a rename is checked only against the width. The reasons are word for word those of Agent Plus's
+ * plan_common.check_title, which also refuses dates, percentages and progress words in a title.
  */
 function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
   const w = width(plain(title));
@@ -112,11 +115,11 @@ function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
 }
 
 /*
- * The record to write for `thread` ({ id, title, named, namedMs, createdMs }) from what a list read at `seenAt` shows,
+ * The record to write for `thread` ({ id, title, named, namedMs, createdMs }), as a list read at `seenAt` shows it,
  * against `rec`, its record read after that list; null when there is nothing to write. A conversation seen for the
  * first time is put down as Codex's when Codex has not named it yet, or named it within NAMED_WITHIN_MS of its start;
  * otherwise as the user's. A title that differs from the record is the user's doing, unless it is the name Codex has
- * just given a conversation whose record holds the start of its first message.
+ * just given a conversation whose record is still Codex's.
  */
 function observed(rec, thread, { seenAt = Date.now() } = {}) {
   const title = plain(thread.title);
@@ -133,8 +136,8 @@ function observed(rec, thread, { seenAt = Date.now() } = {}) {
 }
 
 /*
- * Brings the records in `dir` up to date with `threads`, the conversations as a list read at `seenAt` shows them, and
- * returns how many were written. Only top-level conversations are kept: sub-agents and reviews are not renamed.
+ * Brings the records in `dir` up to date with `threads`, from a list read at `seenAt`, and returns how many were
+ * written. Only top-level conversations are kept: sub-agents and reviews are not renamed.
  */
 function observe(dir, threads, { seenAt = Date.now() } = {}) {
   if (!dir || !fs.existsSync(dir)) return 0;

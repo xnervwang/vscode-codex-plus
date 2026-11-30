@@ -6,17 +6,19 @@
 /*
  * Whether a detached program that carries a conversation's id is that conversation's work.
  *
- * A tool that one of the conversation's commands runs can start a program of its own that makes itself the leader of a
- * session and carries the conversation's id, though no command asked for it, such as the usage-data uploader Builder
- * Toolbox starts on each run of brazil or ada. Counted as the conversation's, it keeps the conversation's dot green and
- * sits in its Agent map while it runs, and one that serves the whole machine never ends: the OpenTelemetry servers the
- * Toolbox builds of codex and claude start (`codex amzn __otel-server`) are of that kind. Those two run as codex and
- * claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take the same form.
+ * A tool that a command runs can start a helper program of its own. The helper makes itself the leader of a session
+ * and carries the conversation's id, though no command asked for it; the usage-data uploader Builder Toolbox starts on
+ * each run of brazil or ada is one. Counted as the conversation's work, such a helper keeps the conversation's dot
+ * green and sits in its Agent map while it runs, and one that serves the whole machine never ends: the OpenTelemetry
+ * servers the Toolbox builds of codex and claude start (`codex amzn __otel-server`) are of that kind. Those two run as
+ * codex and claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take the same
+ * form.
  *
- * So src/left-running.js scan asks here about each such leader that is not a shell or `timeout` (those are what a
- * command runs to leave work behind, and always count), once, when a scan first lists it. It is the conversation's when
- * one of the conversation's commands, from the half hour before the program started up to 5 seconds after, names the
- * program; never when a word after the program's name starts with `__`, the form the helper modes of such tools take.
+ * So the scan in src/left-running.js asks owns() about each such leader that is not a shell or `timeout` (those are
+ * what a command runs to leave work behind, and always count). It asks when a scan first lists the program, and again
+ * on later scans while the conversation has no rollout on disk. The program is the conversation's when one of the
+ * conversation's commands, from the half hour before the program started up to 5 seconds after, names the program;
+ * never when a word after the program's name starts with `__`, the form the helper modes of such tools take.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,14 +30,14 @@ const LAUNCHERS = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh', 'timeout', 'nohup
    counts (the rollout's stamp and /proc's start time come from different clocks). */
 const RAN_BEFORE_MS = 30 * 60e3;
 const RAN_SLACK_MS = 5000;
-/* The most of a rollout read back for one program. A program whose half hour reaches further back counts as the
-   conversation's. */
+/* How much of a rollout is read back, at most, for one program. A program whose half hour reaches further back counts
+   as the conversation's. */
 const READ_MAX = 128 << 20;
 const CHUNK = 1 << 20;
 /* A rollout line's own stamp is its first key. */
 const STAMP = /^\{"timestamp":"([^"]+)"/;
 
-/* The command a function_call's arguments carry, as exec_command and the shell tool write them, or ''. */
+/* The command line in a function_call's arguments, from exec_command's `cmd` or the shell tool's `command`, or ''. */
 function commandOf(argsText) {
   let a;
   try { a = JSON.parse(argsText); } catch (_) { return ''; }
@@ -58,8 +60,9 @@ function namesOf(cmd) {
 }
 
 /*
- * Whether one of `lines`, a rollout's lines newest first, is a command from the half hour before `startMs` (any time
- * when it is 0) that names the program `cmd` runs. A bare launcher counts as named.
+ * Whether one of `lines`, a rollout's lines newest first, is a command from the half hour before `startMs` up to
+ * RAN_SLACK_MS after it (any time when `startMs` is 0) that names the program `cmd` runs. A bare launcher counts as
+ * named.
  */
 function ranBy(lines, cmd, startMs = 0) {
   const own = namesOf(cmd);
@@ -119,10 +122,10 @@ function linesBack(file, since, max = READ_MAX) {
 }
 
 /*
- * Whether the detached program `entry` ({ cmd, startMs }) is the work of the conversation whose rollout is `rollout`:
- * true or false, or null when it cannot be told yet because the conversation has no rollout on disk (it counts until a
- * later scan can tell). `rollout` is '' for one that cannot be read line by line, a compressed one, and the program then
- * counts.
+ * True when the detached program `entry` ({ cmd, startMs }) is the work of the conversation whose rollout is
+ * `rollout`, false when it is not, and null when that cannot be told yet: the conversation has no rollout on disk, or
+ * the file cannot be opened (the program counts until a later scan can tell). `rollout` is '' for one that cannot be
+ * read line by line, a compressed one, and the program then counts.
  */
 function owns(entry, rollout, { max = READ_MAX } = {}) {
   const cmd = String((entry && entry.cmd) || '');
