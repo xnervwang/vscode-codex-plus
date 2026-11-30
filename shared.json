@@ -1,5 +1,5 @@
 {
-  "core": "347a54094766c6319fd39e410e3d36a6aaa2c803",
+  "core": "84a19d7445da6a0a663cc65e391b4c2ff55aac44",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -80,6 +80,11 @@
       "path": "src/title-marks.js",
       "from": "src/title-marks.js",
       "sha256": "a13c007949cad8461bbe36e7be9568b3c64e33de36999b056104d26488846e06"
+    },
+    {
+      "path": "src/text-width.js",
+      "from": "shared/host/text-width.js",
+      "sha256": "d160b9fa419e3f866c00d8960ed37786b5dc9b41ba84be78d145ba37f0007abb"
     },
     {
       "path": "src/notice-time.js",
