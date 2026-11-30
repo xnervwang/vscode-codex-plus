@@ -5188,7 +5188,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
          window shows the conversation, so it answers the request (src/retitle.js), and the name it sets has no
          envelope. */
       {
-        const own = `${title} (itself)`;
+        /* Short enough for the 32 a conversation's own title may take (src/title-record.js). */
+        const own = 'Retry delay, by itself';
         await tabNamed(named).click();
         /* Find the tab's page again, since an earlier step may have rebuilt it. If Codex's sidebar shows the
            conversation too, the tab's page is the wider one. */
@@ -5205,7 +5206,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         if (here) {
           /* A title the user chose is not the conversation's to change. */
           const refusedBefore = model.sent('the user chose this title');
-          model.script(t.id, [{ call: 'set_title', namespace: 'mcp__work_plan', args: { plan: path.join(PLANS, `${t.id}.json`), title: `${own} (refused)` } },
+          model.script(t.id, [{ call: 'set_title', namespace: 'mcp__work_plan', args: { plan: path.join(PLANS, `${t.id}.json`), title: 'Retry delay, refused' } },
             { reply: 'Not renamed.' }]);
           await intoComposer(here);
           await here.locator(COMPOSER).first().pressSequentially('Try to give this conversation a title of its own.');
