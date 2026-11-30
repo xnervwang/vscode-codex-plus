@@ -13,7 +13,8 @@
  * leads to rename itself. Agent Plus knows who leads which conversation (stewardsOf, which src/supervisors.js leadOf
  * asks). The hook runs in Codex's process, where that is not known, so this extension writes the file for each
  * top-level conversation a supervisor leads and removes it once none does. Whenever the list or the supervisors change
- * it looks again, and touches a file only when its lead differs from what it last wrote, which it keeps in memory.
+ * it looks again, and touches a file only when its lead differs from the one the file names, which it reads once and
+ * then keeps in memory.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,7 +36,7 @@ function leadIn(file) {
 /* `dir()` is the plan directory, `leadOf(id)` the lead of conversation `id` as { sourceId, sessionId } or null. */
 function createStewardFiles({ dir, leadOf, log = () => {} }) {
   const written = new Map();
-  /* Brings the files of `ids` up to date and returns how many it wrote or removed. */
+  /* Brings the files of `ids` up to date. */
   function sync(ids) {
     const d = dir();
     if (!d || !fs.existsSync(d)) return 0;

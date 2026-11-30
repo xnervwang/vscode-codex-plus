@@ -8,7 +8,7 @@
  * renames it to <key>.claimed, checks the call in the conversation's own rollout, sets the name and writes
  * <key>.result.json. Before the rename it is checked against who gave the conversation its title (src/title-record.js):
  * a title wider than 32 is refused, a title the user chose or one the conversation or its supervisor set less than a
- * day ago only gives way to a rename the user asked for, and asking counts only when the recorded call says so too.
+ * day ago only gives way to a rename the user asked for.
  */
 const fs = require('fs');
 const path = require('path');
@@ -148,7 +148,7 @@ module.exports = async ({ eq, tmp, root }) => {
   typed(A, 'Call it "Asked on the command line".', now - 60e3);
   shell(A, `python3 retitle.py --asked ${A} "Asked on the command line"`, now);
   eq(await answered('Asked on the command line', { via: 'command', asked: true }), ['done', 'renamed', ['user']],
-    'unless the user asked, which retitle.py says with --asked');
+    'unless the user asked, which retitle.py marks with --asked');
   shell(A, `python3 retitle.py ${A} "Not asked on the command line"`, now);
   const notAsked = await answered('Not asked on the command line', { via: 'command', asked: true });
   eq([notAsked[0], notAsked[2]], ['refused', []], 'and a command without --asked does not back a request that says the user asked');

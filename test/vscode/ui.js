@@ -3274,7 +3274,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const id = threads[0].id;
       const reg = await registerSupervisor();
       check(!!reg && reg.accepted, 'a source standing for the supervisor\'s agent registers with Agent Plus from the test helper', reg);
-      /* The lead is written beside the conversation's plan for Agent Plus's injection hook (src/steward-files.js). */
       const stewardFile = path.join(PLANS, `${id}.steward.json`);
       const marked = await until(() => { try { const d = JSON.parse(fs.readFileSync(stewardFile, 'utf8')); return d && d.lead && d.lead.sessionId === SUPERVISOR.sessionId && d; } catch (_) { return null; } }, 15000, 500);
       check(!!marked, 'with a supervisor leading the conversation, its lead is written beside its plan for Agent Plus\'s injection hook', marked);
@@ -5231,7 +5230,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           check(!!await until(() => model.sent('Renamed to ') > said, 30000, 500),
             'and set_title tells the model it was renamed', model.seen.slice(-2).map((x) => x.context));
           const mine = await until(() => { const r = record(); return r && r.title === own && r; }, 10000, 500);
-          check(!!mine && mine.by === 'self', 'the conversation changes a title Codex gave, and the record says the conversation did it', record());
+          check(!!mine && mine.by === 'self', 'the conversation changes a title Codex gave, and the record says so', record());
           model.script(null);
         }
       }

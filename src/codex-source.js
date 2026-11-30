@@ -523,8 +523,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
    * and the views are told only when the result for a known thread changes.
    *
    * It takes a scan another window shared up to IDLE_SHARE_MS old, rather than SHARE_MS (src/left-running.js scan),
-   * when this window is not focused, the last scan could read /proc and no conversation has written for QUIET_MS. With
-   * no window focused and nothing being written, /proc is then read about once a minute.
+   * when this window is not focused, the last scan could read /proc and no conversation has written for QUIET_MS.
    */
   let leftSeen = null, leftKey = '', leftAt = 0, leftRun = null;
   const leftKeyOf = (seenNow) => {

@@ -6,8 +6,8 @@
 /*
  * Who gave each Codex conversation its title (src/title-record.js): the width Agent Plus's scripts count, the record
  * beside the plan, the checks run when a conversation or its supervisor asks for a rename, and what a list read makes
- * of a title: Codex's own name for a conversation is Codex's, any other change is the user's, and a record just written
- * is not overwritten from a list read before it. The worker keeps the records as it lists the conversations.
+ * of a title: a name Codex made up counts as Codex's, any other change as the user's, and a record just written is not
+ * overwritten from a list read before it. The worker keeps the records as it lists the conversations.
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,14 +39,13 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([tr.read(dir, ID(1)).title, fs.existsSync(tr.fileOf(dir, ID(2)))], ['Before', false],
     'a rename Codex refused puts the record back as it was, or takes it away when there was none');
   eq(tr.write(path.join(dir, 'nowhere'), ID(4), { title: 'x', by: 'user' }), null, 'without the folder nothing is written');
-  /* A list read works its record out from the file it read; a rename written since then is kept. */
   const before = fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8');
   tr.write(dir, ID(1), { title: 'Renamed meanwhile', by: 'supervisor', at: now, steward: ID(9) });
   eq([tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: before }), tr.read(dir, ID(1)).title], [null, 'Renamed meanwhile'],
     'a record worked out from what the file held before is not written over a rename made since');
   eq([tr.write(dir, ID(5), { title: 'New', by: 'extension', at: now }, { was: null }).title,
     tr.write(dir, ID(5), { title: 'Again', by: 'extension', at: now }, { was: null }), tr.read(dir, ID(5)).title], ['New', null, 'New'],
-  'one for a conversation that had none is written only while it still has none');
+  'for a conversation with no record yet, a record is written only if there is still none');
   eq(tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8') }).title, 'From the list',
     'and one worked out from the file as it stands is written');
   eq(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), [], 'and no temporary file is left either way');
@@ -66,7 +65,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([why({ by: 'supervisor', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short', true)],
     ['it was renamed by a supervisor at 2026-11-30 11:00 UTC, and is renamed at most once a day; the next rename can come after 2026-12-01 11:00 UTC',
       'it was renamed by itself at 2026-11-30 11:00 UTC, and is renamed at most once a day; the next rename can come after 2026-12-01 11:00 UTC', ''],
-  'one renamed by itself or a supervisor less than a day ago says when it may be renamed next, unless the user asked');
+  'within a day of a rename by itself or a supervisor, another is refused with the time the next may come, unless the user asked');
   eq(/empty/.test(why(null, ' 📩 ')), true, 'a title of marks alone is empty');
 
   /* What a list read makes of a title. */
@@ -77,7 +76,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(tr.observed(null, t({ title: 'Codex named it', named: true, namedMs: created + 30e3 })), { title: 'Codex named it', by: 'extension', at: created + 30e3 },
     'one first seen with a name set within ten minutes of its start was named by Codex');
   eq(tr.observed(null, t({ title: 'Renamed later', named: true, namedMs: created + 20 * 60e3 }), { seenAt: now }),
-    { title: 'Renamed later', by: 'user', at: created + 20 * 60e3 }, 'and one named later than that, by the user');
+    { title: 'Renamed later', by: 'user', at: created + 20 * 60e3 }, 'and one named later than that was named by the user');
   const start = { title: 'Start of the first message', by: 'extension', at: created };
   eq(tr.observed(start, t({ title: '⏳ Start of the first message 📩' })), null, 'a title that matches the record but for marks changes nothing');
   eq(tr.observed(start, t({ title: 'Codex named it', named: true, namedMs: created + 40e3 }), { seenAt: now }),

@@ -29,7 +29,7 @@ function safeColor(value) {
 }
 
 const ROWS = [
-  /* The page reads it as whether to draw any of its additions at all. */
+  /* The page draws none of its additions while this is off. */
   { key: 'enabled', default: true, switched: false, page: 'buttons' },
   { key: 'reopenDroppedTabs', default: true, switched: false },
   { key: 'replyImages', default: true, page: 'replyImages' },
@@ -68,7 +68,7 @@ function read(get) {
 }
 
 /**
- * The value a view row's setting is sent to the page as. An on/off value left out counts as on, as the page takes it.
+ * The value a view row's setting is sent to the page as. An on/off value left out counts as on.
  */
 function toPage(row, value) {
   if (row.toView) return row.toView(value);

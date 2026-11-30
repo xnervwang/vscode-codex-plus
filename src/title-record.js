@@ -9,8 +9,8 @@
  *   { format: 1, title, by: 'user' | 'self' | 'supervisor' | 'extension', at, steward }
  *
  * Agent Plus's scripts read it before a conversation or its supervisor renames the conversation: a title the user chose
- * is not changed without the user asking, and unless the user asks, a conversation is renamed by itself or its
- * supervisor at most once a day. Only this extension writes
+ * is not changed without the user asking, and a conversation is renamed by itself or its supervisor at most once a
+ * day. Only this extension writes
  * it, through write(), which replaces the whole file by renaming a temporary file into place. The `title` is the one
  * Codex shows, without the marks this extension draws after it.
  *
@@ -58,7 +58,6 @@ function parse(text) {
   return { format: FORMAT, title: d.title, by: d.by, at: d.at, steward: typeof d.steward === 'string' ? d.steward : '' };
 }
 
-/* The record of conversation `id` in `dir`, or null when the file is missing or is not a valid record. */
 const read = (dir, id) => parse(rawOf(dir, id));
 
 /*

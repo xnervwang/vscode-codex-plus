@@ -133,7 +133,7 @@ async function offerReloadForStale() {
  * kept up to date; with the switch off it does not take an applied patch out of Codex's files, which only the remove
  * command does.
  */
-/* The settings Codex's pages draw from, by the page column of src/settings-table.js. */
+/* The settings Codex's pages draw from: the rows of src/settings-table.js that have a page column. */
 const PAGE_SETTINGS = settingsTable.PAGE_SETTINGS;
 function settings() {
   const c = cfg();
@@ -499,7 +499,8 @@ async function activate(context) {
   const supervisors = createSupervisors({ core: link.registered ? link.core : null, links: convoLinks, log: say,
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(supervisors.onChange(() => patching.refreshSupervisors()));
-  /* Who leads each Codex conversation, beside its plan for Agent Plus's injection hook (src/steward-files.js). */
+  /* Writes who leads each Codex conversation beside its plan, for Agent Plus's injection hook
+     (src/steward-files.js). */
   const stewardFiles = createStewardFiles({ dir: () => install.planDir(files.codexHome()), leadOf: (id) => supervisors.leadOf(id), log: say });
   const syncStewards = () => {
     if (!trusted()) return;
@@ -1239,8 +1240,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
           const id = ids[0], name = withoutTemporary(withoutEnvelope(String(opts.title || ''))).replace(/\s+/g, ' ').trim();
           if (!id || !name) return { results: ids.map((x) => failed(x, 'no title', 'refused')) };
           /* `by` is 'supervisor' for a supervisor's rename, which is checked against the same rules as a conversation
-             renaming itself; a rename from the list's Rename, or one the user asked a supervisor for, comes as the
-             user's. */
+             renaming itself; renames made with the list's Rename item, and those the user asked a supervisor for, count
+             as the user's. */
           const by = opts.by === 'supervisor' ? 'supervisor' : 'user';
           if (by === 'supervisor') {
             const why = titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name });

@@ -45,7 +45,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
   global.clearTimeout = (t) => { if (t && timers.includes(t)) t.cleared = true; else realClear(t); };
 
-  /* A request whose outcome can be read without awaiting it, and whose timeout the part fires with expire(). */
+  /* Sends a request and returns a handle: its outcome can be read without awaiting it, and expire() fires its
+     timeout. */
   const ask = (reader, op, args) => {
     const n = timers.length;
     const r = { done: false, value: undefined, error: '' };
@@ -109,7 +110,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([inKernel, keptAfterOne, stuck.error, behind.error, typeof next.value === 'number' && next.value !== first.value,
         logs.some((l) => l.includes('taken to be stuck in stuckA'))],
       [true, true, timedOut('stuckA'), timedOut('who'), true, true],
-      `one timeout keeps the thread; after ${STRIKES} in a row it is given up on, and a new thread answers what is asked next`);
+      `one timeout keeps the thread; ${STRIKES} in a row replace it, and the new thread answers the next request`);
     }
     {
       const { reader } = make();
@@ -164,7 +165,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       eq([inKernel, heldWhileStuck, expired.error, typeof y.value === 'number' && y.value !== first.value, freed, got.value === y.value,
         logs.some((l) => l.includes('stuck in stuckH has ended'))],
       [true, true, 'stuckH was not sent: an earlier reader thread is still stuck in the same operation', true, true, true, true],
-      'what the old thread is stuck in is held back while it is alive, without counting against the new thread, and sent to the new one once it ends');
+      'requests for the operation the old thread is stuck in are held back until it ends, without counting against the new thread, and then go to the new one');
     }
     {
       const { reader, logs } = make();

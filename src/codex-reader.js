@@ -70,7 +70,7 @@ class CodexReader {
     try {
       const w = new Worker(this.workerFile);
       this.worker = w;
-      /* A thread given up on is heard from only when it exits. */
+      /* Once the reader has given up on a thread, only that thread's exit is acted on. */
       w.on('message', (m) => { if (w === this.worker) this.reply(m); });
       w.on('error', (e) => { if (w === this.worker) this.fallBack(`the reader thread failed: ${(e && e.message) || e}`); });
       w.on('exit', (code) => {
@@ -124,8 +124,8 @@ class CodexReader {
     return false;
   }
 
-  /* Posts a pending request to the current thread, runs it here when there is none, or leaves it held back. A held-back
-     request is never run in this thread either: the read it would make is the one that has not returned. */
+  /* Sends a pending request on its way. A held-back request is never run in this thread either: the read it would
+     make is the one that has not returned. */
   send(id, p) {
     if (this.heldBack(p.op)) { p.on = null; return; }
     if (this.inline || !this.worker) {

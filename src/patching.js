@@ -860,8 +860,8 @@ function selfCheckLines(answer) {
   return lines;
 }
 
-/* The view message Codex's pages are sent, made from `s`, the settings as settings() gives them. The page script has
-   the same defaults built in, for the time before this message reaches it. */
+/* The view message Codex's pages are sent, made from the settings `s`. The page script has the same defaults built
+   in, for the time before this message reaches it. */
 function viewOf(s = {}) {
   const view = { type: 'codex-extras-view' };
   for (const row of settingsTable.VIEW) view[row.page] = settingsTable.toPage(row, s[row.name]);

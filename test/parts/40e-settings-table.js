@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const script = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');
   const defaults = /\bvar view = (\{[^}]*\});/.exec(script);
   const reading = /m\.type === 'codex-extras-view'\) \{[^]*?\bview = (\{[^}]*\});/.exec(script);
-  eq([!!defaults, !!reading], [true, true], 'the two object literals this check reads, the page\'s defaults and its reading of the view message, are found in the page script');
+  eq([!!defaults, !!reading], [true, true], 'the page\'s defaults and its reading of the view message are found in the page script');
   if (!defaults || !reading) return;
   eq(sorted(vm.runInNewContext(`(${defaults[1]})`)), sorted(withoutType(unset)),
     'the page\'s own defaults, which it draws from until the host speaks, are the fields and values of a message with nothing set');

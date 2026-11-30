@@ -17,7 +17,7 @@ const path = require('path');
 const fake = require('../fake-vscode');
 
 const ID = (n) => `01a1f0f0-0000-7000-8000-${String(n).padStart(12, '0')}`;
-/* What a window's poll comes to between two requests: LEFT_EVERY_MS rounded up to the 3-second poll. */
+/* The time between two requests of one window: LEFT_EVERY_MS rounded up to the 3-second poll. */
 const STEP = 12000;
 
 module.exports = async ({ ok, bad, eq, tmp }) => {
@@ -97,7 +97,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
       return !!ops.leftRunning({ home: files.codexHome(), proc: procDir, sessionsDir, share, ...extra }).threads[ID(99)];
     };
     eq([run({ shareMs: left.IDLE_SHARE_MS }), run({})], [true, false],
-      'the worker passes on how old a shared scan may be: one 30 seconds old is used by a window that is not focused, and not by default');
+      'the worker passes shareMs on: a shared scan 30 seconds old is used when IDLE_SHARE_MS is asked for, and not by default');
   });
 
   /* A source whose window is not focused, with a reader that lists `threads`, records how old a shared scan each request

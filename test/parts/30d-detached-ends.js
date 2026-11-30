@@ -7,7 +7,8 @@
  * The notice a conversation gets once a command it left running detached is no longer running (src/detached-ends.js):
  * written down once whichever window saw it go, sent by a window that has the conversation loaded, several ends in one
  * notice, kept for a day for a conversation loaded nowhere, and not at all while notices are off; and not for a program
- * the scan has since found is not the conversation's work. Whose work a program is, is checked in 30o-detached-owner.js.
+ * the scan has since found is not the conversation's work. The checks of whose work a program is are in
+ * 30o-detached-owner.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -95,5 +96,5 @@ module.exports = async ({ eq, tmp, root }) => {
   a.observe(scan([helper, sleeper]));
   eq([a.observe({ ...scan([sleeper]), foreign: [helper] }), written()], [0, []],
     'a program a later scan lists as not the conversation\'s work is not written down as ended');
-  eq([a.observe(scan([])), written()], [1, [`${ID(1)}.4700.47000.json`]], 'and one that did end still is');
+  eq([a.observe(scan([])), written()], [1, [`${ID(1)}.4700.47000.json`]], 'and one that did end is written down');
 };

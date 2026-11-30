@@ -54,7 +54,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const long = write('long.jsonl', [meta(started - 3600e3), call('node serve.js &', started - 60e3), said('y'.repeat(1.5 * (1 << 20)), started - 30e3)]);
   eq(owner.linesBack(long, started - owner.RAN_BEFORE_MS).lines.length, 1, 'a line longer than one read is put back together');
   eq([owner.linesBack(long, started - owner.RAN_BEFORE_MS, 1 << 20).whole, owner.linesBack(path.join(dir, 'none.jsonl'), 0)], [false, null],
-    'a read that reaches its limit first says so, and a file that is not there gives null');
+    'linesBack reports when it stops at its limit, and gives null for a file that is not there');
 
   const entry = (cmd) => ({ cmd, startMs: started });
   eq([owner.owns(entry('/x/codex amzn __otel-server'), old), owner.owns(entry('make __serve'), write('named.jsonl', [call('make __serve', started - 1000)]))],
@@ -98,11 +98,11 @@ module.exports = async ({ eq, tmp, root }) => {
   const first = left.scan({ proc: procDir, sessionsDir, share, now, rolloutOf });
   const pids = (list) => list.map((e) => [e.thread, e.pid]);
   eq(pids(first.detached), [[ID(2), 20], [ID(3), 31], [ID(4), 40]],
-    'the Agent map lists a leader a command of its conversation names, a detached shell, and a leader whose conversation has no rollout yet');
+    'the Agent map lists a leader named by a command of its conversation, a detached shell, and a leader whose conversation has no rollout yet');
   eq(pids(first.foreign), [[ID(1), 10], [ID(3), 30]], 'and not a tool\'s helper mode, even one whose tool a command names, or a leader no command names');
   eq(first.threads[ID(5)], undefined, 'the OpenTelemetry server the Toolbox build of codex starts is a codex process, and not listed either way');
   eq([first.threads[ID(1)], first.threads[ID(2)], first.threads[ID(3)], first.threads[ID(4)]], [undefined, ['detached'], ['detached'], ['detached']],
-    'a conversation whose only detached program is not its work is not running, and one that also has its own still is');
+    'a conversation whose only detached program is not its work is not running; a conversation that also has a program of its own is running');
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const startOf = first.detached.find((e) => e.pid === 20).start;
   eq([d.checked, pids(d.foreign), pids(d.detached), d.threads[ID(1)]],

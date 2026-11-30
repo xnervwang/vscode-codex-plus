@@ -30,8 +30,8 @@ const LAUNCHERS = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh', 'timeout', 'nohup
    counts (the rollout's stamp and /proc's start time come from different clocks). */
 const RAN_BEFORE_MS = 30 * 60e3;
 const RAN_SLACK_MS = 5000;
-/* How much of a rollout is read back, at most, for one program. A program whose half hour reaches further back counts
-   as the conversation's. */
+/* How much of a rollout is read back, at most, for one program. When the half hour before a program started lies
+   further back than that, the program counts as the conversation's. */
 const READ_MAX = 128 << 20;
 const CHUNK = 1 << 20;
 /* A rollout line's own stamp is its first key. */

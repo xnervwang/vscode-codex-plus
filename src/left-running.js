@@ -241,8 +241,8 @@ function snapshot({ proc = '/proc', records = [], procs = null, environs = null 
     return id;
   };
   const argvOf = (pid) => { const a = read(path.join(proc, String(pid), 'cmdline'), 'latin1'); return a ? a.split('\0') : []; };
-  /* `counted`: pid -> thread id for the detached processes, `leaders` the ones of them that lead a session of their own
-     and are not a shell. `others`: [pid, thread id, kind, claude -p record or null] for the rest. */
+  /* `counted`: pid -> thread id for the detached processes; `leaders`: those pids that lead their own session and are
+     not a shell. `others`: [pid, thread id, kind, claude -p record or null] for the rest. */
   const counted = new Map();
   const leaders = new Set();
   const others = [];
@@ -414,10 +414,9 @@ function launches(file, cache) {
  *
  * The file also keeps, in `checked`, the verdict on whether each detached leader that is not a shell is its
  * conversation's work (judged()), so a verdict, once made, holds on this machine while the program runs, whichever
- * window scans next. The programs that are not their conversation's work are taken out of `detached`, and out of
- * `threads` when the conversation has no other detached top, and are listed in `foreign`, so a build that knows nothing
- * of the check reads the same answer. A file without `checked` comes from a build that does not check whose work a
- * program is, and a window scans again instead of using it.
+ * window scans next. The programs that are not their conversation's work are taken out of `detached` and listed in
+ * `foreign`, so a build that knows nothing of the check reads the same answer. A file without `checked` comes from a
+ * build that does not check whose work a program is, and a window scans again instead of using it.
  */
 const SHARE_DIR = 'shared';
 const SHARE_FILE = 'left-running.json';

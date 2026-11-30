@@ -191,7 +191,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     eq([tool.inputSchema.required, tool.annotations.destructiveHint, tool.annotations.openWorldHint], [['plan', 'title'], false, false],
       'set_title takes the plan and the title, and runs without an approval');
     eq([Object.keys(tool.inputSchema.properties), /cut at/.test(tool.description), /wider than 32/.test(tool.description)],
-      [['plan', 'title', 'asked', 'suggest'], false, true], 'it may say the user asked or that the title is only a suggestion, and cuts nothing: a title wider than 32 is refused');
+      [['plan', 'title', 'asked', 'suggest'], false, true], 'it takes asked and suggest, and its description says a title wider than 32 is refused');
 
     /* Who gave the conversation its title (src/title-record.js), as Agent Plus's plan_common.check_title reads it. */
     const titleFile = path.join(data, `${thread}.title.json`);
@@ -282,7 +282,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     eq(hinted('turn-t4'), false, 'a new top-level row within a day of the last title is not a reason to rename');
     fs.writeFileSync(path.join(data, `${payload.session_id}.title.json`), JSON.stringify({ format: 1, title: 'T', by: 'extension', at: Date.now() - 2 * 86400e3, steward: '' }));
     addTop('Third');
-    eq(hinted('turn-t5'), true, 'one added a day after it is');
+    eq(hinted('turn-t5'), true, 'one added more than a day after it is');
     fs.rmSync(path.join(data, `${payload.session_id}.title.json`), { force: true });
   }
 

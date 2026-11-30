@@ -20,8 +20,8 @@ extension reads it in every window and, when it is due, queues the prompt for th
 
 set_title hands the new title to plan_common.request_retitle, which runs plan_common.check_title on it, puts a request
 in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
-there). With suggest it only records the title as a suggestion in the conversation's titling record, as retitle.py
---suggest does.
+there). With suggest it renames nothing and only writes the title into the conversation's titling record, as
+retitle.py --suggest does.
 """
 import importlib.util
 import json
@@ -131,7 +131,7 @@ TOOLS = [
     {"name": "set_title", "description": "Rename this conversation when the retitle skill says to. The VS Code "
      "window hosting it renames it only when the request came from this conversation, and sets the title without "
      "marks or extra spaces. The tool refuses any title wider than 32. Each Chinese, Japanese or Korean character "
-     "counts as 2. Unless the user asked for this rename in this turn, the tool also refuses the rename if the title "
+     "counts as 2. Unless the user asked for this rename in this turn, the tool also refuses it if the title "
      "contains a date, a percentage or a word about progress; if the user chose the current title; or if the "
      "conversation or its supervisor renamed it less than a day ago. The answer comes within about 15 seconds, at "
      "most about 25.",

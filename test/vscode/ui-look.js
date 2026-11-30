@@ -1400,7 +1400,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       expect: 'The last message on the user\'s side was sent for the user by a supervisor conversation, "Night desk". Its time is above it, at the right, in the same column as the times of the user\'s own messages. '
         + 'At the top of its bubble a pill starts with a small drawn compass, a ring with a needle in the pill\'s light purple, about as tall as the text, and reads "Instruction from supervisor Night desk", in light purple text with a purple border, and beside it an underlined purple link "Open the supervisor ↗". '
         + 'The line "Sent by the supervisor …" itself is not shown. The bubble has a purple bar down its left edge and a faint purple ground, '
-        + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar and a ground that is clearly blue, somewhat stronger than this bubble\'s purple ground.',
+        + 'and the sentence "Then tell me how long it took. (the supervisor\'s arrangement)" has a lighter purple ground than the rest of the message. The user\'s own messages above keep their blue bar and a blue ground, somewhat stronger than this bubble\'s purple ground.',
     }, async () => {
       const said = await supDeliver(t0.id, SUP_BODY);
       if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
