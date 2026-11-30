@@ -6,8 +6,8 @@
 /*
  * The notice a conversation gets once a command it left running detached is no longer running (src/detached-ends.js):
  * written down once whichever window saw it go, sent by a window that has the conversation loaded, several ends in one
- * notice, kept for a day for a conversation loaded nowhere, and not at all while notices are off; and not for a program
- * the scan has since found is not the conversation's work. The checks of whose work a program is are in
+ * notice, kept for a day for a conversation loaded nowhere, and not at all while notices are off. A program the scan
+ * has since found is not the conversation's work gets no notice either. The checks of whose work a program is are in
  * 30o-detached-owner.js.
  */
 const fs = require('fs');

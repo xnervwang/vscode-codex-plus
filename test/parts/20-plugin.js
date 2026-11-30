@@ -207,7 +207,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     try { titling = JSON.parse(fs.readFileSync(path.join(data, `${thread}.titling.json`), 'utf8')); } catch (_) { titling = null; }
     eq([noted.result.isError, /^Not renamed: "A title of its own" is recorded as a suggestion/.test(noted.result.content[0].text),
       titling && titling.suggested.map((x) => [x.from, x.to])], [false, true, [['Chosen by the user', 'A title of its own']]],
-    'with suggest it only records the title as a suggestion, beside the plan, to put to the user');
+    'with suggest it only notes the title in the titling record beside the plan, to put to the user');
     const twice = await ask('A title of its own', { suggest: true });
     const both = await ask('Both at once', { suggest: true, asked: true });
     eq([twice.result.isError, /was suggested here already/.test(twice.result.content[0].text), both.result.isError, /do not go together/.test(both.result.content[0].text)],

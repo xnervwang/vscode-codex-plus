@@ -86,7 +86,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const release = (fifo) => {
     try { fs.closeSync(fs.openSync(fifo, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)); return true; } catch (_) { return false; }
   };
-  /* Whether the threads given `sab` have posted `n` answers between them. */
+  /* True once the threads given `sab` have posted `n` answers between them; false if WAIT_MS runs out first. */
   const posted = (sab, n) => {
     const until = Date.now() + WAIT_MS;
     while (Atomics.load(sab, 1) < n && Date.now() < until) Atomics.wait(sab, 1, Atomics.load(sab, 1), 50);

@@ -8,9 +8,9 @@
  *
  *   { format: 1, title, by: 'user' | 'self' | 'supervisor' | 'extension', at, steward }
  *
- * Agent Plus's scripts read it before a conversation or its supervisor renames the conversation: a title the user chose
- * is not changed without the user asking, and a conversation is renamed by itself or its supervisor at most once a
- * day. Only this extension writes
+ * Agent Plus's scripts read it before a conversation or its supervisor renames the conversation. Unless the user asks
+ * for the rename, a title the user chose is not changed, and a conversation is renamed by itself or its supervisor at
+ * most once a day. Only this extension writes
  * it, through write(), which replaces the whole file by renaming a temporary file into place. The `title` is the one
  * Codex shows, without the marks this extension draws after it.
  *

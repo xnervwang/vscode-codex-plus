@@ -35,7 +35,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([owner.ranBy(lines, telemetry, started), owner.ranBy(lines, 'bash ./serve.sh --port 9000', started),
     owner.ranBy(lines, 'setsid -f timeout 300 ./serve.sh', started)], [false, true, true],
   'a program no command names, such as the usage uploader Builder Toolbox leaves after a brazil command, is not the conversation\'s, '
-    + 'and one a command names is, past launchers and their flags');
+    + 'and a program a command names is the conversation\'s, even behind launchers and their flags');
   eq([owner.ranBy(lines, 'python3 driver.py --all', started), owner.ranBy(lines, 'python3 driver.py --all', 0)], [false, true],
     'a command from more than half an hour before the program started does not count, unless the start time is unknown');
   eq([owner.ranBy([call('sleep 600 &', started + 4000)], 'sleep 600', started), owner.ranBy([call('sleep 600 &', started + 6000)], 'sleep 600', started)],

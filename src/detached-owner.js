@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Whether a detached program that carries a conversation's id is that conversation's work.
+ * Whether a detached program is the work of the conversation whose id it carries.
  *
  * A tool that a command runs can start a helper program of its own. The helper makes itself the leader of a session
  * and carries the conversation's id, though no command asked for it; the usage-data uploader Builder Toolbox starts on

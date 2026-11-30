@@ -6,7 +6,8 @@
 /*
  * A conversation renaming itself (src/retitle.js): the work plan's set_title puts <key>.json in retitle/, one window
  * renames it to <key>.claimed, checks the call in the conversation's own rollout, sets the name and writes
- * <key>.result.json. Before the rename it is checked against who gave the conversation its title (src/title-record.js):
+ * <key>.result.json. Before renaming, the window checks the request against who gave the conversation its title
+ * (src/title-record.js):
  * a title wider than 32 is refused, a title the user chose or one the conversation or its supervisor set less than a
  * day ago only gives way to a rename the user asked for.
  */

@@ -118,7 +118,6 @@ class CodexReader {
     if (m.error) p.reject(new Error(m.error)); else p.resolve(m.result);
   }
 
-  /* Whether a thread given up on, and still alive, is stuck in `op`. */
   heldBack(op) {
     for (const stuckIn of this.stuck.values()) if (stuckIn === op) return true;
     return false;

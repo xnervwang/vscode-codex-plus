@@ -21,7 +21,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([tr.width('Fix the build'), tr.width('修复构建'), tr.width('ｆｕｌｌ'), tr.width('한국어'), tr.width('カタカナ'), tr.width('ｶﾀｶﾅ'),
     tr.width('😀'), tr.width('é'), tr.width('')], [13, 8, 8, 6, 8, 4, 2, 1, 0],
   'ASCII counts 1, Chinese, Korean, Japanese kana and fullwidth letters 2, halfwidth kana 1, an emoji 2');
-  eq([tr.width('一'.repeat(16)), tr.width('一'.repeat(16) + 'x')], [32, 33], 'so 16 Chinese characters fill the 32 a title may take');
+  eq([tr.width('一'.repeat(16)), tr.width('一'.repeat(16) + 'x')], [32, 33], 'so 16 Chinese characters reach the limit of 32');
 
   /* The record. */
   const dir = tmp('plans');
@@ -42,12 +42,12 @@ module.exports = async ({ eq, tmp, root }) => {
   const before = fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8');
   tr.write(dir, ID(1), { title: 'Renamed meanwhile', by: 'supervisor', at: now, steward: ID(9) });
   eq([tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: before }), tr.read(dir, ID(1)).title], [null, 'Renamed meanwhile'],
-    'a record worked out from what the file held before is not written over a rename made since');
+    'a record based on an earlier read of the file does not overwrite a rename written after that read');
   eq([tr.write(dir, ID(5), { title: 'New', by: 'extension', at: now }, { was: null }).title,
     tr.write(dir, ID(5), { title: 'Again', by: 'extension', at: now }, { was: null }), tr.read(dir, ID(5)).title], ['New', null, 'New'],
   'for a conversation with no record yet, a record is written only if there is still none');
   eq(tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8') }).title, 'From the list',
-    'and one worked out from the file as it stands is written');
+    'and one based on the file as it stands is written');
   eq(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), [], 'and no temporary file is left either way');
   fs.unlinkSync(tr.fileOf(dir, ID(5)));
 

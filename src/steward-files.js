@@ -36,7 +36,6 @@ function leadIn(file) {
 /* `dir()` is the plan directory, `leadOf(id)` the lead of conversation `id` as { sourceId, sessionId } or null. */
 function createStewardFiles({ dir, leadOf, log = () => {} }) {
   const written = new Map();
-  /* Brings the files of `ids` up to date. */
   function sync(ids) {
     const d = dir();
     if (!d || !fs.existsSync(d)) return 0;

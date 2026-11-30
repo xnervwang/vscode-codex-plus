@@ -13,7 +13,7 @@
  *             the others reads as `off`, or as the switch's own value (false) where the row has no `off`
  *   page      the field of the view message (viewOf in src/patching.js) that carries the setting to Codex's pages, or
  *             true for one a page gets with another message. Changing any of these redraws the open pages.
- *   values    the values a setting may take, where package.json lists them; any other reaches a page as the default
+ *   values    the values package.json lists for a setting, if any; a page gets the default for any other value
  *   toView    what the value is turned into for a page, for a setting that is neither on/off nor one of `values`
  *
  * Not rows: the settings read where they are used, and the work plan, which the token mode decides (src/token-mode.js).
@@ -67,9 +67,6 @@ function read(get) {
   }));
 }
 
-/**
- * The value a view row's setting is sent to the page as. An on/off value left out counts as on.
- */
 function toPage(row, value) {
   if (row.toView) return row.toView(value);
   if (row.values) return row.values.includes(value) ? value : row.default;

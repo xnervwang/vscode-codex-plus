@@ -193,7 +193,7 @@ async function askAppServer(method, params, { fallback = true } = {}) {
 /*
  * Renames a conversation through this window's app-server and records who did it (src/title-record.js). The record is
  * written before the rename: a window that lists the new name before Codex answers would otherwise take the rename for
- * the user's. When Codex does not rename it, the record is put back.
+ * the user's.
  */
 async function renameAs(id, name, { by, steward = '' }) {
   const dir = install.planDir(files.codexHome());
@@ -499,7 +499,7 @@ async function activate(context) {
   const supervisors = createSupervisors({ core: link.registered ? link.core : null, links: convoLinks, log: say,
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(supervisors.onChange(() => patching.refreshSupervisors()));
-  /* Writes who leads each Codex conversation beside its plan, for Agent Plus's injection hook
+  /* Writes who leads each top-level Codex conversation beside its plan, for Agent Plus's injection hook
      (src/steward-files.js). */
   const stewardFiles = createStewardFiles({ dir: () => install.planDir(files.codexHome()), leadOf: (id) => supervisors.leadOf(id), log: say });
   const syncStewards = () => {
@@ -1239,9 +1239,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         if (action === 'rename') {
           const id = ids[0], name = withoutTemporary(withoutEnvelope(String(opts.title || ''))).replace(/\s+/g, ' ').trim();
           if (!id || !name) return { results: ids.map((x) => failed(x, 'no title', 'refused')) };
-          /* `by` is 'supervisor' for a supervisor's rename, which is checked against the same rules as a conversation
-             renaming itself; renames made with the list's Rename item, and those the user asked a supervisor for, count
-             as the user's. */
+          /* A supervisor's rename is checked against the same rules as a conversation renaming itself; renames made
+             with the list's Rename item, and those the user asked a supervisor for, count as the user's. */
           const by = opts.by === 'supervisor' ? 'supervisor' : 'user';
           if (by === 'supervisor') {
             const why = titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name });
