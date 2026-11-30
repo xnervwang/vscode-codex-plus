@@ -19,13 +19,15 @@
  * The request is believed only when the conversation's own rollout records the call that made it, with the same title,
  * so one conversation cannot rename another. Codex writes that record on its own schedule, which can be after the tool
  * has started, and the rollout is read again for up to VERIFY_MS until the call appears. `asked` says the user asked for
- * this rename, and counts only when the recorded call says so too (retitle.py --asked, or set_title's asked). The
+ * this rename, and counts only when the recorded call says so too (retitle.py --asked, or set_title's asked) and the
+ * last message the user typed before the call is no more than ASKED_WITHIN_MS older than it. The
  * rename is then checked against who gave the conversation its title (src/title-record.js refusal) and set through
  * this window's app-server, as the session list's Rename does, without the marks Codex Plus draws after a title.
  */
 const fs = require('fs');
 const path = require('path');
 const { withoutMarks } = require('./title-marks');
+const { textOf, typedByUser } = require('./user-times');
 
 const FORMAT = 1;
 const DIR = 'retitle';
@@ -45,6 +47,9 @@ const TICK_MS = 500;
 const MCP_NAMESPACE = 'mcp__work_plan';
 const TOOL = 'set_title';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
+const ASKED_WITHIN_MS = 30 * 60e3;
+/* User-side messages the user did not type: this extension's notices and wake-ups, and what a supervisor sent. */
+const NOT_TYPED = ['Codex Plus notice, not a message from the user', '[Wake-up set in this conversation', 'Sent by the supervisor '];
 
 function cleanTitle(title) {
   return withoutMarks(String(title == null ? '' : title)).replace(/\s+/g, ' ').trim();
@@ -67,8 +72,26 @@ function commandOf(args) {
   return Array.isArray(c) ? c.map(String).join(' ') : typeof c === 'string' ? c : '';
 }
 
-function askedIn(lines, req) {
-  for (const line of lines) {
+/* Whether the last message the user typed among `older` (newest first) came no more than ASKED_WITHIN_MS before `at`. */
+function typedSince(older, at) {
+  for (const line of older) {
+    if (!line.includes('"message"') || !line.includes('"user"')) continue;
+    const row = parse(line);
+    const p = row && row.type === 'response_item' && row.payload;
+    if (!p || p.type !== 'message' || p.role !== 'user') continue;
+    const text = textOf(p);
+    if (!typedByUser(text) || NOT_TYPED.some((pre) => text.trimStart().startsWith(pre))) continue;
+    const t = Date.parse(row.timestamp);
+    return Number.isFinite(t) && t >= at - ASKED_WITHIN_MS;
+  }
+  return false;
+}
+
+/* 'yes' when `lines` (a rollout's, newest first) hold the call that made `req`; for a request that says the user asked,
+   'stale' when the user's last typed message before that call is too old for it. */
+function callFor(lines, req) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (!line.includes('function_call') || !line.includes(req.via === 'command' ? 'retitle' : TOOL)) continue;
     const row = parse(line);
     const p = row && row.type === 'response_item' && row.payload;
@@ -76,16 +99,19 @@ function askedIn(lines, req) {
     const at = Date.parse(row.timestamp);
     if (!(at >= req.at - CALL_BEFORE_MS)) continue;
     const args = parse(typeof p.arguments === 'string' ? p.arguments : JSON.stringify(p.arguments || {})) || {};
+    let made = false;
     if (req.via === 'tool') {
       const named = (p.name === TOOL && p.namespace === MCP_NAMESPACE) || p.name === `${MCP_NAMESPACE}__${TOOL}`;
-      if (named && args.title === req.title && (!req.asked || args.asked === true)) return true;
+      made = named && args.title === req.title && (!req.asked || args.asked === true);
     } else if (SHELLS.has(p.name)) {
       const cmd = commandOf(args);
-      if (cmd.includes('retitle.py') && cmd.includes(req.title.trim()) && (!req.asked || /(^|\s)--asked(\s|$)/.test(cmd))) return true;
+      made = cmd.includes('retitle.py') && cmd.includes(req.title.trim()) && (!req.asked || /(^|\s)--asked(\s|$)/.test(cmd));
     }
+    if (made) return !req.asked || typedSince(lines.slice(i + 1), at) ? 'yes' : 'stale';
   }
-  return false;
+  return '';
 }
+const askedIn = (lines, req) => callFor(lines, req) === 'yes';
 
 /*
  * `dir()` is the plugin's data folder. `refuse(id, name, { asked })` says why the conversation may not take that name, or
@@ -112,14 +138,19 @@ function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, refuse = ()
       const file = rolloutOf(req.sessionId);
       let lines = [];
       try { lines = file ? tail(file, TAIL_BYTES) : []; } catch (_) { lines = []; }
-      if (askedIn(lines, req)) return true;
-      if (now() >= until) return false;
+      const found = callFor(lines, req);
+      if (found || now() >= until) return found;
       await sleep(VERIFY_EVERY_MS);
     }
   }
 
   async function answer(req) {
-    if (!await verified(req)) {
+    const found = await verified(req);
+    if (found === 'stale') {
+      return ['refused', 'the user typed nothing in this conversation in the 30 minutes before this rename, so it is not one the user asked for; '
+        + 'rename it without asked, or suggest the title in your reply', ''];
+    }
+    if (found !== 'yes') {
       return ['refused', `the conversation's record has no ${req.via === 'command' ? 'retitle.py command' : `${TOOL} call`} asking for this title`, ''];
     }
     const name = cleanTitle(req.title);

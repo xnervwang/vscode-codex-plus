@@ -79,20 +79,22 @@ const utc = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + 
 /*
  * Why the rename of a conversation whose record is `rec` to `title`, asked for by the conversation itself or its
  * supervisor, may not go ahead, or '' when it may. `asked` is whether the user asked for this rename in so many words,
- * which Agent Plus's scripts check before they say so; such a rename is held only to the width.
+ * which Agent Plus's scripts check before they say so; such a rename is held only to the width. The reasons are word for
+ * word those of Agent Plus's plan_common.check_title, which also refuses dates and progress words in a title.
  */
 function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
   const w = width(plain(title));
   if (!plain(title)) return 'the title is empty';
   if (w > WIDTH_MAX) {
-    return `the title is ${w} wide and may be at most ${WIDTH_MAX}, a Chinese, Japanese or Korean character counting 2: shorten it`;
+    return `the title is ${w} wide and the limit is ${WIDTH_MAX}, where a Chinese, Japanese or Korean character counts 2; shorten it to ${WIDTH_MAX} or less`;
   }
   if (asked) return '';
   if (rec && rec.by === 'user') {
-    return 'the user chose this title: suggest a new one in your reply, and rename it only once the user asks';
+    return 'the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead';
   }
   if (rec && (rec.by === 'self' || rec.by === 'supervisor') && now - rec.at < DAY_MS) {
-    return `it was renamed less than a day ago, at ${utc(rec.at)}; the next rename can be at ${utc(rec.at + DAY_MS)} or later`;
+    return `it was renamed by ${rec.by === 'self' ? 'itself' : 'a supervisor'} at ${utc(rec.at)}, and is renamed at most once a day; `
+      + `the next rename can come after ${utc(rec.at + DAY_MS)}`;
   }
   return '';
 }

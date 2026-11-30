@@ -5205,13 +5205,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!here, 'the page of the conversation\'s tab is found again', await frontTab());
         if (here) {
           /* A title the user chose is not the conversation's to change. */
-          const refusedBefore = model.sent('the user chose this title');
+          const refusedBefore = model.sent('the user named this conversation');
           model.script(t.id, [{ call: 'set_title', namespace: 'mcp__work_plan', args: { plan: path.join(PLANS, `${t.id}.json`), title: 'Retry delay, refused' } },
             { reply: 'Not renamed.' }]);
           await intoComposer(here);
           await here.locator(COMPOSER).first().pressSequentially('Try to give this conversation a title of its own.');
           await here.locator(COMPOSER).first().press('Enter');
-          const refused = await until(() => model.sent('the user chose this title') > refusedBefore, 30000, 500);
+          const refused = await until(() => model.sent('the user named this conversation') > refusedBefore, 30000, 500);
           check(!!refused && (await stored()) === named && (record() || {}).by === 'user',
             'set_title on a title the user chose tells the model why not, and the name and its record stay as they were',
             { stored: await stored(), record: record(), seen: model.seen.slice(-2).map((x) => x.context) });

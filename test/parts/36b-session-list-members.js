@@ -115,7 +115,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(recOf(), ['Renamed by the list', 'user', ''], 'a rename from the list is recorded as the user\'s');
     const SUP = '01a1b0b0-0000-7000-8000-0000000000aa';
     eq(await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP }),
-      { results: [{ sessionId: made[0].id, outcome: 'refused', reason: 'the user chose this title: suggest a new one in your reply, and rename it only once the user asks' }] },
+      { results: [{ sessionId: made[0].id, outcome: 'refused', reason: 'the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead' }] },
       'a supervisor\'s rename of a title the user chose is refused, saying why');
     titles.write(plans, made[0].id, { title: 'Renamed by the list', by: 'extension', at: Date.now() - 86400e3 });
     eq((await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP })).results[0].outcome, 'done',

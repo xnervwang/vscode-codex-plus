@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root }) => {
   call(A, long, now);
   k = ask(A, long);
   await host.tick();
-  eq([result(k) && result(k).outcome, /200 wide and may be at most 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
+  eq([result(k) && result(k).outcome, /200 wide and the limit is 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
     'a title wider than 32 is refused, saying how wide it is, rather than cut');
   fs.unlinkSync(path.join(folder, `${k}.result.json`));
 
@@ -121,16 +121,31 @@ module.exports = async ({ eq, tmp, root }) => {
   tr.write(data, A, { title: 'Chosen by the user', by: 'user', at: now - 7 * 86400e3 });
   call(A, 'A self chosen title', now);
   const own = await answered('A self chosen title');
-  eq([own[0], /the user chose this title/.test(own[1]), own[2]], ['refused', true, []], 'a title the user chose is not changed by the conversation');
+  eq([own[0], /the user named this conversation/.test(own[1]), own[2]], ['refused', true, []], 'a title the user chose is not changed by the conversation');
   const unbacked = await answered('A self chosen title', { asked: true });
   eq([unbacked[0], unbacked[2]], ['refused', []], 'and a request that says the user asked counts only when the recorded call says so too');
+  /* Asking counts only when the user's own last message before the call is under half an hour old. */
+  const typed = (id, text, at) => fs.appendFileSync(rollouts[id], JSON.stringify({ timestamp: iso(at), type: 'response_item',
+    payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }) + '\n');
+  typed(A, 'Please call this one "Asked an hour ago".', now - 3600e3);
+  call(A, 'Asked an hour ago', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'Asked an hour ago', asked: true }) });
+  const stale = await answered('Asked an hour ago', { asked: true });
+  eq([stale[0], /typed nothing in this conversation in the 30 minutes/.test(stale[1])], ['refused', true],
+    'a request the call says the user asked for, an hour after the user last typed, is refused');
+  typed(A, 'Rename this conversation to "The user asked for this".', now - 60e3);
+  typed(A, 'Codex Plus notice, not a message from the user: a command stopped.', now - 30e3);
   call(A, 'The user asked for this', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'The user asked for this', asked: true }) });
   eq(await answered('The user asked for this', { asked: true }), ['done', 'renamed', ['user']],
-    'one the call says the user asked for goes ahead, as the user\'s');
+    'one the call says the user asked for, a minute after the user typed, goes ahead as the user\'s, past a notice that came after');
+  typed(A, 'Sent by the supervisor "Night desk" (01a1b0b0-0000-7000-8000-0000000000aa) for the user:\nRename it to "From the supervisor".', now - 20e3);
+  for (const f of [rollouts[A]]) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter((l) => !l.includes('a minute after') && !l.includes('Rename this conversation to')).join('\n'));
+  call(A, 'From the supervisor', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'From the supervisor', asked: true }) });
+  eq((await answered('From the supervisor', { asked: true }))[0], 'refused', 'and a message a supervisor sent is not the user\'s own'); 
   tr.write(data, A, { title: 'Renamed an hour ago', by: 'self', at: now - 3600e3 });
   call(A, 'Again within the day', now);
   const again = await answered('Again within the day');
-  eq([again[0], /less than a day ago/.test(again[1])], ['refused', true], 'a conversation renamed less than a day ago is not renamed again');
+  eq([again[0], /is renamed at most once a day/.test(again[1])], ['refused', true], 'a conversation renamed less than a day ago is not renamed again');
+  typed(A, 'Call it "Asked on the command line".', now - 60e3);
   shell(A, `python3 retitle.py --asked ${A} "Asked on the command line"`, now);
   eq(await answered('Asked on the command line', { via: 'command', asked: true }), ['done', 'renamed', ['user']],
     'unless the user asked, which retitle.py says with --asked');
