@@ -91,7 +91,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
     const share = newShare('worker');
     fs.mkdirSync(share);
     const old = { format: left.SHARE_FORMAT, at: Date.now() - 30000, proc: procDir, sessions: path.resolve(sessionsDir), codex: path.resolve(files.codexHome()),
-      available: true, threads: { [ID(99)]: ['detached'] }, bg: [], detached: [], running: [], holders: [] };
+      available: true, threads: { [ID(99)]: ['detached'] }, bg: [], detached: [], running: [], holders: [], checked: {}, foreign: [] };
     const run = (extra) => {
       fs.writeFileSync(path.join(share, left.SHARE_FILE), JSON.stringify(old));
       return !!ops.leftRunning({ home: files.codexHome(), proc: procDir, sessionsDir, share, ...extra }).threads[ID(99)];

@@ -28,6 +28,8 @@ const SUBAGENT_WINDOW_MS = 2 * 3600e3;
    and the launcher id each process's environ named. */
 const launchCache = new Map();
 const environs = new Map();
+/* Whether each detached leader seen is its conversation's work, for when there is no shared scan to keep it in. */
+const owners = new Map();
 /* The state of each rollout a snapshot read, kept while the file is unchanged (src/codex-files.js cachedRolloutState). */
 const states = new Map();
 /* When each plan last asked the user something, kept while its file is the same one, of the same size and time. */
@@ -156,8 +158,15 @@ const ops = {
      when there is none; `shareMs` is how old a shared scan may be to be used. */
   leftRunning({ home: h, proc = '/proc', sessionsDir, share = '', shareMs }) {
     const threads = recentRollouts(at(h));
+    const recent = new Map(threads.filter((t) => t.rollout).map((t) => [t.id.toLowerCase(), t.rollout]));
+    /* A conversation's rollout for src/detached-owner.js: '' when only a compressed one is left, null when it has none. */
+    const rolloutOf = (id) => {
+      if (recent.has(id)) return recent.get(id);
+      const real = files.existingRollout(files.rolloutOf(id, at(h)) || '');
+      return real ? (real.endsWith('.zst') ? '' : real) : null;
+    };
     return require('./left-running').leftRunning({ threads, proc, sessionsDir, cache: launchCache, environs, share, codexHome: at(h),
-      ...(Number.isFinite(shareMs) ? { shareMs } : {}) });
+      rolloutOf, owners, ...(Number.isFinite(shareMs) ? { shareMs } : {}) });
   },
   /* Writes down in `dir` what changed in the claude --bg sessions those conversations launched, for
      src/detached-ends.js to send. */

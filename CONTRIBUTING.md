@@ -6,6 +6,7 @@
 - `src/codex-files.js`: CODEX_HOME, the state database (read-only), rollouts (plain or `.jsonl.zst`), read receipts. Blocking; runs in the worker.
 - `src/codex-worker.js`, `src/codex-reader.js`: the worker thread that reads Codex's files, and the snapshot the extension host reads instead.
 - `src/left-running.js`: finds what a conversation started that is still running after its turn (a background command in Codex, a detached shell, a `codex exec`, `claude -p` or `claude --bg` it started), from /proc, Claude Code's session records and the launching conversation's rollout. Blocking; runs in the worker. The windows share one reading of /proc through `shared/left-running.json` in the plan directory, `$CODEX_HOME/plugins/data/agent-work-plan-codex-extras/`.
+- `src/detached-owner.js`: whether a detached program that leads a session of its own is the work of the conversation whose id it carries, from the commands in the conversation's rollout; judged once per program and kept in the shared scan.
 - `src/codex-tabs.js`: Codex conversation tabs (`chatgpt.conversationEditor`, `openai-codex://route/local/<id>`), opening one in a tab. A tab Codex opened with its own New button stays at `/extension/panel/new` and names no conversation; the patch supplies the missing conversation ids (`patching.panelThreads`), from the thread start of the tab's own page.
 - `src/folders.js`: whether a conversation's folder is in this window's workspace, by real path.
 - `src/codex-source.js`: Codex as a source of Agent Plus, protocol 1, defined in Agent Plus's `docs/protocol.md`.

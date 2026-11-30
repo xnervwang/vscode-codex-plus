@@ -46,7 +46,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   put(31, { comm: 'java', argv: ['/jdk/bin/java', '-jar', 'server.jar'], env: { CODEX_THREAD_ID: T(4) } });
   put(32, { comm: 'bash', argv: ['mfns-holder:x', '-c', 'sleep infinity & wait'], env: { CODEX_THREAD_ID: T(4) } });
   put(33, { comm: 'bash', state: 'Z', argv: ['bash'], env: { CODEX_THREAD_ID: T(4) } });
-  put(34, { comm: 'codex', argv: ['codex', 'amzn', '__otel-server'], env: { CODEX_THREAD_ID: T(4) } });
+  put(34, { comm: 'codex', sid: 34, argv: ['codex', 'amzn', '__otel-server'], env: { CODEX_THREAD_ID: T(4) } });    // leads its own session
   put(35, { comm: 'Xvfb', argv: ['Xvfb', ':99'], env: { CODEX_THREAD_ID: T(4) } });
   put(36, { comm: 'bash', argv: ['bash', '-c', 'x'], env: { CODEX_THREAD_ID: 'not-an-id' } });                       // launcher not known
   put(37, { comm: 'bash', argv: ['bash', '-c', 'x'] });                                                               // no launcher at all

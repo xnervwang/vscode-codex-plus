@@ -2506,6 +2506,52 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           steps: [outside(`'${fakeClaude}' --bg 'Run the suite.'`), { reply: 'Started a session.' }],
           map: { text: /\b1 claude --bg\b/, listed: (r) => r.work.some((x) => x.kind === 'claudeBg' && green(x) && /window test session/.test(x.text) && /job 1a2b3c4d/.test(x.text)) } });
 
+        /* A program a tool starts by itself as the leader of a session of its own, which no command of the conversation
+           names (src/detached-owner.js): the command runs a launcher, and the launcher starts tool-daemon, a link to
+           sleep. It is not the conversation's work, so nothing shows it running and no notice comes when it ends. The
+           shared scan says when it has been judged and when a scan has missed it. */
+        const daemon = path.join(fakeBin, 'tool-daemon'), launcher = path.join(fakeBin, 'launch-tool');
+        fs.symlinkSync(fs.existsSync('/bin/sleep') ? '/bin/sleep' : '/usr/bin/sleep', daemon);
+        fs.writeFileSync(launcher, ['#!/bin/sh', `setsid '${daemon}' 40 < /dev/null > /dev/null 2>&1 &`,
+          'p=$!; i=0; while [ "$(cut -d\' \' -f6 /proc/$p/stat 2>/dev/null)" != "$p" ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i+1)); done', ''].join('\n'), { mode: 0o755 });
+        const sharedScan = () => { try { return JSON.parse(fs.readFileSync(path.join(PLANS_DIR, 'shared', 'left-running.json'), 'utf8')); } catch (_) { return null; } };
+        const daemonPid = () => {
+          for (const n of fs.readdirSync('/proc')) {
+            if (!/^\d+$/.test(n)) continue;
+            try {
+              if (fs.readFileSync(`/proc/${n}/comm`, 'utf8').trim() !== 'tool-daemon') continue;
+              if (fs.readFileSync(`/proc/${n}/environ`, 'latin1').split('\0').includes(`CODEX_THREAD_ID=${id}`)) return Number(n);
+            } catch (_) { /* gone */ }
+          }
+          return 0;
+        };
+        const helperName = 'a program a tool started by itself';
+        const helperFrom = model.seen.length;
+        model.script(id, [outside(`'${launcher}'`), { reply: 'Ran the tool.' }]);
+        await send('Run the tool and come back.');
+        const helperCard = await until(card, 20000, 300);
+        check(!!helperCard, `${helperName}: Codex shows its card asking to run the launcher outside the sandbox`);
+        if (helperCard) await approve(helperName);
+        const dpid = await until(() => model.left() === 0 && daemonPid(), 20000, 500);
+        check(!!dpid, `${helperName}: after the turn the program runs, with the conversation's id in its environment`, { left: model.left() });
+        if (dpid) {
+          const judged = await until(() => { const d = sharedScan(); return d && (d.foreign || []).some((e) => e.pid === dpid) && d; }, 30000, 500);
+          await sleep(3500);
+          const seen = { ...await now(), pill: await pillNow(), detached: ((judged || {}).detached || []).map((e) => e.pid) };
+          check(!!judged && !judged.detached.some((e) => e.pid === dpid) && !(judged.threads[id] || []).includes('detached')
+            && seen.green === 0 && !seen.running.includes('A command it detached is still running') && !/detached/.test((seen.pill || {}).text || ''),
+          `${helperName}: the shared scan lists it as not the conversation's work, and neither the tab, the session list's row nor the Agent map button shows it running`,
+          { judged: judged ? { foreign: judged.foreign, checked: judged.checked } : null, ...seen });
+          const ended = await until(() => !daemonPid() && Date.now(), 45000, 1000);
+          const missed = ended && await until(() => { const d = sharedScan(); return d && d.at > ended && !(d.foreign || []).some((e) => e.pid === dpid) && d; }, 30000, 500);
+          await sleep(3500);
+          let ends = [];
+          try { ends = fs.readdirSync(path.join(PLANS_DIR, 'shared', 'detached-ends')).filter((n) => n.includes(`.${dpid}.`)); } catch (_) { ends = []; }
+          const told = model.seen.slice(helperFrom).some((x) => x.context && x.context.said.some((t) => t.includes('Codex Plus notice') && t.includes('tool-daemon')));
+          check(!!missed && !ends.length && !told, `${helperName}: once it has ended and a scan has missed it, no end is written down and no notice is sent`,
+            { ended: !!ended, missed: !!missed, ends, told });
+        }
+
         /* Every window on a build installed over: this copy's manifest gets an install stamp other than the one it was
            loaded with (src/installed-copies.js replacedSince), which reinstalling the same version also does. With
            no window running the installed build, this one still notes the end of a command left running detached and

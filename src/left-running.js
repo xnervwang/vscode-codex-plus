@@ -26,9 +26,11 @@
  *                 read instead from the output of the command that ran it, in the launcher's rollout.
  *
  * Programs that detach themselves under their parent's session stay running long after the work that started them:
- * Brazil's Java server, the OpenTelemetry server `codex` starts, Xvfb, a `tail -F` nobody stopped. Running a command
- * under `setsid` is asking for a separate job. mfns, which runs demo clusters in namespaces of their own, names its
- * holder processes mfns-holder, not bash.
+ * Brazil's Java server, Xvfb, a `tail -F` nobody stopped. Running a command under `setsid` is asking for a separate
+ * job. mfns, which runs demo clusters in namespaces of their own, names its holder processes mfns-holder, not bash.
+ * Some tools start a program that makes itself the leader of a session too, such as the usage-data uploader Builder
+ * Toolbox starts, so a leader that is not a shell counts only once src/detached-owner.js finds it is the conversation's
+ * work (scan()).
  *
  * The top process of each detached tree is also listed (`detached` in the scan), and so is every other process counted
  * and every busy claude --bg session (`running`). The Agent map shows both lists, and src/detached-ends.js tells the
@@ -44,6 +46,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const writerLocks = require('./writer-locks');
+const owner = require('./detached-owner');
 
 const THREAD_KEY = Buffer.from('CODEX_THREAD_ID=', 'latin1');
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,7 +201,7 @@ function isCodexExec(argv) {
 function snapshot({ proc = '/proc', records = [], procs = null, environs = null } = {}) {
   const threads = new Map();
   const all = procs || processes(proc);
-  if (!all.size) return { available: false, threads, detached: [] };
+  if (!all.size) return { available: false, threads, detached: [], leaders: new Set() };
   const add = (id, kind) => {
     const key = id.toLowerCase();
     if (!threads.has(key)) threads.set(key, new Set());
@@ -238,9 +241,10 @@ function snapshot({ proc = '/proc', records = [], procs = null, environs = null 
     return id;
   };
   const argvOf = (pid) => { const a = read(path.join(proc, String(pid), 'cmdline'), 'latin1'); return a ? a.split('\0') : []; };
-  /* `counted`: pid -> thread id for the detached processes. `others`: [pid, thread id, kind, claude -p record or null]
-     for the rest. */
+  /* `counted`: pid -> thread id for the detached processes, `leaders` the ones of them that lead a session of their own
+     and are not a shell. `others`: [pid, thread id, kind, claude -p record or null] for the rest. */
   const counted = new Map();
+  const leaders = new Set();
   const others = [];
   for (const [pid, p] of all) {
     if (p.state === 'Z' || p.state === 'X') continue;
@@ -254,10 +258,14 @@ function snapshot({ proc = '/proc', records = [], procs = null, environs = null 
     if (!THREAD_ID.test(id)) continue;
     /* A process whose codex parent carries the same id got it from that codex, a `codex exec` worker: a helper. */
     if (kind === 'command' && threadOf(p.ppid).toLowerCase() === id.toLowerCase()) continue;
-    if (kind === 'detached' && p.sid !== pid && !STARTERS.has(path.basename(argvOf(pid)[0] || ''))) continue;
+    const leader = kind === 'detached' && !STARTERS.has(path.basename(argvOf(pid)[0] || ''));
+    if (leader && p.sid !== pid) continue;
     if (kind === 'codexExec' && !isCodexExec(argvOf(pid))) continue;
     add(id, kind);
-    if (kind === 'detached') counted.set(pid, id.toLowerCase()); else others.push([pid, id.toLowerCase(), kind, null]);
+    if (kind === 'detached') {
+      counted.set(pid, id.toLowerCase());
+      if (leader) leaders.add(pid);
+    } else others.push([pid, id.toLowerCase(), kind, null]);
   }
   for (const r of records) {
     if (!isWorker(r)) continue;
@@ -275,7 +283,7 @@ function snapshot({ proc = '/proc', records = [], procs = null, environs = null 
   const boot = bootMs(proc);
   const running = others.map(([pid, id, kind, r]) => ({ thread: id, kind, ...describe(pid, all, boot, argvOf),
     name: r ? recordName(r) : '', session: r ? recordSession(r) : '', job: '' }));
-  return { available: true, threads, detached: topsOf(counted, all, boot, argvOf), running: running.sort(byStart) };
+  return { available: true, threads, detached: topsOf(counted, all, boot, argvOf), running: running.sort(byStart), leaders };
 }
 
 /* /proc's clock ticks per second (USER_HZ), the unit of a stat file's start time. */
@@ -323,14 +331,7 @@ function outputText(o) {
   if (typeof c === 'string') return c;
   return Array.isArray(c) ? c.map((x) => (x && typeof x.text === 'string' ? x.text : '')).join('') : '';
 }
-function commandOf(argsText) {
-  let a;
-  try { a = JSON.parse(argsText); } catch (_) { return ''; }
-  if (!a || typeof a !== 'object') return '';
-  if (typeof a.cmd === 'string') return a.cmd;
-  if (Array.isArray(a.command)) return a.command.join(' ');
-  return typeof a.command === 'string' ? a.command : '';
-}
+const { commandOf } = owner;
 
 /*
  * The job ids of the `claude --bg` sessions the commands in a rollout launched, read on from where the last call left
@@ -410,6 +411,11 @@ function launches(file, cache) {
  * (src/codex-worker.js stampOf), and Agent Plus's watcher and the copy made before an uninstall take every *.json at the
  * top of that directory for a plan. A build that does not know the file scans for itself. The claude --bg launches are
  * not in it: each window reads them from where it left off in the rollouts.
+ *
+ * The file also keeps, in `checked`, whether each detached leader that is not a shell is its conversation's work
+ * (judged()), so a program is judged once on this machine while it runs, whichever window scans next. The ones that
+ * are not are taken out of `detached` and `threads` and listed in `foreign`, so a build that knows nothing of the check
+ * reads the same answer. A file without `checked` was written by a build that does not judge, and is scanned again.
  */
 const SHARE_DIR = 'shared';
 const SHARE_FILE = 'left-running.json';
@@ -443,8 +449,45 @@ function sharedOf(text, { proc, sessions, codex, now, shareMs }) {
   if (!Array.isArray(d.holders) || !d.holders.every(writerLocks.isHolder)) return null;
   /* A holder that has exited since that scan holds no lock. Without the check below, a window reloaded within SHARE_MS
      of its old extension host's last scan takes that host's app-server, gone with it, for another window's. */
+  if (!isChecked(d.checked) || !Array.isArray(d.foreign) || !d.foreign.every(isDetachedEntry)) return null;
   const holders = d.holders.filter((h) => fs.existsSync(path.join(proc, String(h.pid))));
-  return { available: d.available, threads: d.threads, bg: d.bg, detached: d.detached, running: d.running, holders };
+  return { available: d.available, threads: d.threads, bg: d.bg, detached: d.detached, running: d.running, holders, foreign: d.foreign };
+}
+const isChecked = (c) => !!c && typeof c === 'object' && !Array.isArray(c) && Object.values(c).every((v) => typeof v === 'boolean');
+/* The verdicts kept in a shared file however old it is, or {}. */
+function checkedIn(text) {
+  let d = null;
+  try { d = JSON.parse(text); } catch (_) { return {}; }
+  return d && isChecked(d.checked) ? d.checked : {};
+}
+
+/*
+ * The detached tops of `snap` split into the conversations' work (`detached`) and the rest (`foreign`), with the
+ * verdicts kept (`checked`). A top that leads a session of its own and is not a shell is judged by
+ * src/detached-owner.js, once: `before` holds the verdicts of the last scan written to the shared file, and `owners`
+ * the ones this worker made, for when there is no shared file. One whose conversation has no rollout on disk yet counts
+ * and is judged again on the next scan. A conversation left with no detached top loses the kind from `threads`.
+ */
+function judged(snap, threads, { before = {}, owners = null, rolloutOf = null } = {}) {
+  const detached = [], foreign = [], checked = {};
+  for (const e of snap.detached || []) {
+    if (!snap.leaders || !snap.leaders.has(e.pid)) { detached.push(e); continue; }
+    const key = `${e.thread}:${e.pid}:${e.start}`;
+    let v = typeof before[key] === 'boolean' ? before[key] : (owners && typeof owners.get(key) === 'boolean' ? owners.get(key) : null);
+    if (v === null) v = owner.owns(e, rolloutOf ? rolloutOf(e.thread) : null);
+    if (typeof v === 'boolean') checked[key] = v;
+    (v === false ? foreign : detached).push(e);
+  }
+  if (owners) {
+    owners.clear();
+    for (const [k, v] of Object.entries(checked)) owners.set(k, v);
+  }
+  for (const e of foreign) {
+    if (detached.some((d) => d.thread === e.thread)) continue;
+    const kinds = (threads[e.thread] || []).filter((k) => k !== 'detached');
+    if (kinds.length) threads[e.thread] = kinds; else delete threads[e.thread];
+  }
+  return { detached, foreign, checked };
 }
 const isProcessEntry = (e) => !!e && Number.isInteger(e.pid) && e.pid > 0 && typeof e.start === 'string' && Number.isFinite(e.startMs);
 const isDetachedEntry = (e) => isProcessEntry(e) && THREAD_ID.test(e.thread) && typeof e.cmd === 'string';
@@ -465,15 +508,18 @@ function writeShared(file, text) {
 
 /*
  * The /proc part of a scan: { available, threads: { [thread id]: [kinds] }, bg (busyBg()), detached and running
- * (snapshot()), holders (the processes holding conversations of `codexHome` open, src/writer-locks.js) }. It is another
- * window's scan when `share` holds one written less than `shareMs` before `now`. A scan made here is stamped with `now`.
+ * (snapshot()), holders (the processes holding conversations of `codexHome` open, src/writer-locks.js), foreign (the
+ * detached programs that are not their conversation's work, judged()) }. It is another window's scan when `share`
+ * holds one written less than `shareMs` before `now`. A scan made here is stamped with `now`. `rolloutOf(thread id)`
+ * gives a conversation's rollout: its path, '' when it cannot be read line by line, or null when there is none.
  */
-function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = Date.now(), codexHome = '', shareMs = SHARE_MS } = {}) {
+function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = Date.now(), codexHome = '', shareMs = SHARE_MS,
+  rolloutOf = null, owners = null } = {}) {
   const sessions = path.resolve(sessionsDir || sessionsHome());
   const codex = codexHome ? path.resolve(codexHome) : '';
   const file = share ? path.join(share, SHARE_FILE) : '';
+  let text = null;
   if (file) {
-    let text = null;
     try { text = fs.readFileSync(file, 'utf8'); } catch (_) { text = null; }
     const got = text === null ? null : sharedOf(text, { proc, sessions, codex, now, shareMs });
     if (got) return got;
@@ -483,13 +529,15 @@ function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = 
   const snap = snapshot({ proc, records, procs, environs });
   const threads = {};
   for (const [id, kinds] of snap.threads) threads[id] = [...kinds];
+  const own = judged(snap, threads, { before: text === null ? {} : checkedIn(text), owners, rolloutOf });
   const argvOf = (pid) => { const a = read(path.join(proc, String(pid), 'cmdline'), 'latin1'); return a ? a.split('\0') : []; };
-  const out = { available: snap.available, threads, bg: busyBg(records, procs, bootMs(proc)), detached: snap.detached || [],
-    running: snap.running || [], holders: writerLocks.holders({ codexHome: codex, proc, all: procs, argvOf, isExec: isCodexExec }) };
+  const out = { available: snap.available, threads, bg: busyBg(records, procs, bootMs(proc)), detached: own.detached,
+    running: snap.running || [], holders: writerLocks.holders({ codexHome: codex, proc, all: procs, argvOf, isExec: isCodexExec }),
+    foreign: own.foreign };
   if (file) {
     /* Made only inside a plan directory that is there: without one the plugin is not installed. */
     try { fs.mkdirSync(share); } catch (_) { /* there already, or no plan directory */ }
-    writeShared(file, JSON.stringify({ format: SHARE_FORMAT, at: now, proc, sessions, codex, ...out }) + '\n');
+    writeShared(file, JSON.stringify({ format: SHARE_FORMAT, at: now, proc, sessions, codex, ...out, checked: own.checked }) + '\n');
   }
   return out;
 }
@@ -501,8 +549,8 @@ function scan({ proc = '/proc', sessionsDir, share = '', environs = null, now = 
  * rollouts no longer passed in are dropped from it.
  */
 function leftRunning({ threads = [], proc = '/proc', sessionsDir, cache = new Map(), environs = null, share = '', now = Date.now(), codexHome = '',
-  shareMs = SHARE_MS } = {}) {
-  const found = scan({ proc, sessionsDir, share, environs, now, codexHome, shareMs });
+  shareMs = SHARE_MS, rolloutOf = null, owners = null } = {}) {
+  const found = scan({ proc, sessionsDir, share, environs, now, codexHome, shareMs, rolloutOf, owners });
   const out = {};
   for (const [id, kinds] of Object.entries(found.threads)) out[id] = [...kinds];
   const jobs = new Map((found.bg || []).map((b) => [b.job, b]));
@@ -523,7 +571,8 @@ function leftRunning({ threads = [], proc = '/proc', sessionsDir, cache = new Ma
     }
   }
   for (const f of [...cache.keys()]) if (!keep.has(f) && jobs.size) cache.delete(f);
-  return { available: found.available, threads: out, detached: found.detached || [], running: running.sort(byStart), holders: found.holders || [] };
+  return { available: found.available, threads: out, detached: found.detached || [], running: running.sort(byStart), holders: found.holders || [],
+    foreign: found.foreign || [] };
 }
 
 module.exports = { snapshot, processes, readRecords, busyBg, launches, scan, leftRunning, isCodexExec, envValue, commandOf, STARTERS, KINDS,

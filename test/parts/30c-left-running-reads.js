@@ -148,7 +148,8 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
       threads: { [ID(42)]: ['detached'] }, detached: [],
       bg: [{ job: 'abcd1234', pid: 60, start: '100', startMs: 5, name: 'night suite', session: ID(600) }],
       running: [{ thread: ID(42), kind: 'command', pid: 77, start: '100', startMs: 0, cmd: 'make', name: '', session: '', job: '' }],
-      codex: '', holders: [{ thread: ID(42), pid: 78, start: '100', kind: 'terminal', label: 'terminal pts/3 in ~/w', detail: ['process 78'], ancestors: [5, 1] }] };
+      codex: '', holders: [{ thread: ID(42), pid: 78, start: '100', kind: 'terminal', label: 'terminal pts/3 in ~/w', detail: ['process 78'], ancestors: [5, 1] }],
+      checked: {}, foreign: [] };
     const write = (o) => fs.writeFileSync(file, typeof o === 'string' ? o : JSON.stringify(o));
     put(78, { comm: 'codex', argv: ['codex', 'resume'] });
     write(other);
@@ -177,6 +178,8 @@ module.exports = async ({ ok, bad, eq, note, tmp }) => {
     passed('one written for another Codex home is not', { ...other, codex: '/elsewhere' }, T0 + 1);
     passed('one from a build that listed no holders of the writer locks is not', { ...other, format: 2, holders: undefined }, T0 + 1);
     passed('one listing a holder of a kind it cannot be is not', { ...other, holders: [{ ...other.holders[0], kind: 'desktop' }] }, T0 + 1);
+    passed('one from a build that does not judge whose work a detached program is is not', { ...other, checked: undefined, foreign: undefined }, T0 + 1);
+    passed('one with a verdict that is neither true nor false is not', { ...other, checked: { [`${ID(42)}:9:100`]: 'yes' } }, T0 + 1);
 
     /* A claude --bg launch is still read from this window's rollouts, against the busy jobs the shared scan names. */
     const rollout = path.join(tmp('rollouts'), 'rollout.jsonl');

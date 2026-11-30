@@ -392,11 +392,7 @@ async function activate(context) {
   const sharedDir = () => path.join(install.planDir(files.codexHome()), SHARE_DIR);
   const endsOn = () => runs('detachedEndNotices') && trusted() && keepsShared();
   const ends = detachedEnds.createDetachedEnds({ dir: sharedDir,
-    ask: (m, p) => patching.hostRequest(m, p), log: say, enabled: endsOn,
-    ran: (thread, cmd, startMs) => {
-      const file = files.existingRollout((reader.thread(thread) || {}).rollout || '');
-      return detachedEnds.ranBy(file ? files.tailLines(file, detachedEnds.RAN_BYTES) : null, cmd, startMs);
-    } });
+    ask: (m, p) => patching.hostRequest(m, p), log: say, enabled: endsOn });
   let delivering = false;
   const onScan = (scan) => {
     ends.observe(scan);
