@@ -84,9 +84,9 @@ function liveSessions(home = files.codexHome()) {
  * left by a writer killed before its rename.
  */
 const SIDE_SUFFIXES = ['.json', '.offered', '.nudged', '.settled', '.turn', '.watermark', '.tz', '.wakeup', '.woke', '.compacted',
-  '.briefed', '.injected', '.images-told'];
+  '.briefed', '.injected', '.images-told', '.title.json', '.titling.json'];
 const CLOSED_DIR = 'closed';
-const SIDE_FILE = new RegExp('^[0-9a-f][0-9a-f-]{7,}(?:' + SIDE_SUFFIXES.map((s) => s.replace('.', '\\.')).join('|') + ')$', 'i');
+const SIDE_FILE = new RegExp('^[0-9a-f][0-9a-f-]{7,}(?:' + SIDE_SUFFIXES.map((s) => s.replace(/\./g, '\\.')).join('|') + ')$', 'i');
 const PLAN_FILE = /^[0-9a-f][0-9a-f-]{7,}\.json$/i;
 /* Plan lock directories (<plan>.lock), made with mkdir around a read-change-write. Writers give up on one older than
    ten seconds (LOCK_STALE in plan_path.py), so the sweep can remove any older than LOCK_STALE_MS, a day. */
@@ -149,15 +149,16 @@ function sweepOrphans(opts = {}) {
   try { closed = fs.readdirSync(path.join(dir, CLOSED_DIR)).filter((n) => PLAN_FILE.test(n)).map((n) => path.join(CLOSED_DIR, n)); } catch (_) { /* none */ }
   for (const name of names.concat(closed)) {
     if (!SIDE_FILE.test(path.basename(name))) continue;
-    // The session id is the name without its last extension, whichever of the side files it is.
-    if (live.has(path.basename(name).replace(/\.[^.]+$/, ''))) { kept++; continue; }
+    // The session id is the name up to its first dot, whichever of the side files it is.
+    const id = path.basename(name).replace(/\..*$/, '');
+    if (live.has(id)) { kept++; continue; }
     const file = path.join(dir, name);
     let st;
     try { st = fs.statSync(file); } catch (_) { continue; }
     if (now - st.mtimeMs < SETTLED_MS) { kept++; continue; }
     /* The last word before a delete is the folders themselves: a rollout the database has lost track of, or one moved
        by archiving, still means the conversation can be resumed. */
-    if (files.rolloutExists(path.basename(name).replace(/\.[^.]+$/, ''), opts.home || files.codexHome())) { kept++; continue; }
+    if (files.rolloutExists(id, opts.home || files.codexHome())) { kept++; continue; }
     // Already gone means another window got here first, which is the ordinary outcome of two of them starting on one
     // day rather than a fault: several extension hosts share this directory and nothing locks it.
     try { fs.unlinkSync(file); deleted++; }

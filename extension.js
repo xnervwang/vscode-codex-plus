@@ -46,6 +46,7 @@ const wakeup = require('./src/wakeup');
 const retitle = require('./src/retitle');
 const threadRename = require('./src/thread-rename');
 const detachedEnds = require('./src/detached-ends');
+const titleRecord = require('./src/title-record');
 const bgEnds = require('./src/bg-ends');
 const { SHARE_DIR } = require('./src/left-running');
 const workplan = require('./src/workplan');
@@ -192,6 +193,20 @@ async function askAppServer(method, params, { fallback = true } = {}) {
  * Like askAppServer, for several requests in turn. Before the patch has handed Codex's connection over, the remaining
  * ones share a single short-lived app-server instead of starting one each. Resolves to the answers in order.
  */
+/*
+ * Renames a conversation through this window's app-server and records who did it (src/title-record.js). The record is
+ * written first, so that a window listing the new name before the answer comes does not take the rename for the user's,
+ * and put back when Codex does not rename it.
+ */
+async function renameAs(id, name, { by, steward = '' }) {
+  const dir = install.planDir(files.codexHome());
+  const was = titleRecord.read(dir, id);
+  titleRecord.write(dir, id, { title: name, by, steward });
+  const r = await threadRename.renameThread(askAppServer, id, name);
+  if (!r || r.outcome !== 'done') titleRecord.restore(dir, id, was);
+  return r;
+}
+
 async function askAppServerEach(requests) {
   const out = [];
   for (const [method, params] of requests) {
@@ -549,8 +564,9 @@ async function activate(context) {
     shownHere: () => [...memory.openThreads(), patching.sidebarShowing()].filter(Boolean),
     rolloutOf: (id) => files.rolloutOf(id), tail: (file, bytes) => files.tailLines(file, bytes),
     trusted: () => trusted() && keepsShared(),
-    rename: async (id, name) => {
-      const r = await threadRename.renameThread(askAppServer, id, name);
+    refuse: (id, name, { asked }) => titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name, asked }),
+    rename: async (id, name, { by }) => {
+      const r = await renameAs(id, name, { by });
       source._poll();
       return r;
     } });
@@ -916,7 +932,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     const name = await vscode.window.showInputBox({ prompt: 'A new title for this Codex conversation', value: was, valueSelection: [0, was.length] });
     const next = withoutTemporary(withoutEnvelope(name || '')).trim();
     if (name === undefined || !next || next === stored) return;
-    done('rename it', await threadRename.renameThread(askAppServer, id, next));
+    done('rename it', await renameAs(id, next, { by: 'user' }));
   });
   reg('markThreadUnread', (arg, selected) => { for (const id of chosen(arg, selected)) source.markUnread(id); });
   /*
@@ -1214,7 +1230,14 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         if (action === 'rename') {
           const id = ids[0], name = withoutTemporary(withoutEnvelope(String(opts.title || ''))).replace(/\s+/g, ' ').trim();
           if (!id || !name) return { results: ids.map((x) => failed(x, 'no title', 'refused')) };
-          const r = await threadRename.renameThread(askAppServer, id, name);
+          /* `by` is 'supervisor' for a supervisor's rename, which is held to the rules a conversation's own is; a rename
+             from the list's Rename, or one the user asked a supervisor for, comes as the user's. */
+          const by = opts.by === 'supervisor' ? 'supervisor' : 'user';
+          if (by === 'supervisor') {
+            const why = titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name });
+            if (why) return { results: [failed(id, why, 'refused')] };
+          }
+          const r = await renameAs(id, name, { by, steward: by === 'supervisor' ? String(opts.steward || '') : '' });
           source._poll();
           return { results: [r.outcome === 'done' ? { sessionId: id, outcome: 'done' } : failed(id, r.reason)] };
         }

@@ -5169,6 +5169,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         await renamedTo(third, 'renamed from its tab\'s menu');
       } else if (menuText) check(false, 'Rename in the tab\'s menu asks for the new name', menuText);
       const named = (await labelOf(third)) ? third : second;
+      /* Who gave the conversation its title, kept beside its plan (src/title-record.js). */
+      const record = () => { try { return JSON.parse(fs.readFileSync(path.join(PLANS, `${t.id}.title.json`), 'utf8')); } catch (_) { return null; } };
+      const recorded = await until(() => { const r = record(); return r && r.title === named && r; }, 10000, 500);
+      check(!!recorded && recorded.by === 'user', 'the names given with the pencil and from the tab\'s menu are recorded as the user\'s', record());
       for (const [how, onPage] of [['the tab\'s menu', false], ['the menu of the conversation\'s page', true]]) {
         if (!await tried(`a right-click on ${onPage ? 'the conversation\'s page' : 'the conversation\'s tab'} offers Mark as Unread`,
           () => contextPick(named, 'Codex Plus: Mark as Unread', { onPage }))) continue;
@@ -5199,6 +5203,19 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         }, 30000, 500);
         check(!!here, 'the page of the conversation\'s tab is found again', await frontTab());
         if (here) {
+          /* A title the user chose is not the conversation's to change. */
+          const refusedBefore = model.sent('the user chose this title');
+          model.script(t.id, [{ call: 'set_title', namespace: 'mcp__work_plan', args: { plan: path.join(PLANS, `${t.id}.json`), title: `${own} (refused)` } },
+            { reply: 'Not renamed.' }]);
+          await intoComposer(here);
+          await here.locator(COMPOSER).first().pressSequentially('Try to give this conversation a title of its own.');
+          await here.locator(COMPOSER).first().press('Enter');
+          const refused = await until(() => model.sent('the user chose this title') > refusedBefore, 30000, 500);
+          check(!!refused && (await stored()) === named && (record() || {}).by === 'user',
+            'set_title on a title the user chose tells the model why not, and the name and its record stay as they were',
+            { stored: await stored(), record: record(), seen: model.seen.slice(-2).map((x) => x.context) });
+          /* One Codex gave, it may. */
+          fs.writeFileSync(path.join(PLANS, `${t.id}.title.json`), JSON.stringify({ format: 1, title: named, by: 'extension', at: Date.now() - 86400e3, steward: '' }));
           const said = model.sent('Renamed to ');
           model.script(t.id, [{ call: 'set_title', namespace: 'mcp__work_plan', args: { plan: path.join(PLANS, `${t.id}.json`), title: `${own} ${ENVELOPE}` } },
             { reply: 'Renamed.' }]);
@@ -5208,6 +5225,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           await renamedTo(own, 'renamed by its own set_title call');
           check(!!await until(() => model.sent('Renamed to ') > said, 30000, 500),
             'and set_title tells the model it was renamed', model.seen.slice(-2).map((x) => x.context));
+          const mine = await until(() => { const r = record(); return r && r.title === own && r; }, 10000, 500);
+          check(!!mine && mine.by === 'self', 'a title Codex gave, the conversation changes itself, and the record says it did', record());
           model.script(null);
         }
       }

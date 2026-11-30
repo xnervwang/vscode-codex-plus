@@ -178,17 +178,19 @@ let indexRead = null;
 function indexNames(home) {
   const file = path.join(home, 'session_index.jsonl');
   let key = '';
-  try { const s = fs.statSync(file); key = `${file}:${s.size}:${s.mtimeMs}`; } catch (_) { return { key: '', names: new Map() }; }
+  try { const s = fs.statSync(file); key = `${file}:${s.size}:${s.mtimeMs}`; } catch (_) { return { key: '', names: new Map(), times: new Map() }; }
   if (indexRead && indexRead.key === key) return indexRead;
-  const names = new Map();
+  const names = new Map(), times = new Map();
   let text = '';
-  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return { key: '', names }; }
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { return { key: '', names, times }; }
   for (const line of text.split('\n')) {
     let r;
     try { r = JSON.parse(line); } catch (_) { continue; }
-    if (r && THREAD_ID.test(String(r.id || '')) && typeof r.thread_name === 'string') names.set(r.id, r.thread_name);
+    if (!r || !THREAD_ID.test(String(r.id || '')) || typeof r.thread_name !== 'string') continue;
+    names.set(r.id, r.thread_name);
+    times.set(r.id, Date.parse(r.updated_at) || 0);
   }
-  indexRead = { key, names };
+  indexRead = { key, names, times };
   return indexRead;
 }
 
@@ -213,7 +215,8 @@ function listThreads(home = codexHome()) {
     const rows = query(`select ${cols.join(', ')} from threads`, home);
     if (rows) {
       const named = (r) => (String(r.name || '').trim() || !index.names.get(String(r.id || '')) ? r : { ...r, name: index.names.get(String(r.id)) });
-      const threads = rows.map((r) => normalizeThread(named(r))).sort((a, b) => b.updatedMs - a.updatedMs);
+      const threads = rows.map((r) => ({ ...normalizeThread(named(r)), namedMs: index.times.get(String(r.id || '')) || 0 }))
+        .sort((a, b) => b.updatedMs - a.updatedMs);
       if (version && open.get(file) === version.db) {
         listed = { file, db: version.db, value: version.value, index: index.key, threads: threads.map((t) => ({ ...t })) };
       }
@@ -237,6 +240,9 @@ function normalizeThread(r) {
     nickname: k.nickname || '',
     cwd: String(r.cwd || ''),
     title: titleOf(r),
+    /* Whether Codex has a name for it, made up from the first message or given since; the title is otherwise the
+       start of that message. When it was set, from session_index.jsonl, is namedMs (listThreads). */
+    named: !!String(r.name || '').trim(),
     tokens: +r.tokens_used || 0,
     model: r.model || '',
     effort: r.reasoning_effort || '',
@@ -269,7 +275,7 @@ function threadsFromIndex(home) {
     if (!r || !THREAD_ID.test(String(r.id || ''))) continue;
     const t = Date.parse(r.updated_at) || 0;
     byId.set(r.id, { id: r.id, rollout: '', createdMs: t, updatedMs: t, source: '', kind: 'user', parent: '',
-      nickname: '', cwd: '', title: String(r.thread_name || ''), tokens: 0, model: '', effort: '', archived: false,
+      nickname: '', cwd: '', title: String(r.thread_name || ''), named: !!String(r.thread_name || '').trim(), namedMs: t, tokens: 0, model: '', effort: '', archived: false,
       archivedMs: 0, pinned: false, section: '', branch: '', originator: '' });
   }
   return [...byId.values()].sort((a, b) => b.updatedMs - a.updatedMs);

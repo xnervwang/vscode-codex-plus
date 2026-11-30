@@ -79,9 +79,17 @@ module.exports = async ({ eq, tmp, root }) => {
   await tick(300);
   const requests = [];
   let handler = null, answer = (r) => ({ id: r.id, result: {} });
+  /* Codex deletes a conversation's rollout with it. */
+  const rolloutsOf = (id) => fs.readdirSync(path.join(home, 'sessions'), { recursive: true }).map((r) => path.join(home, 'sessions', r))
+    .filter((f) => f.includes(id) && f.endsWith('.jsonl'));
+  const answered = (r) => {
+    const a = answer(r);
+    if (r.method === 'thread/delete' && a && !a.error) for (const f of rolloutsOf(String(r.params.threadId))) fs.rmSync(f, { force: true });
+    return a;
+  };
   const conn = {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
-    sendRequest(name, id, method, params) { const r = { name, id, method, params }; requests.push(r); setTimeout(() => handler && handler.onResult(answer(r)), 1); },
+    sendRequest(name, id, method, params) { const r = { name, id, method, params }; requests.push(r); setTimeout(() => handler && handler.onResult(answered(r)), 1); },
   };
   const provider = { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} };
   const src = control.state.source;

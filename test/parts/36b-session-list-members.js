@@ -54,9 +54,10 @@ module.exports = async ({ eq, tmp, root }) => {
   await tick(300);
   const requests = [];
   let handler = null;
+  let answer = (id) => ({ id, result: {} });
   const conn = {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
-    sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult({ id, result: {} }), 1); },
+    sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult(answer(id, method)), 1); },
   };
   globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const src = control.state.source;
@@ -105,6 +106,32 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(await src.runSessionAction('rename', [made[0].id], { title: '  Renamed   one ' }), { results: [{ sessionId: made[0].id, outcome: 'done' }] }, 'a rename is done');
     await tick();
     eq(sent(), [['thread/name/set', { threadId: made[0].id, name: 'Renamed one' }]], 'and sent to Codex, tidied');
+    /* Who renamed it, kept beside its plan (src/title-record.js). */
+    const titles = require(path.join(root, 'src', 'title-record.js'));
+    const plans = require(path.join(root, 'src', 'plugin-install.js')).planDir(home);
+    fs.mkdirSync(plans, { recursive: true });
+    const recOf = () => { const r = titles.read(plans, made[0].id); return r && [r.title, r.by, r.steward]; };
+    await src.runSessionAction('rename', [made[0].id], { title: 'Renamed by the list' });
+    eq(recOf(), ['Renamed by the list', 'user', ''], 'a rename from the list is recorded as the user\'s');
+    const SUP = '01a1b0b0-0000-7000-8000-0000000000aa';
+    eq(await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP }),
+      { results: [{ sessionId: made[0].id, outcome: 'refused', reason: 'the user chose this title: suggest a new one in your reply, and rename it only once the user asks' }] },
+      'a supervisor\'s rename of a title the user chose is refused, saying why');
+    titles.write(plans, made[0].id, { title: 'Renamed by the list', by: 'extension', at: Date.now() - 86400e3 });
+    eq((await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP })).results[0].outcome, 'done',
+      'and one of a title Codex gave goes ahead');
+    eq(recOf(), ['By the supervisor', 'supervisor', SUP], 'recorded as the supervisor\'s, with its session id');
+    const wide = await src.runSessionAction('rename', [made[0].id], { title: '一'.repeat(17), by: 'supervisor', steward: SUP });
+    eq([wide.results[0].outcome, /34 wide/.test(wide.results[0].reason)], ['refused', true], 'and a supervisor\'s title wider than 32 is refused');
+    eq((await src.runSessionAction('rename', [made[0].id], { title: 'The user asked', by: 'user', steward: SUP })).results[0].outcome, 'done',
+      'while one the user asked a supervisor for comes as the user\'s and goes ahead');
+    eq(recOf(), ['The user asked', 'user', ''], 'and is recorded as the user\'s');
+    requests.length = 0;
+    answer = (id, method) => (method === 'thread/name/set' ? { id, error: { code: -32600, message: 'thread not found' } } : { id, result: {} });
+    await src.runSessionAction('rename', [made[0].id], { title: 'Refused by Codex' });
+    answer = (id) => ({ id, result: {} });
+    eq(recOf(), ['The user asked', 'user', ''], 'a rename Codex refuses leaves the record as it was');
+    requests.length = 0;
     requests.length = 0;
     await src.runSessionAction('goal.pause', [made[0].id], {});
     await src.runSessionAction('goal.clear', [made[0].id], {});

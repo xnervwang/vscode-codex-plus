@@ -7,7 +7,7 @@
  * A conversation renaming itself. The work plan's MCP tool set_title puts a request in retitle/ in the plugin's data
  * folder, through plan_common.request_retitle, and waits for the answer in the same folder:
  *
- *   <key>.json         { format: 1, key, agent, sessionId, title, at, via: 'tool' | 'command' }
+ *   <key>.json         { format: 1, key, agent, sessionId, title, at, via: 'tool' | 'command', asked }
  *   <key>.claimed      the request, once a window has taken it
  *   <key>.result.json  { format: 1, key, outcome: 'done' | 'refused' | 'failed', reason, title, at }
  *
@@ -18,7 +18,9 @@
  *
  * The request is believed only when the conversation's own rollout records the call that made it, with the same title,
  * so one conversation cannot rename another. Codex writes that record on its own schedule, which can be after the tool
- * has started, and the rollout is read again for up to VERIFY_MS until the call appears. The name is then set through
+ * has started, and the rollout is read again for up to VERIFY_MS until the call appears. `asked` says the user asked for
+ * this rename, and counts only when the recorded call says so too (retitle.py --asked, or set_title's asked). The
+ * rename is then checked against who gave the conversation its title (src/title-record.js refusal) and set through
  * this window's app-server, as the session list's Rename does, without the marks Codex Plus draws after a title.
  */
 const fs = require('fs');
@@ -31,7 +33,6 @@ const AGENT = 'Codex';
 const KEY = /^[0-9a-z]{12,40}$/;
 const THREAD = /^[0-9A-Fa-f][0-9A-Fa-f-]{7,}$/;
 const ASKED_MAX = 500;
-const TITLE_MAX = 80;
 const OTHERS_WAIT_MS = 2000;
 /* Within the requester's 15 seconds, leaving it time to read the answer. */
 const VERIFY_MS = 8000;
@@ -46,8 +47,7 @@ const TOOL = 'set_title';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
 
 function cleanTitle(title) {
-  const plain = withoutMarks(String(title == null ? '' : title)).replace(/\s+/g, ' ').trim();
-  return [...plain].slice(0, TITLE_MAX).join('').trim();
+  return withoutMarks(String(title == null ? '' : title)).replace(/\s+/g, ' ').trim();
 }
 
 function parse(text) {
@@ -59,7 +59,7 @@ function requestOf(text, key) {
   if (!r || r.format !== FORMAT || r.key !== key || r.agent !== AGENT) return null;
   if (typeof r.sessionId !== 'string' || !THREAD.test(r.sessionId)) return null;
   if (typeof r.title !== 'string' || !r.title || r.title.length > ASKED_MAX || !Number.isFinite(+r.at)) return null;
-  return { key, sessionId: r.sessionId, title: r.title, at: +r.at, via: r.via === 'command' ? 'command' : 'tool' };
+  return { key, sessionId: r.sessionId, title: r.title, at: +r.at, via: r.via === 'command' ? 'command' : 'tool', asked: r.asked === true };
 }
 
 function commandOf(args) {
@@ -78,20 +78,21 @@ function askedIn(lines, req) {
     const args = parse(typeof p.arguments === 'string' ? p.arguments : JSON.stringify(p.arguments || {})) || {};
     if (req.via === 'tool') {
       const named = (p.name === TOOL && p.namespace === MCP_NAMESPACE) || p.name === `${MCP_NAMESPACE}__${TOOL}`;
-      if (named && args.title === req.title) return true;
+      if (named && args.title === req.title && (!req.asked || args.asked === true)) return true;
     } else if (SHELLS.has(p.name)) {
       const cmd = commandOf(args);
-      if (cmd.includes('retitle.py') && cmd.includes(req.title.trim())) return true;
+      if (cmd.includes('retitle.py') && cmd.includes(req.title.trim()) && (!req.asked || /(^|\s)--asked(\s|$)/.test(cmd))) return true;
     }
   }
   return false;
 }
 
 /*
- * `dir()` is the plugin's data folder. `rename(id, name)` resolves to { outcome: 'done' } or { outcome: 'failed',
- * reason }. `trusted()` is false in Restricted Mode.
+ * `dir()` is the plugin's data folder. `refuse(id, name, { asked })` says why the conversation may not take that name, or
+ * ''. `rename(id, name, { by })` resolves to { outcome: 'done' } or { outcome: 'failed', reason }; `by` is 'self', or
+ * 'user' for a rename the user asked for. `trusted()` is false in Restricted Mode.
  */
-function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, rename, trusted = () => true, now = Date.now,
+function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, refuse = () => '', rename, trusted = () => true, now = Date.now,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
   const firstSeen = new Map();
   const busy = new Set();
@@ -123,8 +124,10 @@ function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, rename, tru
     }
     const name = cleanTitle(req.title);
     if (!name) return ['refused', 'the title is empty without marks and extra spaces', ''];
+    const why = refuse(req.sessionId, name, { asked: req.asked });
+    if (why) return ['refused', why, ''];
     let r;
-    try { r = await rename(req.sessionId, name); } catch (e) { r = { outcome: 'failed', reason: (e && e.message) || String(e) }; }
+    try { r = await rename(req.sessionId, name, { by: req.asked ? 'user' : 'self' }); } catch (e) { r = { outcome: 'failed', reason: (e && e.message) || String(e) }; }
     return r && r.outcome === 'done' ? ['done', 'renamed', name] : ['failed', String((r && r.reason) || 'Codex did not rename it'), ''];
   }
 
@@ -189,4 +192,4 @@ function createRetitle({ dir, shownHere = () => [], rolloutOf, tail, rename, tru
   };
 }
 
-module.exports = { createRetitle, cleanTitle, askedIn, requestOf, DIR, FORMAT, OTHERS_WAIT_MS, VERIFY_MS, STALE_MS, TITLE_MAX };
+module.exports = { createRetitle, cleanTitle, askedIn, requestOf, DIR, FORMAT, OTHERS_WAIT_MS, VERIFY_MS, STALE_MS };

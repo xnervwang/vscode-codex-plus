@@ -6,7 +6,9 @@
 /*
  * A conversation renaming itself (src/retitle.js): the work plan's set_title puts <key>.json in retitle/, one window
  * renames it to <key>.claimed, checks the call in the conversation's own rollout, sets the name and writes
- * <key>.result.json.
+ * <key>.result.json. Before the rename it is checked against who gave the conversation its title (src/title-record.js):
+ * a title wider than 32 is refused rather than cut, a title the user chose or one set less than a day ago only gives
+ * way to a rename the user asked for, and asking counts only when the recorded call says so too.
  */
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +18,7 @@ const B = '01a1b8e8-f7e2-7251-95a9-a95b65992842';
 
 module.exports = async ({ eq, tmp, root }) => {
   const rt = require(path.join(root, 'src', 'retitle.js'));
+  const tr = require(path.join(root, 'src', 'title-record.js'));
   const data = tmp('retitle-data');
   const folder = path.join(data, rt.DIR);
   fs.mkdirSync(folder, { recursive: true });
@@ -29,20 +32,22 @@ module.exports = async ({ eq, tmp, root }) => {
   const shell = (id, cmd, at) => fs.appendFileSync(rollouts[id], JSON.stringify({ timestamp: iso(at), type: 'response_item',
     payload: { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd }), call_id: 'call_2' } }) + '\n');
   let keyN = 0;
-  const ask = (id, title, { via = 'tool', agent = 'Codex' } = {}) => {
+  const ask = (id, title, { via = 'tool', agent = 'Codex', asked } = {}) => {
     const key = `k${String(++keyN).padStart(12, '0')}`;
-    fs.writeFileSync(path.join(folder, `${key}.json`), JSON.stringify({ format: 1, key, agent, sessionId: id, title, at: now, via }));
+    fs.writeFileSync(path.join(folder, `${key}.json`), JSON.stringify({ format: 1, key, agent, sessionId: id, title, at: now, via,
+      ...(asked === undefined ? {} : { asked }) }));
     return key;
   };
   const result = (key) => { try { return JSON.parse(fs.readFileSync(path.join(folder, `${key}.result.json`), 'utf8')); } catch (_) { return null; } };
   const left = () => fs.readdirSync(folder).sort();
-  const renamed = [];
+  const renamed = [], bys = [];
   let renameAnswer = { outcome: 'done' };
   let shown = [A], trusted = true;
   const tail = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).reverse();
   let slept = 0;
   const host = rt.createRetitle({ dir: () => data, shownHere: () => shown, rolloutOf: (id) => rollouts[id] || '', tail,
-    rename: async (id, name) => { renamed.push([id, name]); return renameAnswer; }, trusted: () => trusted, now: () => now,
+    refuse: (id, name, { asked }) => tr.refusal(tr.read(data, id), { title: name, asked, now }),
+    rename: async (id, name, how) => { renamed.push([id, name]); bys.push(how && how.by); return renameAnswer; }, trusted: () => trusted, now: () => now,
     sleep: async (ms) => { slept += ms; now += ms; } });
 
   /* Shown here: taken at once. */
@@ -106,8 +111,36 @@ module.exports = async ({ eq, tmp, root }) => {
   call(A, long, now);
   k = ask(A, long);
   await host.tick();
-  eq([result(k) && result(k).title.length, renamed[0] && renamed[0][1].length], [rt.TITLE_MAX, rt.TITLE_MAX], `a long title is cut to ${rt.TITLE_MAX} characters`);
+  eq([result(k) && result(k).outcome, /200 wide and may be at most 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
+    'a title wider than 32 is refused, saying how wide it is, rather than cut');
   fs.unlinkSync(path.join(folder, `${k}.result.json`));
+
+  /* Who gave the conversation its title. */
+  const answered = async (title, opts) => { bys.length = 0; const key = ask(A, title, opts); await host.tick(); const r = result(key);
+    fs.unlinkSync(path.join(folder, `${key}.result.json`)); return [r && r.outcome, r && r.reason, bys.slice()]; };
+  tr.write(data, A, { title: 'Chosen by the user', by: 'user', at: now - 7 * 86400e3 });
+  call(A, 'A self chosen title', now);
+  const own = await answered('A self chosen title');
+  eq([own[0], /the user chose this title/.test(own[1]), own[2]], ['refused', true, []], 'a title the user chose is not changed by the conversation');
+  const unbacked = await answered('A self chosen title', { asked: true });
+  eq([unbacked[0], unbacked[2]], ['refused', []], 'and a request that says the user asked counts only when the recorded call says so too');
+  call(A, 'The user asked for this', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'The user asked for this', asked: true }) });
+  eq(await answered('The user asked for this', { asked: true }), ['done', 'renamed', ['user']],
+    'one the call says the user asked for goes ahead, as the user\'s');
+  tr.write(data, A, { title: 'Renamed an hour ago', by: 'self', at: now - 3600e3 });
+  call(A, 'Again within the day', now);
+  const again = await answered('Again within the day');
+  eq([again[0], /less than a day ago/.test(again[1])], ['refused', true], 'a conversation renamed less than a day ago is not renamed again');
+  shell(A, `python3 retitle.py --asked ${A} "Asked on the command line"`, now);
+  eq(await answered('Asked on the command line', { via: 'command', asked: true }), ['done', 'renamed', ['user']],
+    'unless the user asked, which retitle.py says with --asked');
+  shell(A, `python3 retitle.py ${A} "Not asked on the command line"`, now);
+  const notAsked = await answered('Not asked on the command line', { via: 'command', asked: true });
+  eq([notAsked[0], notAsked[2]], ['refused', []], 'and a command without --asked does not back a request that says the user asked');
+  tr.write(data, A, { title: 'Codex named it', by: 'extension', at: now - 3600e3 });
+  call(A, 'Its own title now', now);
+  eq(await answered('Its own title now'), ['done', 'renamed', ['self']], 'a title Codex gave it, the conversation may change, as its own');
+  fs.unlinkSync(tr.fileOf(data, A));
 
   /* Codex refuses. */
   renameAnswer = { outcome: 'failed', reason: 'no such thread' };

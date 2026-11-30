@@ -1,0 +1,136 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Who gave each Codex conversation the title it has now, kept beside its plan as <id>.title.json:
+ *
+ *   { format: 1, title, by: 'user' | 'self' | 'supervisor' | 'extension', at, steward }
+ *
+ * Agent Plus's scripts read it before a conversation or its supervisor renames the conversation: a title the user chose
+ * is not changed without the user asking, and a conversation is renamed at most once a day. Only this extension writes
+ * it, through write(), which replaces the whole file by renaming a temporary file into place. The `title` is the one
+ * Codex shows, without the marks this extension draws after it.
+ *
+ *   self        the conversation renamed itself (src/retitle.js)
+ *   supervisor  its supervisor renamed it, through Agent Plus (`steward` is the supervisor's session id)
+ *   user        the user renamed it here or in Codex's own page, or asked for the rename, or anything this extension
+ *               cannot tell the source of
+ *   extension   Codex named it: Codex makes up a name from the first message within a few minutes of it, before which
+ *               the title shown is the start of that message
+ *
+ * The worker compares each conversation's title with its record whenever it lists the conversations (observe()). The
+ * <id>.titling.json beside it belongs to Agent Plus's scripts; nothing here writes it.
+ */
+const fs = require('fs');
+const path = require('path');
+const { withoutMarks } = require('./title-marks');
+const { width } = require('./text-width');
+
+const FORMAT = 1;
+const SUFFIX = '.title.json';
+const BY = new Set(['user', 'self', 'supervisor', 'extension']);
+/* The widest title a conversation or a supervisor may set, counted as Agent Plus's scripts count it. */
+const WIDTH_MAX = 32;
+const DAY_MS = 24 * 3600e3;
+/* How soon after a conversation starts Codex has given it the name it makes up; a name set later was set by someone. */
+const NAMED_WITHIN_MS = 10 * 60e3;
+/* A title set this recently is not overwritten from a list read before it was set, or before the rename reached Codex. */
+const SETTLE_MS = 30e3;
+
+/* The title as the record keeps it: without this extension's marks, spaces made single. */
+const plain = (title) => withoutMarks(String(title == null ? '' : title)).replace(/\s+/g, ' ').trim();
+
+const fileOf = (dir, id) => path.join(dir, `${id}${SUFFIX}`);
+
+/* The record of conversation `id` in `dir`, or null when there is none that reads as one. */
+function read(dir, id) {
+  let d;
+  try { d = JSON.parse(fs.readFileSync(fileOf(dir, id), 'utf8')); } catch (_) { return null; }
+  if (!d || d.format !== FORMAT || typeof d.title !== 'string' || !BY.has(d.by) || !Number.isFinite(d.at)) return null;
+  return { format: FORMAT, title: d.title, by: d.by, at: d.at, steward: typeof d.steward === 'string' ? d.steward : '' };
+}
+
+/* Writes the record and returns it, or null when `dir` is not there. */
+function write(dir, id, { title, by, at = Date.now(), steward = '' }) {
+  const rec = { format: FORMAT, title: plain(title), by: BY.has(by) ? by : 'user', at, steward: by === 'supervisor' ? String(steward || '') : '' };
+  const file = fileOf(dir, id);
+  const tmp = `${file}.${process.pid}.${require('worker_threads').threadId}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(rec) + '\n');
+    fs.renameSync(tmp, file);
+    return rec;
+  } catch (_) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* never written */ }
+    return null;
+  }
+}
+
+/* Puts back `rec`, the record read before a rename that failed: removes the file when there was none. */
+function restore(dir, id, rec) {
+  if (rec) return write(dir, id, rec);
+  try { fs.unlinkSync(fileOf(dir, id)); } catch (_) { /* none */ }
+  return null;
+}
+
+const utc = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+/*
+ * Why the rename of a conversation whose record is `rec` to `title`, asked for by the conversation itself or its
+ * supervisor, may not go ahead, or '' when it may. `asked` is whether the user asked for this rename in so many words,
+ * which Agent Plus's scripts check before they say so; such a rename is held only to the width.
+ */
+function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
+  const w = width(plain(title));
+  if (!plain(title)) return 'the title is empty';
+  if (w > WIDTH_MAX) {
+    return `the title is ${w} wide and may be at most ${WIDTH_MAX}, a Chinese, Japanese or Korean character counting 2: shorten it`;
+  }
+  if (asked) return '';
+  if (rec && rec.by === 'user') {
+    return 'the user chose this title: suggest a new one in your reply, and rename it only once the user asks';
+  }
+  if (rec && (rec.by === 'self' || rec.by === 'supervisor') && now - rec.at < DAY_MS) {
+    return `it was renamed less than a day ago, at ${utc(rec.at)}; the next rename can be at ${utc(rec.at + DAY_MS)} or later`;
+  }
+  return '';
+}
+
+/*
+ * The record to write for `thread` ({ id, title, named, namedMs, createdMs }) from what a list read at `seenAt` shows,
+ * against `rec`, its record read after that list; null when there is nothing to write. A conversation seen for the
+ * first time is put down as Codex's when Codex has not named it yet, or named it within NAMED_WITHIN_MS of its start;
+ * otherwise as the user's. A title that differs from the record is the user's doing, unless it is the name Codex has
+ * just given a conversation whose record holds the start of its first message.
+ */
+function observed(rec, thread, { seenAt = Date.now() } = {}) {
+  const title = plain(thread.title);
+  if (!title) return null;
+  if (rec && rec.title === title) return null;
+  const early = !!thread.named && thread.namedMs > 0 && thread.createdMs > 0 && thread.namedMs - thread.createdMs <= NAMED_WITHIN_MS;
+  if (!rec) {
+    if (!thread.named) return { title, by: 'extension', at: thread.createdMs || seenAt };
+    return early ? { title, by: 'extension', at: thread.namedMs } : { title, by: 'user', at: thread.namedMs || seenAt };
+  }
+  if (rec.at > seenAt - SETTLE_MS) return null;
+  if (rec.by === 'extension' && early) return { title, by: 'extension', at: thread.namedMs };
+  return { title, by: 'user', at: seenAt };
+}
+
+/*
+ * Brings the records in `dir` up to date with `threads`, the conversations as a list read at `seenAt` shows them, and
+ * returns how many were written. Only top-level conversations are kept: sub-agents and reviews are not renamed.
+ */
+function observe(dir, threads, { seenAt = Date.now() } = {}) {
+  if (!dir || !fs.existsSync(dir)) return 0;
+  let n = 0;
+  for (const t of threads || []) {
+    if (!t || t.kind !== 'user' || !t.id) continue;
+    const next = observed(read(dir, t.id), t, { seenAt });
+    if (next && write(dir, t.id, next)) n++;
+  }
+  return n;
+}
+
+module.exports = { width, plain, fileOf, read, write, restore, refusal, observed, observe, SUFFIX, WIDTH_MAX, DAY_MS, NAMED_WITHIN_MS, SETTLE_MS };

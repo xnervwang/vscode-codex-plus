@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const files = require('./codex-files');
 const install = require('./plugin-install');
+const titleRecord = require('./title-record');
 
 /* Only threads touched this recently have their rollout's end read: a turn silent for longer is not running anyway
    (STALE_WORKING_MS in src/codex-source.js), and a list of every thread a person ever had would read thousands. */
@@ -105,6 +106,7 @@ const ops = {
     /* Read before the threads: a pass that finishes between the two would otherwise pair threads read before it with
        its "complete", and conversations it has yet to mark archived would be taken as unarchived. */
     const backfilled = files.backfillDone(dir);
+    const seenAt = Date.now();
     const threads = files.listThreads(dir);
     const stamp = stampOf(dir, threads, filesPart);
     if (previous && stamp === previous) return { stamp, same: true };
@@ -120,6 +122,9 @@ const ops = {
         try { found[t.id] = files.cachedRolloutState(t.rollout, states); } catch (_) { /* left out */ }
       }
     }
+    /* Who gave each conversation its title (src/title-record.js), against what this list shows. A conversation whose
+       rollout has gone is being deleted, and gets no record. */
+    try { titleRecord.observe(install.planDir(dir), (threads || []).filter((t) => t.present), { seenAt }); } catch (_) { /* tried again on the next change */ }
     let plans = [];
     try { plans = fs.readdirSync(install.planDir(dir)).filter((n) => /\.json$/.test(n) && files.THREAD_ID.test(n.slice(0, -5))).map((n) => n.slice(0, -5)); } catch (_) { plans = []; }
     /* The wake-ups are in the plans' folder, whose time is in the stamp, so they are read only when it moved. */
