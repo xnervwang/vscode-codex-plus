@@ -2507,11 +2507,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           map: { text: /\b1 claude --bg\b/, listed: (r) => r.work.some((x) => x.kind === 'claudeBg' && green(x) && /window test session/.test(x.text) && /job 1a2b3c4d/.test(x.text)) } });
 
         /* A program a tool starts by itself as the leader of a session of its own, which no command of the conversation
-           names (src/detached-owner.js): the command runs a launcher, and the launcher starts tool-daemon, a link to
-           sleep. It is not the conversation's work, so nothing shows it running and no notice comes when it ends. The
+           names (src/detached-owner.js): the command runs a launcher, and the launcher starts tool-daemon, a node script
+           that waits. A link to sleep would not do: a coreutils built as one program picks the tool by the name it is
+           run as. It is not the conversation's work, so nothing shows it running and no notice comes when it ends. The
            shared scan says when it has been judged and when a scan has missed it. */
         const daemon = path.join(fakeBin, 'tool-daemon'), launcher = path.join(fakeBin, 'launch-tool');
-        fs.symlinkSync(fs.existsSync('/bin/sleep') ? '/bin/sleep' : '/usr/bin/sleep', daemon);
+        fs.writeFileSync(daemon, [`#!${process.execPath}`, 'setTimeout(() => {}, Number(process.argv[2]) * 1000);', ''].join('\n'), { mode: 0o755 });
         fs.writeFileSync(launcher, ['#!/bin/sh', `setsid '${daemon}' 40 < /dev/null > /dev/null 2>&1 &`,
           'p=$!; i=0; while [ "$(cut -d\' \' -f6 /proc/$p/stat 2>/dev/null)" != "$p" ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i+1)); done', ''].join('\n'), { mode: 0o755 });
         const sharedScan = () => { try { return JSON.parse(fs.readFileSync(path.join(PLANS_DIR, 'shared', 'left-running.json'), 'utf8')); } catch (_) { return null; } };
@@ -2519,7 +2520,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           for (const n of fs.readdirSync('/proc')) {
             if (!/^\d+$/.test(n)) continue;
             try {
-              if (fs.readFileSync(`/proc/${n}/comm`, 'utf8').trim() !== 'tool-daemon') continue;
+              if (!fs.readFileSync(`/proc/${n}/cmdline`, 'latin1').split('\0').includes(daemon)) continue;
               if (fs.readFileSync(`/proc/${n}/environ`, 'latin1').split('\0').includes(`CODEX_THREAD_ID=${id}`)) return Number(n);
             } catch (_) { /* gone */ }
           }
