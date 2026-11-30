@@ -31,7 +31,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([rec, tr.read(dir, ID(1)), fs.readdirSync(dir)], [{ format: 1, title: 'Fix the build', by: 'supervisor', at: now, steward: ID(9) },
     { format: 1, title: 'Fix the build', by: 'supervisor', at: now, steward: ID(9) }, [`${ID(1)}.title.json`]],
   'the record keeps the title without the marks Codex Plus draws, and only a supervisor\'s carries its session id; no temporary file is left');
-  eq(tr.write(dir, ID(2), { title: 'Mine', by: 'user', at: now, steward: ID(9) }).steward, '', 'a rename that is not a supervisor\'s names none');
+  eq(tr.write(dir, ID(2), { title: 'Mine', by: 'user', at: now, steward: ID(9) }).steward, '', 'a rename that is not a supervisor\'s has an empty steward');
   fs.writeFileSync(tr.fileOf(dir, ID(3)), JSON.stringify({ format: 1, title: 'x', by: 'someone', at: now }));
   eq(tr.read(dir, ID(3)), null, 'a record whose `by` is none of user, self, supervisor and extension is not read');
   tr.restore(dir, ID(1), { title: 'Before', by: 'self', at: now - 1000 });

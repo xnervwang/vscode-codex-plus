@@ -14,7 +14,7 @@
  *   page      the field of the view message (viewOf in src/patching.js) that carries the setting to Codex's pages, or
  *             true for one a page gets with another message. Changing any of these redraws the open pages.
  *   values    the values package.json lists for a setting, if any; a page gets the default for any other value
- *   toView    what the value is turned into for a page, for a setting that is neither on/off nor one of `values`
+ *   toView    turns the value into what the page gets, where the setting is neither on/off nor one of `values`
  *
  * Not rows: the settings read where they are used, and the work plan, which the token mode decides (src/token-mode.js).
  * test/parts/40e-settings-table.js checks the rows against package.json and the view fields against those the page
@@ -54,7 +54,6 @@ const SETTINGS = Object.freeze(ROWS.map((r) => Object.freeze({ name: r.key, swit
 
 /* The keys that redraw Codex's pages when they change. */
 const PAGE_SETTINGS = Object.freeze(SETTINGS.filter((r) => r.page).map((r) => r.key));
-/* The rows the view message is made of. */
 const VIEW = Object.freeze(SETTINGS.filter((r) => typeof r.page === 'string'));
 
 /** Every row's value by its name in settings(), with `get(key, default)` reading a setting under codexPlus. */

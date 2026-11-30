@@ -11,7 +11,7 @@
  * The reader's timeouts never fire by themselves here. While this part runs, setTimeout keeps the timers of the length
  * the reader is given and the part fires them when it chooses; every other timer is a real one. A thread counts as
  * blocked only once /proc shows it inside openat. Waits on a real event are bounded and fail the check when they run
- * out, so nothing here depends on how fast a thread starts or a message arrives.
+ * out.
  */
 const fs = require('fs');
 const path = require('path');
@@ -86,7 +86,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const release = (fifo) => {
     try { fs.closeSync(fs.openSync(fifo, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK)); return true; } catch (_) { return false; }
   };
-  /* True once the threads given `sab` have posted `n` answers between them; false if WAIT_MS runs out first. */
+  /* True once the threads given `sab` have posted `n` answers between them. */
   const posted = (sab, n) => {
     const until = Date.now() + WAIT_MS;
     while (Atomics.load(sab, 1) < n && Date.now() < until) Atomics.wait(sab, 1, Atomics.load(sab, 1), 50);

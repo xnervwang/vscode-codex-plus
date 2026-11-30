@@ -123,8 +123,8 @@ class CodexReader {
     return false;
   }
 
-  /* Sends a pending request on its way. A held-back request is never run in this thread either: the read it would
-     make is the one that has not returned. */
+  /* A held-back request is never run in this thread either: the read it would make is the one that has not
+     returned. */
   send(id, p) {
     if (this.heldBack(p.op)) { p.on = null; return; }
     if (this.inline || !this.worker) {

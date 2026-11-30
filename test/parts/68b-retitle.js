@@ -113,7 +113,7 @@ module.exports = async ({ eq, tmp, root }) => {
   k = ask(A, long);
   await host.tick();
   eq([result(k) && result(k).outcome, /200 wide and the limit is 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
-    'a title wider than 32 is refused with its width in the answer, and nothing is renamed');
+    'a title wider than 32 is refused with its width in the answer');
   fs.unlinkSync(path.join(folder, `${k}.result.json`));
 
   /* Who gave the conversation its title. */
