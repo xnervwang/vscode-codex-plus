@@ -3274,6 +3274,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const id = threads[0].id;
       const reg = await registerSupervisor();
       check(!!reg && reg.accepted, 'a source standing for the supervisor\'s agent registers with Agent Plus from the test helper', reg);
+      /* The lead is written beside the conversation's plan for Agent Plus's injection hook (src/steward-files.js). */
+      const stewardFile = path.join(PLANS, `${id}.steward.json`);
+      const marked = await until(() => { try { const d = JSON.parse(fs.readFileSync(stewardFile, 'utf8')); return d && d.lead && d.lead.sessionId === SUPERVISOR.sessionId && d; } catch (_) { return null; } }, 15000, 500);
+      check(!!marked, 'with a supervisor leading the conversation, its lead is written beside its plan, so it is not reminded to rename itself', marked);
       const box = codex.locator(COMPOSER).first();
       const boxText = () => box.innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
       const DRAFT = 'A half-written thought about the cache, not sent yet';

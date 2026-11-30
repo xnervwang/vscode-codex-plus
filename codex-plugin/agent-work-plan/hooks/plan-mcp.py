@@ -18,8 +18,10 @@ for, named by a thread id: the tools write only there.
 set_wakeup and clear_wakeup keep a conversation's wake-up, <thread id>.wakeup in the same data directory: the Codex Plus
 extension reads it in every window and, when it is due, queues the prompt for that conversation (src/wakeup.js there).
 
-set_title hands the new title to plan_common.request_retitle, which puts a request in retitle/ of the same data
-directory and waits for the window hosting the conversation to answer (src/retitle.js there).
+set_title hands the new title to plan_common.request_retitle, which checks it (plan_common.check_title), puts a request
+in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
+there). With suggest it only records the title as a suggestion in the conversation's titling record, as retitle.py
+--suggest does.
 """
 import importlib.util
 import json
@@ -32,7 +34,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (BRIEF_WIDTH, PLAN_NAME, PLUGIN_DIR_NAME, SESSION_NAME, STATES, STATUS_PARTS, WAITING_ON,  # noqa: E402
-                       WAKEUP_SUFFIX, codex_home, write_atomic)
+                       WAKEUP_SUFFIX, codex_home, note_suggestion, read_title, title_fault, title_rule, utc_minute,
+                       write_atomic)
 
 
 def load_row_command():
@@ -127,10 +130,17 @@ TOOLS = [
                      "properties": {"thread": THREAD}}},
     {"name": "set_title", "description": "Rename this conversation when the retitle skill says to. The VS Code "
      "window hosting it renames it only when the request came from this conversation, and sets the title without "
-     "marks or extra spaces, cut at 80 characters. The answer comes within about 15 seconds, at most about 25.",
+     "marks or extra spaces. A title wider than 32 is refused, a Chinese, Japanese or Korean character counting 2, "
+     "and so is one with a date or a word about progress; so is any rename while the user's title stands or within a "
+     "day of the last, unless the user asked for it in this turn. The answer comes within about 15 seconds, at most "
+     "about 25.",
      "annotations": dict(ANNOTATIONS, title="Rename this conversation", idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["plan", "title"], "additionalProperties": False, "properties": {
-         "plan": PLAN, "title": {"type": "string", "description": "The new title."}}}},
+         "plan": PLAN, "title": {"type": "string", "description": "The new title."},
+         "asked": {"type": "boolean", "description": "True only when the user asked in this turn, in so many words, for "
+                   "this conversation to be renamed. Such a rename is held only to the width."},
+         "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
+                     "to the user in your reply. Not together with asked."}}}},
 ]
 
 
@@ -198,12 +208,46 @@ def clear_wakeup(args):
     return "Wake-up removed."
 
 
+# Added to a refusal while the user's title stands.
+SUGGEST = " Record the suggestion first with set_title and suggest: true."
+NOTED = ('Not renamed: %s is recorded as a suggestion. Suggest it to the user in your reply, saying why; if the user '
+         "agrees, call set_title with it and asked: true.")
+NOTED_AGAIN = "Not noted: %s was suggested here already, at %s; do not suggest it again."
+
+
+def suggest_title(path, title):
+    """set_title with suggest: notes `title` in the conversation's titling record, as retitle.py --suggest does."""
+    session = os.path.basename(path)[:-len(".json")]
+    text = " ".join(title.split())
+    quoted = json.dumps(text, ensure_ascii=False)
+    fault = title_fault(text)
+    if fault:
+        raise Refused("Not noted: %s." % fault)
+    was = (read_title(path) or {}).get("title", "")
+    if " ".join(was.split()) == text:
+        raise Refused("Not noted: %s is the title already." % quoted)
+    try:
+        earlier = note_suggestion(path, session, was, text, "", latest=False)
+    except OSError as e:
+        raise Refused("Not noted: the titling record could not be written (%s)." % e)
+    if earlier:
+        raise Refused(NOTED_AGAIN % (quoted, utc_minute(earlier["at"]) if earlier["at"] else "an unrecorded time"))
+    return NOTED % quoted
+
+
 def set_title(args):
     path = plan_path(args.get("plan"))
     title = args.get("title")
     if not isinstance(title, str):
         raise Refused("title is the new title, as text.")
-    got = plan_common.request_retitle(os.path.basename(path)[:-len(".json")], title, directory=os.path.dirname(path), via="tool")
+    asked, suggesting = args.get("asked") is True, args.get("suggest") is True
+    if asked and suggesting:
+        raise Refused("Not renamed: asked and suggest do not go together: a title the user asked for is set, a "
+                      "suggestion is only recorded.")
+    if suggesting:
+        return suggest_title(path, title)
+    got = plan_common.request_retitle(os.path.basename(path)[:-len(".json")], title, directory=os.path.dirname(path), via="tool",
+                                      asked=asked)
     outcome, reason = got.get("outcome"), got.get("reason") or ""
     if outcome == "done":
         return "Renamed to %s." % json.dumps(got.get("title") or "", ensure_ascii=False)
@@ -211,7 +255,8 @@ def set_title(args):
         return "Not renamed: %s." % reason
     if outcome == "unclear":
         return "Unclear whether the title changed: %s." % reason
-    raise Refused("Not renamed: %s." % reason)
+    rule = None if asked else title_rule(read_title(path))
+    raise Refused("Not renamed: %s.%s" % (reason, SUGGEST if rule and rule[0] == "user" else ""))
 
 
 def call(name, args):

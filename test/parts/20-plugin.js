@@ -170,13 +170,13 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const host = retitle.createRetitle({ dir: () => data, shownHere: () => [thread], rolloutOf: () => rollout,
       tail: (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).reverse(), now: () => clock,
       sleep: async (ms) => { clock += ms; }, rename: async (id, name) => { renamed.push([id, name]); return { outcome: 'done' }; } });
-    const ask = (title) => new Promise((resolve) => {
+    const ask = (title, extra = {}) => new Promise((resolve) => {
       const child = cp.spawn(py, [path.join(hooksDir, 'plan-mcp.py')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CODEX_HOME: mcpHome } });
       let out = '';
       child.stdout.on('data', (d) => { out += d; });
       const timer = setInterval(() => { clock = Date.now(); host.tick().catch(() => {}); }, 100);
       child.on('close', () => { clearInterval(timer); resolve(out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).pop()); });
-      child.stdin.end([msgs[0], msgs[1], { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'set_title', arguments: { plan, title } } }]
+      child.stdin.end([msgs[0], msgs[1], { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'set_title', arguments: { plan, title, ...extra } } }]
         .map((x) => JSON.stringify(x)).join('\n') + '\n');
     });
     asked('Retry delay 📩');
@@ -190,6 +190,42 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const tool = replies[1].result.tools.find((t) => t.name === 'set_title');
     eq([tool.inputSchema.required, tool.annotations.destructiveHint, tool.annotations.openWorldHint], [['plan', 'title'], false, false],
       'set_title takes the plan and the title, and runs without an approval');
+    eq([Object.keys(tool.inputSchema.properties), /cut at/.test(tool.description), /wider than 32/.test(tool.description)],
+      [['plan', 'title', 'asked', 'suggest'], false, true], 'it may say the user asked or that the title is only a suggestion, and cuts nothing: a title wider than 32 is refused');
+
+    /* Who gave the conversation its title (src/title-record.js), as Agent Plus's plan_common.check_title reads it. */
+    const titleFile = path.join(data, `${thread}.title.json`);
+    fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'user', at: Date.now() - 3 * 86400e3, steward: '' }));
+    renamed.length = 0;
+    asked('A title of its own');
+    const theirs = await ask('A title of its own');
+    eq([theirs.result.isError, theirs.result.content[0].text, renamed.length], [true, 'Not renamed: the user named this conversation, so it is renamed only '
+      + 'when the user asks for it; suggest the new title in your reply instead. Record the suggestion first with set_title and suggest: true.', 0],
+    'a title the user chose is not changed: set_title says so, and how to record a suggestion instead, without asking the window');
+    const noted = await ask('A title of its own', { suggest: true });
+    let titling = null;
+    try { titling = JSON.parse(fs.readFileSync(path.join(data, `${thread}.titling.json`), 'utf8')); } catch (_) { titling = null; }
+    eq([noted.result.isError, /^Not renamed: "A title of its own" is recorded as a suggestion/.test(noted.result.content[0].text),
+      titling && titling.suggested.map((x) => [x.from, x.to])], [false, true, [['Chosen by the user', 'A title of its own']]],
+    'with suggest it only records the title as a suggestion, beside the plan, to put to the user');
+    const twice = await ask('A title of its own', { suggest: true });
+    const both = await ask('Both at once', { suggest: true, asked: true });
+    eq([twice.result.isError, /was suggested here already/.test(twice.result.content[0].text), both.result.isError, /do not go together/.test(both.result.content[0].text)],
+      [true, true, true, true], 'the same suggestion is not recorded twice, and asked and suggest together are refused');
+    fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'extension', at: Date.now() - 3 * 86400e3, steward: '' }));
+    const wide = await ask('一'.repeat(17));
+    eq([wide.result.isError, wide.result.content[0].text], [true, 'Not renamed: the title is 34 wide and the limit is 32, where a Chinese, '
+      + 'Japanese or Korean character counts 2; shorten it to 32 or less.'], 'one wider than 32 is refused, saying how wide it is');
+    fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'user', at: Date.now() - 3 * 86400e3, steward: '' }));
+    fs.writeFileSync(rollout, [{ timestamp: new Date(Date.now() - 60e3).toISOString(), type: 'response_item',
+      payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Call it "The user asked".' }] } },
+    { timestamp: new Date().toISOString(), type: 'response_item', payload: { type: 'function_call', name: 'set_title', namespace: 'mcp__work_plan',
+      arguments: JSON.stringify({ plan, title: 'The user asked', asked: true }), call_id: 'c' } }].map((x) => JSON.stringify(x)).join('\n') + '\n');
+    renamed.length = 0;
+    const theirAsk = await ask('The user asked', { asked: true });
+    eq([theirAsk.result.isError, renamed], [false, [[thread, 'The user asked']]], 'but one the user asked for a minute before goes ahead');
+    fs.rmSync(titleFile, { force: true });
+    fs.rmSync(path.join(data, `${thread}.titling.json`), { force: true });
   }
 
   // A row moved to the archive is changed through the tools as any other: set_row puts it back.
@@ -222,6 +258,33 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   if (/> 1\. T {3}\[doing/.test(ctx) && /set_row/.test(ctx) && ctx.includes(plan)) ok('the injected block lists the open row and names the tools');
   else bad(`the injected block is wrong: ${inj.stdout.slice(0, 300)} ${inj.stderr.slice(0, 300)}`);
   eq(JSON.parse(fs.readFileSync(plan.replace(/\.json$/, '.turn'), 'utf8')).prompt, 'turn-1', 'it marks the turn by Codex\'s turn_id');
+
+  /* The title reminder: after a compaction, or once a top-level row is added a day after the last rename, and never in a
+     conversation a supervisor leads, which Codex Plus marks beside the plan (src/steward-files.js). */
+  {
+    const injected = (turn) => {
+      const r = cp.spawnSync(py, [path.join(hooksDir, 'inject-work-plan.py'), data], { input: JSON.stringify({ ...payload, turn_id: turn }), encoding: 'utf8',
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+      try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
+    };
+    const hinted = (turn) => /the retitle skill renames it/.test(injected(turn));
+    const side = (suffix) => plan.replace(/\.json$/, suffix);
+    const addTop = (title) => { const d = JSON.parse(fs.readFileSync(plan, 'utf8')); d.nodes.push({ title, state: 'todo' }); fs.writeFileSync(plan, JSON.stringify(d)); };
+    const steward = { format: 1, sourceId: 'codex', sessionId: payload.session_id, stewards: [{ sourceId: 'claude-code', sessionId: 'a1' }], lead: { sourceId: 'claude-code', sessionId: 'a1' } };
+    fs.writeFileSync(side('.compacted'), '2026-11-30T10:00:00Z');
+    eq([hinted('turn-t1'), hinted('turn-t2')], [true, false], 'the first injection after a compaction reminds the conversation of its title, the next does not');
+    fs.writeFileSync(side('.steward.json'), JSON.stringify(steward));
+    fs.writeFileSync(side('.compacted'), '2026-11-30T11:00:00Z');
+    eq(hinted('turn-t3'), false, 'a conversation a supervisor leads is not reminded: its supervisor renames it');
+    fs.rmSync(side('.steward.json'), { force: true });
+    fs.writeFileSync(path.join(data, `${payload.session_id}.title.json`), JSON.stringify({ format: 1, title: 'T', by: 'extension', at: Date.now() - 60e3, steward: '' }));
+    addTop('Second');
+    eq(hinted('turn-t4'), false, 'a new top-level row within a day of the last title is not a reason to rename');
+    fs.writeFileSync(path.join(data, `${payload.session_id}.title.json`), JSON.stringify({ format: 1, title: 'T', by: 'extension', at: Date.now() - 2 * 86400e3, steward: '' }));
+    addTop('Third');
+    eq(hinted('turn-t5'), true, 'one added a day after it is');
+    fs.rmSync(path.join(data, `${payload.session_id}.title.json`), { force: true });
+  }
 
   // The end-of-turn hook keeps the turn going with a reason, once, and never on its own continuation.
   const stop = { ...payload, hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: 'done' };

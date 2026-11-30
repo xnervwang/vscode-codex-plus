@@ -67,7 +67,22 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     }
   }
 
-  return { named, titles, open, onChange };
+  /* The supervisor that leads conversation `thread`, as { sourceId, sessionId }, or null (src/steward-files.js). */
+  function leadOf(thread) {
+    if (!core || !thread) return null;
+    const ok = (s) => (s && typeof s.sourceId === 'string' && s.sourceId && typeof s.sessionId === 'string' && s.sessionId
+      ? { sourceId: s.sourceId, sessionId: s.sessionId } : null);
+    try {
+      if (coreHas(core, 'stewardList') && typeof core.stewardsOf === 'function') {
+        const list = core.stewardsOf(SOURCE_ID, String(thread));
+        return ok((Array.isArray(list) ? list : []).find((s) => s && s.lead === true));
+      }
+      if (coreHas(core, 'stewards') && typeof core.stewardOf === 'function') return ok(core.stewardOf(SOURCE_ID, String(thread)));
+    } catch (e) { log(`asking Agent Plus who leads ${thread}: ${(e && e.message) || e}`); }
+    return null;
+  }
+
+  return { named, titles, open, onChange, leadOf };
 }
 
 module.exports = { createSupervisors };

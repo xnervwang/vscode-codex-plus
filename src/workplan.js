@@ -84,7 +84,7 @@ function liveSessions(home = files.codexHome()) {
  * left by a writer killed before its rename.
  */
 const SIDE_SUFFIXES = ['.json', '.offered', '.nudged', '.settled', '.turn', '.watermark', '.tz', '.wakeup', '.woke', '.compacted',
-  '.briefed', '.injected', '.images-told', '.title.json', '.titling.json'];
+  '.briefed', '.injected', '.images-told', '.title.json', '.titling.json', '.steward.json'];
 const CLOSED_DIR = 'closed';
 const SIDE_FILE = new RegExp('^[0-9a-f][0-9a-f-]{7,}(?:' + SIDE_SUFFIXES.map((s) => s.replace(/\./g, '\\.')).join('|') + ')$', 'i');
 const PLAN_FILE = /^[0-9a-f][0-9a-f-]{7,}\.json$/i;

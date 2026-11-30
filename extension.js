@@ -31,6 +31,7 @@ const { TabMemory } = require('./src/tab-memory');
 const sessionList = require('./src/session-list-source');
 const noticeTime = require('./src/notice-time');
 const { createSupervisors } = require('./src/supervisors');
+const { createStewardFiles } = require('./src/steward-files');
 const { COLOR_KEY, PINNED_SECTION } = sessionList;
 const accountUsage = require('./src/account-usage');
 const patching = require('./src/patching');
@@ -498,6 +499,13 @@ async function activate(context) {
   const supervisors = createSupervisors({ core: link.registered ? link.core : null, links: convoLinks, log: say,
     exec: (...a) => vscode.commands.executeCommand(...a) });
   context.subscriptions.push(supervisors.onChange(() => patching.refreshSupervisors()));
+  /* Who leads each Codex conversation, beside its plan for Agent Plus's injection hook (src/steward-files.js). */
+  const stewardFiles = createStewardFiles({ dir: () => install.planDir(files.codexHome()), leadOf: (id) => supervisors.leadOf(id), log: say });
+  const syncStewards = () => {
+    if (!trusted()) return;
+    stewardFiles.sync((reader.threads() || []).filter((t) => t.kind === 'user').map((t) => t.id));
+  };
+  context.subscriptions.push(supervisors.onChange(syncStewards), source.onDidChangeConversations(syncStewards));
   /* The plan bar above the message box in Codex's page (src/plan-bars.js), from the same Agent Plus. */
   const planBars = createPlanBars({ core: link.registered ? link.core : null, log: say,
     enabled: () => settings().planBar, onChange: (id) => patching.refreshPlanBars(id),
