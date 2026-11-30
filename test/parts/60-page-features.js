@@ -265,9 +265,14 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const sheet = dom.document.head.children.find((k) => k.getAttribute('data-codex-extras') === 'style');
   eq([one.user.className.includes('codex-extras-user-ink'), !!sheet, sheet && sheet.textContent.includes('#90EE90')],
     [true, true, true], 'a colour marks the message and reaches the page as a rule of this script\'s own stylesheet');
-  eq(!!sheet && sheet.textContent.includes('.codex-extras-user-edge{border-inline-start:3px solid')
-    && sheet.textContent.includes('background-color:color-mix(in srgb,var(--vscode-charts-blue,#3794ff) 10%,transparent) !important;}'), true,
-  'the bubble with the bar is filled with the theme\'s blue at a tenth');
+  const css = (sheet && sheet.textContent) || '';
+  const plain = 'body:not(.vscode-high-contrast):not(.vscode-high-contrast-light)';
+  const fill = (share) => `{background-color:color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ${share}%,var(--vscode-input-background)) !important;}`;
+  eq([css.includes('.codex-extras-user-edge{border-inline-start:3px solid'),
+    css.includes(`${plain} .codex-extras-user-edge${fill(18)}`), css.includes(`${plain}.vscode-light .codex-extras-user-edge${fill(12)}`)],
+  [true, true, true], 'the bubble with the bar is filled with the theme\'s blue mixed into the input background, 18% of it in a dark theme and 12% in a light one');
+  eq(/(^|\})\.codex-extras-user-edge\{[^}]*background/.test(css), false,
+    'and the rule that applies in every theme draws only the bar, so a high contrast theme keeps Codex\'s own bubble');
   eq(ours(dom).every((e) => !Object.keys(e.style).length || e.getAttribute('data-codex-extras') === 'nav-list'
     || e.getAttribute('data-codex-extras') === 'nav-row'),
   true, 'nothing of Codex\'s is given an inline style, and this script\'s own only where a row is shown or hidden');

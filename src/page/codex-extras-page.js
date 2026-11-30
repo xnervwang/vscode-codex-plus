@@ -1865,7 +1865,9 @@
   var lastPass = { fromClock: 0, fromRollout: 0, unstamped: 0, hostTimes: 0, linedUp: false };
 
   var INK_CLASS = 'codex-extras-user-ink', EDGE_CLASS = 'codex-extras-user-edge';
-  var OWN_FILL = 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) 10%,transparent)';
+  var OWN_FILL = function (share) {
+    return 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ' + share + '%,var(--vscode-input-background))';
+  };
   /*
    * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time in a reply whose stamp
    * carries it, so the reply shows one time. It is on the stamp rather than on Codex's element because Codex's render
@@ -2479,12 +2481,17 @@
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
-    /* The fill on the user's own messages is 10% of the theme's blue, about as strong as the purple of a supervisor's
-       message (SUP_CSS), so the two kinds of message read as a pair in a dark theme and a light one. */
+    /* The fill on the user's own messages is the theme's blue, 18% of it in a dark theme and 12% in a light one, mixed
+       into the input background rather than over the page: Claude Code Plus draws the same share over its message box,
+       whose ground is the input background, so the two extensions show the same colour. A high contrast theme gets no
+       fill and keeps Codex's own bubble. */
     if (view.userEdge !== false) {
+      var plain = 'body:not(.vscode-high-contrast):not(.vscode-high-contrast-light)';
       css += '.' + EDGE_CLASS + '{border-inline-start:3px solid '
         + 'var(--vscode-focusBorder,var(--vscode-textLink-foreground,#4493f8)) !important;'
-        + 'padding-inline-start:8px !important;background-color:' + OWN_FILL + ' !important;}';
+        + 'padding-inline-start:8px !important;}'
+        + plain + ' .' + EDGE_CLASS + '{background-color:' + OWN_FILL(18) + ' !important;}'
+        + plain + '.vscode-light .' + EDGE_CLASS + '{background-color:' + OWN_FILL(12) + ' !important;}';
     }
     if (view.lowContext !== false) {
       css += '.' + LOW_CLASS + '{outline:1px solid var(--vscode-editorWarning-foreground,#cca700) !important;'

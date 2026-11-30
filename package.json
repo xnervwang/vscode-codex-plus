@@ -388,7 +388,7 @@
         "codexPlus.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: **your own messages** in a Codex conversation get a bar down their leading edge in the theme's focus colour and a light fill of its blue. Off leaves Codex's own bubble as it is."
+          "markdownDescription": "With the patch: **your own messages** in a Codex conversation get a bar down their leading edge in the theme's focus colour and a light fill of its blue (no fill in a high contrast theme). Off leaves Codex's own bubble as it is."
         },
         "codexPlus.supervisorBadgeLanguage": {
           "type": "string",
