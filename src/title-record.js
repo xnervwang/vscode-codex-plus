@@ -44,21 +44,33 @@ const plain = (title) => withoutMarks(String(title == null ? '' : title)).replac
 
 const fileOf = (dir, id) => path.join(dir, `${id}${SUFFIX}`);
 
-/* The record of conversation `id` in `dir`, or null when there is none that reads as one. */
-function read(dir, id) {
+/* The text of the record file of conversation `id` in `dir`, or null when there is none. */
+function rawOf(dir, id) {
+  try { return fs.readFileSync(fileOf(dir, id), 'utf8'); } catch (_) { return null; }
+}
+
+function parse(text) {
   let d;
-  try { d = JSON.parse(fs.readFileSync(fileOf(dir, id), 'utf8')); } catch (_) { return null; }
+  try { d = JSON.parse(text); } catch (_) { return null; }
   if (!d || d.format !== FORMAT || typeof d.title !== 'string' || !BY.has(d.by) || !Number.isFinite(d.at)) return null;
   return { format: FORMAT, title: d.title, by: d.by, at: d.at, steward: typeof d.steward === 'string' ? d.steward : '' };
 }
 
-/* Writes the record and returns it, or null when `dir` is not there. */
-function write(dir, id, { title, by, at = Date.now(), steward = '' }) {
+/* The record of conversation `id` in `dir`, or null when there is none that reads as one. */
+const read = (dir, id) => parse(rawOf(dir, id));
+
+/*
+ * Writes the record and returns it, or null when `dir` is not there. With `unless`, the file is replaced only while it
+ * still holds `unless.was`, the text read before the record was worked out (null for no file), and null is returned
+ * otherwise: the worker's list read and a rename in the extension host write the same file from two threads.
+ */
+function write(dir, id, { title, by, at = Date.now(), steward = '' }, unless = null) {
   const rec = { format: FORMAT, title: plain(title), by: BY.has(by) ? by : 'user', at, steward: by === 'supervisor' ? String(steward || '') : '' };
   const file = fileOf(dir, id);
   const tmp = `${file}.${process.pid}.${require('worker_threads').threadId}.tmp`;
   try {
     fs.writeFileSync(tmp, JSON.stringify(rec) + '\n');
+    if (unless && rawOf(dir, id) !== unless.was) { fs.unlinkSync(tmp); return null; }
     fs.renameSync(tmp, file);
     return rec;
   } catch (_) {
@@ -129,8 +141,9 @@ function observe(dir, threads, { seenAt = Date.now() } = {}) {
   let n = 0;
   for (const t of threads || []) {
     if (!t || t.kind !== 'user' || !t.id) continue;
-    const next = observed(read(dir, t.id), t, { seenAt });
-    if (next && write(dir, t.id, next)) n++;
+    const was = rawOf(dir, t.id);
+    const next = observed(parse(was), t, { seenAt });
+    if (next && write(dir, t.id, next, { was })) n++;
   }
   return n;
 }

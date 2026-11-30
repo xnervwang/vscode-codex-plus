@@ -39,6 +39,18 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([tr.read(dir, ID(1)).title, fs.existsSync(tr.fileOf(dir, ID(2)))], ['Before', false],
     'a rename Codex refused puts the record back as it was, or takes it away when there was none');
   eq(tr.write(path.join(dir, 'nowhere'), ID(4), { title: 'x', by: 'user' }), null, 'without the folder nothing is written');
+  /* A list read works its record out from the file it read; a rename written since then is kept. */
+  const before = fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8');
+  tr.write(dir, ID(1), { title: 'Renamed meanwhile', by: 'supervisor', at: now, steward: ID(9) });
+  eq([tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: before }), tr.read(dir, ID(1)).title], [null, 'Renamed meanwhile'],
+    'a record worked out from what the file held before is not written over a rename made since');
+  eq([tr.write(dir, ID(5), { title: 'New', by: 'extension', at: now }, { was: null }).title,
+    tr.write(dir, ID(5), { title: 'Again', by: 'extension', at: now }, { was: null }), tr.read(dir, ID(5)).title], ['New', null, 'New'],
+  'one for a conversation that had none is written only while it still has none');
+  eq(tr.write(dir, ID(1), { title: 'From the list', by: 'user', at: now }, { was: fs.readFileSync(tr.fileOf(dir, ID(1)), 'utf8') }).title, 'From the list',
+    'and one worked out from the file as it stands is written');
+  eq(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), [], 'and no temporary file is left either way');
+  fs.unlinkSync(tr.fileOf(dir, ID(5)));
 
   /* The checks before a rename asked for by the conversation or its supervisor. */
   const day = 86400e3;
