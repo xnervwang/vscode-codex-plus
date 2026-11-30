@@ -2,4 +2,4 @@
 # (.github/workflows/vscode.yml and check.yml). It is moved by hand to a newer commit once this extension passes against
 # that one. The daily runs, and a run of vscode.yml by hand with agent_plus latest, take Agent Plus's newest commit
 # instead, so a change there that breaks this extension shows up there without failing anyone's push.
-84a19d7445da6a0a663cc65e391b4c2ff55aac44
+f16816e3941173c1465b9e63f6a473d3497ea9ac
