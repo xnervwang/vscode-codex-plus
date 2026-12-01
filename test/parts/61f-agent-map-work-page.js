@@ -35,7 +35,7 @@ function page(root) {
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, innerWidth: 1100 };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const q = (sel) => dom.document.root.querySelectorAll(sel);
-  return { dom, q, send(m) { listeners.message({ data: m }); } };
+  return { dom, q, posted, send(m) { listeners.message({ data: m }); } };
 }
 
 const BASE = { type: 'codex-extras-agent-map', shown: true, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [], envelope: '✉️' };
@@ -124,6 +124,23 @@ module.exports = async ({ eq, root }) => {
   const jobs = p.q('[data-codex-extras="map-work"] [data-codex-extras="map-job"]');
   eq(jobs.map((r) => (r.querySelectorAll('[data-codex-extras-dot]')[0] || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot')), ['working'],
     'a detached command has the green dot too');
+
+  /* ── Stop ── */
+  const stops = p.q('[data-codex-extras="map-work"] [data-codex-extras-act="stop"]');
+  const cardOf = (b) => b.parentNode.parentNode.querySelectorAll('[data-codex-extras-card]')[0];
+  eq(stops.map((b) => [b.textContent, b.tagName.toLowerCase(), b.getAttribute('data-codex-extras'),
+    ((cardOf(b).querySelectorAll('[data-codex-extras-meta]')[0] || {}).textContent || '').replace(/ · started .*$/, '')]),
+  [['Stop', 'button', 'map-act', 'detached · pid 4100'], ['Stop', 'button', 'map-act', 'background terminal · pid 11'], ['Stop', 'button', 'map-act', 'codex exec · pid 40'],
+    ['Stop', 'button', 'map-act', 'claude -p · pid 50'], ['Stop', 'button', 'map-act', 'claude --bg · job abcd1234 · pid 60']],
+  'every card of work left running has a Stop button below it');
+  p.posted.length = 0;
+  click(stops[4]);
+  click(stops[4]);
+  click(stops[0]);
+  click(stops[3]);
+  eq([p.posted, stops.map((b) => !!b.disabled)], [[{ type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 60, job: 'abcd1234' },
+    { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 4100, job: '' }, { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 50, job: '' }], [true, false, false, true, true]],
+  'a click sends the host the pid it stops, with the job id of a claude --bg session, once however often it is clicked, and asks nothing more of the user');
   const agents = p.q('[data-codex-extras="map-agent"]');
   const dots = agents.map((b) => b.querySelectorAll('[data-codex-extras-dot]')[0]);
   eq(dots.map((d) => (d ? d.getAttribute('data-codex-extras-dot') : '')), ['working', 'background', 'waiting', 'stopped', 'unknown'],
@@ -138,6 +155,23 @@ module.exports = async ({ eq, root }) => {
   eq([!!nameOf(agents[1]), nameOf(agents[1]) && nameOf(agents[1]).textContent, marks[1] && marks[1].parentNode === nameOf(agents[1]).parentNode,
     marks[1] && /flex-shrink:\s*0/.test(marks[1].style.cssText)], [true, 'nick4', true, true],
   'beside the name rather than in it, so the name\'s ellipsis never cuts it off');
+  click(pill());
+
+  p.send(map({ background: [Object.assign({}, W.command, { pid: 0 })], kinds: ['command', 'detached', 'claudeBg'],
+    wakeups: [{ everyMinutes: 10, prompt: 'p', nextMs: now + 60e3, expiresMs: now + 9e6, paused: false }] }));
+  click(pill());
+  const remove = p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-act="removeWakeup"]')[0];
+  eq([p.q('[data-codex-extras="map-work"] [data-codex-extras-card]').length, p.q('[data-codex-extras="map-work"] [data-codex-extras-act]').length],
+    [3, 0], 'a background terminal only this window\'s Codex reports, with no pid, and a kind known to run but not listed have no Stop');
+  p.posted.length = 0;
+  click(remove);
+  eq([p.posted, Object.keys(p.posted[0] || {})], [[{ type: 'codex-extras', kind: 'agentMap', action: 'removeWakeup', id: '' }], ['type', 'kind', 'action', 'id']], 'and Remove still sends only its word');
+  click(pill());
+  p.send(map({ detached: [job], wakeups: [{ everyMinutes: 10, prompt: 'p', nextMs: now + 60e3, expiresMs: now + 9e6, paused: false }] }));
+  click(pill());
+  const look2 = (sel) => (p.q(sel)[0] || { style: { cssText: '' } }).style.cssText;
+  eq([look2('[data-codex-extras-act="stop"]') === look2('[data-codex-extras-act="removeWakeup"]'), look2('[data-codex-extras-act="stop"]') !== ''], [true, true],
+    'Stop is drawn as the wake-up\'s Remove is');
   click(pill());
 
   p.send(map({ kinds: [] }));

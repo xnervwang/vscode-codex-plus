@@ -1610,11 +1610,13 @@ function installHooks() {
         .catch((e) => { if (deps.log) deps.log(`opening a conversation a reply names: ${(e && e.message) || e}`); });
     }
     /* A button in the Agent map, for the conversation the page shows: the action is one of ACTIONS in
-       src/agent-map.js, and Open also carries the sub-agent's id. */
+       src/agent-map.js, Open also carries the sub-agent's id, and Stop the pid and job id of the work to stop. */
     if (msg && msg.kind === 'agentMap' && require('./agent-map').ACTIONS.includes(msg.action) && deps && typeof deps.agentMapAct === 'function') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
-      if (thread) Promise.resolve().then(() => deps.agentMapAct(thread, msg.action, typeof msg.id === 'string' ? msg.id : ''))
+      const ask = msg.action === 'stop'
+        ? { pid: Number.isSafeInteger(msg.pid) ? msg.pid : 0, job: typeof msg.job === 'string' ? msg.job.slice(0, 64) : '' } : undefined;
+      if (thread) Promise.resolve().then(() => deps.agentMapAct(thread, msg.action, typeof msg.id === 'string' ? msg.id : '', ask))
         .catch((e) => { if (deps.log) deps.log(`agent map ${msg.action}: ${(e && e.message) || e}`); });
     }
     /* A sent time in a form the page's parser does not know. The page sends its shape and never its value, so this is

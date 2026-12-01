@@ -8,9 +8,9 @@
  * timers Claude Code Plus adds to it. Here it lists the conversation's own row, its wake-up (src/wakeup.js), its goal,
  * the sub-agents it started, and the work still running that it or a sub-agent started (src/left-running.js): detached
  * commands, background terminals, codex exec runs, claude -p workers and claude --bg sessions, so the user can see why
- * its dot is green. Everything comes from the in-memory snapshot (src/codex-reader.js) and the last scan for work left
- * running; nothing here touches the disk. The page script draws the button and the dialog
- * (src/page/codex-extras-page.js).
+ * its dot is green and stop any of it (src/map-stop.js). Everything comes from the in-memory snapshot
+ * (src/codex-reader.js) and the last scan for work left running; nothing here touches the disk. The page script draws
+ * the button and the dialog (src/page/codex-extras-page.js).
  *
  * A sub-agent's dot is its own activity, as on the tabs and in the session list: working, background (only work it
  * started is left), waiting (for the user) or stopped, and unknown while its rollout has not been read. `unseen` marks
@@ -18,7 +18,7 @@
  */
 
 /* What the dialog's buttons may ask the host to do. */
-const ACTIONS = ['removeWakeup', 'pauseGoal', 'resumeGoal', 'clearGoal', 'openAgent'];
+const ACTIONS = ['removeWakeup', 'pauseGoal', 'resumeGoal', 'clearGoal', 'openAgent', 'stop'];
 const DOTS = new Set(['working', 'background', 'waiting']);
 const dotOf = (c) => (!c ? 'unknown' : DOTS.has(c.activity) ? c.activity : 'stopped');
 

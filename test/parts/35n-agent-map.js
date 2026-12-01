@@ -64,7 +64,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([mapOf(B, { reader }).shown, withJobs.shown, withJobs.detached, mapOf('', { reader, detached: () => jobs }).detached],
     [false, true, [{ pid: 4100, startMs: 1794981000000, cmd: 'python3 driver.py --all' }], []],
     'a detached command still running is enough for the button too, and the map lists it with its pid, start and command line');
-  eq(ACTIONS, ['removeWakeup', 'pauseGoal', 'resumeGoal', 'clearGoal', 'openAgent'], 'the dialog\'s buttons ask for one of five things, none of them setting a goal');
+  eq(ACTIONS, ['removeWakeup', 'pauseGoal', 'resumeGoal', 'clearGoal', 'openAgent', 'stop'], 'the dialog\'s buttons ask for one of six things, none of them setting a goal');
 
   /* ── the wake-ups the worker reads, and Remove ── */
   const dir = tmp('plans');
@@ -135,7 +135,7 @@ module.exports = async ({ eq, tmp, root }) => {
     vscode, log: () => {}, settings: () => ({ patchCodex: 'off', chime: false, figures: false }),
     source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
     context: { globalStorageUri: vscode.Uri.file(tmp('gs')) },
-    agentMap: (thread) => (thread === A ? model : null), agentMapAct: (thread, action, id) => { acted.push([thread, action, id]); } });
+    agentMap: (thread) => (thread === A ? model : null), agentMapAct: (thread, action, id, ask) => { acted.push(ask === undefined ? [thread, action, id] : [thread, action, id, ask]); } });
   const maps = () => posted.filter((x) => x.type === 'codex-extras-agent-map');
   await patching.refreshPanels();
   await patching.refreshPanels();
@@ -152,6 +152,15 @@ module.exports = async ({ eq, tmp, root }) => {
   await new Promise((r) => setTimeout(r, 10));
   eq(acted, [[A, 'pauseGoal', ''], [A, 'removeWakeup', ''], [A, 'openAgent', ID(3)]],
     'a button of the dialog is done for the conversation the page shows, and a word not on the list, Set Goal among them, is ignored');
+  acted.length = 0;
+  for (const extra of [{ pid: 4100, job: '' }, { pid: 60, job: 'abcd1234' }, { pid: '4100', job: 7 }, { pid: 4.5, job: 'x'.repeat(100) }, {}]) {
+    globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', ...extra }, provider);
+  }
+  globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'agentMap', action: 'clearGoal', id: '', pid: 4100, job: 'abcd1234' }, provider);
+  await new Promise((r) => setTimeout(r, 10));
+  eq(acted, [[A, 'stop', '', { pid: 4100, job: '' }], [A, 'stop', '', { pid: 60, job: 'abcd1234' }], [A, 'stop', '', { pid: 0, job: '' }],
+    [A, 'stop', '', { pid: 0, job: 'x'.repeat(64) }], [A, 'stop', '', { pid: 0, job: '' }], [A, 'clearGoal', '']],
+  'Stop passes on the pid and job id the page sent, a pid that is not a whole number as 0, and the other buttons pass on neither');
   /* The panel registry is the module's own; later parts start from a module with none of this part's panels. */
   disposePanel();
   delete require.cache[require.resolve('../../src/patching')];

@@ -103,7 +103,7 @@ Hover over the meter to see which context window it uses, how many tokens are in
 
 ### The Agent map
 
-The [Agent map](docs/message-box-toolbar.md#the-agent-map) is a pill in the message box's toolbar, like Claude Code's, that appears when a conversation has sub-agents, a wake-up or a goal, or while work it started is still running. Click the pill to open a dialog listing the conversation and any work it left running. The dialog also shows any sub-agents, wake-up or goal: you can open a sub-agent in a tab, remove the wake-up or pause, resume or clear the goal.
+The [Agent map](docs/message-box-toolbar.md#the-agent-map) is a pill in the message box's toolbar, like Claude Code's, that appears when a conversation has sub-agents, a wake-up or a goal, or while work it started is still running. Click the pill to open a dialog listing the conversation and any work it left running. The dialog also shows any sub-agents, wake-up or goal: you can open a sub-agent in a tab, stop work it left running, remove the wake-up or pause, resume or clear the goal.
 
 ![The Agent map with the conversation's own row, a detached command left running and a wake-up](images/shots/agent-map.png)
 

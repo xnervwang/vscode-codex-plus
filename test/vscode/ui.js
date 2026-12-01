@@ -2468,6 +2468,33 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             const pill = await until(async () => { const t = await pillText(); return /\b1 detached\b/.test(t) && t; }, 20000, 500);
             check(!!pill, 'program setsid started: the Agent map button counts it as detached', await pillText());
           } });
+        /* The Agent map's Stop on a detached command that would otherwise run for ten minutes: the shell leads a
+           session of its own, with its sleep in the same process group, and the click has to end both. A process
+           that has ended but not been reaped still has a stat file, in state Z. */
+        const liveIn = (group) => fs.readdirSync('/proc').filter((n) => /^\d+$/.test(n)).filter((n) => {
+          try { const f = fs.readFileSync(`/proc/${n}/stat`, 'utf8').split(') ')[1].split(' '); return f[2] === String(group) && f[0] !== 'Z'; } catch (_) { return false; }
+        }).map(Number);
+        await leftCase({ name: 'detached command stopped from the Agent map', words: 'A command it detached is still running', ask: true, ms: 30000,
+          notice: 'sleep 600; true', steps: [outside(detach("setsid nohup bash -c 'sleep 600; true' >/dev/null 2>&1 &")), { reply: 'Started the job.' }],
+          map: { text: /\b1 detached\b/, listed: (r) => r.jobs.some((j) => green(j) && /sleep 600/.test(j.text)) },
+          during: async () => {
+            await clearToasts();
+            await codex.locator('[data-codex-extras="agents"]').first().click().catch(() => {});
+            await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => false), 5000, 200);
+            const card = codex.locator('[data-codex-extras="map-dialog"] [data-codex-extras="map-job"]', { hasText: 'sleep 600' }).first();
+            const pid = Number((/\bpid (\d+)/.exec((await card.textContent().catch(() => '')) || '') || [])[1] || 0);
+            const before = pid ? liveIn(pid) : [];
+            const button = codex.locator('[data-codex-extras="map-dialog"] div:has(> [data-codex-extras="map-job"]:has-text("sleep 600")) [data-codex-extras-act="stop"]').first();
+            const shown = await button.count() > 0;
+            if (shown) await button.click();
+            await shot('left-detached-stop');
+            const ended = shown && pid ? await until(() => liveIn(pid).length === 0, 15000, 300) : false;
+            check(!!pid && before.length >= 2 && shown && !!ended,
+              'detached command stopped from the Agent map: its card has a Stop button, and a click on it ends the command and the processes in its group within seconds',
+              { pid, before, shown, after: pid ? liveIn(pid) : [] });
+            await page.keyboard.press('Escape');
+            await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => true), 3000, 200);
+          } });
         const ext = fs.readdirSync(profile.exts).find((d) => d.startsWith('openai.chatgpt-'));
         const bin = ext ? codexBinary(path.join(profile.exts, ext)) : '';
         check(!!bin, 'the codex program of the Codex extension is found, for a codex exec to start', profile.exts);

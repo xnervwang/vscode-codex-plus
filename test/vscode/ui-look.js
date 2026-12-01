@@ -1163,7 +1163,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     });
     await look('detached-agent-map', {
       expect: 'The Agent map has, between the conversation\'s own card and WAKE-UPS, a WORK LEFT RUNNING section with a count badge 1: a card titled "sleep 40" with a solid green '
-        + 'dot, and under it "detached", its pid and when it started.',
+        + 'dot, and under it "detached", its pid and when it started; below the card a small Stop button, drawn as the wake-up\'s Remove button is.',
     }, async () => { await openMap(); return mapBox(); });
     await closeMap();
     await look('detached-end-notice', {
@@ -1254,7 +1254,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'which has stopped and so has an empty space where its dot was, its name still lined up with where the dot would be, an envelope after its name for the reply '
         + 'it finished with, and "active ... ago" under it. Then WORK LEFT RUNNING 2: a card of a background terminal running "sleep 60" and one of a codex exec, each '
         + 'titled by its command line with a solid green dot, and under it "background terminal" or "codex exec", the pid when the scan found its process (one only this '
-        + 'window\'s Codex reports has none) and when it started. Then WAKE-UPS 1: a card of the wake-up\'s prompt, "Check whether the nightly export has finished.", '
+        + 'window\'s Codex reports has none) and when it started; a card with a pid has a small Stop button below it, one with none has no button. Then WAKE-UPS 1: a card of the wake-up\'s prompt, "Check whether the nightly export has finished.", '
         + 'with a grey dot and a small arrow at its right, "every 45 min" and the next and last times under it, and a Remove button below the card. Then GOAL 1: a card '
         + 'of "Make the nightly export include archived rows" with a grey dot, "paused" and its tokens under it, and Resume and Clear buttons below. Each heading is in '
         + 'capitals, smaller and bolder than the cards, with a thin line across the dialog above it; every card is the same width, with a 1 px border and rounded corners.';

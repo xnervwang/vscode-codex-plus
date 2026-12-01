@@ -52,6 +52,7 @@ const bgEnds = require('./src/bg-ends');
 const { SHARE_DIR } = require('./src/left-running');
 const workplan = require('./src/workplan');
 const agentMaps = require('./src/agent-map');
+const { createMapStop } = require('./src/map-stop');
 const skillsConfig = require('./src/skills-config');
 const contextWindow = require('./src/context-window');
 const codexManifest = require('./src/manifest');
@@ -581,11 +582,14 @@ async function activate(context) {
       return r;
     } });
   context.subscriptions.push(titles.start());
-  /* The Agent map's goal buttons run the commands of the same name, and its Remove deletes the wake-up through
-     src/wakeup.js. */
+  /* The Agent map's goal buttons run the commands of the same name, its Remove deletes the wake-up through
+     src/wakeup.js, and its Stop ends one piece of work left running through src/map-stop.js, which checks the pid
+     against the same two lists the map is drawn from. */
   const agentMap = (thread) => agentMaps.mapOf(thread, { reader, stateOf: (id) => source.threadState(id), detached: (id) => source.detachedOf(id),
     left: (id) => source.leftOf(id), running: (id) => source.runningOf(id), envelope: envelope(vscode) });
-  const agentMapAct = async (thread, action, id) => {
+  const mapStop = createMapStop({ entries: (id) => [...source.detachedOf(id), ...source.runningOf(id)], refresh: () => source._poll(), log: say });
+  const agentMapAct = async (thread, action, id, ask) => {
+    if (action === 'stop') { await mapStop.stop(thread, ask); return; }
     if (action === 'removeWakeup') { await wakes.remove(thread); source._poll(); return; }
     if (action === 'openAgent') {
       if ((reader.thread(id) || {}).parent === thread) await vscode.commands.executeCommand('codexPlus.openThreadInTab', id);

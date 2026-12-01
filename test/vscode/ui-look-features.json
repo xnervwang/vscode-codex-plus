@@ -109,7 +109,7 @@
     { "id": "low-context-outline", "what": "An outline round the context meter once 80% or more of the context window is used",
       "steps": ["low-context-outline", "low-context-outline-off"],
       "settings": ["codexPlus.lowContextOutline"], "commands": [] },
-    { "id": "agent-map", "what": "The Agent map pill, green while any work the conversation started is still running, and its dialog: the conversation's own row first, under its own heading, then a section each for the sub-agents, the work left running (detached commands and the rest), the wake-up and the goal. Section headings are in capitals, with a count and a line above; every row is a card with a dot, a title line and a second line below it",
+    { "id": "agent-map", "what": "The Agent map pill, green while any work the conversation started is still running, and its dialog: the conversation's own row first, under its own heading, then a section each for the sub-agents, the work left running (detached commands and the rest, each with a Stop button when its process is known), the wake-up and the goal. Section headings are in capitals, with a count and a line above; every row is a card with a dot, a title line and a second line below it",
       "steps": ["agent-map", "detached-agent-map", "subagent-agent-map", "background-work-pill", "background-work-agent-map", "agent-map-light", "agent-map-sidebar"],
       "checks": ["Codex's page"], "settings": [], "commands": [] },
     { "id": "reply-images", "what": "Images in replies drawn at their own size from absolute paths, file:// and data: URLs, web images shown as links, and [Image] with codexPlus.replyImages off",

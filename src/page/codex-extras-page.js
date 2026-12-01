@@ -675,7 +675,7 @@
    * change. The pill sits in the row with the other controls whenever there is something to show. Its dot is green
    * while any of that work runs, red while a sub-agent waits for the user, and grey once it has all ended. The dialog
    * is built when it opens and removed when it closes. Each button posts one of the host's ACTIONS; Open also posts the
-   * sub-agent's id.
+   * sub-agent's id, and Stop the pid and job id of the work it stops.
    */
   var agentMap = null, agentsBtn = null, mapBox = null, mapKeysWired = false;
   var Z_MAP = 28;
@@ -769,7 +769,8 @@
   function closeMap() { if (mapTips) mapTips.hide(); mapBox = gone(mapBox); }
   var SMALL_BTN = 'cursor:pointer;font:inherit;font-size:.92em;padding:2px 8px;border-radius:4px;color:inherit;background:transparent;'
     + 'border:1px solid ' + EDGE + ';';
-  function actButton(text, action, id) {
+  /* `more` is what the button sends besides its action: Stop's pid and job id. */
+  function actButton(text, action, more) {
     var b = mk('button', SMALL_BTN, text);
     b.setAttribute('type', 'button');
     b.setAttribute(MARK, 'map-act');
@@ -779,7 +780,9 @@
       if (b.disabled) return;
       b.disabled = true;
       b.style.opacity = '0.5';
-      post({ kind: 'agentMap', action: action, id: id || '' });
+      var msg = { kind: 'agentMap', action: action, id: '' };
+      if (more) for (var k in more) msg[k] = more[k];
+      post(msg);
     });
     return b;
   }
@@ -901,12 +904,18 @@
   /* Shortens a command line's program to the last part of its path, as Claude Code Plus titles its cards: a program
      run by its full path, such as the codex in Codex's extension folder, would otherwise fill the title with the path. */
   var titleOf = function (cmd) { return cmd.replace(/^[\/~]\S*\/([^\/\s]+)(?=\s|$)/, '$1'); };
+  /* A card of work with a pid has a Stop button below it. One with none, a background terminal only this window's
+     Codex reports, has nothing the host could stop. */
+  function stoppable(card, d) {
+    var pid = +d.pid || 0;
+    return pid > 0 ? withActs(card, [actButton('Stop', 'stop', { pid: pid, job: String(d.job || '') })]) : card;
+  }
   function jobCard(d, open) {
     var cmd = String(d.cmd || '');
     var c = mapCard({ kind: 'detached', dot: 'working', title: cutTo(titleOf(cmd), CMD_SHOWN) || '(command line not read)', meta: workMeta('detached', d),
       note: cutTo(cmd, CMD_HOVER) }, open);
     c.setAttribute(MARK, 'map-job');
-    return c;
+    return stoppable(c, d);
   }
   function workCard(w, open) {
     var cmd = String(w.cmd || ''), word = WORK_META[w.kind] || w.kind;
@@ -915,7 +924,7 @@
       note: cutTo(cmd, CMD_HOVER) }, open);
     c.setAttribute(MARK, 'map-bg');
     c.setAttribute(MARK + '-kind', w.kind);
-    return c;
+    return stoppable(c, w);
   }
   function bareCard(k, open) {
     var c = mapCard({ kind: 'work', dot: 'working', title: WORK_BARE[k] || k, meta: WORK_META[k] || k }, open);
