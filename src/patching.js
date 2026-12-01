@@ -149,13 +149,13 @@ function writerConflictLine(m) {
 /*
  * The reopen guidance for a conversation a gone window still holds (src/orphan-lock.js orphanLock): a notification that
  * the automatic retry cannot reach it and a button to close its tab and open it again, which resumes it cleanly here.
- * This is a guidance, not an automatic close: nothing shuts until the user picks the button, so a conversation in use
- * is never taken from anyone. One offer per conversation within REOPEN_OFFER_MS, so a run of stopped reports does not
+ * Nothing shuts until the user picks the button, so a conversation in use is never taken from anyone. One offer per
+ * conversation within REOPEN_OFFER_MS, so a run of stopped reports does not
  * show it over and over.
  */
 const REOPEN_OFFER_MS = 60000;
-const REOPEN_MESSAGE = 'This conversation is held open by a window that lost its connection, so Codex\'s retry cannot reach it. '
-  + 'Close and reopen it here to carry on.';
+const REOPEN_MESSAGE = 'Another VS Code window lost its connection while this conversation was open there. '
+  + 'Codex is still running in the background there and keeps the conversation locked, so retrying won\'t resume the conversation in this window.';
 const REOPEN_ACTION = 'Close and reopen';
 const reopenOffered = new Map();
 function offerReopen(thread) {
@@ -1699,8 +1699,8 @@ function installHooks() {
     if (msg && msg.kind === 'writerConflict') {
       if (deps && deps.log) { const line = writerConflictLine(msg); if (line) deps.log(line); }
       /* The retry the page just gave up on never helps when a gone window still holds the lock through its grace
-         period. Only when the host finds that is so is the page told and the user offered a clean close-and-reopen;
-         a lock a window in use holds is left alone, so the retry's own behaviour stands and nobody's tab is touched. */
+         period. The page is told, and the user offered a clean close-and-reopen, only when the host confirms that;
+         a lock still held by a window in use is left alone, so the retry's own behaviour stands and no tab is touched. */
       if (msg.event === 'stopped' && deps && typeof deps.orphanLock === 'function') {
         const rec = recordOfWebview(webview);
         const thread = rec ? rec.thread : sidebar;

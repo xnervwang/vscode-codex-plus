@@ -764,8 +764,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     },
     /* What the last scan listed as holding `id` open, leaving out this window's Codex (src/writer-locks.js):
        [{ pid, kind, label, detail, ancestors }]. This window's own app-server is a process under this
-       extension host. `ancestors` is the holder's parent chain, which src/orphan-lock.js sets against the
-       live windows to tell a lock a gone window still holds from one a window in use does. */
+       extension host. `ancestors` is the holder's parent chain; src/orphan-lock.js checks it against the
+       live windows to tell whether the lock is held by a window that is gone or by one still in use. */
     holdersOf(id) {
       if (!leftSeen || !Array.isArray(leftSeen.holders) || !id) return [];
       const key = String(id).toLowerCase();

@@ -173,7 +173,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {} };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(panel, THREAD, provider);
-  control.answer('held open by a window', host.REOPEN_ACTION);
+  control.answer('lost its connection', host.REOPEN_ACTION);
   const tick = () => new Promise((r) => setTimeout(r, 10));
   const orphanPosts = () => sent.filter((m) => m.type === 'codex-extras-orphan-lock');
   const notices = () => control.state.said.filter((s) => s.message === host.REOPEN_MESSAGE);

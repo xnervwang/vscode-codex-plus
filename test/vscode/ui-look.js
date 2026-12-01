@@ -1917,16 +1917,16 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return toastsBox();
     });
 
-    /* The reopen guidance for a conversation a gone window still holds. The host decides that on the page's report that
-       its retry has stopped (src/patching.js, src/orphan-lock.js); here the guidance is asked for directly, so the shot
-       is of the notification itself, the appearance being what a reader checks. */
+    /* The reopen guidance for a conversation a gone window still holds. The host decides this from the page's report
+       that its retry has stopped (src/patching.js, src/orphan-lock.js); here the guidance is asked for directly, so the
+       shot is of the notification itself. */
     await look('orphan-lock-reopen', {
-      expect: 'A notification says the conversation is held open by a window that lost its connection and Codex\'s retry cannot reach it, '
+      expect: 'A notification says another VS Code window lost its connection while this conversation was open there, and that Codex still keeps the conversation locked so retrying will not resume it in this window, '
         + 'with a "Close and reopen" button. ' + NOTICE_TIME,
     }, async () => {
       await exec('notifications.clearAll');
       await call(`${OWN} own('patching').offerReopen(${JSON.stringify(t0.id)}); return true;`);
-      await until(async () => (await toastLines()).some((l) => /held open by a window|Close and reopen/.test(l)), 15000, 500);
+      await until(async () => (await toastLines()).some((l) => /lost its connection|Close and reopen/.test(l)), 15000, 500);
       await sleep(500);
       return toastsBox();
     });

@@ -640,9 +640,9 @@ async function activate(context) {
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
         createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0,
-        /* Whether the writer lock a stuck conversation keeps conflicting over is one only a gone window still holds
-           (src/orphan-lock.js): its holders, this window's own left out, set against the windows still writing their
-           entries. False on any doubt, so the retry's own behaviour stands unless this is plainly an orphan. */
+        /* True when the writer lock that a stuck conversation keeps conflicting over is held only by a window that is
+           gone (src/orphan-lock.js): its holders, this window's own left out, are set against the windows still writing
+           their entries. False on any doubt, so the retry's own behaviour stands unless this is plainly an orphan. */
         orphanLock: (thread) => {
           if (!thread) return false;
           let holders = [], live = [];

@@ -28,7 +28,7 @@ const { codexTabs, openInTab } = require('./codex-tabs');
  * Only a holder whose kind is 'vscode' is another VS Code window's app-server; a terminal or a codex exec holding the
  * lock is left to the user, so with none of the vscode kind the lock is not an orphan. A vscode holder belongs to a
  * live window when one of its ancestor pids is that of a window entries() still lists. The lock is an orphan only when
- * every vscode holder belongs to no live window: its app-server is still up in a host whose window has gone, which is
+ * none of its vscode holders belongs to a live window: its app-server is still up in a host whose window has gone, which is
  * what a lost connection in its grace period looks like. One vscode holder still attached to a live window means the
  * conversation is in use there, so the answer is no.
  */
