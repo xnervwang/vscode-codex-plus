@@ -167,13 +167,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
   /* Clicks into the message box of a Codex page, near the start of its first line. The context meter in the row of
      buttons under the text opens a card over the box on a hover, and a pointer left where the meter has moved to can
      open it with no move at all. So the pointer first moves to a corner of the same page, which the meter takes as the
-     pointer leaving it (a move out of the page is not), and the click waits until the card has closed. */
+     pointer leaving it (a move out of the page is not), and the click waits until the card has closed. Keys sent
+     before the webview's frame has taken the focus from the workbench are lost, so it returns only once the page has
+     the focus and the box is its focused element. */
   const intoComposer = async (f) => {
     await f.locator('body').hover({ position: { x: 4, y: 4 }, force: true }).catch(() => page.mouse.move(5, 5));
     const shut = await until(() => f.evaluate(() => ![...document.querySelectorAll('[data-codex-extras="context"]')].some((e) => e.style.display === 'block'))
       .catch(() => true), 3000, 100);
     if (!shut) note(`${stepNow}: the context meter's card was still open 3 s after the pointer left it, over the message box`);
     await f.locator(COMPOSER).first().click({ position: { x: 24, y: 10 } });
+    const focused = await until(() => f.evaluate((sel) => document.hasFocus() && !!document.activeElement && !!document.activeElement.closest(sel), COMPOSER)
+      .catch(() => false), 5000, 100);
+    if (!focused) note(`${stepNow}: the message box did not have the focus 5 s after the click into it`);
   };
   /*
    * What the window held when a step failed, beside its screenshot in <out>/state/<number>-<name>/: the workbench's
@@ -4338,6 +4343,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         model.hold();
         const turns = model.turns();
+        /* The page can open with the message the step before sent from another New tab's page, the draft Codex keeps
+           for every new conversation page (emptyBox), so the box is emptied before the message is typed. */
+        const box = await emptyBox(fresh);
+        check(!box.left, 'its message box is empty before the first message is typed', box);
         await intoComposer(fresh);
         await page.keyboard.type(text);
         /* By time rather than by length: the log is every window's Codex Plus.log joined, and another one growing
