@@ -10,9 +10,9 @@
  * and carries the conversation's id, though no command asked for it; the usage-data uploader Builder Toolbox starts on
  * each run of brazil or ada is one. Counted as the conversation's work, such a helper keeps the conversation's dot
  * green and sits in its Agent map while it runs, and one that serves the whole machine never ends: the OpenTelemetry
- * servers the Toolbox builds of codex and claude start (`codex amzn __otel-server`) are of that kind. Those two run as
- * codex and claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take the same
- * form.
+ * servers the Toolbox builds of codex and claude start (`codex amzn __otel-server`) are of that kind. Those servers run
+ * as codex and claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take the
+ * same form (a word starting with `__` after the program's name).
  *
  * So the scan in src/left-running.js asks owns() about each such leader that is not a shell or `timeout` (those are
  * what a command runs to leave work behind, and always count). It asks when a scan first lists the program, and again
@@ -81,8 +81,9 @@ function ranBy(lines, cmd, startMs = 0) {
 }
 
 /*
- * The function_call lines of `file`, newest first, read back from its end until a line stamped before `since` (ms) or
- * `max` bytes; `whole` is whether the read got that far back. null when the file cannot be opened.
+ * Returns { lines, whole }: the function_call lines of `file`, newest first, read back from its end until any line
+ * stamped before `since` (ms) or `max` bytes, and whether the read reached such a line or the start of the file. null
+ * when the file cannot be opened.
  */
 function linesBack(file, since, max = READ_MAX) {
   let fd;

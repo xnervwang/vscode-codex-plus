@@ -21,9 +21,9 @@
  *   extension   Codex named it: Codex makes up a name from the first message within a few minutes of it, before which
  *               the title shown is the start of that message
  *
- * The worker compares each top-level conversation's title with its record whenever it lists the conversations
- * (observe()). The
- * <id>.titling.json beside it belongs to Agent Plus's scripts; nothing here writes it.
+ * Whenever the worker (src/codex-worker.js) lists the conversations, it calls observe() to compare each top-level
+ * conversation's title with its record. The <id>.titling.json beside <id>.title.json belongs to Agent Plus's scripts;
+ * nothing here writes it.
  */
 const fs = require('fs');
 const path = require('path');

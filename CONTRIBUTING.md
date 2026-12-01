@@ -122,7 +122,7 @@ What bounds a single pass:
 | `STATES_KEPT` (`src/codex-files.js`) | 500 | Rollout states the worker keeps between snapshots. The worker skips a rollout file if it has not changed since the last read and its change time was at least `SETTLED_MS` (2 s, the coarsest file-time tick) old at that read |
 | `HELD_MAX` (`src/codex-reader.js`) | 200 | Conversation states retained after an on-demand read |
 | `TIMEOUT_MS` (`src/codex-reader.js`) | 60 s | How long the reader waits for the worker thread to answer a request |
-| `STRIKES` (`src/codex-reader.js`) | 2 | Request timeouts before the reader treats the worker thread as stuck and starts a new one. Any reply from the worker resets the count. Further requests for the same operation are not sent until the stuck thread exits |
+| `STRIKES` (`src/codex-reader.js`) | 2 | Request timeouts before the reader treats the worker thread as stuck and starts a new one. Any reply from the worker resets the count. Further requests for the operation the stuck thread is in are not sent until that thread exits |
 | `REPLACE_MAX` (`src/codex-reader.js`) | 3 | Replacement worker threads one window starts in its lifetime; a thread stuck in the kernel cannot be ended and keeps its memory |
 | `SUBAGENT_WINDOW_MS` (`src/codex-worker.js`) | 2 hours | Sub-agents updated this recently have their rollout read, so their conversation can show one of them still running |
 | `LEFT_EVERY_MS` (`src/left-running.js`) | 10 s | Shortest time between two scans for what conversations left running; each scan reads /proc and Claude Code's session records once, with a single read call per stat file, and reads a process's environ the first time it sees that process |

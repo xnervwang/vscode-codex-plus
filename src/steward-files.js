@@ -9,12 +9,12 @@
  *
  *   { format: 1, sourceId: 'codex', sessionId, stewards: [lead], lead: { sourceId, sessionId } }
  *
- * Agent Plus's injection hook reads it (inject-work-plan.py managed) and does not remind a conversation a supervisor
- * leads to rename itself. Agent Plus knows who leads which conversation (stewardsOf, which src/supervisors.js leadOf
- * asks). The hook runs in Codex's process, where that is not known, so this extension writes the file for each
- * top-level conversation a supervisor leads and removes it once none does. Whenever the list or the supervisors change
- * it looks again, and touches a file only when its lead differs from the one the file names, which it reads once and
- * then keeps in memory.
+ * Agent Plus's injection hook reads it (managed() in inject-work-plan.py) and does not remind a conversation a
+ * supervisor leads to rename itself. Agent Plus knows who leads which conversation (stewardsOf, which
+ * src/supervisors.js leadOf asks). The hook runs in Codex's process, where that is not known, so this extension writes
+ * the file for each top-level conversation a supervisor leads and removes it once none does. Whenever the list of
+ * conversations or the supervisors change the extension looks again, and touches a file only when the conversation's
+ * lead differs from the lead recorded in the file. It reads each file once and keeps only the recorded lead in memory.
  */
 const fs = require('fs');
 const path = require('path');

@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * The settings that settings() in extension.js reads out of codexPlus, one row each, in package.json's order:
+ * One row for each codexPlus setting that settings() in extension.js reads, in package.json's order:
  *
  *   key       the setting's name under codexPlus, as package.json declares it
  *   name      the setting's name in what settings() returns, where it differs from the key
  *   default   package.json's default
- *   switched  false for a setting the main switch (codexPlus.enabled) does not cover. While the switch is off, each of
- *             the others reads as `off`, or as the switch's own value (false) where the row has no `off`
+ *   switched  false for a setting the main switch (codexPlus.enabled) does not cover. While the switch is off, every
+ *             other setting reads as its `off` value, or as false where the row has none
  *   page      the field of the view message (viewOf in src/patching.js) that carries the setting to Codex's pages, or
- *             true for one a page gets with another message. Changing any of these redraws the open pages.
+ *             true for a setting a page gets with another message (the conversationLinks row). Changing any setting
+ *             with a `page` entry redraws the open pages.
  *   values    the values package.json lists for a setting, if any; a page gets the default for any other value
  *   toView    turns the value into what the page gets, where the setting is neither on/off nor one of `values`
  *
@@ -42,7 +43,7 @@ const ROWS = [
   { key: 'conversationNavigation', default: true, page: 'navigation' },
   { key: 'userMessageColor', default: '', off: '', page: 'userColor', toView: safeColor },
   { key: 'userMessageEdge', default: true, page: 'userEdge' },
-  /* The words of the badge on a supervisor's message; 'auto' follows VS Code's display language. */
+  /* The language of the badge on a supervisor's message; 'auto' follows VS Code's display language. */
   { key: 'supervisorBadgeLanguage', default: 'auto', switched: false, page: 'supervisorLanguage', values: ['auto', 'chinese', 'english'] },
   { key: 'lowContextOutline', default: true, page: 'lowContext' },
   { key: 'contextMeter', default: true, page: 'contextMeter' },
@@ -52,11 +53,10 @@ const ROWS = [
 ];
 const SETTINGS = Object.freeze(ROWS.map((r) => Object.freeze({ name: r.key, switched: true, ...r })));
 
-/* The keys that redraw Codex's pages when they change. */
 const PAGE_SETTINGS = Object.freeze(SETTINGS.filter((r) => r.page).map((r) => r.key));
 const VIEW = Object.freeze(SETTINGS.filter((r) => typeof r.page === 'string'));
 
-/** Every row's value by its name in settings(), with `get(key, default)` reading a setting under codexPlus. */
+/** The value of each row, under its name in settings(). `get(key, default)` reads a setting under codexPlus. */
 function read(get) {
   const set = Object.fromEntries(SETTINGS.map((r) => [r.key, get(r.key, r.default)]));
   const on = set.enabled;
