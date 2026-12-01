@@ -6,7 +6,8 @@
 /*
  * The notice a conversation gets once a command it left running detached is no longer running (src/detached-ends.js):
  * written down once whichever window saw it go, sent by a window that has the conversation loaded, several ends in one
- * notice, kept for a day for a conversation loaded nowhere, and not at all while notices are off. A program the scan
+ * notice, kept for a day for a conversation loaded nowhere, dropped once the app-server has refused it a few times, and
+ * not at all while notices are off. A program the scan
  * has since found is not the conversation's work gets no notice either. The checks of whose work a program is are in
  * 30o-detached-owner.js.
  */
@@ -83,6 +84,21 @@ module.exports = async ({ eq, tmp, root }) => {
   queueAnswer = { outcome: 'done', result: {} };
   clock += de.KEEP_MS + 1;
   eq([await a.deliver(), written()], [0, []], 'and after a day it is dropped');
+
+  a.observe(scan([job(ID(2), 4800, 'sleep 30')]));
+  a.observe(scan([]));
+  const sub = [`${ID(2)}.4800.48000.json`];
+  const passes = [];
+  queueAnswer = { outcome: 'unavailable', reason: 'no channel on Codex\'s app-server connection was free' };
+  await a.deliver();
+  passes.push(written());
+  queueAnswer = { outcome: 'failed', reason: 'direct app-server input is not allowed for multi-agent v2 sub-agents' };
+  for (let i = 1; i < de.REFUSALS_KEPT; i++) { await a.deliver(); passes.push(written()); }
+  await a.deliver();
+  passes.push(written());
+  queueAnswer = { outcome: 'done', result: {} };
+  eq(passes, [sub, ...Array(de.REFUSALS_KEPT - 1).fill(sub), []],
+    `an end the app-server refuses ${de.REFUSALS_KEPT} times is dropped, as for a sub-agent that takes no input; a pass with no connection does not count`);
 
   a.observe(scan([job(ID(1), 4500, 'sleep 9')]));
   on = false;

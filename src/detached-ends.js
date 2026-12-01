@@ -24,6 +24,7 @@ const KEEP_MS = 24 * 3600e3;
 const BATCH_MS = 60e3;
 /* A claim left by a window that went away mid-send is given back after this long. */
 const CLAIM_STALE_MS = 5 * 60e3;
+const REFUSALS_KEPT = 3;
 const ID_PREFIX = 'codex-plus-detached-';
 const THREAD = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SENDING = /\.\d+\.sending$/;
@@ -139,8 +140,18 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
         try { fs.writeFileSync(mark, JSON.stringify({ at: now() })); } catch (_) { /* the next one is not held back */ }
         sent++;
       } else {
-        for (const c of claimed) { try { fs.renameSync(c, c.replace(SENDING, '')); } catch (_) { /* gone */ } }
-        log(`detached command notice for ${thread}: ${(q && q.reason) || (q && q.outcome) || 'not sent'}`);
+        /* A refusal from the app-server itself can be for good, as for a multi-agent v2 sub-agent, which takes no
+           input from a client; each end counts its refusals and is dropped after REFUSALS_KEPT of them. */
+        const refused = q && q.outcome === 'failed';
+        let dropped = 0;
+        for (const c of claimed) {
+          const e = refused ? readJson(c) : null;
+          if (e && (+e.refused || 0) + 1 >= REFUSALS_KEPT) { unlink(c); dropped++; continue; }
+          if (e) { try { fs.writeFileSync(c, JSON.stringify(Object.assign(e, { refused: (+e.refused || 0) + 1 }))); } catch (_) { /* put back as it was */ } }
+          try { fs.renameSync(c, c.replace(SENDING, '')); } catch (_) { /* gone */ }
+        }
+        log(`detached command notice for ${thread}: ${(q && q.reason) || (q && q.outcome) || 'not sent'}`
+          + `${dropped ? `; dropped after ${REFUSALS_KEPT} refusals` : ''}`);
       }
     }
     return sent;
@@ -149,4 +160,4 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
   return { observe, deliver, _seen: seen };
 }
 
-module.exports = { createDetachedEnds, noticeText, DIR, KEEP_MS, BATCH_MS, ID_PREFIX };
+module.exports = { createDetachedEnds, noticeText, DIR, KEEP_MS, BATCH_MS, ID_PREFIX, REFUSALS_KEPT };
