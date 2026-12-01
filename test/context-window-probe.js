@@ -21,15 +21,18 @@ const BIN = process.argv[2];
 function model() {
   const seen = [];
   const usage = [];
+  const asked = [];
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (d) => { body += d; });
     req.on('end', () => {
-      let input = [];
-      try { input = JSON.parse(body).input || []; } catch (_) { input = []; }
+      let sent = {};
+      try { sent = JSON.parse(body) || {}; } catch (_) { sent = {}; }
+      const input = Array.isArray(sent.input) ? sent.input : [];
       const texts = input.flatMap((it) => (it && Array.isArray(it.content) ? it.content : [])).map((c) => (c && c.text) || '');
       const compact = /compact|checkpoint|summar/i.test(texts[texts.length - 1] || '');
       seen.push(compact ? 'compact' : 'turn');
+      if (!compact) asked.push(`${sent.model} ${(sent.reasoning && sent.reasoning.effort) || ''}`.trim());
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       const sse = (type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
       const id = `resp_${seen.length}`, item = `msg_${seen.length}`, text = compact ? 'Summary.' : 'ok';
@@ -44,7 +47,7 @@ function model() {
       res.end();
     });
   });
-  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ url: `http://127.0.0.1:${server.address().port}/v1`, seen,
+  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ url: `http://127.0.0.1:${server.address().port}/v1`, seen, asked,
     report: (n) => usage.push(n), close: () => { server.closeAllConnections(); server.close(); } })));
 }
 
@@ -109,14 +112,16 @@ function server({ dir, ch }) {
     const r = await request('thread/start', { cwd: dir, ...params });
     return r.error ? { error: r.error.message } : { id: r.result.thread.id };
   };
-  return { request, ready, turn, start, stop: () => { try { proc.kill('SIGKILL'); } catch (_) { /* gone */ } } };
+  /* quit() lets the app-server finish writing its state database before the next one opens it. */
+  const quit = () => new Promise((r) => { proc.once('exit', r); try { proc.kill('SIGTERM'); } catch (_) { r(); } });
+  return { request, ready, turn, start, quit, stop: () => { try { proc.kill('SIGKILL'); } catch (_) { /* gone */ } } };
 }
 
 const MODELS = ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.5', 'made-up-model'];
 
 (async () => {
   const m = await model();
-  const out = { listed: null, reported: {}, compaction: {}, loaded: {}, override: {} };
+  const out = { listed: null, reported: {}, compaction: {}, loaded: {}, override: {}, kept: {} };
   try {
     for (const value of [0, 500000, 1050000]) {
       const h = home(m.url, value ? `model_context_window = ${value}` : '');
@@ -163,6 +168,39 @@ const MODELS = ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.5', 'made-u
     const none = await s.start({ config: { model_context_window: null } });
     out.override.nullStart = none.error ? 'refused' : 'started';
     s.stop();
+
+    /* A model chosen in one conversation, the way Codex's model picker sets it for a conversation already loaded, then
+       the default changed the way the picker sets it on a new conversation's page, then every conversation resumed by a
+       new app-server. */
+    const k = home(m.url);
+    let ks = server(k);
+    await ks.ready;
+    const used = async (srv, id) => { const n = m.asked.length; await srv.turn(id); return m.asked.slice(n).join(', '); };
+    const chosen = await ks.start(), other = await ks.start(), effortOnly = await ks.start();
+    for (const t of [chosen, other, effortOnly]) await ks.turn(t.id);
+    const set = await ks.request('thread/settings/update', { threadId: chosen.id, model: 'gpt-6.1-terra', effort: 'high' });
+    out.kept.update = set.error ? set.error.message : 'ok';
+    out.kept.chosen = await used(ks, chosen.id);
+    out.kept.other = await used(ks, other.id);
+    const def = await ks.request('config/batchWrite', { reloadUserConfig: true, edits: [
+      { keyPath: 'model', value: 'gpt-6-luna', mergeStrategy: 'upsert' }, { keyPath: 'model_reasoning_effort', value: 'medium', mergeStrategy: 'upsert' }] });
+    out.kept.defaultWritten = def.error ? def.error.message : def.result.status;
+    out.kept.chosenAfterDefault = await used(ks, chosen.id);
+    out.kept.otherAfterDefault = await used(ks, other.id);
+    out.kept.newAfterDefault = await used(ks, (await ks.start()).id);
+    await ks.quit();
+    ks = server(k);
+    await ks.ready;
+    const resumed = async (id, config) => {
+      const r = await ks.request('thread/resume', { threadId: id, excludeTurns: true, ...(config ? { config } : {}) });
+      return r.error ? r.error.message : `${r.result.model} ${r.result.reasoningEffort}`;
+    };
+    out.kept.resumedChosen = await resumed(chosen.id, { model_context_window: 400000 });
+    out.kept.resumedChosenTurn = await used(ks, chosen.id);
+    out.kept.resumedOther = await resumed(other.id);
+    out.kept.resumedOtherTurn = await used(ks, other.id);
+    out.kept.resumedEffortOnly = await resumed(effortOnly.id, { model_reasoning_effort: 'high' });
+    ks.stop();
   } catch (e) {
     out.error = e.stack || String(e);
   }

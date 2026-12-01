@@ -10,6 +10,8 @@ The time appears above every message and reply block in your own time zone, incl
 
 Beside each reply's time, you see that turn's share of the context window (see [The context meter](message-box-toolbar.md#the-context-meter)), model and effort, for example `14:02:11  ctx 33% · gpt-6.1-sol high`. Codex Plus matches them by the turn ID Codex puts on the reply; `codexPlus.turnFigures` turns them off. When Codex shows no "Worked for" of its own, the time also includes the turn's duration, for example `14:02:11  9s · ctx 33% · …`. Codex draws "Worked for" only when a turn did something before its reply. `codexPlus.replyDuration` turns the added duration off.
 
+The model and effort beside a reply are the ones Codex used for that turn, and Codex keeps each conversation's choices when you close and reopen its tab, reload the window, or restart Codex. Picking a model in an existing conversation changes only that conversation; other conversations, including open ones, keep their models, and `config.toml` stays unchanged. Picking a model on the new conversation page changes `model` and `model_reasoning_effort` in Codex's `config.toml`, which set only the starting model and effort for new conversations. Codex Plus has no setting for this behavior, and the context window override it applies when a conversation opens leaves the model and effort unchanged.
+
 ![A time above each message, and above a reply its context share, model and effort](../images/shots/reply-figures.png)
 
 ## The rail of your messages

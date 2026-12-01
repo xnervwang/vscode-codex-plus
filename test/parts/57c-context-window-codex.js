@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Checks what src/context-window.js assumes about model_context_window against the Codex installed here. Its
- * app-server runs real turns against a fake model, in a network namespace with only loopback
- * (test/context-window-probe.js).
+ * Checks what src/context-window.js assumes about model_context_window against the Codex installed here, and that
+ * the override it adds to a resume leaves each conversation its own model and effort. Its app-server runs real turns
+ * against a fake model, in a network namespace with only loopback (test/context-window-probe.js).
  */
 const fs = require('fs');
 const os = require('os');
@@ -53,4 +53,11 @@ module.exports = async ({ eq, note, root }) => {
   eq(out.override, { started: 380000, switchedToLuna: 380000, switchedToSmaller: 258400, nextStart: 475000, nullStart: 'refused' },
     'an override at the start is that conversation\'s alone and stays with it through a change of model, held to the new model\'s most; '
       + 'a null override stops the conversation from starting at all');
+  eq(out.kept, { update: 'ok', chosen: 'gpt-6.1-terra high', other: 'gpt-6.1-sol low',
+    defaultWritten: 'ok', chosenAfterDefault: 'gpt-6.1-terra high', otherAfterDefault: 'gpt-6.1-sol low', newAfterDefault: 'gpt-6-luna medium',
+    resumedChosen: 'gpt-6.1-terra high', resumedChosenTurn: 'gpt-6.1-terra high', resumedOther: 'gpt-6.1-sol low', resumedOtherTurn: 'gpt-6.1-sol low',
+    resumedEffortOnly: 'gpt-6-luna high' },
+  'a model chosen in one conversation is that conversation\'s alone, a new default reaches only new conversations, and a resume with '
+    + 'the window override this extension adds restores each conversation\'s own model and effort; a resume that sets only the effort '
+    + 'takes the default model instead, so an override never sets the effort alone');
 };
