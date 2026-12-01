@@ -26,10 +26,10 @@
  *                 read instead from the output of the command that ran it, in the launcher's rollout.
  *
  * Programs that detach themselves under their parent's session stay running long after the work that started them:
- * Brazil's Java server, Xvfb, a `tail -F` nobody stopped. Running a command under `setsid` is asking for a separate
- * job. mfns, which runs demo clusters in namespaces of their own, names its holder processes mfns-holder, not bash.
- * Some tools start a program that makes itself the leader of a session too, such as the usage-data uploader Builder
- * Toolbox starts, so a leader that is not a shell stops counting once src/detached-owner.js finds it is not the
+ * a build tool's Java server, Xvfb, a `tail -F` nobody stopped. Running a command under `setsid` is asking for a
+ * separate job. A tool that runs work in namespaces of its own can name its holder processes `<tool>-holder`, not bash.
+ * Some tools start a program that makes itself the leader of a session too, such as a usage-data uploader a tool
+ * launcher starts, so a leader that is not a shell stops counting once src/detached-owner.js finds it is not the
  * conversation's work (scan()).
  *
  * The top process of each detached tree is also listed (`detached` in the scan), and so is every other process counted

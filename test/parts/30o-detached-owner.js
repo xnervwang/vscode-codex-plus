@@ -29,12 +29,12 @@ module.exports = async ({ eq, tmp, root }) => {
   const meta = (ms) => JSON.stringify({ timestamp: new Date(ms).toISOString(), type: 'session_meta', payload: {} });
 
   /* ranBy, on a rollout's lines newest first. */
-  const lines = [call('brazil-build release', started - 60e3), call('setsid ./serve.sh --port 9000 &', started - 120e3),
+  const lines = [call('make release', started - 60e3), call('setsid ./serve.sh --port 9000 &', started - 120e3),
     call('python3 driver.py --all &', started - 40 * 60e3), meta(started - 3600e3)];
-  const telemetry = '/home/u/.toolbox/tools/toolbox/2.1/toolbox-telemetry -t brazilcli --payload x';
+  const telemetry = '/home/u/.tools/launcher/2.1/usage-upload -t buildcli --payload x';
   eq([owner.ranBy(lines, telemetry, started), owner.ranBy(lines, 'bash ./serve.sh --port 9000', started),
     owner.ranBy(lines, 'setsid -f timeout 300 ./serve.sh', started)], [false, true, true],
-  'a program no command names, such as the usage uploader Builder Toolbox leaves after a brazil command, is not the conversation\'s, '
+  'a program no command names, such as the usage uploader a tool launcher leaves after a build command, is not the conversation\'s, '
     + 'and a program a command names is the conversation\'s, even behind launchers and their flags');
   eq([owner.ranBy(lines, 'python3 driver.py --all', started), owner.ranBy(lines, 'python3 driver.py --all', 0)], [false, true],
     'a command from more than half an hour before the program started does not count, unless the start time is unknown');
@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'linesBack reports when it stops at its limit, and gives null for a file that is not there');
 
   const entry = (cmd) => ({ cmd, startMs: started });
-  eq([owner.owns(entry('/x/codex amzn __otel-server'), old), owner.owns(entry('make __serve'), write('named.jsonl', [call('make __serve', started - 1000)]))],
+  eq([owner.owns(entry('/x/codex ext __otel-server'), old), owner.owns(entry('make __serve'), write('named.jsonl', [call('make __serve', started - 1000)]))],
     [false, false], 'a program with a word starting with __ after its name is not the conversation\'s, even one a command names');
   eq([owner.owns(entry('make test'), old), owner.owns(entry('/opt/bin/uploader --payload x'), old)], [true, false],
     'otherwise a program a command from the half hour names is the conversation\'s, and one no command names is not');
@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   /* Started 10 s after boot: `started`. */
   put(10, { comm: 'tool', sid: 10, argv: ['/opt/tool/bin/tool', 'serve', '__metrics'], env: { CODEX_THREAD_ID: ID(1) } });
-  put(11, { comm: 'codex', sid: 11, argv: ['/t/codex', 'amzn', '__otel-server'], env: { CODEX_THREAD_ID: ID(5) } });
+  put(11, { comm: 'codex', sid: 11, argv: ['/t/codex', 'ext', '__otel-server'], env: { CODEX_THREAD_ID: ID(5) } });
   put(20, { comm: 'python3', sid: 20, argv: ['python3', 'driver.py', '--all'], env: { CODEX_THREAD_ID: ID(2) } });
   put(30, { comm: 'uploader', sid: 30, argv: ['/opt/bin/uploader', '--payload', 'x'], env: { CODEX_THREAD_ID: ID(3) } });
   put(31, { comm: 'bash', argv: ['bash', '-c', 'make all'], env: { CODEX_THREAD_ID: ID(3) } });
@@ -85,7 +85,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const rollouts = {
     [ID(1)]: write('t1.jsonl', [call('tool build --all', started - 60e3)]),
     [ID(2)]: write('t2.jsonl', [call('setsid python3 driver.py --all &', started - 2000)]),
-    [ID(3)]: write('t3.jsonl', [call('brazil-build release', started - 60e3), call('nohup bash -c "make all" &', started - 30e3)]),
+    [ID(3)]: write('t3.jsonl', [call('make release', started - 60e3), call('nohup bash -c "make all" &', started - 30e3)]),
   };
   const asked = [];
   const rolloutOf = (id) => { asked.push(id); return rollouts[id] || null; };
@@ -100,7 +100,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(pids(first.detached), [[ID(2), 20], [ID(3), 31], [ID(4), 40]],
     'the Agent map lists a leader named by a command of its conversation, a detached shell, and a leader whose conversation has no rollout yet');
   eq(pids(first.foreign), [[ID(1), 10], [ID(3), 30]], 'and not a tool\'s helper mode, even one whose tool a command names, or a leader no command names');
-  eq(first.threads[ID(5)], undefined, 'the OpenTelemetry server the Toolbox build of codex starts is a codex process, and not listed either way');
+  eq(first.threads[ID(5)], undefined, 'the OpenTelemetry server a build of codex starts is a codex process, and not listed either way');
   eq([first.threads[ID(1)], first.threads[ID(2)], first.threads[ID(3)], first.threads[ID(4)]], [undefined, ['detached'], ['detached'], ['detached']],
     'a conversation whose only detached program is not its work is not running; a conversation that also has a program of its own is running');
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -113,7 +113,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const again = left.scan({ proc: procDir, sessionsDir, share, now: now + left.SHARE_MS, rolloutOf });
   eq([asked, pids(again.detached), pids(again.foreign)], [[ID(4)], pids(first.detached), pids(first.foreign)],
     'the next scan takes the verdicts from the shared scan and asks again only about the one whose conversation had no rollout');
-  rollouts[ID(4)] = write('t4.jsonl', [call('brazil-build', started - 60e3)]);
+  rollouts[ID(4)] = write('t4.jsonl', [call('make', started - 60e3)]);
   const later = left.scan({ proc: procDir, sessionsDir, share, now: now + 2 * left.SHARE_MS, rolloutOf });
   eq([pids(later.foreign).some(([t]) => t === ID(4)), later.threads[ID(4)]], [true, undefined],
     'once that rollout is there, the leader it does not name is taken out too');

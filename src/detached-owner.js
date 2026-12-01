@@ -7,12 +7,12 @@
  * Whether a detached program is the work of the conversation whose id it carries.
  *
  * A tool that a command runs can start a helper program of its own. The helper makes itself the leader of a session
- * and carries the conversation's id, though no command asked for it; the usage-data uploader Builder Toolbox starts on
- * each run of brazil or ada is one. Counted as the conversation's work, such a helper keeps the conversation's dot
+ * and carries the conversation's id, though no command asked for it; a usage-data uploader that a tool launcher starts
+ * on each run of a tool is one. Counted as the conversation's work, such a helper keeps the conversation's dot
  * green and sits in its Agent map while it runs, and one that serves the whole machine never ends: the OpenTelemetry
- * servers the Toolbox builds of codex and claude start (`codex amzn __otel-server`) are of that kind. Those servers run
- * as codex and claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take the
- * same form (a word starting with `__` after the program's name).
+ * servers some builds of codex and claude start (`codex <subcommand> __otel-server`) are of that kind. Those servers
+ * run as codex and claude processes, which src/left-running.js leaves out anyway, but other tools' helper modes take
+ * the same form (a word starting with `__` after the program's name).
  *
  * So the scan in src/left-running.js asks owns() about each such leader that is not a shell or `timeout` (those are
  * what a command runs to leave work behind, and always count). It asks when a scan first lists the program, and again

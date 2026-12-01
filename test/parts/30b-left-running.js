@@ -44,9 +44,9 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   put(21, { comm: 'timeout', argv: ['timeout', '600', 'make'], env: { CODEX_THREAD_ID: T(3) } });
   put(30, { comm: 'tail', argv: ['tail', '-F', 'x.log'], env: { CODEX_THREAD_ID: T(4) } });
   put(31, { comm: 'java', argv: ['/jdk/bin/java', '-jar', 'server.jar'], env: { CODEX_THREAD_ID: T(4) } });
-  put(32, { comm: 'bash', argv: ['mfns-holder:x', '-c', 'sleep infinity & wait'], env: { CODEX_THREAD_ID: T(4) } });
+  put(32, { comm: 'bash', argv: ['pod-holder:x', '-c', 'sleep infinity & wait'], env: { CODEX_THREAD_ID: T(4) } });
   put(33, { comm: 'bash', state: 'Z', argv: ['bash'], env: { CODEX_THREAD_ID: T(4) } });
-  put(34, { comm: 'codex', sid: 34, argv: ['codex', 'amzn', '__otel-server'], env: { CODEX_THREAD_ID: T(4) } });    // leads its own session
+  put(34, { comm: 'codex', sid: 34, argv: ['codex', 'ext', '__otel-server'], env: { CODEX_THREAD_ID: T(4) } });    // leads its own session
   put(35, { comm: 'Xvfb', argv: ['Xvfb', ':99'], env: { CODEX_THREAD_ID: T(4) } });
   put(36, { comm: 'bash', argv: ['bash', '-c', 'x'], env: { CODEX_THREAD_ID: 'not-an-id' } });                       // launcher not known
   put(37, { comm: 'bash', argv: ['bash', '-c', 'x'] });                                                               // no launcher at all
@@ -77,7 +77,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     eq([got[T(1)], got[T(2)], got[T(3)], got[T(5)], got[T(6)]], [['command'], ['detached'], ['detached'], ['codexExec'], ['claudeWorker']],
       'a command under Codex, a detached shell, a timeout, a codex exec worker and a running claude -p worker each count for the conversation they carry');
     eq([got[T(4)], got[T(7)]], [undefined, undefined],
-      'a forgotten tail -F, a Java server, an mfns holder, a zombie, codex\'s own OpenTelemetry server, Xvfb and a worker waiting for input do not');
+      'a forgotten tail -F, a Java server, a namespace holder, a zombie, codex\'s own OpenTelemetry server, Xvfb and a worker waiting for input do not');
     eq(got[ID(999)], ['command'], 'a codex exec\'s own command counts for its own thread, and its helpers not for the conversation that started it');
     eq(got[T(11)], ['detached'], 'so does a program setsid made the leader of its own session, which a Java server a build left running is not');
     eq(snap.detached.map((d) => [d.thread, d.pid, d.start, d.startMs, d.cmd]),
