@@ -117,9 +117,9 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
       'the tag is on main, the version is new to both registries, and the suite and the check against the Marketplace\'s Agent Plus pass, all before the package is built, kept and published');
     eq((rel.match(/--skip-duplicate/g) || []).length, 2, 'and each upload skips a registry that already has the version, so a rerun can finish a release');
     const job = (name) => (new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  \\w[\\w-]*:\\n|$)`).exec(rel) || [])[1] || '';
-    eq([/needs:\s*checks/.test(job('window')), /uses:\s*\.\/\.github\/workflows\/vscode\.yml/.test(job('window')), /needs:\s*window/.test(job('publish')),
-      /check\.js|against-core|merge-base/.test(job('publish')), /package --out/.test(job('checks'))], [true, true, true, false, false],
-      'every window test step runs on the three systems once the quick checks pass, and the extension is packed and published only after that');
+    eq([/\n  window:\n/.test(rel), /uses:\s*\.\/\.github\/workflows\/vscode\.yml/.test(rel), /needs:\s*checks/.test(job('publish')),
+      /check\.js|against-core|merge-base/.test(job('publish')), /package --out/.test(job('checks'))], [false, false, true, false, false],
+      'the release runs no window test step; that suite runs on its daily schedule and by hand before a release, and the extension is packed and published only after the quick checks pass');
   }
 
   for (const [name, text] of [['check.yml', check], ['against-latest.yml', latest], ['vscode.yml', ui], ['release.yml', rel]].filter(([, t]) => t)) {
