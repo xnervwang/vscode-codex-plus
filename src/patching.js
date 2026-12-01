@@ -146,6 +146,29 @@ function writerConflictLine(m) {
   return '';
 }
 
+/*
+ * The reopen guidance for a conversation a gone window still holds (src/orphan-lock.js orphanLock): a notification that
+ * the automatic retry cannot reach it and a button to close its tab and open it again, which resumes it cleanly here.
+ * This is a guidance, not an automatic close: nothing shuts until the user picks the button, so a conversation in use
+ * is never taken from anyone. One offer per conversation within REOPEN_OFFER_MS, so a run of stopped reports does not
+ * show it over and over.
+ */
+const REOPEN_OFFER_MS = 60000;
+const REOPEN_MESSAGE = 'This conversation is held open by a window that lost its connection, so Codex\'s retry cannot reach it. '
+  + 'Close and reopen it here to carry on.';
+const REOPEN_ACTION = 'Close and reopen';
+const reopenOffered = new Map();
+function offerReopen(thread) {
+  if (!thread || !deps || !deps.vscode || typeof deps.reopenConversation !== 'function') return;
+  const now = Date.now();
+  if (now - (reopenOffered.get(thread) || 0) < REOPEN_OFFER_MS) return;
+  reopenOffered.set(thread, now);
+  while (reopenOffered.size > PAGE_KEEP) reopenOffered.delete(reopenOffered.keys().next().value);
+  Promise.resolve(noticeTime.info(deps.vscode, REOPEN_MESSAGE, REOPEN_ACTION))
+    .then((pick) => (pick === REOPEN_ACTION ? deps.reopenConversation(thread) : undefined))
+    .catch((e) => { if (deps && deps.log) deps.log(`reopen on orphan lock: ${(e && e.message) || e}`); });
+}
+
 /* The optional edits missing from the patched Codex in `dir` (src/host.js missingOptional). */
 const leftOut = (dir) => {
   const host = targets.find((t) => typeof t.missingOptional === 'function');
@@ -1673,9 +1696,21 @@ function installHooks() {
     if (msg && msg.kind === 'brokenPage' && msg.reason === 'module' && webview) {
       loadAgain(webview, { file: typeof msg.file === 'string' && /^[\w.-]{1,120}$/.test(msg.file) ? msg.file : '' });
     }
-    if (msg && msg.kind === 'writerConflict' && deps && deps.log) {
-      const line = writerConflictLine(msg);
-      if (line) deps.log(line);
+    if (msg && msg.kind === 'writerConflict') {
+      if (deps && deps.log) { const line = writerConflictLine(msg); if (line) deps.log(line); }
+      /* The retry the page just gave up on never helps when a gone window still holds the lock through its grace
+         period. Only when the host finds that is so is the page told and the user offered a clean close-and-reopen;
+         a lock a window in use holds is left alone, so the retry's own behaviour stands and nobody's tab is touched. */
+      if (msg.event === 'stopped' && deps && typeof deps.orphanLock === 'function') {
+        const rec = recordOfWebview(webview);
+        const thread = rec ? rec.thread : sidebar;
+        let orphan = false;
+        try { orphan = !!(thread && deps.orphanLock(thread)); } catch (_) { orphan = false; }
+        if (orphan) {
+          postToWebview(webview, { type: 'codex-extras-orphan-lock', thread, on: true });
+          offerReopen(thread);
+        }
+      }
     }
     /* A page that has turns and recognised none of the messages in them, or no message box. Only numbers and flags
        come with it. */
@@ -1932,4 +1967,4 @@ module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSide
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,
-  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };
+  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, offerReopen, REOPEN_MESSAGE, REOPEN_ACTION, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };

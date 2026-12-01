@@ -1917,6 +1917,20 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return toastsBox();
     });
 
+    /* The reopen guidance for a conversation a gone window still holds. The host decides that on the page's report that
+       its retry has stopped (src/patching.js, src/orphan-lock.js); here the guidance is asked for directly, so the shot
+       is of the notification itself, the appearance being what a reader checks. */
+    await look('orphan-lock-reopen', {
+      expect: 'A notification says the conversation is held open by a window that lost its connection and Codex\'s retry cannot reach it, '
+        + 'with a "Close and reopen" button. ' + NOTICE_TIME,
+    }, async () => {
+      await exec('notifications.clearAll');
+      await call(`${OWN} own('patching').offerReopen(${JSON.stringify(t0.id)}); return true;`);
+      await until(async () => (await toastLines()).some((l) => /held open by a window|Close and reopen/.test(l)), 15000, 500);
+      await sleep(500);
+      return toastsBox();
+    });
+
     /* ═══ the patch removed and put back: last, since it takes the page's additions away ═══ */
     await look('remove-patch-prompt', {
       expect: 'Remove the Patch from Codex says Codex\'s own files are back and the window has to be reloaded to run them, with a Reload button.',

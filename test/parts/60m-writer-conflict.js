@@ -28,7 +28,7 @@ function pageUnder(root, dom) {
   return { conflicts: () => posted.filter((m) => m.kind === 'writerConflict').map((m) => [m.event, m.thread, m.tries]) };
 }
 
-module.exports = async ({ eq, root }) => {
+module.exports = async ({ eq, tmp, root }) => {
   const patching = require(path.join(root, 'src', 'patching.js'));
   const dom = createDom();
   let clicks = 0, disabled = false;
@@ -151,4 +151,63 @@ module.exports = async ({ eq, root }) => {
     'Codex still says a conversation is open in another app after Retry was clicked 24 times; left for the user to retry',
     '',
   ], 'the host logs a line for each report it knows and none for any other');
+
+  /* ── the host's response when the retry gives up ── */
+  const fake = require('../fake-vscode');
+  const { vscode, control } = fake.create();
+  fake.install(vscode);
+  delete require.cache[require.resolve(path.join(root, 'src', 'patching.js'))];
+  const host = require(path.join(root, 'src', 'patching.js'));
+  const THREAD = '019a6a10-0000-7000-8000-0000000000d1', OTHER = '019a6a10-0000-7000-8000-0000000000d2';
+  const sent = [];
+  const reopened = [];
+  let orphanAnswer = null; // true, false, or 'throw'
+  let askedOf = [];
+  const orphanLock = (t) => { askedOf.push(t); if (orphanAnswer === 'throw') throw new Error('scan not ready'); return !!orphanAnswer; };
+  host.installHooks();
+  host.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
+    vscode, log: () => {}, settings: () => ({ patchCodex: 'off', enabled: true, chime: false, figures: false }),
+    source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
+    context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) },
+    orphanLock, reopenConversation: (t) => { reopened.push(t); return Promise.resolve(true); } });
+  const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {} };
+  const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
+  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  control.answer('held open by a window', host.REOPEN_ACTION);
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+  const orphanPosts = () => sent.filter((m) => m.type === 'codex-extras-orphan-lock');
+  const notices = () => control.state.said.filter((s) => s.message === host.REOPEN_MESSAGE);
+  const stopped = (thread = THREAD) => globalThis.__codexExtrasMessage(panel.webview, { kind: 'writerConflict', event: 'stopped', thread, tries: 24 }, provider);
+
+  orphanAnswer = false;
+  stopped();
+  await tick();
+  eq([askedOf, orphanPosts().length, notices().length, reopened.length], [[THREAD], 0, 0, 0],
+    'a retry that gave up on a lock no gone window holds leaves the page alone and shows nothing: the conversation is in use elsewhere');
+
+  orphanAnswer = 'throw';
+  stopped();
+  await tick();
+  eq([orphanPosts().length, notices().length], [0, 0], 'and a host that cannot tell yet is taken as not an orphan, so nothing is shown');
+
+  orphanAnswer = true;
+  globalThis.__codexExtrasMessage(panel.webview, { kind: 'writerConflict', event: 'retrying', thread: THREAD, tries: 0 }, provider);
+  await tick();
+  eq([orphanPosts().length, notices().length], [0, 0], 'the check is only on the report that the retry has stopped, not while it is still trying');
+
+  stopped();
+  await tick();
+  eq([orphanPosts(), notices().length, reopened], [[{ type: 'codex-extras-orphan-lock', thread: THREAD, on: true }], 1, [THREAD]],
+    'once the retry has stopped and a gone window holds the lock, the page is told and the user is offered a close-and-reopen, which the action carries out');
+
+  const before = notices().length;
+  stopped();
+  await tick();
+  eq([notices().length, reopened.length], [before, 1], 'a run of stopped reports for the same conversation offers it only once');
+
+  const otherPanel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
+  globalThis.__codexExtrasPanel(otherPanel, OTHER, provider);
+  globalThis.__codexExtrasMessage(otherPanel.webview, { kind: 'writerConflict', event: 'stopped', thread: OTHER, tries: 24 }, provider);
+  await tick();
+  eq([notices().length, reopened.includes(OTHER)], [before + 1, true], 'but another conversation gets its own offer');
 };

@@ -763,13 +763,14 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       return leftSeen.detached.filter((d) => family.has(d.thread)).sort((a, b) => (a.startMs - b.startMs) || (a.pid - b.pid));
     },
     /* What the last scan listed as holding `id` open, leaving out this window's Codex (src/writer-locks.js):
-       [{ pid, kind, label, detail }]. This window's own app-server is a process under this
-       extension host. */
+       [{ pid, kind, label, detail, ancestors }]. This window's own app-server is a process under this
+       extension host. `ancestors` is the holder's parent chain, which src/orphan-lock.js sets against the
+       live windows to tell a lock a gone window still holds from one a window in use does. */
     holdersOf(id) {
       if (!leftSeen || !Array.isArray(leftSeen.holders) || !id) return [];
       const key = String(id).toLowerCase();
       return leftSeen.holders.filter((h) => h.thread === key && h.pid !== process.pid && !(h.ancestors || []).includes(process.pid))
-        .map((h) => ({ pid: h.pid, kind: h.kind, label: h.label, detail: h.detail.slice() }));
+        .map((h) => ({ pid: h.pid, kind: h.kind, label: h.label, detail: h.detail.slice(), ancestors: (h.ancestors || []).slice() }));
     },
     onDidChangeConversations: changed.event,
     planNotice() { return notice; },
