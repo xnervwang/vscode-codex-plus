@@ -43,6 +43,25 @@ module.exports = async ({ eq, root }) => {
     read(asItems(turn(['codex-plus-detached-1796173839754']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-wakeup-1796174640940', UUID]))).lastTurnByUser,
   ], [true, false, false, true], 'and so it is when the messages are UserMessage items, as a rollout written with item events has them');
+  /* Messages given by text: a notice a supervisor sends under its own name, a supervisor's message for the user, a Stop hook's prompt. */
+  const said = (texts, { ends = true } = {}) => {
+    const lines = turn([], { ends });
+    const k = lines.findIndex((l) => l.payload.type === 'agent_message');
+    lines.splice(k, 0, ...texts.map((message) => ({ timestamp: lines[k].timestamp, type: 'event_msg', payload: { type: 'user_message', message, client_id: UUID } })));
+    return lines;
+  };
+  const HOOK = '<hook_prompt hook_run_id="stop:1:/work/hooks">Bring the plan up to date.</hook_prompt>';
+  eq([
+    read(said(['Supervisor notice from OpenCode Agent Plus: a conversation you lead stopped.'])).lastTurnByUser,
+    read(said(['Steward notice from Claude Code Plus: one stopped.'])).lastTurnByUser,
+    read(said(['Sent by the supervisor "Night desk" (01a2) for the user:\nRun it again.'])).lastTurnByUser,
+    read(asItems(turn(['codex-plus-wakeup-1796174640940']))).lastTurnByUser,
+  ], [false, false, true, false], 'a notice a supervisor sends under its own name is not the user\'s, its message for the user is');
+  const woke = asItems(turn(['codex-plus-wakeup-1796174640940']));
+  woke.splice(woke.length - 1, 0, { timestamp: at(), type: 'event_msg', payload: { type: 'user_message', message: HOOK } },
+    { timestamp: at(), type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', content: [{ type: 'text', text: HOOK }] } } });
+  eq([read(woke).lastTurnByUser, read(said([HOOK])).lastTurnByUser], [false, true],
+    'a Stop hook\'s prompt is not a message: a wake-up\'s turn a hook continued is still not the user\'s, and a turn with only a hook\'s prompt counts as the user\'s');
   eq(read(turn(['codex-plus-wakeup-1796174640940', UUID])).lastTurnByUser, true,
     'a message from the user queued into a wake-up\'s turn makes that turn the user\'s');
   eq([read(turn([])).lastTurnByUser, read(turn([null])).lastTurnByUser], [true, true],
