@@ -428,10 +428,9 @@ function sessionMeta(file) {
  *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser), 0 if none is in these lines
  *   lastTurnByUser false when the latest turn has ended and had messages sent into it, all of them notices: a wake-up,
  *                  a notice of this extension or one a supervisor sent under its own name (PLUGIN_MESSAGE,
- *                  NOTICE_TEXT); true otherwise. A Stop hook's prompt does not count as a message (HOOK_PROMPT), so a
- *                  notice's turn that a hook continued is still not the user's. A turn with no message counts as the
- *                  user's, as does a wake-up's turn that a message from Codex's page, the user's own or one sent for
- *                  the user, was queued into.
+ *                  NOTICE_TEXT); true otherwise. A Stop hook's prompt does not count as a message (HOOK_PROMPT). A turn
+ *                  with no message counts as the user's, as does a wake-up's turn that a message from Codex's page, the
+ *                  user's own or one sent for the user, was queued into.
  *
  * lastEndedMs and lastUserMs can be older than the latest turn's start, so the walk keeps going back for them.
  */
