@@ -1456,6 +1456,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (!codex) throw new Error('the conversation did not open');
       await clearToasts();
       await sleep(2000);
+      /* The window's entry carries when one of its pages last reported in, which Agent Plus reads to tell a window
+         from an extension host left running without one. */
+      {
+        const hostPid = await call('return process.pid;');
+        const read = () => { try { return JSON.parse(fs.readFileSync(path.join(PLANS, 'windows', `${hostPid}.json`), 'utf8')); } catch (_) { return null; } };
+        const fresh = await until(() => { const e = read(); return e && typeof e.pageAt === 'number' && Date.now() - e.pageAt < 120000 && e; }, 70000, 1000);
+        check(!!fresh && fresh.pageAt % 60000 === 0, 'this window\'s entry carries pageAt, the minute one of its pages last reported in', read());
+      }
       const seen = await codex.evaluate(() => ({
         user: document.querySelectorAll('.codex-extras-stamp-user').length, assistant: document.querySelectorAll('.codex-extras-stamp-assistant').length,
         rail: !!document.querySelector('.codex-extras-rail'),

@@ -45,6 +45,11 @@
   var post = function (m) { try { globalThis.acquireVsCodeApi().postMessage(Object.assign({ type: 'codex-extras' }, m)); } catch (e) { /* lost */ } };
 
   try { post({ kind: 'tz', timeZone: String(Intl.DateTimeFormat().resolvedOptions().timeZone || '') }); } catch (e) { /* none */ }
+  /* A page drawn in a window reports in at least once a minute, a page in a background tab too (Codex keeps those
+     running), so that the host can tell a window from an extension host left running without one (src/patching.js
+     pageHeardAt). */
+  var ALIVE_MS = 30000;
+  try { setInterval(function () { post({ kind: 'alive' }); }, ALIVE_MS); } catch (e) { /* none */ }
 
   var MARK = 'data-codex-extras';
   /* agentPlusKit comes from Agent Plus's shared page code, put in front of this script (src/webview-inject.js). */

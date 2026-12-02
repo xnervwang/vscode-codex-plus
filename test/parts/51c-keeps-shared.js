@@ -48,6 +48,8 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
   eq(/scanLeft: \(\) => keepsShared\(\) && /.test(ext), true, 'so does the scan for work left running');
   eq(/enabled: \(\) => runs\('wakeUps'\) && trusted\(\) && keepsShared\(\)/.test(ext), true, 'and the wake-ups');
   eq(/uninstallPlan\.keepsShared\(\{ standing: s, build: String\(loadedStamp/.test(ext), true, 'asked with this window\'s install stamp as its build');
-  eq(/build: String\(loadedStamp \|\| ''\), installed: !standsDown\(\) \}/.test(ext), true, 'which its own entry carries, with whether it is the installed one');
+  eq(/build: String\(loadedStamp \|\| ''\), installed: !standsDown\(\)[,}\s]/.test(ext), true, 'which its own entry carries, with whether it is the installed one');
+  eq(/\.\.\.\(heard \? \{ pageAt: Math\.floor\(heard \/ 60000\) \* 60000 \} : \{\}\)/.test(ext) && /const heard = patching\.pageHeardAt\(\);/.test(ext), true,
+    'and, once a page of the window has reported in, pageAt, the minute it last did');
   ok('which window keeps the end notices and wake-ups is checked');
 };

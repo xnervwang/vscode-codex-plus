@@ -71,6 +71,9 @@ const TITLE_MAX = 200;
 /* Set by "Remove the Patch from Codex" and cleared by Turn On or Toggle: while it is set nothing patches Codex. */
 const PATCH_REMOVED_KEY = 'codexPlus.patchRemoved';
 let state = { active: false, reason: 'not checked yet', provider: null };
+/* When a page of this window last sent anything, 0 before the first; every page sends at least once a minute. */
+let pageHeard = 0;
+const pageHeardAt = () => pageHeard;
 /*
  * Every panel Codex handed over, whether or not its conversation is known: panel -> {
  *   thread    the conversation it shows now, or ''
@@ -1558,6 +1561,7 @@ function installHooks() {
     refreshPanels().catch(() => { /* the next poll settles it */ });
   };
   globalThis.__codexExtrasMessage = (webview, msg, provider) => {
+    pageHeard = Date.now();
     if (provider) state.provider = provider;
     state.active = true;
     if (msg && msg.kind === 'tz' && typeof msg.timeZone === 'string' && deps && deps.onTimeZone) deps.onTimeZone(msg.timeZone);
@@ -1958,4 +1962,4 @@ module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSide
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,
-  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, heldMessage, tellHeld, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };
+  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, heldMessage, tellHeld, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY, pageHeardAt };
