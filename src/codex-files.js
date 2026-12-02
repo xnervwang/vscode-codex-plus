@@ -493,8 +493,10 @@ function rolloutState(file, lines = null) {
     } else if (row.type === 'event_msg') {
       if (p.type === 'token_count' && !st.context && p.info) {
         usage(p.info);
-      } else if (p.type === 'user_message' && sawEnd && !st.startedMs) {
-        sentIn.push(String(p.client_id || ''));
+      } else if (sawEnd && !st.startedMs && (p.type === 'user_message' || (p.type === 'item_completed' && p.item && p.item.type === 'UserMessage'))) {
+        /* A message sent into the turn: a user_message event, or the UserMessage item a rollout written with item events
+           holds instead. */
+        sentIn.push(String((p.type === 'user_message' ? p.client_id : p.item.client_id) || ''));
       } else if ((p.type === 'task_complete' || p.type === 'turn_aborted') && !sawEnd) {
         sawEnd = true;
         st.turnId = String(p.turn_id || '');

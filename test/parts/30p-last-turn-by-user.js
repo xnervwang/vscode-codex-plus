@@ -34,6 +34,15 @@ module.exports = async ({ eq, root }) => {
     read(turn(['codex-plus-wakeup-1796174640940'])).lastTurnByUser,
     read(turn(['codex-plus-detached-1796173839754'])).lastTurnByUser,
   ], [true, false, false], 'a turn begun by the user\'s message is the user\'s; one begun by a wake-up or by a detached command\'s end notice is not');
+  /* The same turns as a rollout written with item events records them: each message a UserMessage item, no user_message. */
+  const asItems = (lines) => lines.map((l) => (l.payload.type === 'user_message' ? { ...l, payload: { type: 'item_completed', turn_id: 'turn-x',
+    item: { type: 'UserMessage', id: 'item-1', ...(l.payload.client_id ? { client_id: l.payload.client_id } : {}), content: [{ type: 'text', text: l.payload.message }] } } } : l));
+  eq([
+    read(asItems(turn([UUID]))).lastTurnByUser,
+    read(asItems(turn(['codex-plus-wakeup-1796174640940']))).lastTurnByUser,
+    read(asItems(turn(['codex-plus-detached-1796173839754']))).lastTurnByUser,
+    read(asItems(turn(['codex-plus-wakeup-1796174640940', UUID]))).lastTurnByUser,
+  ], [true, false, false, true], 'and so it is when the messages are UserMessage items, as a rollout written with item events has them');
   eq(read(turn(['codex-plus-wakeup-1796174640940', UUID])).lastTurnByUser, true,
     'a message from the user queued into a wake-up\'s turn makes that turn the user\'s');
   eq([read(turn([])).lastTurnByUser, read(turn([null])).lastTurnByUser], [true, true],
