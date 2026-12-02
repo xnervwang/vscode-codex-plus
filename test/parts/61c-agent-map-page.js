@@ -18,8 +18,8 @@ const { createDom } = require('../fake-dom');
 const FLEX = { display: 'flex' }, CONTENTS = { display: 'contents' };
 const ID = (n) => `01a1f0f0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
-/* Codex's toolbar row, as test/parts/61b-context-meter.js draws it. */
-function page(root) {
+/* Codex's toolbar row, as test/parts/61b-context-meter.js draws it; `gap` is the right group's column gap, none by default. */
+function page(root, gap) {
   const dom = createDom();
   const { el } = dom;
   const add = el('button', { attrs: { type: 'button', 'data-composer-navigation-target': 'add-context' }, rect: { top: 708, left: 16, width: 28, height: 28 } });
@@ -27,7 +27,7 @@ function page(root) {
   const left = el('div', { computed: FLEX, rect: { top: 708, left: 16, width: 152, height: 28 }, kids: [el('span', { computed: CONTENTS, kids: [add] }), perm] });
   const trigger = el('button', { attrs: { type: 'button', 'data-composer-navigation-target': 'reasoning', 'data-selected-reasoning-effort': 'medium' }, rect: { top: 708, left: 819, width: 121, height: 28 }, texts: ['5.5 Medium'] });
   const modelSlot = el('span', { rect: { top: 708, left: 799, width: 121, height: 28 }, kids: [el('span', { computed: CONTENTS, kids: [trigger] })] });
-  const right = el('div', { computed: FLEX, rect: { top: 708, left: 799, width: 250, height: 28 }, kids: [modelSlot] });
+  const right = el('div', { computed: gap ? { display: 'flex', columnGap: gap } : FLEX, rect: { top: 708, left: 799, width: 250, height: 28 }, kids: [modelSlot] });
   const grid = el('div', { attrs: { 'data-composer-footer-responsive': '' }, kids: [el('div', { kids: [left] }), el('div', { kids: [right] })] });
   const box = el('div', { attrs: { 'data-codex-composer-root': '' }, rect: { top: 602, left: 8, width: 1084, height: 142 }, kids: [grid] });
   dom.setBody(dom.el('body', { kids: [box] }));
@@ -64,6 +64,15 @@ module.exports = async ({ eq, root }) => {
   const meter = p.q('[data-codex-extras="meter"]')[0];
   eq([!!meter, meter && meter.nextElementSibling === pill(), pill().nextElementSibling === p.modelSlot], [true, true, true],
     'with the context meter drawn too, the pill stands just right of it and before the model picker, as Claude Code\'s pill follows its meter');
+  const marginRight = (e) => (/margin-right:\s*([\d.]+)px/.exec(e.style.cssText) || [])[1];
+  eq([marginRight(meter), marginRight(pill())], ['4', '10'],
+    'in a row Codex gives no gap, the meter keeps 4 px to the pill and the pill 10 px to the model picker, as margins of their own');
+  const gapped = page(root, '4px');
+  gapped.send({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true });
+  gapped.send(MAP);
+  gapped.send({ type: 'codex-extras-usage', usage: { used: 1000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
+  eq([marginRight(gapped.q('[data-codex-extras="meter"]')[0]), marginRight(gapped.q('[data-codex-extras="agents"]')[0])], ['0', '6'],
+    'and in a row with a 4 px gap of Codex\'s, they take only what that gap leaves of the same spacing');
 
   const waiting = p.dom.waiting();
   click(pill());
