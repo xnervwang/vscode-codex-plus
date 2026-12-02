@@ -54,6 +54,12 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   put(41, { comm: 'codex', ppid: 40, argv: ['codex', '-c', 'x=y'], env: { CODEX_THREAD_ID: T(5) } });                // its own helper
   put(42, { comm: 'sleep', ppid: 40, argv: ['sleep', '9'], env: { CODEX_THREAD_ID: ID(999) } });                    // its own command
   put(43, { comm: 'node', ppid: 40, argv: ['node', 'helper.js'], env: { CODEX_THREAD_ID: T(5) } });                  // inherited from it
+  /* A codex exec as Codex 26.1123 runs one that `setsid nohup` started: the leader of its own session, named by its full
+     path, with the git that syncs Codex's curated plugins running under it. */
+  const EXEC_1123 = '/x/exts/openai.chatgpt-26.1123.92249-linux-x64/bin/linux-x86_64/codex';
+  put(44, { comm: 'codex', sid: 44, argv: [EXEC_1123, 'exec', '--skip-git-repo-check', 'Wait for the job.'], env: { CODEX_THREAD_ID: T(12) } });
+  put(45, { comm: 'git', ppid: 44, sid: 44, argv: ['/usr/bin/git', '-c', 'safe.bareRepository=explicit', '-C', '/h/.codex/.tmp/plugins-clone-x',
+    'reset', '--hard', 'refs/codex/curated-sync'], env: { CODEX_THREAD_ID: T(12) } });
   put(50, { comm: 'claude', start: 200, argv: ['claude', '-p', 'go'], env: { CODEX_THREAD_ID: T(6) } });             // a claude -p worker
   put(51, { comm: 'bash', ppid: 50, argv: ['/bin/bash', '-c', 'sleep 9'], env: { CODEX_THREAD_ID: T(6) } });         // its Bash tool's command
   put(52, { comm: 'claude', start: 200, argv: ['claude', '-p', 'go'], env: { CODEX_THREAD_ID: T(7) } });             // a worker waiting for input
@@ -80,6 +86,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       'a forgotten tail -F, a Java server, a namespace holder, a zombie, codex\'s own OpenTelemetry server, Xvfb and a worker waiting for input do not');
     eq(got[ID(999)], ['command'], 'a codex exec\'s own command counts for its own thread, and its helpers not for the conversation that started it');
     eq(got[T(11)], ['detached'], 'so does a program setsid made the leader of its own session, which a Java server a build left running is not');
+    eq(got[T(12)], ['codexExec'], 'a codex exec that leads its own session counts as one, and the git syncing Codex\'s plugins under it does not count apart');
     eq(snap.detached.map((d) => [d.thread, d.pid, d.start, d.startMs, d.cmd]),
       [[T(2), 20, '100', 1700000001000, 'bash -c make all'], [T(3), 21, '100', 1700000001000, 'timeout 600 make'],
         [T(11), 80, '100', 1700000001000, 'python3 driver.py --all']],
@@ -88,6 +95,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       [[T(1), 'command', 11, '100', 1700000001000, '/bin/bash -lc npm run watch', '', ''],
         [T(5), 'codexExec', 40, '100', 1700000001000, 'codex exec --json -', '', ''],
         [ID(999), 'command', 42, '100', 1700000001000, 'sleep 9', '', ''],
+        [T(12), 'codexExec', 44, '100', 1700000001000, `${EXEC_1123} exec --skip-git-repo-check Wait for the job.`, '', ''],
         [T(6), 'claudeWorker', 50, '200', 1700000002000, 'claude -p go', 'night worker', ID(500)]],
       'the rest of what it counted is listed too, oldest first: each command under Codex and each codex exec by its command line, '
         + 'and a claude -p worker with the name and the session its record gives');
@@ -142,7 +150,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     eq([r.available, r.threads[T(8)], r.threads[T(1)]], [true, ['claudeBg'], ['command']], 'a busy claude --bg session counts for the conversation whose command launched it');
     eq((r.running || []).filter((d) => d.kind === 'claudeBg').map((d) => [d.thread, d.pid, d.job, d.name, d.session]),
       [[T(8), 60, 'abcd1234', 'night suite', ID(600)]], 'and is listed under it with its job id, and the name and the session its record gives');
-    eq((r.running || []).filter((d) => d.kind !== 'claudeBg').map((d) => d.pid), [11, 40, 42, 50], 'along with the rest of the scan\'s list');
+    eq((r.running || []).filter((d) => d.kind !== 'claudeBg').map((d) => d.pid), [11, 40, 42, 44, 50], 'along with the rest of the scan\'s list');
     record(60, { sessionId: ID(600), kind: 'bg', entrypoint: 'cli', status: 'idle', jobId: 'abcd1234', procStart: '100' });
     const later = left.leftRunning({ threads, proc: procDir, sessionsDir, cache: new Map() });
     eq(later.threads[T(8)], undefined, 'and stops counting once that session is idle');

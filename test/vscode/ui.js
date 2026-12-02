@@ -2564,7 +2564,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!bin, 'the codex program of the Codex extension is found, for a codex exec to start', profile.exts);
         if (bin) {
           await leftCase({ name: 'codex exec', words: 'A codex exec it started is still running', ask: true, end: () => model.releaseOthers(),
-            steps: [outside(`setsid nohup '${bin}' exec --skip-git-repo-check 'Wait for the job.' >/dev/null 2>&1 &`), { reply: 'Started a worker.' }],
+            steps: [outside(detach(`setsid nohup '${bin}' exec --skip-git-repo-check 'Wait for the job.' >/dev/null 2>&1 &`)), { reply: 'Started a worker.' }],
             map: { text: /\b1 codex exec\b/, listed: (r) => r.work.some((x) => x.kind === 'codexExec' && green(x) && /codex exec/.test(x.text)) } });
         }
         /* The stand-ins write the session record Claude Code keeps for a running process, which is what Codex Plus
@@ -2591,7 +2591,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           'printf \'{"pid":%s,"sessionId":"0b1c2d3e-0000-4000-8000-0000000000b1","kind":"bg","entrypoint":"cli","status":"busy","jobId":"1a2b3c4d","name":"window test session"}\\n\' $$ > "$1/$$.json"',
           'sleep 40', ''].join('\n'), { mode: 0o755 });
         await leftCase({ name: 'claude -p worker', words: 'A claude -p worker it started is still running', ask: true, ms: 70000,
-          steps: [outside(`setsid nohup '${fakeClaude}' -p 'Wait for the job.' >/dev/null 2>&1 < /dev/null &`), { reply: 'Started a worker.' }],
+          steps: [outside(detach(`setsid nohup '${fakeClaude}' -p 'Wait for the job.' >/dev/null 2>&1 < /dev/null &`)), { reply: 'Started a worker.' }],
           map: { text: /\b1 claude -p\b/, listed: (r) => r.work.some((x) => x.kind === 'claudeWorker' && green(x) && /^window test worker/.test(x.text) && /claude -p · /.test(x.text)) } });
         await leftCase({ name: 'claude --bg session', words: 'A claude --bg session it started is still busy', ask: true, ms: 70000,
           steps: [outside(`'${fakeClaude}' --bg 'Run the suite.'`), { reply: 'Started a session.' }],
