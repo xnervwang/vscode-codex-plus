@@ -9,7 +9,7 @@
  * src/left-running.js lists each detached command at the top of its tree, with its pid and start time, unless
  * src/detached-owner.js finds it is not the conversation's work. Each window remembers the ones its scans have listed.
  * When one is missing from a later scan that could read /proc, the window writes it down in DIR, unless that scan lists
- * it in `foreign`. A program the first scans counted, because its conversation's rollout was not on disk yet, can end
+ * it in `foreign` or a window has sent its notice already, which leaves a mark beside it for a day. A program the first scans counted, because its conversation's rollout was not on disk yet, can end
  * up there. A window that has the conversation loaded
  * (thread/loaded/list) claims the files by renaming
  * them and queues one notice, as src/wakeup.js does for wake-ups, so Codex sends it once the conversation is idle.
@@ -70,6 +70,13 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
   const folder = () => path.join(dir(), DIR);
   const keyOf = (e) => `${String(e.thread).toLowerCase()}.${e.pid}.${e.start}`;
 
+  /* Whether another window has sent the notice for the end `k` already, or is sending it: each window's scan sees the
+     same end, and the file the first one wrote is gone once its notice is out. */
+  const told = (k) => {
+    if (fs.existsSync(path.join(folder(), `${k}.done`))) return true;
+    try { return fs.readdirSync(folder()).some((n) => n.startsWith(`${k}.json.`) && SENDING.test(n)); } catch (_) { return false; }
+  };
+
   /** A scan's detached list: the ones listed before and missing now are written down. Returns how many were. */
   function observe(scan) {
     if (!scan || scan.available !== true || !Array.isArray(scan.detached)) return 0;
@@ -81,7 +88,7 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
       seen.delete(k);
       if (foreign.has(k) || !enabled()) continue;
       try {
-        if (!fs.existsSync(dir())) continue;
+        if (!fs.existsSync(dir()) || told(k)) continue;
         fs.mkdirSync(folder(), { recursive: true });
         fs.writeFileSync(path.join(folder(), `${k}.json`), JSON.stringify({ thread: String(e.thread).toLowerCase(), pid: e.pid,
           start: e.start, startMs: e.startMs, cmd: e.cmd, endMs: now() }), { flag: 'wx' });
@@ -108,7 +115,7 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
         if (st && now() - st.mtimeMs > CLAIM_STALE_MS) { try { fs.renameSync(file, file.replace(SENDING, '')); } catch (_) { /* taken */ } }
         continue;
       }
-      if (n.endsWith('.sent')) {
+      if (n.endsWith('.sent') || n.endsWith('.done')) {
         if (now() - (+(readJson(file) || {}).at || 0) > KEEP_MS) unlink(file);
         continue;
       }
@@ -136,7 +143,11 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
       const q = await ask('thread/queue/add', { threadId: thread, clientUserMessageId: `${ID_PREFIX}${now()}`,
         input: [{ type: 'text', text: text(ends), text_elements: [] }] });
       if (q && (q.outcome === 'done' || q.outcome === 'sent')) {
-        for (const c of claimed) unlink(c);
+        for (const c of claimed) {
+          /* Kept for KEEP_MS, so a window whose scan sees the same end later does not write it down again. */
+          try { fs.writeFileSync(c.replace(/\.json\.\d+\.sending$/, '.done'), JSON.stringify({ at: now() })); } catch (_) { /* told again at worst */ }
+          unlink(c);
+        }
         try { fs.writeFileSync(mark, JSON.stringify({ at: now() })); } catch (_) { /* the next one is not held back */ }
         sent++;
       } else {

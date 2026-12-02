@@ -113,4 +113,29 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([a.observe({ ...scan([sleeper]), foreign: [helper] }), written()], [0, []],
     'a program a later scan lists as not the conversation\'s work is not written down as ended');
   eq([a.observe(scan([])), written()], [1, [`${ID(1)}.4700.47000.json`]], 'and one that did end is written down');
+
+  /* The same end seen by a second window after the first has sent its notice, or while it is sending it. */
+  {
+    clock += de.KEEP_MS + 1;
+    await a.deliver();
+    const c = make(), d = make();
+    const late = job(ID(3), 4900, 'sleep 20');
+    const later = job(ID(3), 5000, 'sleep 25');
+    loaded = [ID(3)];
+    c.observe(scan([late, later]));
+    d.observe(scan([late, later]));
+    c.observe(scan([later]));
+    asked.length = 0;
+    eq([written(), await c.deliver()], [[`${ID(3)}.4900.49000.json`], 1], 'one window sends the notice of an end');
+    clock += de.BATCH_MS + 1;
+    eq([d.observe(scan([later])), written()], [0, []], 'a window whose scan sees that end afterwards does not write it down again');
+    eq([await d.deliver(), queued().length], [0, 1], 'so no second notice goes out');
+    const sending = path.join(shared, de.DIR, `${ID(3)}.5000.50000.json.999.sending`);
+    fs.writeFileSync(sending, '{}');
+    eq([d.observe(scan([])), written()], [0, []], 'nor does one whose scan sees an end another window is sending');
+    fs.unlinkSync(sending);
+    clock += de.KEEP_MS + 1;
+    await c.deliver();
+    eq(fs.readdirSync(path.join(shared, de.DIR)).filter((n) => n.startsWith(ID(3))), [], 'the mark of a sent end goes after a day');
+  }
 };
