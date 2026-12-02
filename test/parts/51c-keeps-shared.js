@@ -50,6 +50,6 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
   eq(/uninstallPlan\.keepsShared\(\{ standing: s, build: String\(loadedStamp/.test(ext), true, 'asked with this window\'s install stamp as its build');
   eq(/build: String\(loadedStamp \|\| ''\), installed: !standsDown\(\)[,}\s]/.test(ext), true, 'which its own entry carries, with whether it is the installed one');
   eq(/\.\.\.\(heard \? \{ pageAt: Math\.floor\(heard \/ 60000\) \* 60000 \} : \{\}\)/.test(ext) && /const heard = patching\.pageHeardAt\(\);/.test(ext), true,
-    'and, once a page of the window has reported in, pageAt, the minute it last did');
+    'and pageAt');
   ok('which window keeps the end notices and wake-ups is checked');
 };

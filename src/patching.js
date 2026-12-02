@@ -71,7 +71,7 @@ const TITLE_MAX = 200;
 /* Set by "Remove the Patch from Codex" and cleared by Turn On or Toggle: while it is set nothing patches Codex. */
 const PATCH_REMOVED_KEY = 'codexPlus.patchRemoved';
 let state = { active: false, reason: 'not checked yet', provider: null };
-/* When a page of this window last sent anything, 0 before the first; every page sends at least once a minute. */
+/* When a page of this window last sent anything, 0 before the first. */
 let pageHeard = 0;
 const pageHeardAt = () => pageHeard;
 /*

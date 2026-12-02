@@ -467,9 +467,9 @@ async function activate(context) {
    */
   const shownHere = () => [...new Set([...memory.openThreads(), patching.sidebarShowing()].filter(Boolean))];
   let published = false;
-  /* pageAt: when a page of this window last reported in, to the minute so the entry is not rewritten at every report.
-     Agent Plus takes a window whose pages have been silent for five minutes for an extension host left running without
-     a window, as one is for a while after the machine sleeps and the window reloads. */
+  /* pageAt is rounded down to the minute, so that the entry is not rewritten at every report. Agent Plus takes a window
+     whose pages have been silent for five minutes as having nothing on the screen: after the machine sleeps and the
+     window reloads, the old extension host runs on for a while with no window. */
   const writeEntry = windowEntries.publisher(install.planDir(files.codexHome()), () => {
     const heard = patching.pageHeardAt();
     return { name: vscode.workspace.name || '', folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath), sessions: shownHere(),
