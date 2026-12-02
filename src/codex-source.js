@@ -149,6 +149,9 @@ function conversationOf(thread, { unread, openHere, now = Date.now(), state = nu
     activity: waits ? 'waiting' : working ? 'working' : after.length ? 'background' : 'stopped',
     ...(waits && why ? { waitingFor: why } : {}),
     unseen: unread.has(thread.id),
+    /* The turn that ended last was started by a wake-up or a notice of this extension, not by the user
+       (src/codex-files.js rolloutState): its reply keeps the envelope, and Agent Plus does not announce it. */
+    ...(!working && st && st.lastTurnByUser === false ? { lastTurnByUser: false } : {}),
     lastUserAt: (st && st.lastUserMs) || 0,
     running: working || after.length > 0 || openHere.has(thread.id) || now - last < RECENT_MS,
     lastActiveAt: last,

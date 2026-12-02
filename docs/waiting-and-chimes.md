@@ -20,6 +20,8 @@ Codex Plus tells Agent Plus what the conversation needs from you: tool approval,
 
 Codex itself shows no VS Code notification when it waits for approval; only Agent Plus does, and you can turn these notifications off with `agentPlus.notifications.waiting`. Agent Plus shows a notification only in the focused window and only if that window doesn't show the conversation, even in a tab behind other tabs or in Codex's sidebar. If no window has focus when the conversation starts waiting, Agent Plus shows the notification once, in the next window to get focus.
 
+Agent Plus also shows a notification when a conversation stops with an unread reply. You can turn off these notifications with `agentPlus.notifications.finished`. If Codex Plus starts a turn with a wake-up prompt or a notice (for example, that a command the conversation left running detached has stopped), the unread reply still shows an envelope in the session list and on the tab, but Agent Plus only announces it if you send a message during that turn. When the conversation needs your input, it puts a question in its work plan and Agent Plus shows the usual waiting notification.
+
 `codex exec` runs Codex from the command line for one task outside VS Code. It refuses each approval request immediately. Its conversation does not appear in Agent Plus's Conversations view.
 
 How the page finds the approval card is documented in [docs/codex-page.md](codex-page.md#the-approval-card).

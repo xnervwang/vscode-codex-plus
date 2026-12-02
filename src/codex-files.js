@@ -426,9 +426,16 @@ function sessionMeta(file) {
  *                  sent into the turn while it runs or opening the next one
  *   lastEndedMs    when the latest finished turn ended, kept while a later turn runs; 0 if no turn ended in these lines
  *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser), 0 if none is in these lines
+ *   lastTurnByUser false when the latest turn has ended and every message sent into it came from this extension, a
+ *                  wake-up or a notice, whose ids start with PLUGIN_MESSAGE; true otherwise. A message from Codex's page,
+ *                  the user's own or one sent for the user, makes the turn the user's even when it was queued into a turn
+ *                  a wake-up started, and so does a turn with no message at all, such as one a hook continued.
  *
  * Both can be older than the latest turn's start, so the walk keeps going back for them.
  */
+/* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
+   message from Codex's page, the user's own or one sent for the user, carries a uuid. */
+const PLUGIN_MESSAGE = /^codex-plus-/;
 /* Codex's question that does not wait: the tool returns at once and the card stays on the page. */
 const ASYNC_QUESTION = 'request_user_input_async';
 /* What the page sends when the user answers that card while the turn still runs: a user message of this block alone. */
@@ -448,8 +455,9 @@ function rolloutState(file, lines = null) {
     }
   }
   const st = { working: false, turnId: '', startedMs: 0, endedMs: 0, durationMs: 0, context: null, tokens: null, model: '', effort: '',
-    lastTool: null, error: '', lastActivityMs: 0, aborted: false, askedMs: 0, lastEndedMs: 0, lastUserMs: 0 };
+    lastTool: null, error: '', lastActivityMs: 0, aborted: false, askedMs: 0, lastEndedMs: 0, lastUserMs: 0, lastTurnByUser: true };
   let sawEnd = false, pastStart = false, replied = false;
+  const sentIn = [];
   /* Not required at the top: src/user-times.js requires this module while it loads. */
   const { typedByUser, textOf } = require('./user-times');
   const before = () => !st.context || !st.lastEndedMs || !st.lastUserMs;
@@ -485,6 +493,8 @@ function rolloutState(file, lines = null) {
     } else if (row.type === 'event_msg') {
       if (p.type === 'token_count' && !st.context && p.info) {
         usage(p.info);
+      } else if (p.type === 'user_message' && sawEnd && !st.startedMs) {
+        sentIn.push(String(p.client_id || ''));
       } else if ((p.type === 'task_complete' || p.type === 'turn_aborted') && !sawEnd) {
         sawEnd = true;
         st.turnId = String(p.turn_id || '');
@@ -524,6 +534,7 @@ function rolloutState(file, lines = null) {
   }
   st.openCommandIds = openCommands(lines);
   st.openCommands = st.openCommandIds.length;
+  st.lastTurnByUser = !(sawEnd && !st.working && !!st.startedMs && sentIn.length > 0 && sentIn.every((id) => PLUGIN_MESSAGE.test(id)));
   return st;
 }
 
