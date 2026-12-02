@@ -54,8 +54,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   put(41, { comm: 'codex', ppid: 40, argv: ['codex', '-c', 'x=y'], env: { CODEX_THREAD_ID: T(5) } });                // its own helper
   put(42, { comm: 'sleep', ppid: 40, argv: ['sleep', '9'], env: { CODEX_THREAD_ID: ID(999) } });                    // its own command
   put(43, { comm: 'node', ppid: 40, argv: ['node', 'helper.js'], env: { CODEX_THREAD_ID: T(5) } });                  // inherited from it
-  /* A codex exec that `setsid nohup` started, as Codex 26.1123 runs it: the leader of its own session, named by its
-     full path, with the git that syncs Codex's curated plugins running under it. */
+  /* A codex exec that `setsid nohup` started, as Codex 26.1123 runs it. */
   const EXEC_1123 = '/x/exts/openai.chatgpt-26.1123.92249-linux-x64/bin/linux-x86_64/codex';
   put(44, { comm: 'codex', sid: 44, argv: [EXEC_1123, 'exec', '--skip-git-repo-check', 'Wait for the job.'], env: { CODEX_THREAD_ID: T(12) } });
   put(45, { comm: 'git', ppid: 44, sid: 44, argv: ['/usr/bin/git', '-c', 'safe.bareRepository=explicit', '-C', '/h/.codex/.tmp/plugins-clone-x',

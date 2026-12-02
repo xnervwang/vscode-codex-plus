@@ -18,7 +18,7 @@ const { createDom } = require('../fake-dom');
 const FLEX = { display: 'flex' }, CONTENTS = { display: 'contents' };
 const ID = (n) => `01a1f0f0-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
-/* Codex's toolbar row, as test/parts/61b-context-meter.js draws it; `gap` is the right group's column gap, none by default. */
+/* Codex's toolbar row, as test/parts/61b-context-meter.js draws it. */
 function page(root, gap) {
   const dom = createDom();
   const { el } = dom;
@@ -72,7 +72,7 @@ module.exports = async ({ eq, root }) => {
   gapped.send(MAP);
   gapped.send({ type: 'codex-extras-usage', usage: { used: 1000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
   eq([marginRight(gapped.q('[data-codex-extras="meter"]')[0]), marginRight(gapped.q('[data-codex-extras="agents"]')[0])], ['0', '6'],
-    'in a row Codex gives a 4 px gap, both margins are 4 px less: 0 and 6 px');
+    'in a row Codex gives a 4 px gap, the margins are 0 and 6 px');
 
   const waiting = p.dom.waiting();
   click(pill());
