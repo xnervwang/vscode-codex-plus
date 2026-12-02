@@ -432,8 +432,8 @@
   }
   /*
    * In Codex's row the meter is ROW_SPACE from what follows it, and the Agent map pill is PILL_SPACE from Codex's model
-   * picker. Codex's builds give that flex row different gaps (26.1120's right group has 4 px, 26.1123 lays the model
-   * picker out in a box of its own with none).
+   * picker, the spacing they had in 26.1120's row. Codex's builds give the right group they are put in different gaps
+   * (4 px in 26.1120; none in 26.1123, which lays the model picker out in a box of its own).
    */
   var ROW_SPACE = 4, PILL_SPACE = 10;
   function gapOf(el) {
@@ -461,7 +461,7 @@
       else dressOne(meterBtn, '', BAR_BUTTON_CSS + 'gap:3px;' + pageFont(11), key, size + 'px');
     }
     /* Claude Code's own pill rather than a Codex button's classes: 18 px tall in the box, as tall as the row below. The
-       line has a gap of its own. */
+       controls' own line inside the box has a gap of its own. */
     if (agentsBtn) dressOne(agentsBtn, '', AGENTS_CSS + (mode === 'row' ? spaceAfter(PILL_SPACE, gap) : inBox ? '' : 'margin-left:4px;font-size:11px;'), key,
       (inBox ? 18 : size) + 'px');
   }

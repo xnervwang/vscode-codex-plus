@@ -66,13 +66,13 @@ module.exports = async ({ eq, root }) => {
     'with the context meter drawn too, the pill stands just right of it and before the model picker, as Claude Code\'s pill follows its meter');
   const marginRight = (e) => (/margin-right:\s*([\d.]+)px/.exec(e.style.cssText) || [])[1];
   eq([marginRight(meter), marginRight(pill())], ['4', '10'],
-    'in a row Codex gives no gap, the meter has a 4 px right margin and the pill a 10 px one');
+    'in a row Codex gives no gap, the meter has a 4 px right margin before the pill and the pill a 10 px one before the model picker');
   const gapped = page(root, '4px');
   gapped.send({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true });
   gapped.send(MAP);
   gapped.send({ type: 'codex-extras-usage', usage: { used: 1000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
   eq([marginRight(gapped.q('[data-codex-extras="meter"]')[0]), marginRight(gapped.q('[data-codex-extras="agents"]')[0])], ['0', '6'],
-    'in a row Codex gives a 4 px gap, the margins are 0 and 6 px');
+    'in a row with the 4 px gap of Codex 26.1120, the margins are 0 and 6 px');
 
   const waiting = p.dom.waiting();
   click(pill());

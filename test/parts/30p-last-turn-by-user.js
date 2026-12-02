@@ -42,8 +42,8 @@ module.exports = async ({ eq, root }) => {
     read(asItems(turn(['codex-plus-wakeup-1796174640940']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-detached-1796173839754']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-wakeup-1796174640940', UUID]))).lastTurnByUser,
-  ], [true, false, false, true], 'the same turns give the same answers when their messages are UserMessage items');
-  /* Each message carries the uuid one from Codex's page has, so only its text tells a notice from the user's. */
+  ], [true, false, false, true], 'turns whose messages are UserMessage items read as they do with user_message events');
+  /* said() gives each message the uuid one from Codex's page has, so only its text tells a notice from the user's. */
   const said = (texts, { ends = true } = {}) => {
     const lines = turn([], { ends });
     const k = lines.findIndex((l) => l.payload.type === 'agent_message');
