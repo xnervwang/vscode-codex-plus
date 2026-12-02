@@ -58,7 +58,7 @@
     { "id": "session-current", "what": "Agent Plus's session list drawing the Codex conversation in front as the current one, as this extension reports it, however it came to the front",
       "steps": ["agent-plus-session-list", "opened-from-list", "opened-in-sidebar"],
       "checks": ["a conversation's tab brought back to the front", "a conversation opened in a new tab from Codex's Recent chats", "Codex's sidebar and a Codex tab both open"], "settings": [], "commands": [] },
-    { "id": "titles", "what": "A Codex conversation renamed after its topic: set_title from the model, the record of who gave the title,a title the user chose left alone unless the user asks for another, and a suggested title recorded without renaming",
+    { "id": "titles", "what": "A Codex conversation renamed after its topic: set_title from the model, the record of who gave the title, a title the user chose left alone unless the user asks for another, and a suggested title recorded without renaming",
       "steps": [], "checks": ["a conversation renamed and marked unread where the user does it", "a message a supervisor sent for the user"],
       "settings": [], "commands": [] },
     { "id": "list-delete", "what": "Delete... on an archived row of Agent Plus's session list: its confirmation, which says what will be deleted in the words this extension gives it, and the conversation deleted from Codex",
