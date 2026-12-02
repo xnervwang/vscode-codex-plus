@@ -709,7 +709,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
 
     /* ═══ Agent Plus's session list ═══ */
     await look('agent-plus-session-list', {
-      expect: 'Agent Plus\'s "Conversations" side bar, its session list, shows the Codex conversations. From the top: a New bar (Codex\'s logo with a small caret, then "New in tab" and "New in sidebar", each with a plus), '
+      expect: 'Agent Plus\'s "Conversations" side bar, its session list, shows the Codex conversations. From the top: a New bar (Codex\'s logo with a small caret, then "New in tab" and "New in sidebar", each with a plus, '
+        + 'and after them, in a frame of its own, the hourglass button for a temporary conversation), '
         + 'a row of chips (All, Open, Running, Needs you, Pinned, each with a count; Pinned at 0, as no conversation is pinned), and an UNGROUPED section with four rows and no others: the conversation just started in a tab, '
         + '"Can you find where the retry delay for the inventory sync is set?", "Why does the nightly export skip archived rows?" and "Add a dry-run flag to the cleanup script". '
         + 'Each row has Codex\'s logo, its title and at the right how long ago it was last active. The conversation just started, whose tab is in front, has a solid stripe at the start of its row '
