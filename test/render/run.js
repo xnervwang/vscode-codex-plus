@@ -460,7 +460,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
         const lines = await s.b.evaluate(`[...document.querySelectorAll('.codex-extras-row')].map((x) => { const t = x.firstElementChild;
           const b = t && t.getBoundingClientRect();
           return { text: x.textContent, time: t && t.textContent, left: b ? +b.left.toFixed(2) : null, width: b ? +b.width.toFixed(2) : null,
-            words: t && t.nextSibling && t.nextSibling.nodeType === 3 ? t.nextSibling.nodeValue : null }; })`);
+            words: t ? x.textContent.slice(t.textContent.length) : null }; })`);
         results.scenes.conversation.listRows = lines;
         check(lines.length === 4 && lines.every((x) => /^\d\d:\d\d:\d\d {2}\S/.test(x.text) && /^\d\d:\d\d:\d\d$/.test(x.time || '') && /^ {2}\S/.test(x.words || '')),
           'conversation: each row of the list is its time, in a span of its own, then two spaces and its words, as Claude Code Plus writes it', lines);
