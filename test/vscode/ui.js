@@ -2166,9 +2166,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await exec('notifications.clearAll');
     });
 
-    /* The turn a wake-up starts (src/wakeup.js) is not the user's. Once it has ended, Codex Plus reads that from the rollout
-       Codex wrote (src/codex-files.js rolloutState) and tells Agent Plus (lastTurnByUser), which then does not announce its
-       reply. A turn the user starts from the page is theirs again. */
+    /* The turn a wake-up starts (src/wakeup.js) is not the user's. Once it has ended, Codex Plus reads from Codex's
+       rollout that the user did not start it (src/codex-files.js rolloutState) and tells Agent Plus (lastTurnByUser),
+       which then does not announce the reply. A turn the user starts from the page is theirs again. */
     await step('a turn a wake-up started', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const t = threads[0];
@@ -2493,9 +2493,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             await shot('left-sub-agent-row');
           } finally { await agentSetting('sessions.hideBackground', undefined); }
         } });
-      /* Codex's app-server takes no input from a client for a multi-agent v2 sub-agent such as this one, so an end notice
-         for it is refused; its record is dropped after REFUSALS_KEPT refusals (src/detached-ends.js) instead of being sent
-         again on every pass for a day. */
+      /* Codex's app-server takes no input from a client for a multi-agent v2 sub-agent such as this one, so the end
+         notice the test writes below, as if a detached command the sub-agent started had ended, is refused. The
+         notice's file is deleted after REFUSALS_KEPT refusals (src/detached-ends.js); otherwise the notice would be
+         tried again until KEEP_MS after the command ended. */
       {
         const ends = path.join(PLANS_DIR, 'shared', 'detached-ends');
         const kids = await call(`${OWN} return (own('codex-files').listThreads() || []).filter((x) => x.kind === 'subagent' && x.parent === arg).map((x) => x.id);`, id)
@@ -2512,7 +2513,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const left = () => { try { return fs.readdirSync(ends).filter((n) => n.includes(`.${pid}.`)); } catch (_) { return []; } };
           const gone = await until(() => !left().length, 120000, 1000);
           const told = model.seen.slice(from).some((x) => x.context && x.context.said.some((t) => t.includes(`sleep ${pid}`)));
-          check(!!gone && !told, 'sub-agent: an end notice written for it is dropped after three refusals and never reaches the model',
+          check(!!gone && !told, 'sub-agent: the end notice of a detached command it started is dropped after three refusals and never reaches the model',
             { left: left(), told, waitedMs: Date.now() - at });
         }
       }
@@ -3374,11 +3375,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
-        /* The box is emptied with the select-all key and Backspace. In a webview that key selects twice: Codex's editor
-           selects everything as the key comes, and VS Code, which the webview passes every key on to, sends a select-all
-           back to the focused webview a moment later. Keys typed before that second one arrives are selected by it and
-           replaced by the next key, and on a slow machine it has arrived several keys in. So the draft goes in as one
-           insertion, which the late select-all can at most select. */
+        /* The box is emptied with the select-all key and Backspace. In a webview the select-all key selects twice:
+           Codex's editor selects everything as the key comes, and VS Code, which the webview passes every key on to,
+           sends a Select All command back to the focused webview a moment later. Keys typed before that second one
+           arrives are selected by it and replaced by the next key, and on a slow machine it has arrived several keys
+           in. So the draft goes in as one insertion, which the late select-all can at most select. */
         await intoComposer(codex);
         await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
         await page.keyboard.press('Backspace');

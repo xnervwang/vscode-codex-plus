@@ -437,7 +437,8 @@ function sessionMeta(file) {
 /* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
    message from Codex's page carries a uuid. */
 const PLUGIN_MESSAGE = /^codex-plus-/;
-/* A notice without such an id is told by how it begins: one of Agent Plus's plan_common STEWARD_NOTICES, or this
+/* A notice without a PLUGIN_MESSAGE id is told by how it begins: with one of the prefixes Agent Plus gives a
+   supervisor's own notices (STEWARD_NOTICES in codex-plugin/agent-work-plan/hooks/plan_common.py), or with this
    extension's own wording. A supervisor's message for the user begins "Sent by the supervisor" and is the user's. */
 const NOTICE_TEXT = /^\s*(?:Supervisor notice from |Steward notice from |Codex Plus notice, not a message from the user|\[Wake-up set in this conversation)/;
 /* A Stop hook's prompt, which Codex records as a user message of the turn it continues. */
