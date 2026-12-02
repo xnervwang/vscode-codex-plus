@@ -2166,6 +2166,42 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await exec('notifications.clearAll');
     });
 
+    /* The turn a wake-up starts (src/wakeup.js) is not the user's. Once it has ended, Codex Plus reads that from the rollout
+       Codex wrote (src/codex-files.js rolloutState) and tells Agent Plus (lastTurnByUser), which then does not announce its
+       reply. A turn the user starts from the page is theirs again. */
+    await step('a turn a wake-up started', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const t = threads[0];
+      const file = path.join(PLANS, `${t.id}.wakeup`);
+      const set = fs.readFileSync(file, 'utf8');
+      const LINE = 'Wake-up set in this conversation';
+      const byUser = () => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); return r ? f.rolloutState(r).lastTurnByUser : 'no rollout';`, t.id)
+        .catch((e) => String(e));
+      const idle = () => until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d; }, 60000, 500);
+      await idle();
+      check((await byUser()) === true, 'a conversation whose last turn the user started reads as the user\'s', await byUser());
+      const before = model.sent(LINE);
+      const at = Math.floor(Date.now() / 1000);
+      fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(set), everyMinutes: 1, setAt: at - 120, expiresAt: at + 7 * 86400 }));
+      let sent;
+      try { sent = await until(() => model.sent(LINE) > before, 90000, 1000); } finally { fs.writeFileSync(file, set); }
+      check(!!sent, 'a wake-up that falls due is sent into the conversation', { sent: model.sent(LINE) - before });
+      await sleep(1500);
+      await idle();
+      const after = await until(async () => (await byUser()) === false, 15000, 500);
+      check(!!after, 'once the wake-up\'s turn has ended, Codex Plus reads it as not the user\'s, which is what it tells Agent Plus', await byUser());
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      const turns = model.turns();
+      await intoComposer(codex);
+      await page.keyboard.type('Thanks, that will do.');
+      await page.keyboard.press('Enter');
+      check(!!await until(() => model.turns() > turns, 20000, 300), 'a message the user then sends from the page reaches the made-up model', model.seen.slice(-2));
+      await sleep(1500);
+      await idle();
+      check(!!await until(async () => (await byUser()) === true, 15000, 500), 'and once that turn has ended, the conversation\'s last turn reads as the user\'s again', await byUser());
+    });
+
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what
        goes and what comes back (viewOf in src/patching.js, which src/page/codex-extras-page.js draws from). The turns sent
        above give the replies a duration and figures to show. */
@@ -2457,6 +2493,29 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
             await shot('left-sub-agent-row');
           } finally { await agentSetting('sessions.hideBackground', undefined); }
         } });
+      /* Codex's app-server takes no input from a client for a multi-agent v2 sub-agent such as this one, so an end notice
+         for it is refused; its record is dropped after REFUSALS_KEPT refusals (src/detached-ends.js) instead of being sent
+         again on every pass for a day. */
+      {
+        const ends = path.join(PLANS_DIR, 'shared', 'detached-ends');
+        const kids = await call(`${OWN} return (own('codex-files').listThreads() || []).filter((x) => x.kind === 'subagent' && x.parent === arg).map((x) => x.id);`, id)
+          .catch((e) => String(e));
+        const loaded = await call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
+          return r && r.outcome === 'done' && r.result ? r.result.data : r;`).catch((e) => String(e));
+        const kid = Array.isArray(kids) && Array.isArray(loaded) ? kids.find((k) => loaded.includes(k)) : '';
+        if (!kid) note(`sub-agent: none of the conversation's sub-agents is loaded in this window's app-server (${JSON.stringify({ kids, loaded })}), so a refused end notice was not tried`);
+        else {
+          const pid = 990000 + Math.floor(Math.random() * 9000), at = Date.now(), from = model.seen.length;
+          fs.mkdirSync(ends, { recursive: true });
+          fs.writeFileSync(path.join(ends, `${kid}.${pid}.${pid}.json`), JSON.stringify({ thread: kid, pid, start: String(pid), startMs: at - 60e3,
+            cmd: `sleep ${pid} # window test`, endMs: at }));
+          const left = () => { try { return fs.readdirSync(ends).filter((n) => n.includes(`.${pid}.`)); } catch (_) { return []; } };
+          const gone = await until(() => !left().length, 120000, 1000);
+          const told = model.seen.slice(from).some((x) => x.context && x.context.said.some((t) => t.includes(`sleep ${pid}`)));
+          check(!!gone && !told, 'sub-agent: an end notice written for it, which Codex\'s app-server refuses, is dropped after three tries and never reaches the model',
+            { left: left(), told, waitedMs: Date.now() - at });
+        }
+      }
       if (process.platform === 'linux') {
         const outside = (cmd) => ({ call: 'exec_command', args: { cmd, yield_time_ms: 1000, sandbox_permissions: 'require_escalated',
           justification: 'Start the job outside the sandbox.' } });
