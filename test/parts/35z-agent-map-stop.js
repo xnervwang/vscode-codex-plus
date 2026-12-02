@@ -29,7 +29,7 @@ function writeProc(proc, pid, { ppid = 1, pgrp = pid, start = '1000', exe } = {}
 
 module.exports = async ({ eq, note, tmp, root }) => {
   const { createMapStop, statOf, isClaude, stopConfirmed, runFile } = require(path.join(root, 'src', 'map-stop'));
-  if (process.platform === 'win32') { note('the Agent map\'s Stop is checked where processes have process groups and a /proc to make up, not on Windows'); return; }
+  if (process.platform === 'win32') { note('the Agent map\'s Stop is not checked on Windows, which has no process groups or /proc for this test to fake'); return; }
 
   /* ── made-up processes ── */
   const proc = tmp('proc'), bin = tmp('bin');
@@ -76,7 +76,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const r = await stop({ pid: 60, job: 'abcd1234' }, { answer: () => ({ code: 0, stdout: 'stopped abcd1234\n', stderr: '' }) });
     eq([r.outcome, r.ran, r.killed, r.refreshed], ['stopped', [[claude, ['stop', 'abcd1234']]], [], 1],
-      'a claude --bg session is stopped with claude stop and its job id, run with the program its own process runs; it is not killed, and the map is drawn again');
+      'a claude --bg session is stopped with claude stop and its job id, run with its own process\'s executable; it is not killed, and the map is drawn again');
     const n = await stop({ pid: 61, job: 'beef0001' }, { answer: () => ({ code: 0, stdout: 'stopped beef0001\n', stderr: '' }) });
     eq([n.outcome, n.ran.map(([f]) => f)], ['stopped', [native]], 'so is one whose program is a version in the native installer\'s claude/versions folder');
   }
@@ -90,12 +90,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
       ['failed', 'failed', 'failed', 'failed', [1, 1, 1, 1]],
       'an answer that is not the one line "stopped <job>" with a zero exit is not taken as stopped: a conversation, more than one line, an error, another job; '
       + 'nothing is killed instead and the map is drawn again');
-    eq([/did not say it stopped the session/.test(said.logged.join('\n')), /No session matching/.test(none.logged.join('\n'))], [true, true],
+    eq([/did not confirm the stop/.test(said.logged.join('\n')), /No session matching/.test(none.logged.join('\n'))], [true, true],
       'and the log says so, with the first line of the answer');
   }
   {
     const r = await stop({ pid: 62, job: 'beef0002' });
-    eq([r.outcome, r.ran, r.killed, /not Claude Code's own/.test(r.logged.join('\n'))], ['failed', [], [], true],
+    eq([r.outcome, r.ran, r.killed, /which is not a Claude Code program on disk/.test(r.logged.join('\n'))], ['failed', [], [], true],
       'a session whose process runs something other than Claude Code\'s program, such as a launcher script, is left running: nothing is run or killed');
   }
   {
@@ -125,10 +125,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const worker = await stop({ pid: 50, job: '' });
     eq([worker.outcome, worker.killed], ['stopped', [[50, 'SIGTERM']]], 'one in another\'s group, as a claude -p worker under a command, is signalled alone');
     const mine = await stop({ pid: 700, job: '' });
-    eq([mine.outcome, mine.killed], ['stopped', [[700, 'SIGTERM']]], 'and so is the leader of this window\'s own process group, which is never signalled');
+    eq([mine.outcome, mine.killed], ['stopped', [[700, 'SIGTERM']]], 'and so is the leader of this window\'s own process group, whose group is never signalled');
     const stuck = await stop({ pid: 50, job: '' }, { refuse: { 50: 'EPERM' } });
     eq([stuck.outcome, /could not stop pid 50: EPERM/.test(stuck.logged.join('\n')), stuck.refreshed], ['failed', true, 1],
-      'a signal refused is logged rather than thrown, and the map is drawn again');
+      'a refused signal is logged, the stop comes back failed, and the map is drawn again');
   }
   {
     const reused = await stop({ pid: 4300, job: '' });
@@ -139,7 +139,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([reused, unlisted, wrongJob, other, broken].map((x) => [x.outcome, x.killed.length, x.ran.length, x.refreshed]),
       [['gone', 0, 0, 1], ['gone', 0, 0, 1], ['gone', 0, 0, 1], ['gone', 0, 0, 1], ['gone', 0, 0, 1]],
       'nothing is signalled or run for a pid now held by a process that started later than the one listed, a pid not listed, '
-      + 'a pid listed with another job id, a pid listed only for another conversation, or when the list cannot be read; the map is drawn again');
+      + 'a pid listed with another job id, a pid listed only for another conversation, or a list that cannot be read; the map is drawn again');
   }
   {
     const self = await stop({ pid: SELF, job: '' }, { entries: () => [{ pid: SELF, start: '1000' }] });
@@ -208,18 +208,18 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const stopper = createMapStop({ entries: () => listed.slice(5, 7), proc: fakeProc, self: SELF, log: (l) => logged.push(l),
       kill: () => { throw new Error('nothing may be killed here'); } });
     const outcomes = [await stopper.stop(ID, { pid: 60, job: 'abcd1234' }), await stopper.stop(ID, { pid: 61, job: 'beef0001' })];
-    eq([outcomes, logged[0], /did not say it stopped the session \(exit 0\): Sure, I can help you stop beef0001\.$/.test(logged[1] || '')],
+    eq([outcomes, logged[0], /did not confirm the stop \(exit 0\): Sure, I can help you stop beef0001\.$/.test(logged[1] || '')],
       [['stopped', 'failed'], 'agent map: stopped claude --bg session abcd1234', true],
       'run for real, the one-line answer counts as stopped and a launcher\'s chat does not');
     const late = await runFile(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { timeoutMs: 300 });
     const missing = await runFile(path.join(dir, 'nothing-here'), ['stop', 'abcd1234']);
     eq([late.code, /no answer within 0.3 s/.test(late.stderr), missing.code, !!missing.stderr], [null, true, null, true],
-      'a program that does not answer in time is stopped and one that cannot start says why, neither with an exit code');
+      'runFile gives no exit code for a program it stopped at the time limit or one that could not start, and says why');
   }
 
   /* ── extension.js ── */
   const ext = fs.readFileSync(path.join(root, 'extension.js'), 'utf8');
   eq([/createMapStop\(\{ entries: \(id\) => \[\.\.\.source\.detachedOf\(id\), \.\.\.source\.runningOf\(id\)\], refresh: \(\) => source\._poll\(\)/.test(ext),
     /const agentMapAct = async \(thread, action, id, ask\) => \{\n\s+if \(action === 'stop'\) \{ await mapStop\.stop\(thread, ask\); return; \}/.test(ext)],
-  [true, true], 'the extension stops what the map lists, by the same two lists, and draws the map again after');
+  [true, true], 'extension.js gives the stopper the two lists the map is drawn from, and redraws the map after a stop');
 };

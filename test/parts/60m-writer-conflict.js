@@ -89,8 +89,7 @@ module.exports = async ({ eq, root, tmp }) => {
     'a notice that comes back is clicked from the start again, up to 48 times, then left for the user');
   eq([waits.length, waits[0], waits.slice(1, 24).every((ms) => ms === 5000), waits.slice(24).every((ms) => ms === 15000), waits.reduce((a, b) => a + b, 0)],
     [48, 3000, true, true, 478000],
-    'the first click comes 3 s after the notice, the next 23 every 5 s and the last 24 every 15 s: about 8 minutes in all, past the 5 '
-      + 'minutes VS Code\'s server keeps the extension host of a window that lost its connection once another client connects');
+    'the first click comes 3 s after the notice, the next 23 every 5 s and the last 24 every 15 s, about 8 minutes in all');
   observer.fn([]);
   step(3);
   eq(clicks - 3, 48, 'more changes to the page do not start it again while that notice stays');
@@ -159,7 +158,7 @@ module.exports = async ({ eq, root, tmp }) => {
     '',
   ], 'the host logs a line for each report it knows and none for any other');
 
-  /* ── the notification once the retry has stopped ── */
+  /* ── the notification ── */
   const fake = require('../fake-vscode');
   const { vscode, control } = fake.create();
   fake.install(vscode);
@@ -178,7 +177,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(panel, THREAD, provider);
   const tick = () => new Promise((r) => setTimeout(r, 10));
-  const said = () => control.state.said.map((s) => s.message).filter((m) => /clicked Retry for 8 minutes/.test(m));
+  const said = () => control.state.said.map((s) => s.message).filter((m) => /clicking Retry 48 times/.test(m));
   const report = (event, p = panel, thread = THREAD) => globalThis.__codexExtrasMessage(p.webview, { kind: 'writerConflict', event, thread, tries: 48 }, provider);
   const terminal = { pid: 7001, kind: 'terminal', label: 'terminal pts/3 in ~/work', detail: ['process 7001'] };
   const window2 = { pid: 7002, kind: 'vscode', label: 'another VS Code window in ~/work', detail: ['process 7002'] };
@@ -190,7 +189,7 @@ module.exports = async ({ eq, root, tmp }) => {
   holders = [];
   report('stopped');
   await tick();
-  eq([askedOf, said()], [[THREAD], []], 'once it has stopped the holders are looked up, and with none read nothing is shown');
+  eq([askedOf, said()], [[THREAD], []], 'once it has stopped the holders are looked up, and when none are found nothing is shown');
   holders = 'throw';
   report('stopped');
   await tick();
@@ -198,7 +197,7 @@ module.exports = async ({ eq, root, tmp }) => {
   holders = [terminal, window2, terminal];
   report('stopped');
   await tick();
-  eq(said(), ['Codex Plus clicked Retry for 8 minutes, and this conversation is still open in terminal pts/3 in ~/work, another VS Code window in ~/work. '
+  eq(said(), ['Codex Plus stopped after clicking Retry 48 times over about 8 minutes, but this conversation is still open in terminal pts/3 in ~/work, another VS Code window in ~/work. '
     + 'Close it there, then click Retry.'], 'with holders read, the notification names each place once');
   report('stopped');
   await tick();
@@ -207,5 +206,5 @@ module.exports = async ({ eq, root, tmp }) => {
   globalThis.__codexExtrasPanel(otherPanel, OTHER, provider);
   report('stopped', otherPanel, OTHER);
   await tick();
-  eq([askedOf.slice(-1), said().length], [[OTHER], 2], 'another conversation gets its own, for the conversation its page shows');
+  eq([askedOf.slice(-1), said().length], [[OTHER], 2], 'another conversation gets a notification of its own');
 };

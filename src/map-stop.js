@@ -11,11 +11,11 @@
  *
  * A claude --bg session is ended with `claude stop <job>`, run with the executable of the session's own process.
  * Claude Code's daemon starts a session again when its process is killed, and the `claude` on PATH can be a launcher
- * that takes `stop` for a prompt. Only the command's one-line answer, `stopped <job>`, counts as done.
+ * that takes `stop` for a prompt, so the stop counts as done only once its answer passes stopConfirmed.
  *
- * Any other entry is sent SIGTERM by its pid: to the process group it leads when it leads one, as a command started
- * with setsid does, so that what it started ends with it, and otherwise to the process alone. Nothing is picked by its
- * command line. This extension's own process, its ancestors and its own process group are never signalled.
+ * Any other entry is sent SIGTERM by its pid: to its whole process group when it is the group's leader, as a command
+ * started with setsid is, so that what it started ends with it, and otherwise to the process alone. Nothing is picked
+ * by its command line. This extension's own process, its ancestors and its own process group are never signalled.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -69,7 +69,7 @@ function runFile(file, args, { timeoutMs = STOP_MS } = {}) {
   });
 }
 
-/* True when `claude stop <job>` answered that it stopped the session: one line naming the job, and a zero exit. */
+/* True for a zero exit whose output is the one line `stopped <job>` or `removed <job>`. */
 function stopConfirmed(r, job) {
   if (!r || r.code !== 0) return false;
   const m = /^(?:stopped|removed) ([0-9a-f]{8})$/.exec(String(r.stdout || '').trim());
@@ -81,8 +81,8 @@ const oneLine = (r) => String((r && (r.stderr || r.stdout)) || '').trim().split(
 /*
  * `entries(thread)` lists what the map shows as running for a conversation: the detached commands and the rest, each
  * with its pid, its start as the scan read it, and `job` for a claude --bg session. `refresh` is called once a stop is
- * done, whatever its outcome, so the map is drawn again. `proc` is the folder read for stat files and executables,
- * `run` runs `claude stop` (and lsof where there is no /proc), `kill` is process.kill and `self` this process's pid.
+ * done, whatever its outcome, so the map is drawn again. `proc`, `run`, `kill` and `self` default to /proc, runFile
+ * (for `claude stop`, and lsof where there is no /proc), process.kill and this process's pid; a test passes its own.
  * stop() resolves to stopped, gone (no longer listed, or its pid is now another process), refused or failed.
  */
 function createMapStop({ entries, refresh = () => {}, log = () => {}, proc = '/proc', run = runFile,
@@ -113,26 +113,26 @@ function createMapStop({ entries, refresh = () => {}, log = () => {}, proc = '/p
     if (hasProc()) {
       const st = statOf(e.pid, proc);
       if (!st || !e.start || st.start !== String(e.start)) {
-        log(`agent map: the process of claude --bg session ${e.job} (pid ${e.pid}) is no longer the one the scan found; nothing stopped`);
+        log(`agent map: pid ${e.pid} of claude --bg session ${e.job} is gone or now belongs to another process; nothing stopped`);
         return 'gone';
       }
     }
     const file = await exeOf(e.pid);
     if (!isClaude(file) || !isFile(file)) {
-      log(`agent map: claude --bg session ${e.job} runs in ${file ? `"${file}"` : 'a program that could not be read'}, not Claude Code's own; `
-        + `it is still running (claude stop ${e.job} stops it)`);
+      log(`agent map: ${file ? `claude --bg session ${e.job} runs "${file}", which is not a Claude Code program on disk`
+        : `could not read which program claude --bg session ${e.job} runs`}; it is still running; run claude stop ${e.job} to end it`);
       return 'failed';
     }
     const r = await run(file, ['stop', e.job]);
     if (stopConfirmed(r, e.job)) { log(`agent map: stopped claude --bg session ${e.job}`); return 'stopped'; }
-    log(`agent map: claude stop ${e.job} did not say it stopped the session (exit ${r ? r.code : 'none'}): ${oneLine(r) || 'no output'}`);
+    log(`agent map: claude stop ${e.job} did not confirm the stop (exit ${r ? r.code : 'none'}): ${oneLine(r) || 'no output'}`);
     return 'failed';
   }
 
   function stopProcess(e) {
     const st = statOf(e.pid, proc);
     if (!st || !e.start || st.start !== String(e.start)) {
-      log(`agent map: pid ${e.pid} is no longer the process the scan found; nothing stopped`);
+      log(`agent map: pid ${e.pid} is gone or now belongs to another process; nothing stopped`);
       return 'gone';
     }
     if (lineage().has(e.pid)) { log(`agent map: pid ${e.pid} is this window's own process or one of its parents; nothing stopped`); return 'refused'; }
@@ -164,7 +164,7 @@ function createMapStop({ entries, refresh = () => {}, log = () => {}, proc = '/p
     if (!e) { log(`agent map: pid ${pid}${job ? ` (job ${job})` : ''} is no longer listed as running for this conversation; nothing stopped`); return 'gone'; }
     const entry = { pid, start: String(e.start || ''), job, kind: String(e.kind || '') };
     if (job) return stopSession(entry);
-    if (entry.kind === 'claudeBg') { log(`agent map: claude --bg session at pid ${pid} has no job id; it is not killed`); return 'refused'; }
+    if (entry.kind === 'claudeBg') { log(`agent map: claude --bg session at pid ${pid} has no job id; nothing stopped`); return 'refused'; }
     return stopProcess(entry);
   }
 

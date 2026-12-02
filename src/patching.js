@@ -147,15 +147,15 @@ function writerConflictLine(m) {
 }
 
 /*
- * Once the page's retry has stopped, a notification names what still holds the conversation's writer lock, as the last
- * scan read it (src/writer-locks.js), so the user knows what to close. When the scan named no holder, as on a system
- * without /proc/locks, only the log line is written. At most one notification per conversation within HELD_NOTICE_MS.
+ * When the page gives up retrying, a notification says what still holds the conversation's writer lock, as the last
+ * scan read it (src/writer-locks.js). When the scan found no holder, as on a system
+ * without /proc/locks, only the log line is written. A conversation gets at most one notification within HELD_NOTICE_MS.
  */
 const HELD_NOTICE_MS = 60000;
 const heldNoticed = new Map();
 function heldMessage(holders) {
   const places = [...new Set((holders || []).map((h) => String((h && h.label) || '')).filter(Boolean))].slice(0, 3);
-  return places.length ? `Codex Plus clicked Retry for 8 minutes, and this conversation is still open in ${places.join(', ')}. Close it there, then click Retry.` : '';
+  return places.length ? `Codex Plus stopped after clicking Retry 48 times over about 8 minutes, but this conversation is still open in ${places.join(', ')}. Close it there, then click Retry.` : '';
 }
 function tellHeld(thread) {
   if (!thread || !deps || !deps.vscode || typeof deps.lockHolders !== 'function') return false;
@@ -1610,7 +1610,7 @@ function installHooks() {
         .catch((e) => { if (deps.log) deps.log(`opening a conversation a reply names: ${(e && e.message) || e}`); });
     }
     /* A button in the Agent map, for the conversation the page shows: the action is one of ACTIONS in
-       src/agent-map.js, Open also carries the sub-agent's id, and Stop the pid and job id of the work to stop. */
+       src/agent-map.js. Open also carries the sub-agent's id; Stop carries a pid and, for a claude --bg session, a job id. */
     if (msg && msg.kind === 'agentMap' && require('./agent-map').ACTIONS.includes(msg.action) && deps && typeof deps.agentMapAct === 'function') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;

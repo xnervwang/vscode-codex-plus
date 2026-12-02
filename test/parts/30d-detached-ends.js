@@ -6,10 +6,10 @@
 /*
  * The notice a conversation gets once a command it left running detached is no longer running (src/detached-ends.js):
  * written down once whichever window saw it go, sent by a window that has the conversation loaded, several ends in one
- * notice, kept for a day for a conversation loaded nowhere, dropped once the app-server has refused it a few times, and
- * not at all while notices are off. A program the scan
- * has since found is not the conversation's work gets no notice either. The checks of whose work a program is are in
- * 30o-detached-owner.js.
+ * notice, kept for a day for a conversation loaded nowhere, and not at all while notices are off. An end the app-server
+ * refuses three times is dropped, and one another window has sent or is sending is not written down again. A program
+ * the scan has since found is not the conversation's work gets no notice either. The checks of whose work a program is
+ * are in 30o-detached-owner.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
   passes.push(written());
   queueAnswer = { outcome: 'done', result: {} };
   eq(passes, [sub, ...Array(de.REFUSALS_KEPT - 1).fill(sub), []],
-    `an end the app-server refuses ${de.REFUSALS_KEPT} times is dropped, as for a sub-agent that takes no input; a pass with no connection does not count`);
+    `an end the app-server refuses ${de.REFUSALS_KEPT} times is dropped; a pass with no connection does not count`);
 
   a.observe(scan([job(ID(1), 4500, 'sleep 9')]));
   on = false;
@@ -114,7 +114,6 @@ module.exports = async ({ eq, tmp, root }) => {
     'a program a later scan lists as not the conversation\'s work is not written down as ended');
   eq([a.observe(scan([])), written()], [1, [`${ID(1)}.4700.47000.json`]], 'and one that did end is written down');
 
-  /* The same end seen by a second window after the first has sent its notice, or while it is sending it. */
   {
     clock += de.KEEP_MS + 1;
     await a.deliver();
@@ -136,6 +135,6 @@ module.exports = async ({ eq, tmp, root }) => {
     fs.unlinkSync(sending);
     clock += de.KEEP_MS + 1;
     await c.deliver();
-    eq(fs.readdirSync(path.join(shared, de.DIR)).filter((n) => n.startsWith(ID(3))), [], 'the mark of a sent end goes after a day');
+    eq(fs.readdirSync(path.join(shared, de.DIR)).filter((n) => n.startsWith(ID(3))), [], 'the mark a sent notice leaves is removed after a day');
   }
 };

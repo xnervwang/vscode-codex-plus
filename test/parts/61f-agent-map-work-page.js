@@ -140,7 +140,7 @@ module.exports = async ({ eq, root }) => {
   click(stops[3]);
   eq([p.posted, stops.map((b) => !!b.disabled)], [[{ type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 60, job: 'abcd1234' },
     { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 4100, job: '' }, { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 50, job: '' }], [true, false, false, true, true]],
-  'a click sends the host the pid it stops, with the job id of a claude --bg session, once however often it is clicked, and asks nothing more of the user');
+  'a click sends the host the pid to stop, and the job id for a claude --bg session; a second click sends nothing, and the user is not asked to confirm');
   const agents = p.q('[data-codex-extras="map-agent"]');
   const dots = agents.map((b) => b.querySelectorAll('[data-codex-extras-dot]')[0]);
   eq(dots.map((d) => (d ? d.getAttribute('data-codex-extras-dot') : '')), ['working', 'background', 'waiting', 'stopped', 'unknown'],
@@ -162,16 +162,16 @@ module.exports = async ({ eq, root }) => {
   click(pill());
   const remove = p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-act="removeWakeup"]')[0];
   eq([p.q('[data-codex-extras="map-work"] [data-codex-extras-card]').length, p.q('[data-codex-extras="map-work"] [data-codex-extras-act]').length],
-    [3, 0], 'a background terminal only this window\'s Codex reports, with no pid, and a kind known to run but not listed have no Stop');
+    [3, 0], 'neither a background terminal with no pid, which only this window\'s Codex reports, nor a kind known to run but not listed has a Stop');
   p.posted.length = 0;
   click(remove);
-  eq([p.posted, Object.keys(p.posted[0] || {})], [[{ type: 'codex-extras', kind: 'agentMap', action: 'removeWakeup', id: '' }], ['type', 'kind', 'action', 'id']], 'and Remove still sends only its word');
+  eq([p.posted, Object.keys(p.posted[0] || {})], [[{ type: 'codex-extras', kind: 'agentMap', action: 'removeWakeup', id: '' }], ['type', 'kind', 'action', 'id']], 'and Remove sends only its action');
   click(pill());
   p.send(map({ detached: [job], wakeups: [{ everyMinutes: 10, prompt: 'p', nextMs: now + 60e3, expiresMs: now + 9e6, paused: false }] }));
   click(pill());
   const look2 = (sel) => (p.q(sel)[0] || { style: { cssText: '' } }).style.cssText;
   eq([look2('[data-codex-extras-act="stop"]') === look2('[data-codex-extras-act="removeWakeup"]'), look2('[data-codex-extras-act="stop"]') !== ''], [true, true],
-    'Stop is drawn as the wake-up\'s Remove is');
+    'Stop looks like the wake-up\'s Remove');
   click(pill());
 
   p.send(map({ kinds: [] }));

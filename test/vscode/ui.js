@@ -4343,8 +4343,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         model.hold();
         const turns = model.turns();
-        /* The page can open with the message the step before sent from another New tab's page, the draft Codex keeps
-           for every new conversation page (emptyBox), so the box is emptied before the message is typed. */
+        /* The step before sent a message from another New tab's page, and Codex keeps that text as the draft of every
+           new conversation page until it has gone out as a turn (emptyBox). */
         const box = await emptyBox(fresh);
         check(!box.left, 'its message box is empty before the first message is typed', box);
         await intoComposer(fresh);
@@ -6113,8 +6113,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
      * clicks the notice's Retry. A Python process holds the lock, with the kind of lock Codex takes, an exclusive flock or
      * on Windows a byte-range lock, on the file Codex locks (codex-rs/rollout/src/writer_lock.rs). It runs as
      * `app-server` under a parent started with `--type=extensionHost`, the shape src/writer-locks.js reads as another
-     * VS Code window's app-server. It holds the lock past the 2 minutes the retry used to stop at, then lets go. The
-     * conversation is one this window's app-server has not loaded before (lib/fake-home.js HELD).
+     * VS Code window's app-server. It holds the lock, then lets go. The conversation is one this window's app-server has
+     * not loaded before (lib/fake-home.js HELD).
      */
     await step('a conversation open in another app', async () => {
       const cp = require('child_process');
@@ -6169,7 +6169,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const read = await until(async () => { const h = await holders(); return Array.isArray(h) && h.length && h; }, 30000, 1000);
           check(!!read && read.every((h) => h.kind === 'vscode'), 'the scan reads the holder as another VS Code window\'s app-server', read || await holders());
         } else note(`${process.platform} has no /proc/locks, so which process holds the lock is not read here`);
-        /* 2 minutes and 15 seconds after the first click: past the 24th click, where the retry used to stop. */
+        /* 2 minutes and 15 seconds after the first click: past the 24th click, after which the retry clicks every 15 seconds. */
         await sleep(Math.max(0, 135000 - (Date.now() - from)));
         const stoppedLine = () => said().some((l) => l.includes(`Codex still says conversation ${t.id} is open in another app`));
         check(!!await noticeIn() && !stoppedLine(), 'past the first 2 minutes the retry still runs, at its slower pace', { notice: !!await noticeIn(), said: said() });
@@ -6179,7 +6179,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           { notice: !!await noticeIn(), loaded: await loaded(), said: said() });
         const clicks = () => { const m = said().map((l) => new RegExp(`notice that conversation ${t.id} is open in another app went away after Retry was clicked (\\d+) times?`).exec(l)).find(Boolean); return m ? +m[1] : 0; };
         const cleared = await until(() => clicks(), 30000, 500);
-        check(cleared > 24, 'and Codex Plus says in its log how many times it clicked Retry, more than the 24 it used to stop at', said());
+        check(cleared > 24, 'and Codex Plus says in its log how many times it clicked Retry', said());
         const history = await until(async () => !await alertIn('Couldn\'t load messages'), 20000, 500);
         check(!!history, 'and Codex\'s "Couldn\'t load messages", left by the same conflict, goes too', { history: !!await alertIn('Couldn\'t load messages') });
         await shot('writer-conflict-opened');

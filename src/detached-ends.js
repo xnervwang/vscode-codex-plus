@@ -9,10 +9,9 @@
  * src/left-running.js lists each detached command at the top of its tree, with its pid and start time, unless
  * src/detached-owner.js finds it is not the conversation's work. Each window remembers the ones its scans have listed.
  * When one is missing from a later scan that could read /proc, the window writes it down in DIR, unless that scan lists
- * it in `foreign` or a window has sent its notice already, which leaves a mark beside it for a day. A program the first scans counted, because its conversation's rollout was not on disk yet, can end
- * up there. A window that has the conversation loaded
- * (thread/loaded/list) claims the files by renaming
- * them and queues one notice, as src/wakeup.js does for wake-ups, so Codex sends it once the conversation is idle.
+ * it in `foreign` or another window has sent its notice; a sent notice leaves a `.done` file in DIR for a day. A program the first scans counted, because its conversation's rollout was not on disk yet, can end up there.
+ * A window that has the conversation loaded (thread/loaded/list) claims the files by renaming them and queues one
+ * notice, as src/wakeup.js does for wake-ups, so Codex sends it once the conversation is idle.
  *
  * This extension did not start the process, so it cannot read its exit code.
  */
@@ -144,15 +143,15 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
         input: [{ type: 'text', text: text(ends), text_elements: [] }] });
       if (q && (q.outcome === 'done' || q.outcome === 'sent')) {
         for (const c of claimed) {
-          /* Kept for KEEP_MS, so a window whose scan sees the same end later does not write it down again. */
+          /* The mark told() looks for, removed after KEEP_MS as the .sent ones are. */
           try { fs.writeFileSync(c.replace(/\.json\.\d+\.sending$/, '.done'), JSON.stringify({ at: now() })); } catch (_) { /* told again at worst */ }
           unlink(c);
         }
         try { fs.writeFileSync(mark, JSON.stringify({ at: now() })); } catch (_) { /* the next one is not held back */ }
         sent++;
       } else {
-        /* A refusal from the app-server itself can be for good, as for a multi-agent v2 sub-agent, which takes no
-           input from a client; each end counts its refusals and is dropped after REFUSALS_KEPT of them. */
+        /* A refusal from the app-server itself can be permanent, as for a multi-agent v2 sub-agent, which takes no
+           input from a client. Each claimed file counts the refusals it has had and is deleted after REFUSALS_KEPT. */
         const refused = q && q.outcome === 'failed';
         let dropped = 0;
         for (const c of claimed) {

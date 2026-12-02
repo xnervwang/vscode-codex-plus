@@ -426,15 +426,15 @@ function sessionMeta(file) {
  *                  sent into the turn while it runs or opening the next one
  *   lastEndedMs    when the latest finished turn ended, kept while a later turn runs; 0 if no turn ended in these lines
  *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser), 0 if none is in these lines
- *   lastTurnByUser false when the latest turn has ended and every message sent into it came from this extension, a
- *                  wake-up or a notice, whose ids start with PLUGIN_MESSAGE; true otherwise. A message from Codex's page,
- *                  the user's own or one sent for the user, makes the turn the user's even when it was queued into a turn
- *                  a wake-up started, and so does a turn with no message at all, such as one a hook continued.
+ *   lastTurnByUser false when the latest turn has ended and was sent at least one message, all of them from this
+ *                  extension (a wake-up or a notice, whose ids start with PLUGIN_MESSAGE); true otherwise. A turn a hook
+ *                  continued has no message and counts as the user's, as does a wake-up's turn that a message from
+ *                  Codex's page, the user's own or one sent for the user, was queued into.
  *
- * Both can be older than the latest turn's start, so the walk keeps going back for them.
+ * lastEndedMs and lastUserMs can be older than the latest turn's start, so the walk keeps going back for them.
  */
 /* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
-   message from Codex's page, the user's own or one sent for the user, carries a uuid. */
+   message from Codex's page carries a uuid. */
 const PLUGIN_MESSAGE = /^codex-plus-/;
 /* Codex's question that does not wait: the tool returns at once and the card stays on the page. */
 const ASYNC_QUESTION = 'request_user_input_async';

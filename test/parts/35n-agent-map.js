@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await new Promise((r) => setTimeout(r, 10));
   eq(acted, [[A, 'stop', '', { pid: 4100, job: '' }], [A, 'stop', '', { pid: 60, job: 'abcd1234' }], [A, 'stop', '', { pid: 0, job: '' }],
     [A, 'stop', '', { pid: 0, job: 'x'.repeat(64) }], [A, 'stop', '', { pid: 0, job: '' }], [A, 'clearGoal', '']],
-  'Stop passes on the pid and job id the page sent, a pid that is not a whole number as 0, and the other buttons pass on neither');
+  'Stop passes on the pid and job id the page sent; the other buttons pass on neither');
   /* The panel registry is the module's own; later parts start from a module with none of this part's panels. */
   disposePanel();
   delete require.cache[require.resolve('../../src/patching')];

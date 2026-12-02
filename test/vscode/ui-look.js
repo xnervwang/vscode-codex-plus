@@ -1163,7 +1163,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     });
     await look('detached-agent-map', {
       expect: 'The Agent map has, between the conversation\'s own card and WAKE-UPS, a WORK LEFT RUNNING section with a count badge 1: a card titled "sleep 40" with a solid green '
-        + 'dot, and under it "detached", its pid and when it started; below the card a small Stop button, drawn as the wake-up\'s Remove button is.',
+        + 'dot, and under it "detached", its pid and when it started; below the card a small Stop button that looks like the wake-up\'s Remove button.',
     }, async () => { await openMap(); return mapBox(); });
     await closeMap();
     await look('detached-end-notice', {
@@ -1254,7 +1254,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'which has stopped and so has an empty space where its dot was, its name still lined up with where the dot would be, an envelope after its name for the reply '
         + 'it finished with, and "active ... ago" under it. Then WORK LEFT RUNNING 2: a card of a background terminal running "sleep 60" and one of a codex exec, each '
         + 'titled by its command line with a solid green dot, and under it "background terminal" or "codex exec", the pid when the scan found its process (one only this '
-        + 'window\'s Codex reports has none) and when it started; a card with a pid has a small Stop button below it, one with none has no button. Then WAKE-UPS 1: a card of the wake-up\'s prompt, "Check whether the nightly export has finished.", '
+        + 'window\'s Codex reports has none) and when it started; only a card that shows a pid has a small Stop button below it. '
+        + 'Then WAKE-UPS 1: a card of the wake-up\'s prompt, "Check whether the nightly export has finished.", '
         + 'with a grey dot and a small arrow at its right, "every 45 min" and the next and last times under it, and a Remove button below the card. Then GOAL 1: a card '
         + 'of "Make the nightly export include archived rows" with a grey dot, "paused" and its tokens under it, and Resume and Clear buttons below. Each heading is in '
         + 'capitals, smaller and bolder than the cards, with a thin line across the dialog above it; every card is the same width, with a 1 px border and rounded corners.';
@@ -1917,16 +1918,16 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return toastsBox();
     });
 
-    /* The notification once the page's retry on a conversation open in another app has stopped (src/patching.js
+    /* The notification shown when the page stops retrying on a conversation open in another app (src/patching.js
        tellHeld). The holders are read only on Linux and the retry takes 8 minutes to stop, so the host's text is shown
        here for a holder written out for the shot. */
     await look('writer-lock-holder-notice', {
-      expect: 'A notification says Codex Plus clicked Retry for 8 minutes and this conversation is still open in another VS Code window in ~/work, '
-        + 'and asks to close it there, then click Retry. It has no button. ' + NOTICE_TIME,
+      expect: 'A notification says Codex Plus stopped after clicking Retry 48 times over about 8 minutes, but this conversation is still open in another '
+        + 'VS Code window in ~/work, and asks to close it there, then click Retry. It has no button. ' + NOTICE_TIME,
     }, async () => {
       await exec('notifications.clearAll');
       await call(`${OWN} own('notice-time').info(vscode, own('patching').heldMessage([{ label: 'another VS Code window in ~/work' }])); return true;`);
-      await until(async () => (await toastLines()).some((l) => /clicked Retry for 8 minutes/.test(l)), 15000, 500);
+      await until(async () => (await toastLines()).some((l) => /clicking Retry 48 times/.test(l)), 15000, 500);
       await expandToast();
       return toastsBox();
     });

@@ -169,9 +169,9 @@ const MODELS = ['gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.5', 'made-u
     out.override.nullStart = none.error ? 'refused' : 'started';
     s.stop();
 
-    /* A model chosen in one conversation, the way Codex's model picker sets it for a conversation already loaded, then
-       the default changed the way the picker sets it on a new conversation's page, then every conversation resumed by a
-       new app-server. */
+    /* thread/settings/update sets one loaded conversation's model, as Codex's model picker does inside a conversation;
+       config/batchWrite sets the default, as the picker does on a new conversation's page; then a new app-server resumes
+       every conversation. */
     const k = home(m.url);
     let ks = server(k);
     await ks.ready;

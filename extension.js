@@ -582,8 +582,8 @@ async function activate(context) {
     } });
   context.subscriptions.push(titles.start());
   /* The Agent map's goal buttons run the commands of the same name, its Remove deletes the wake-up through
-     src/wakeup.js, and its Stop ends one piece of work left running through src/map-stop.js, which checks the pid
-     against the same two lists the map is drawn from. */
+     src/wakeup.js, and its Stop goes to src/map-stop.js, which checks the pid against the same two lists the map is
+     drawn from. */
   const agentMap = (thread) => agentMaps.mapOf(thread, { reader, stateOf: (id) => source.threadState(id), detached: (id) => source.detachedOf(id),
     left: (id) => source.leftOf(id), running: (id) => source.runningOf(id), envelope: envelope(vscode) });
   const mapStop = createMapStop({ entries: (id) => [...source.detachedOf(id), ...source.runningOf(id)], refresh: () => source._poll(), log: say });
@@ -643,8 +643,8 @@ async function activate(context) {
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
         createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0,
-        /* What the last scan read as holding a conversation's writer lock, this window's own app-server left out
-           (src/codex-source.js holdersOf), for the notification once the page's retry has stopped. */
+        /* The processes the last scan found holding a conversation's writer lock, other than this window's own
+           app-server (src/codex-source.js holdersOf). The notification shown when the page stops retrying names them. */
         lockHolders: (id) => source.holdersOf(id) });
     } catch (e) { say(`patching: ${e.message}`); }
   };

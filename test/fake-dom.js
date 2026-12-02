@@ -355,7 +355,7 @@ function createDom() {
       return due.length;
     },
     waiting: () => timers.filter((t) => !t.dead && !t.ran).length,
-    /** The delays the timers waiting now were set with, in the order they were set. */
+    /** The delay of each timer still waiting, in the order they were set. */
     waitingMs: () => timers.filter((t) => !t.dead && !t.ran).map((t) => t.ms),
     observers,
     live: () => observers.filter((o) => o.live),

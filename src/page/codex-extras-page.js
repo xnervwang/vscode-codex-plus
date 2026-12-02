@@ -769,7 +769,6 @@
   function closeMap() { if (mapTips) mapTips.hide(); mapBox = gone(mapBox); }
   var SMALL_BTN = 'cursor:pointer;font:inherit;font-size:.92em;padding:2px 8px;border-radius:4px;color:inherit;background:transparent;'
     + 'border:1px solid ' + EDGE + ';';
-  /* `more` is what the button sends besides its action: Stop's pid and job id. */
   function actButton(text, action, more) {
     var b = mk('button', SMALL_BTN, text);
     b.setAttribute('type', 'button');
@@ -904,8 +903,7 @@
   /* Shortens a command line's program to the last part of its path, as Claude Code Plus titles its cards: a program
      run by its full path, such as the codex in Codex's extension folder, would otherwise fill the title with the path. */
   var titleOf = function (cmd) { return cmd.replace(/^[\/~]\S*\/([^\/\s]+)(?=\s|$)/, '$1'); };
-  /* A card of work with a pid has a Stop button below it. One with none, a background terminal only this window's
-     Codex reports, has nothing the host could stop. */
+  /* A card with no pid is a background terminal only this window's Codex reports: the host has nothing it could stop. */
   function stoppable(card, d) {
     var pid = +d.pid || 0;
     return pid > 0 ? withActs(card, [actButton('Stop', 'stop', { pid: pid, job: String(d.job || '') })]) : card;
@@ -1402,7 +1400,7 @@
    * connection to a remote keeps its extension host, and that host's app-server keeps the lock, through VS Code's
    * reconnection grace time, hours by default. When another client connects, VS Code's server shortens that wait to 5
    * minutes (its log says "Another client has connected, will shorten the wait for reconnection 5m before disposing"),
-   * and the host exits with its app-server, so the lock is let go within 5 minutes of the window that reconnected.
+   * and the host exits with its app-server, so the lock is let go at most 5 minutes after another window connects.
    *
    * The notice is recognised by the message id of its title, in the props React keeps on its elements, so it is found
    * whatever language Codex's interface is in.

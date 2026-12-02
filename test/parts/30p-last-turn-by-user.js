@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * lastTurnByUser: whether the turn a conversation ended last was the user's (src/codex-files.js rolloutState). Agent
- * Plus does not announce a reply from a turn that was not, as one a wake-up or a notice of this extension started,
- * while its envelope stays. The rollout lines are given newest first, as rolloutState reads them.
+ * lastTurnByUser: whether a conversation's last finished turn was the user's (src/codex-files.js rolloutState). Agent
+ * Plus does not announce the reply of a turn a wake-up or a notice of this extension started, though its envelope
+ * stays. The rollout lines are given newest first, as rolloutState reads them.
  */
 const path = require('path');
 
@@ -33,13 +33,13 @@ module.exports = async ({ eq, root }) => {
     read(turn([UUID])).lastTurnByUser,
     read(turn(['codex-plus-wakeup-1796174640940'])).lastTurnByUser,
     read(turn(['codex-plus-detached-1796173839754'])).lastTurnByUser,
-  ], [true, false, false], 'a turn the user\'s message began is the user\'s; one a wake-up or a notice of this extension began is not');
+  ], [true, false, false], 'a turn begun by the user\'s message is the user\'s; one begun by a wake-up or by a detached command\'s end notice is not');
   eq(read(turn(['codex-plus-wakeup-1796174640940', UUID])).lastTurnByUser, true,
-    'a message of the user\'s queued into a turn a wake-up began makes that turn the user\'s: the user waits for its answer');
+    'a message from the user queued into a wake-up\'s turn makes that turn the user\'s');
   eq([read(turn([])).lastTurnByUser, read(turn([null])).lastTurnByUser], [true, true],
     'a turn with no message sent into it, such as one a hook continued, or one whose message has no id, counts as the user\'s');
   eq(read(turn([UUID]), turn(['codex-plus-wakeup-1796174640940'], { ends: false })).lastTurnByUser, true,
-    'while a turn a wake-up began still runs, nothing is said about it');
+    'while a wake-up\'s turn still runs, nothing is said about it');
   eq([read(turn(['codex-plus-wakeup-1']), turn([UUID])).lastTurnByUser, read(turn([UUID]), turn(['codex-plus-wakeup-2'])).lastTurnByUser], [true, false],
     'only the turn that ended last counts');
 
@@ -48,8 +48,8 @@ module.exports = async ({ eq, root }) => {
   const quiet = conv(read(turn(['codex-plus-wakeup-1796174640940'])));
   const own = conv(read(turn([UUID])));
   eq([quiet.activity, quiet.unseen, quiet.lastTurnByUser, 'lastTurnByUser' in own], ['stopped', true, false, false],
-    'a conversation reports lastTurnByUser false only when the turn it ended last was not the user\'s, and keeps its envelope');
+    'a conversation reports lastTurnByUser false only when its last finished turn was not the user\'s, and keeps its envelope');
   const s = sessionOf(thread, quiet, null);
   eq([s.unseen, s.lastTurnByUser, 'lastTurnByUser' in sessionOf(thread, own, null)], [true, false, false],
-    'and the session Agent Plus reads carries it, leaving it out otherwise');
+    'the session sent to Agent Plus has lastTurnByUser false too, and no such field otherwise');
 };
