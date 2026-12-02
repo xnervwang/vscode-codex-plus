@@ -327,7 +327,7 @@
   var ROW_KEEP = 8, ROW_AGAIN = 16;
   var rowMode = '', rowNeed = -1, rowSig = '', rowCut = 0;
   function intoRow(s) {
-    dress('row');
+    dress('row', gapOf(s.right));
     if (tools && !(tools.parentElement === s.left && tools.previousElementSibling === s.slotL)) s.left.insertBefore(tools, s.slotL.nextSibling);
     /* The meter, then the Agent map pill, then Codex's model picker: Claude Code's pill follows its meter. */
     if (agentsBtn && !(agentsBtn.parentElement === s.right && agentsBtn.nextElementSibling === s.slotR)) s.right.insertBefore(agentsBtn, s.slotR);
@@ -430,12 +430,25 @@
     el.style.cssText = css;
     el.style.height = height || '';
   }
-  function dress(mode) {
-    var inBox = mode !== 'bar';
+  /*
+   * In Codex's row the meter stands ROW_SPACE from what follows it and the Agent map pill PILL_SPACE from Codex's model
+   * picker, whatever gap Codex gives the flex row they are put in: its builds space that row differently (26.1120's
+   * right group has a 4 px gap, 26.1123 lays the model picker out in a box of its own with none). Each takes as its
+   * right margin what the row's gap leaves of that spacing.
+   */
+  var ROW_SPACE = 4, PILL_SPACE = 10;
+  function gapOf(el) {
+    var st = styleOf(el), g = st ? parseFloat(String(st.columnGap || '')) : NaN;
+    return g > 0 ? g : 0;
+  }
+  var spaceAfter = function (px, gap) { return 'margin-right:' + Math.max(0, px - gap) + 'px;'; };
+  /* `rowGap` is the gap of the flex row in Codex's toolbar that mode 'row' puts the meter and the pill in. */
+  function dress(mode, rowGap) {
+    var inBox = mode !== 'bar', gap = mode === 'row' ? rowGap || 0 : 0;
     var root = composerRoot(), size = inBox ? ICON_PX : iconPx(root);
     var iconCls = inBox && root ? String((one(root, ADD_SEL) || { getAttribute: function () { return ''; } }).getAttribute('class') || '') : '';
     var pillCls = inBox && root ? String((one(root, PERMS_SEL) || { getAttribute: function () { return ''; } }).getAttribute('class') || '') : '';
-    var key = mode + size + iconCls.length + ':' + pillCls.length;
+    var key = mode + size + iconCls.length + ':' + pillCls.length + ':' + gap;
     [infoBtn, muteBtn].forEach(function (b) {
       if (!b) return;
       if (inBox) dressOne(b, iconCls, iconCls ? ROW_BUTTON_CSS : ROW_FALLBACK_CSS + 'padding:0;', key, iconCls ? '' : '28px');
@@ -446,12 +459,12 @@
     if (tools) dressOne(tools, '', inBox ? 'display:flex;align-items:center;gap:5px;flex-shrink:0;pointer-events:none;'
       : 'display:flex;gap:2px;pointer-events:none;', key);
     if (meterBtn) {
-      if (inBox) dressOne(meterBtn, pillCls, pillCls ? ROW_BUTTON_CSS : ROW_FALLBACK_CSS, key, pillCls ? '' : '28px');
+      if (inBox) dressOne(meterBtn, pillCls, (pillCls ? ROW_BUTTON_CSS : ROW_FALLBACK_CSS) + (mode === 'row' ? spaceAfter(ROW_SPACE, gap) : ''), key, pillCls ? '' : '28px');
       else dressOne(meterBtn, '', BAR_BUTTON_CSS + 'gap:3px;' + pageFont(11), key, size + 'px');
     }
-    /* Claude Code's own pill rather than a Codex button's classes: 18 px tall in the box, as tall as the row below. In
-       Codex's row it keeps a gap before the model picker; the line has a gap of its own. */
-    if (agentsBtn) dressOne(agentsBtn, '', AGENTS_CSS + (mode === 'row' ? 'margin-right:6px;' : inBox ? '' : 'margin-left:4px;font-size:11px;'), key,
+    /* Claude Code's own pill rather than a Codex button's classes: 18 px tall in the box, as tall as the row below. The
+       line has a gap of its own. */
+    if (agentsBtn) dressOne(agentsBtn, '', AGENTS_CSS + (mode === 'row' ? spaceAfter(PILL_SPACE, gap) : inBox ? '' : 'margin-left:4px;font-size:11px;'), key,
       (inBox ? 18 : size) + 'px');
   }
   var AGENTS_CSS = 'pointer-events:auto;flex-shrink:0;cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:4px;padding:0 8px;'
