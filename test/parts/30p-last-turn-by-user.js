@@ -34,7 +34,7 @@ module.exports = async ({ eq, root }) => {
     read(turn(['codex-plus-wakeup-1796174640940'])).lastTurnByUser,
     read(turn(['codex-plus-detached-1796173839754'])).lastTurnByUser,
   ], [true, false, false], 'a turn begun by the user\'s message is the user\'s; one begun by a wake-up or by a detached command\'s end notice is not');
-  /* The same turns as a rollout written with item events records them: each message a UserMessage item, no user_message. */
+  /* A rollout written with item events records each message as a UserMessage item and has no user_message event. */
   const asItems = (lines) => lines.map((l) => (l.payload.type === 'user_message' ? { ...l, payload: { type: 'item_completed', turn_id: 'turn-x',
     item: { type: 'UserMessage', id: 'item-1', ...(l.payload.client_id ? { client_id: l.payload.client_id } : {}), content: [{ type: 'text', text: l.payload.message }] } } } : l));
   eq([
@@ -42,8 +42,8 @@ module.exports = async ({ eq, root }) => {
     read(asItems(turn(['codex-plus-wakeup-1796174640940']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-detached-1796173839754']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-wakeup-1796174640940', UUID]))).lastTurnByUser,
-  ], [true, false, false, true], 'and so it is when the messages are UserMessage items, as a rollout written with item events has them');
-  /* Messages given by text: a notice a supervisor sends under its own name, a supervisor's message for the user, a Stop hook's prompt. */
+  ], [true, false, false, true], 'the same turns give the same answers when their messages are UserMessage items');
+  /* Each message carries the uuid one from Codex's page has, so only its text tells a notice from the user's. */
   const said = (texts, { ends = true } = {}) => {
     const lines = turn([], { ends });
     const k = lines.findIndex((l) => l.payload.type === 'agent_message');

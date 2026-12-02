@@ -432,9 +432,8 @@
   }
   /*
    * In Codex's row the meter stands ROW_SPACE from what follows it and the Agent map pill PILL_SPACE from Codex's model
-   * picker, whatever gap Codex gives the flex row they are put in: its builds space that row differently (26.1120's
-   * right group has a 4 px gap, 26.1123 lays the model picker out in a box of its own with none). Each takes as its
-   * right margin what the row's gap leaves of that spacing.
+   * picker. Codex's builds give that flex row different gaps (26.1120's right group has 4 px, 26.1123 lays the model
+   * picker out in a box of its own with none), so each takes its spacing less the row's gap, or 0, as its right margin.
    */
   var ROW_SPACE = 4, PILL_SPACE = 10;
   function gapOf(el) {
@@ -442,7 +441,6 @@
     return g > 0 ? g : 0;
   }
   var spaceAfter = function (px, gap) { return 'margin-right:' + Math.max(0, px - gap) + 'px;'; };
-  /* `rowGap` is the gap of the flex row in Codex's toolbar that mode 'row' puts the meter and the pill in. */
   function dress(mode, rowGap) {
     var inBox = mode !== 'bar', gap = mode === 'row' ? rowGap || 0 : 0;
     var root = composerRoot(), size = inBox ? ICON_PX : iconPx(root);

@@ -710,7 +710,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     /* ═══ Agent Plus's session list ═══ */
     await look('agent-plus-session-list', {
       expect: 'Agent Plus\'s "Conversations" side bar, its session list, shows the Codex conversations. From the top: a New bar (Codex\'s logo with a small caret, then "New in tab" and "New in sidebar", each with a plus, '
-        + 'and after them, in a frame of its own, the hourglass button for a temporary conversation), '
+        + 'and after them the hourglass button for a temporary conversation, in a frame of its own), '
         + 'a row of chips (All, Open, Running, Needs you, Pinned, each with a count; Pinned at 0, as no conversation is pinned), and an UNGROUPED section with four rows and no others: the conversation just started in a tab, '
         + '"Can you find where the retry delay for the inventory sync is set?", "Why does the nightly export skip archived rows?" and "Add a dry-run flag to the cleanup script". '
         + 'Each row has Codex\'s logo, its title and at the right how long ago it was last active. The conversation just started, whose tab is in front, has a solid stripe at the start of its row '
@@ -1741,8 +1741,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await look('supervisor-message-narrow', {
         expect: 'In the same narrow sidebar, a message a supervisor sent for the user, at the bottom of the conversation: its time at the right as on the user\'s own messages, '
           + 'and at the top of its bubble a pill with the drawn compass and the supervisor\'s title alone, "Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
-          + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it. The whole message is one sentence the supervisor '
-          + 'marked as its arrangement, so each of its lines has the lighter purple ground of a marked sentence.',
+          + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it. The whole message is the one sentence '
+          + '"Check the timeout of the export too. (the supervisor\'s arrangement)", and each of its lines has the lighter purple ground of a sentence ending in that note.',
         unchanged: 'The sidebar shows the same conversation, at the same width.',
       }, async () => {
         const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
@@ -1931,7 +1931,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'VS Code window in ~/work, and asks to close it there, then click Retry. It has no button. ' + NOTICE_TIME,
     }, async () => {
       await exec('notifications.clearAll');
-      /* Shown through Codex Plus's own vscode API, so that the notification names Codex Plus as its source, as when the host shows it. */
+      /* Codex Plus's own vscode API, so that the notification names Codex Plus as its source, as tellHeld's does. */
       await call(`${OWN} const api = require('module').createRequire(require('path').join(mine.extensionPath, 'extension.js'))('vscode');
         own('notice-time').info(api, own('patching').heldMessage([{ label: 'another VS Code window in ~/work' }])); return true;`);
       await until(async () => (await toastLines()).some((l) => /clicking Retry 48 times/.test(l)), 15000, 500);
