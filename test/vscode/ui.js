@@ -3397,7 +3397,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
           'it starts a turn of its own, which then ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
         check((await boxText()) === DRAFT, 'and the draft in the message box is unchanged', await boxText());
-        const drawn = await until(async () => { const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
+        /* A new turn is not always followed to the end of the conversation, and a message far enough out of view is not in
+           the page at all, so the conversation is scrolled to its end before the message is looked for. */
+        const drawn = await until(async () => { await toBottom(); const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
         check(!!drawn && drawn.badgeFirst && drawn.full === `Instruction from supervisor ${LEAD}` && drawn.fullShown
           && drawn.open === 'Open the supervisor ↗' && drawn.openShown && !drawn.shortShown,
