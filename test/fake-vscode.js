@@ -57,7 +57,7 @@ function create() {
   const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
   const state = { commands: [], context: {}, extensions: new Map(), clipboard: '', views: [], status: [], log: [], registered: [],
     said: [], answers: [], handlers: {}, external: [], externalAnswer: true, picks: [], quickPicks: [], treeViews: {}, inputs: [], statusMessages: [],
-    webviewViews: {}, closed: [] };
+    webviewViews: {} };
   /* A notification is answered with the button the test set for text it contains (control.answer), else dismissed. Its
      text is recorded without its timestamp, which is kept as `stamp`; one shown without a timestamp is also listed in
      `unstamped`, which test/parts/99-notice-times.js reads once every other part has run. A modal dialog is not a
@@ -90,22 +90,6 @@ function create() {
         get activeTabGroup() { return groups.find((g) => g.isActive) || groups[0]; },
         onDidChangeTabs: tabsChanged.event,
         onDidChangeTabGroups: groupsChanged.event,
-        /* Closes one tab or a list of them: each is recorded in state.closed, taken out of its group, and announced as
-           VS Code announces a closed tab. */
-        close: async (tabs) => {
-          const list = Array.isArray(tabs) ? tabs : [tabs];
-          for (const tab of list) {
-            state.closed.push(tab);
-            for (const g of groups) {
-              const at = g.tabs.indexOf(tab);
-              if (at < 0) continue;
-              g.tabs.splice(at, 1);
-              if (g.activeTab === tab) g.activeTab = g.tabs[Math.min(at, g.tabs.length - 1)] || null;
-            }
-          }
-          if (list.length) tabsChanged.fire({ opened: [], closed: list.slice(), changed: [] });
-          return true;
-        },
       },
       createTreeView: (id, opts) => {
         state.views.push(id);

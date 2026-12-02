@@ -1917,17 +1917,17 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return toastsBox();
     });
 
-    /* The reopen guidance for a conversation a gone window still holds. The host decides this from the page's report
-       that its retry has stopped (src/patching.js, src/orphan-lock.js); here the guidance is asked for directly, so the
-       shot is of the notification itself. */
-    await look('orphan-lock-reopen', {
-      expect: 'A notification says another VS Code window lost its connection while this conversation was open there, and that Codex still keeps the conversation locked so retrying will not resume it in this window, '
-        + 'with a "Close and reopen" button. ' + NOTICE_TIME,
+    /* The notification once the page's retry on a conversation open in another app has stopped (src/patching.js
+       tellHeld). The holders are read only on Linux and the retry takes 8 minutes to stop, so the host's text is shown
+       here for a holder written out for the shot. */
+    await look('writer-lock-holder-notice', {
+      expect: 'A notification says Codex Plus clicked Retry for 8 minutes and this conversation is still open in another VS Code window in ~/work, '
+        + 'and asks to close it there, then click Retry. It has no button. ' + NOTICE_TIME,
     }, async () => {
       await exec('notifications.clearAll');
-      await call(`${OWN} own('patching').offerReopen(${JSON.stringify(t0.id)}); return true;`);
-      await until(async () => (await toastLines()).some((l) => /lost its connection|Close and reopen/.test(l)), 15000, 500);
-      await sleep(500);
+      await call(`${OWN} own('notice-time').info(vscode, own('patching').heldMessage([{ label: 'another VS Code window in ~/work' }])); return true;`);
+      await until(async () => (await toastLines()).some((l) => /clicked Retry for 8 minutes/.test(l)), 15000, 500);
+      await expandToast();
       return toastsBox();
     });
 

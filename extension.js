@@ -60,7 +60,6 @@ const tokenMode = require('./src/token-mode');
 const settingsTable = require('./src/settings-table');
 const archiveSweep = require('./src/archive-sweep');
 const windowEntries = require('./src/window-entries');
-const orphanLock = require('./src/orphan-lock');
 const { withoutEnvelope } = require('./src/title-marks');
 const temporary = require('./src/temporary');
 const { withoutTemporary } = temporary;
@@ -644,17 +643,9 @@ async function activate(context) {
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
         createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0,
-        /* True when the writer lock that a stuck conversation keeps conflicting over is held only by a window that is
-           gone (src/orphan-lock.js): its holders, this window's own left out, are set against the windows still writing
-           their entries. False on any doubt, so the retry's own behaviour stands unless this is plainly an orphan. */
-        orphanLock: (thread) => {
-          if (!thread) return false;
-          let holders = [], live = [];
-          try { holders = source.holdersOf(thread); } catch (_) { return false; }
-          try { live = windowEntries.others(install.planDir(files.codexHome())); } catch (_) { live = []; }
-          return orphanLock.orphanLock(holders, live);
-        },
-        reopenConversation: (thread) => orphanLock.reopenConversation(vscode, thread) });
+        /* What the last scan read as holding a conversation's writer lock, this window's own app-server left out
+           (src/codex-source.js holdersOf), for the notification once the page's retry has stopped. */
+        lockHolders: (id) => source.holdersOf(id) });
     } catch (e) { say(`patching: ${e.message}`); }
   };
   whenTrusted();

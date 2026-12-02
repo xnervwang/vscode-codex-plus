@@ -140,33 +140,33 @@ function writerConflictLine(m) {
   const thread = typeof m.thread === 'string' && /^[\w-]{1,200}$/.test(m.thread) ? `conversation ${m.thread}` : 'a conversation';
   const tries = Math.max(0, Math.min(1000, Math.floor(+m.tries || 0)));
   const times = `${tries} time${tries === 1 ? '' : 's'}`;
-  if (m.event === 'retrying') return `Codex says ${thread} is open in another app; clicking its Retry every 5 s for up to 2 minutes`;
+  if (m.event === 'retrying') return `Codex says ${thread} is open in another app; clicking its Retry every 5 s for 2 minutes, then every 15 s up to 8 minutes`;
   if (m.event === 'cleared') return `Codex's notice that ${thread} is open in another app went away after Retry was clicked ${times}`;
   if (m.event === 'stopped') return `Codex still says ${thread} is open in another app after Retry was clicked ${times}; left for the user to retry`;
   return '';
 }
 
 /*
- * The reopen guidance for a conversation a gone window still holds (src/orphan-lock.js orphanLock): a notification that
- * the automatic retry cannot reach it and a button to close its tab and open it again, which resumes it cleanly here.
- * Nothing shuts until the user picks the button, so a conversation in use is never taken from anyone. One offer per
- * conversation within REOPEN_OFFER_MS, so a run of stopped reports does not
- * show it over and over.
+ * Once the page's retry has stopped, a notification names what still holds the conversation's writer lock, as the last
+ * scan read it (src/writer-locks.js), so the user knows what to close. When the scan named no holder, as on a system
+ * without /proc/locks, only the log line is written. At most one notification per conversation within HELD_NOTICE_MS.
  */
-const REOPEN_OFFER_MS = 60000;
-const REOPEN_MESSAGE = 'Another VS Code window lost its connection while this conversation was open there. '
-  + 'Codex is still running in the background there and keeps the conversation locked, so retrying won\'t resume the conversation in this window.';
-const REOPEN_ACTION = 'Close and reopen';
-const reopenOffered = new Map();
-function offerReopen(thread) {
-  if (!thread || !deps || !deps.vscode || typeof deps.reopenConversation !== 'function') return;
+const HELD_NOTICE_MS = 60000;
+const heldNoticed = new Map();
+function heldMessage(holders) {
+  const places = [...new Set((holders || []).map((h) => String((h && h.label) || '')).filter(Boolean))].slice(0, 3);
+  return places.length ? `Codex Plus clicked Retry for 8 minutes, and this conversation is still open in ${places.join(', ')}. Close it there, then click Retry.` : '';
+}
+function tellHeld(thread) {
+  if (!thread || !deps || !deps.vscode || typeof deps.lockHolders !== 'function') return false;
+  let text = '';
+  try { text = heldMessage(deps.lockHolders(thread)); } catch (_) { text = ''; }
   const now = Date.now();
-  if (now - (reopenOffered.get(thread) || 0) < REOPEN_OFFER_MS) return;
-  reopenOffered.set(thread, now);
-  while (reopenOffered.size > PAGE_KEEP) reopenOffered.delete(reopenOffered.keys().next().value);
-  Promise.resolve(noticeTime.info(deps.vscode, REOPEN_MESSAGE, REOPEN_ACTION))
-    .then((pick) => (pick === REOPEN_ACTION ? deps.reopenConversation(thread) : undefined))
-    .catch((e) => { if (deps && deps.log) deps.log(`reopen on orphan lock: ${(e && e.message) || e}`); });
+  if (!text || now - (heldNoticed.get(thread) || 0) < HELD_NOTICE_MS) return false;
+  heldNoticed.set(thread, now);
+  while (heldNoticed.size > PAGE_KEEP) heldNoticed.delete(heldNoticed.keys().next().value);
+  Promise.resolve(noticeTime.info(deps.vscode, text)).catch(() => { /* dismissed */ });
+  return true;
 }
 
 /* The optional edits missing from the patched Codex in `dir` (src/host.js missingOptional). */
@@ -1700,19 +1700,7 @@ function installHooks() {
     }
     if (msg && msg.kind === 'writerConflict') {
       if (deps && deps.log) { const line = writerConflictLine(msg); if (line) deps.log(line); }
-      /* The retry the page just gave up on never helps when a gone window still holds the lock through its grace
-         period. The page is told, and the user offered a clean close-and-reopen, only when the host confirms that;
-         a lock still held by a window in use is left alone, so the retry's own behaviour stands and no tab is touched. */
-      if (msg.event === 'stopped' && deps && typeof deps.orphanLock === 'function') {
-        const rec = recordOfWebview(webview);
-        const thread = rec ? rec.thread : sidebar;
-        let orphan = false;
-        try { orphan = !!(thread && deps.orphanLock(thread)); } catch (_) { orphan = false; }
-        if (orphan) {
-          postToWebview(webview, { type: 'codex-extras-orphan-lock', thread, on: true });
-          offerReopen(thread);
-        }
-      }
+      if (msg.event === 'stopped') { const rec = recordOfWebview(webview); tellHeld(rec ? rec.thread : sidebar); }
     }
     /* A page that has turns and recognised none of the messages in them, or no message box. Only numbers and flags
        come with it. */
@@ -1969,4 +1957,4 @@ module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSide
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,
-  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, offerReopen, REOPEN_MESSAGE, REOPEN_ACTION, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };
+  _steerWords: { found: STEER_FOUND, noTurn: NO_TURN }, writerConflictLine, heldMessage, tellHeld, TAB_DOTS, ASK_MS, PATCH_REMOVED_KEY };

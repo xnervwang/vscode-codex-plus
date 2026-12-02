@@ -6,7 +6,8 @@
 /*
  * The page clicks Retry for the user on Codex's notice that a conversation is open in another app
  * (src/page/codex-extras-page.js conflictNotice), and the host logs what the page reports about it (src/patching.js
- * writerConflictLine).
+ * writerConflictLine). Once the retry has stopped, the host names what still holds the conversation's writer lock in a
+ * notification (src/patching.js tellHeld).
  *
  * The notice carries the props React would keep on it, in the shape Codex's writer conflict component passes them: its
  * callout gets the title element with the message id and the Retry handler, and the component above it the conversation
@@ -28,7 +29,7 @@ function pageUnder(root, dom) {
   return { conflicts: () => posted.filter((m) => m.kind === 'writerConflict').map((m) => [m.event, m.thread, m.tries]) };
 }
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, root, tmp }) => {
   const patching = require(path.join(root, 'src', 'patching.js'));
   const dom = createDom();
   let clicks = 0, disabled = false;
@@ -81,16 +82,22 @@ module.exports = async ({ eq, tmp, root }) => {
     'two steps without the notice end the retries, and the host is told it went away after three clicks');
 
   show(notice());
-  step(30);
-  eq([clicks - 3, page.conflicts().slice(2), dom.waiting()], [24, [['retrying', '01a2-thread', 0], ['stopped', '01a2-thread', 24]], 0],
-    'a notice that comes back is clicked from the start again, up to 24 times, then left for the user');
+  dom.runTimers();
+  const waits = [];
+  while (dom.waiting() && waits.length < 100) { waits.push(...dom.waitingMs()); dom.runTimers(); }
+  eq([clicks - 3, page.conflicts().slice(2), dom.waiting()], [48, [['retrying', '01a2-thread', 0], ['stopped', '01a2-thread', 48]], 0],
+    'a notice that comes back is clicked from the start again, up to 48 times, then left for the user');
+  eq([waits.length, waits[0], waits.slice(1, 24).every((ms) => ms === 5000), waits.slice(24).every((ms) => ms === 15000), waits.reduce((a, b) => a + b, 0)],
+    [48, 3000, true, true, 478000],
+    'the first click comes 3 s after the notice, the next 23 every 5 s and the last 24 every 15 s: about 8 minutes in all, past the 5 '
+      + 'minutes VS Code\'s server keeps the extension host of a window that lost its connection once another client connects');
   observer.fn([]);
   step(3);
-  eq(clicks - 3, 24, 'more changes to the page do not start it again while that notice stays');
+  eq(clicks - 3, 48, 'more changes to the page do not start it again while that notice stays');
 
   show(notice(undefined, '01a3-other'));
   step(1);
-  eq([clicks - 27, page.conflicts().slice(4)], [1, [['retrying', '01a3-other', 0]]], 'a notice about another conversation starts afresh');
+  eq([clicks - 51, page.conflicts().slice(4)], [1, [['retrying', '01a3-other', 0]]], 'a notice about another conversation starts afresh');
   show(null);
   step(2);
   show(notice());
@@ -143,71 +150,62 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([
     patching.writerConflictLine({ event: 'retrying', thread: '01a2-thread', tries: 0 }),
     patching.writerConflictLine({ event: 'cleared', thread: '01a2-thread', tries: 1 }),
-    patching.writerConflictLine({ event: 'stopped', thread: 'x y', tries: 24 }),
+    patching.writerConflictLine({ event: 'stopped', thread: 'x y', tries: 48 }),
     patching.writerConflictLine({ event: 'other', thread: '01a2-thread', tries: 1 }),
   ], [
-    'Codex says conversation 01a2-thread is open in another app; clicking its Retry every 5 s for up to 2 minutes',
+    'Codex says conversation 01a2-thread is open in another app; clicking its Retry every 5 s for 2 minutes, then every 15 s up to 8 minutes',
     'Codex\'s notice that conversation 01a2-thread is open in another app went away after Retry was clicked 1 time',
-    'Codex still says a conversation is open in another app after Retry was clicked 24 times; left for the user to retry',
+    'Codex still says a conversation is open in another app after Retry was clicked 48 times; left for the user to retry',
     '',
   ], 'the host logs a line for each report it knows and none for any other');
 
-  /* ── the host's response when the retry gives up ── */
+  /* ── the notification once the retry has stopped ── */
   const fake = require('../fake-vscode');
   const { vscode, control } = fake.create();
   fake.install(vscode);
   delete require.cache[require.resolve(path.join(root, 'src', 'patching.js'))];
   const host = require(path.join(root, 'src', 'patching.js'));
   const THREAD = '019a6a10-0000-7000-8000-0000000000d1', OTHER = '019a6a10-0000-7000-8000-0000000000d2';
-  const sent = [];
-  const reopened = [];
-  let orphanAnswer = null; // true, false, or 'throw'
-  let askedOf = [];
-  const orphanLock = (t) => { askedOf.push(t); if (orphanAnswer === 'throw') throw new Error('scan not ready'); return !!orphanAnswer; };
+  let holders = [];
+  const askedOf = [];
+  const lockHolders = (t) => { askedOf.push(t); if (holders === 'throw') throw new Error('scan not ready'); return holders; };
   host.installHooks();
   host.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
     vscode, log: () => {}, settings: () => ({ patchCodex: 'off', enabled: true, chime: false, figures: false }),
     source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
-    context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) },
-    orphanLock, reopenConversation: (t) => { reopened.push(t); return Promise.resolve(true); } });
-  const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {} };
+    context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) }, lockHolders });
+  const provider = { postMessageToWebview() {}, sendMessageToPanel() {} };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(panel, THREAD, provider);
-  control.answer('lost its connection', host.REOPEN_ACTION);
   const tick = () => new Promise((r) => setTimeout(r, 10));
-  const orphanPosts = () => sent.filter((m) => m.type === 'codex-extras-orphan-lock');
-  const notices = () => control.state.said.filter((s) => s.message === host.REOPEN_MESSAGE);
-  const stopped = (thread = THREAD) => globalThis.__codexExtrasMessage(panel.webview, { kind: 'writerConflict', event: 'stopped', thread, tries: 24 }, provider);
+  const said = () => control.state.said.map((s) => s.message).filter((m) => /clicked Retry for 8 minutes/.test(m));
+  const report = (event, p = panel, thread = THREAD) => globalThis.__codexExtrasMessage(p.webview, { kind: 'writerConflict', event, thread, tries: 48 }, provider);
+  const terminal = { pid: 7001, kind: 'terminal', label: 'terminal pts/3 in ~/work', detail: ['process 7001'] };
+  const window2 = { pid: 7002, kind: 'vscode', label: 'another VS Code window in ~/work', detail: ['process 7002'] };
 
-  orphanAnswer = false;
-  stopped();
+  holders = [terminal];
+  report('retrying');
   await tick();
-  eq([askedOf, orphanPosts().length, notices().length, reopened.length], [[THREAD], 0, 0, 0],
-    'a retry that gave up on a lock no gone window holds leaves the page alone and shows nothing: the conversation is in use elsewhere');
-
-  orphanAnswer = 'throw';
-  stopped();
+  eq([askedOf, said()], [[], []], 'nothing is said while the retry is still clicking');
+  holders = [];
+  report('stopped');
   await tick();
-  eq([orphanPosts().length, notices().length], [0, 0], 'and a host that cannot tell yet is taken as not an orphan, so nothing is shown');
-
-  orphanAnswer = true;
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'writerConflict', event: 'retrying', thread: THREAD, tries: 0 }, provider);
+  eq([askedOf, said()], [[THREAD], []], 'once it has stopped the holders are looked up, and with none read nothing is shown');
+  holders = 'throw';
+  report('stopped');
   await tick();
-  eq([orphanPosts().length, notices().length], [0, 0], 'the check is only on the report that the retry has stopped, not while it is still trying');
-
-  stopped();
+  eq(said(), [], 'nor when they cannot be read yet');
+  holders = [terminal, window2, terminal];
+  report('stopped');
   await tick();
-  eq([orphanPosts(), notices().length, reopened], [[{ type: 'codex-extras-orphan-lock', thread: THREAD, on: true }], 1, [THREAD]],
-    'once the retry has stopped and a gone window holds the lock, the page is told and the user is offered a close-and-reopen, which the action carries out');
-
-  const before = notices().length;
-  stopped();
+  eq(said(), ['Codex Plus clicked Retry for 8 minutes, and this conversation is still open in terminal pts/3 in ~/work, another VS Code window in ~/work. '
+    + 'Close it there, then click Retry.'], 'with holders read, the notification names each place once');
+  report('stopped');
   await tick();
-  eq([notices().length, reopened.length], [before, 1], 'a run of stopped reports for the same conversation offers it only once');
-
+  eq(said().length, 1, 'and is not shown again for the same conversation straight away');
   const otherPanel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(otherPanel, OTHER, provider);
-  globalThis.__codexExtrasMessage(otherPanel.webview, { kind: 'writerConflict', event: 'stopped', thread: OTHER, tries: 24 }, provider);
+  report('stopped', otherPanel, OTHER);
   await tick();
-  eq([notices().length, reopened.includes(OTHER)], [before + 1, true], 'but another conversation gets its own offer');
+  eq([askedOf.slice(-1), said().length], [[OTHER], 2], 'another conversation gets its own, for the conversation its page shows');
 };

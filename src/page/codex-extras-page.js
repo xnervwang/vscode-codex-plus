@@ -1398,11 +1398,18 @@
    * waits for a click. A retry starts again once the notice has been gone for two steps in a row (it goes away for a
    * moment while Codex retries), or when it is about another conversation.
    *
+   * The clicks go on for 8 minutes: every 5 seconds for the first 2, then every 15 seconds. A window that lost its
+   * connection to a remote keeps its extension host, and that host's app-server keeps the lock, through VS Code's
+   * reconnection grace time, hours by default. When another client connects, VS Code's server shortens that wait to 5
+   * minutes (its log says "Another client has connected, will shorten the wait for reconnection 5m before disposing"),
+   * and the host exits with its app-server, so the lock is let go within 5 minutes of the window that reconnected.
+   *
    * The notice is recognised by the message id of its title, in the props React keeps on its elements, so it is found
    * whatever language Codex's interface is in.
    */
   var CONFLICT_TITLE = 'localConversation.writerConflict.title', HISTORY_FAILED = 'localConversation.historyLoadFailed', ALERT_UP = 30;
-  var CONFLICT_FIRST_MS = 3000, CONFLICT_EVERY_MS = 5000, CONFLICT_TRIES = 24, CONFLICT_DEBOUNCE_MS = 300, HISTORY_TRIES = 3;
+  var CONFLICT_FIRST_MS = 3000, CONFLICT_EVERY_MS = 5000, CONFLICT_FAST_TRIES = 24, CONFLICT_SLOW_MS = 15000, CONFLICT_TRIES = 48;
+  var CONFLICT_DEBOUNCE_MS = 300, HISTORY_TRIES = 3;
   var conflictObserver = null, conflictDue = 0, conflictTimer = 0, conflictWaiting = false;
   var conflictFor = null, conflictTries = 0, conflictMissed = 0, historyTimer = 0, historyTries = 0;
   /* The message id of a React element made with Codex's FormattedMessage, or ''. */
@@ -1465,7 +1472,7 @@
       try { n.retry(); } catch (e) { /* Codex's own to handle */ }
       if (conflictTries >= CONFLICT_TRIES) { tellConflict('stopped', n.thread, conflictTries); return; }
     }
-    conflictTimer = setTimeout(conflictStep, CONFLICT_EVERY_MS);
+    conflictTimer = setTimeout(conflictStep, conflictTries < CONFLICT_FAST_TRIES ? CONFLICT_EVERY_MS : CONFLICT_SLOW_MS);
   }
   function lookForConflict() {
     if (conflictTimer) return;
@@ -1477,7 +1484,7 @@
     }
     if (n.thread !== conflictFor) { conflictFor = n.thread; conflictTries = 0; conflictMissed = 0; }
     if (conflictTries >= CONFLICT_TRIES) return;
-    conflictTimer = setTimeout(conflictStep, conflictTries ? CONFLICT_EVERY_MS : CONFLICT_FIRST_MS);
+    conflictTimer = setTimeout(conflictStep, !conflictTries ? CONFLICT_FIRST_MS : conflictTries < CONFLICT_FAST_TRIES ? CONFLICT_EVERY_MS : CONFLICT_SLOW_MS);
   }
   /*
    * Codex's recovery page ("ChatGPT hit a snag"), which its error boundary draws in place of the whole page when one of
