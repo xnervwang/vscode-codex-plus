@@ -6168,9 +6168,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const read = await until(async () => { const h = await holders(); return Array.isArray(h) && h.length && h; }, 30000, 1000);
           check(!!read && read.every((h) => h.kind === 'vscode'), 'the scan reads the holder as another VS Code window\'s app-server', read || await holders());
         } else note(`${process.platform} has no /proc/locks, so which process holds the lock is not read here`);
-        /* The page says when its 24th click is done and the clicks slow down. A step Codex has Retry disabled in does
-           not count, so this comes a little after 2 minutes. */
-        const slower = await until(() => said().some((l) => l.includes(`Codex still says conversation ${t.id} is open in another app after Retry was clicked 24 times; clicking it every 15 s`)), 240000, 1000);
+        /* A step Codex has Retry disabled in does not count, so this line comes a little after 2 minutes. */
+        const slower = await until(() => said().some((l) => l.includes(`Codex still says conversation ${t.id} is open in another app after Retry was clicked 24 times; now clicking it every 15 s`)), 240000, 1000);
         const stoppedLine = () => said().some((l) => l.includes(`Codex still says conversation ${t.id} is open in another app`) && l.includes('left for the user'));
         check(!!slower && !!await noticeIn() && !stoppedLine(), 'past its 24th click the retry goes on, every 15 s, with the notice still up', { notice: !!await noticeIn(), said: said() });
         await letGo();

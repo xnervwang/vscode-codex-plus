@@ -86,7 +86,7 @@ module.exports = async ({ eq, root, tmp }) => {
   const waits = [];
   while (dom.waiting() && waits.length < 100) { waits.push(...dom.waitingMs()); dom.runTimers(); }
   eq([clicks - 3, page.conflicts().slice(2), dom.waiting()], [48, [['retrying', '01a2-thread', 0], ['slower', '01a2-thread', 24], ['stopped', '01a2-thread', 48]], 0],
-    'a notice that comes back is clicked from the start again, up to 48 times, then left for the user; the host is told when the clicks slow down after 24');
+    'a notice that comes back is clicked from the start again, the host is told when the clicks slow down after 24, and after 48 it is left for the user');
   eq([waits.length, waits[0], waits.slice(1, 24).every((ms) => ms === 5000), waits.slice(24).every((ms) => ms === 15000), waits.reduce((a, b) => a + b, 0)],
     [48, 3000, true, true, 478000],
     'the first click comes 3 s after the notice, the next 23 every 5 s and the last 24 every 15 s, about 8 minutes in all');
@@ -155,7 +155,7 @@ module.exports = async ({ eq, root, tmp }) => {
   ], [
     'Codex says conversation 01a2-thread is open in another app; clicking its Retry every 5 s for 2 minutes, then every 15 s up to 8 minutes',
     'Codex\'s notice that conversation 01a2-thread is open in another app went away after Retry was clicked 1 time',
-    'Codex still says conversation 01a2-thread is open in another app after Retry was clicked 24 times; clicking it every 15 s now, up to 8 minutes in all',
+    'Codex still says conversation 01a2-thread is open in another app after Retry was clicked 24 times; now clicking it every 15 s',
     'Codex still says a conversation is open in another app after Retry was clicked 48 times; left for the user to retry',
     '',
   ], 'the host logs a line for each report it knows and none for any other');
