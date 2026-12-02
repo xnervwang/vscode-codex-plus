@@ -3374,20 +3374,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
-        /* Keys typed before the click into the box has put the focus there are lost, so the box is read back and, when it
-           does not hold the whole draft, emptied and typed again, at most twice more. */
-        let typed = false;
-        const missedDraft = [];
-        for (let attempt = 1; attempt <= 3 && !typed; attempt++) {
-          await intoComposer(codex);
-          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-          await page.keyboard.press('Backspace');
-          await page.keyboard.type(DRAFT);
-          typed = !!await until(async () => (await boxText()) === DRAFT, 5000, 200);
-          if (!typed) missedDraft.push(await boxText());
-        }
-        if (typed && missedDraft.length) note(`${stepNow}: the draft was typed again ${missedDraft.length} time(s); after each miss the box held ${JSON.stringify(missedDraft)}`);
-        check(typed, 'a draft of the user\'s own is in the message box', { box: await boxText(), missed: missedDraft });
+        /* The box is emptied with the select-all key and Backspace. In a webview that key selects twice: Codex's editor
+           selects everything as the key comes, and VS Code, which the webview passes every key on to, sends a select-all
+           back to the focused webview a moment later. Keys typed before that second one arrives are selected by it and
+           replaced by the next key, and on a slow machine it has arrived several keys in. So the draft goes in as one
+           insertion, which the late select-all can at most select. */
+        await intoComposer(codex);
+        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+        await page.keyboard.press('Backspace');
+        const emptied = await until(async () => (await boxText()) === '', 5000, 100);
+        await page.keyboard.insertText(DRAFT);
+        const typed = await until(async () => (await boxText()) === DRAFT, 5000, 200);
+        check(!!typed, 'a draft of the user\'s own is in the message box', { box: await boxText(), emptied: !!emptied });
         const body = 'Run the nightly export again and keep the old flag for now.\nThen tell me how long it took. (the supervisor\'s arrangement)';
         const said = await deliverAsSupervisor(id, body);
         check(!!said && said.outcome === 'submitted', 'Agent Plus\'s deliver() hands the supervisor\'s message to Codex Plus, which reports it submitted', said);
