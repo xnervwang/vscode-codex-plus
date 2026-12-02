@@ -2179,7 +2179,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         .catch((e) => String(e));
       const idle = () => until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d; }, 60000, 500);
       await idle();
-      check((await byUser()) === true, 'a conversation whose last turn the user started reads as the user\'s', await byUser());
+      check((await byUser()) === true, 'the last turn, which the user started, reads as the user\'s', await byUser());
       const before = model.sent(LINE);
       const at = Math.floor(Date.now() / 1000);
       fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(set), everyMinutes: 1, setAt: at - 120, expiresAt: at + 7 * 86400 }));
@@ -2189,7 +2189,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await sleep(1500);
       await idle();
       const after = await until(async () => (await byUser()) === false, 15000, 500);
-      check(!!after, 'once the wake-up\'s turn has ended, Codex Plus reads it as not the user\'s, which is what it tells Agent Plus', await byUser());
+      check(!!after, 'once the wake-up\'s turn has ended, Codex Plus reads it as not the user\'s', await byUser());
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const turns = model.turns();
@@ -2199,7 +2199,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!await until(() => model.turns() > turns, 20000, 300), 'a message the user then sends from the page reaches the made-up model', model.seen.slice(-2));
       await sleep(1500);
       await idle();
-      check(!!await until(async () => (await byUser()) === true, 15000, 500), 'and once that turn has ended, the conversation\'s last turn reads as the user\'s again', await byUser());
+      check(!!await until(async () => (await byUser()) === true, 15000, 500), 'once the user\'s turn has ended, the last turn reads as the user\'s again', await byUser());
     });
 
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what
@@ -3397,8 +3397,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
           'it starts a turn of its own, which then ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
         check((await boxText()) === DRAFT, 'and the draft in the message box is unchanged', await boxText());
-        /* A new turn is not always followed to the end of the conversation, and a message far enough out of view is not in
-           the page at all, so the conversation is scrolled to its end before the message is looked for. */
+        /* Codex does not always scroll to a new turn, and a message far enough out of view is not in the page at all,
+           so each look first scrolls the conversation to its end. */
         const drawn = await until(async () => { await toBottom(); const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
         check(!!drawn && drawn.badgeFirst && drawn.full === `Instruction from supervisor ${LEAD}` && drawn.fullShown

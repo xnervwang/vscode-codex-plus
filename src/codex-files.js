@@ -426,21 +426,21 @@ function sessionMeta(file) {
  *                  sent into the turn while it runs or opening the next one
  *   lastEndedMs    when the latest finished turn ended, kept while a later turn runs; 0 if no turn ended in these lines
  *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser), 0 if none is in these lines
- *   lastTurnByUser false when the latest turn has ended and was sent at least one message, all of them notices: a
- *                  wake-up or a notice of this extension (an id starting with PLUGIN_MESSAGE), or a notice a supervisor
- *                  sent under its own name (NOTICE_TEXT); true otherwise. A Stop hook's prompt does not count as a message
- *                  (HOOK_PROMPT), so a turn a notice began and a hook continued is still not the user's. A turn with no message
- *                  counts as the user's, as does a wake-up's turn that a message from Codex's page, the user's own or
- *                  one sent for the user, was queued into.
+ *   lastTurnByUser false when the latest turn has ended and had messages sent into it, all of them notices: a wake-up,
+ *                  a notice of this extension or one a supervisor sent under its own name (PLUGIN_MESSAGE,
+ *                  NOTICE_TEXT); true otherwise. A Stop hook's prompt does not count as a message (HOOK_PROMPT), so a
+ *                  notice's turn that a hook continued is still not the user's. A turn with no message counts as the
+ *                  user's, as does a wake-up's turn that a message from Codex's page, the user's own or one sent for
+ *                  the user, was queued into.
  *
  * lastEndedMs and lastUserMs can be older than the latest turn's start, so the walk keeps going back for them.
  */
 /* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
    message from Codex's page carries a uuid. */
 const PLUGIN_MESSAGE = /^codex-plus-/;
-/* How a notice that is not the user's begins when it comes in without such an id: one a supervisor sends under its own
-   name (Agent Plus's plan_common STEWARD_NOTICES), or this extension's own wording. A supervisor's message for the user
-   begins "Sent by the supervisor" and is the user's. */
+/* A notice without such an id is told by how it begins: one a supervisor sends under its own name (Agent Plus's
+   plan_common STEWARD_NOTICES), or this extension's own wording. A supervisor's message for the user begins "Sent by
+   the supervisor" and is the user's. */
 const NOTICE_TEXT = /^\s*(?:Supervisor notice from |Steward notice from |Codex Plus notice, not a message from the user|\[Wake-up set in this conversation)/;
 /* A Stop hook's prompt, which Codex records as a user message of the turn it continues. */
 const HOOK_PROMPT = /^\s*<hook_prompt\b/;
