@@ -142,6 +142,7 @@ function writerConflictLine(m) {
   const times = `${tries} time${tries === 1 ? '' : 's'}`;
   if (m.event === 'retrying') return `Codex says ${thread} is open in another app; clicking its Retry every 5 s for 2 minutes, then every 15 s up to 8 minutes`;
   if (m.event === 'cleared') return `Codex's notice that ${thread} is open in another app went away after Retry was clicked ${times}`;
+  if (m.event === 'slower') return `Codex still says ${thread} is open in another app after Retry was clicked ${times}; clicking it every 15 s now, up to 8 minutes in all`;
   if (m.event === 'stopped') return `Codex still says ${thread} is open in another app after Retry was clicked ${times}; left for the user to retry`;
   return '';
 }

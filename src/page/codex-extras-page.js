@@ -1471,6 +1471,7 @@
       conflictTries++;
       try { n.retry(); } catch (e) { /* Codex's own to handle */ }
       if (conflictTries >= CONFLICT_TRIES) { tellConflict('stopped', n.thread, conflictTries); return; }
+      if (conflictTries === CONFLICT_FAST_TRIES) tellConflict('slower', n.thread, conflictTries);
     }
     conflictTimer = setTimeout(conflictStep, conflictTries < CONFLICT_FAST_TRIES ? CONFLICT_EVERY_MS : CONFLICT_SLOW_MS);
   }
