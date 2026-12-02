@@ -438,9 +438,8 @@ function sessionMeta(file) {
 /* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
    message from Codex's page carries a uuid. */
 const PLUGIN_MESSAGE = /^codex-plus-/;
-/* A notice without such an id is told by how it begins: one a supervisor sends under its own name (Agent Plus's
-   plan_common STEWARD_NOTICES), or this extension's own wording. A supervisor's message for the user begins "Sent by
-   the supervisor" and is the user's. */
+/* A notice without such an id is told by how it begins: one of Agent Plus's plan_common STEWARD_NOTICES, or this
+   extension's own wording. A supervisor's message for the user begins "Sent by the supervisor" and is the user's. */
 const NOTICE_TEXT = /^\s*(?:Supervisor notice from |Steward notice from |Codex Plus notice, not a message from the user|\[Wake-up set in this conversation)/;
 /* A Stop hook's prompt, which Codex records as a user message of the turn it continues. */
 const HOOK_PROMPT = /^\s*<hook_prompt\b/;
@@ -502,8 +501,8 @@ function rolloutState(file, lines = null) {
       if (p.type === 'token_count' && !st.context && p.info) {
         usage(p.info);
       } else if (sawEnd && !st.startedMs && (p.type === 'user_message' || (p.type === 'item_completed' && p.item && p.item.type === 'UserMessage'))) {
-        /* A message sent into the turn: a user_message event, or the UserMessage item a rollout written with item events
-           holds instead. */
+        /* A message sent into the turn is a user_message event, or, in a rollout written with item events, a
+           UserMessage item. */
         const id = String((p.type === 'user_message' ? p.client_id : p.item.client_id) || '');
         const text = p.type === 'user_message' ? String(p.message || '')
           : (Array.isArray(p.item.content) ? p.item.content : []).map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('');

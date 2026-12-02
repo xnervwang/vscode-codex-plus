@@ -1739,7 +1739,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         expect: 'In the same narrow sidebar, a message a supervisor sent for the user, at the bottom of the conversation: its time at the right as on the user\'s own messages, '
           + 'and at the top of its bubble a pill with the drawn compass and the supervisor\'s title alone, "Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
           + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it. The whole message is the one sentence '
-          + '"Check the timeout of the export too. (the supervisor\'s arrangement)", and each of its lines has the lighter purple ground of a sentence ending in that note.',
+          + '"Check the timeout of the export too. (the supervisor\'s arrangement)", and each of its lines has a lighter purple ground.',
         unchanged: 'The sidebar shows the same conversation, at the same width.',
       }, async () => {
         const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));

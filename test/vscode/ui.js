@@ -2196,7 +2196,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await intoComposer(codex);
       await page.keyboard.type('Thanks, that will do.');
       await page.keyboard.press('Enter');
-      check(!!await until(() => model.turns() > turns, 20000, 300), 'a message the user then sends from the page reaches the made-up model', model.seen.slice(-2));
+      check(!!await until(() => model.turns() > turns, 20000, 300), 'a message the user sends from the page reaches the made-up model', model.seen.slice(-2));
       await sleep(1500);
       await idle();
       check(!!await until(async () => (await byUser()) === true, 15000, 500), 'once the user\'s turn has ended, the last turn reads as the user\'s again', await byUser());
@@ -2512,7 +2512,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           const left = () => { try { return fs.readdirSync(ends).filter((n) => n.includes(`.${pid}.`)); } catch (_) { return []; } };
           const gone = await until(() => !left().length, 120000, 1000);
           const told = model.seen.slice(from).some((x) => x.context && x.context.said.some((t) => t.includes(`sleep ${pid}`)));
-          check(!!gone && !told, 'sub-agent: an end notice written for it, which Codex\'s app-server refuses, is dropped after three tries and never reaches the model',
+          check(!!gone && !told, 'sub-agent: an end notice written for it is dropped after three refusals and never reaches the model',
             { left: left(), told, waitedMs: Date.now() - at });
         }
       }
@@ -3397,8 +3397,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(!!ended && ended[0].startsWith('user Sent by the supervisor') && !ended.includes('task_started') && !ended.includes('turn_aborted'),
           'it starts a turn of its own, which then ends', ended || supTurnsFrom(id, 'Run the nightly export again'));
         check((await boxText()) === DRAFT, 'and the draft in the message box is unchanged', await boxText());
-        /* Codex does not always scroll to a new turn, and a message far enough out of view is not in the page at all,
-           so each look first scrolls the conversation to its end. */
+        /* Codex does not always scroll to a new turn, and a message far enough out of view is not in the page at all. */
         const drawn = await until(async () => { await toBottom(); const s = await supOnPage(codex, 'Run the nightly export again'); return s && s.notes && s.notes.length && s.full && s.full.includes(LEAD) && s; }, 20000, 500)
           || await supOnPage(codex, 'Run the nightly export again');
         check(!!drawn && drawn.badgeFirst && drawn.full === `Instruction from supervisor ${LEAD}` && drawn.fullShown

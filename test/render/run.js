@@ -634,7 +634,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       await shot(s, `${name}-pill`, { x: 0, y: Math.max(0, height - 120), width, height: 120, scale: 2 });
       check(!!pill && pill.text === '2 agents · 1 timer · goal' && pill.dot && pill.dot[0] === 6 && pill.dot[1] === 'working' && pill.radius === '9999px',
         `${name}: the Agent map pill reads as Claude Code Plus labels it, with a 6 px dot for its agents, and is rounded as Claude Code's`, pill);
-      /* 4 and 10 px are the page script's ROW_SPACE and PILL_SPACE, which hold on every Codex build. */
+      /* 4 and 10 px are the page script's ROW_SPACE and PILL_SPACE. */
       const spaced = (a, b, px) => Math.abs(b - a - px) <= 0.5;
       check(!!pill && !!pill.meter && Math.abs(pill.rect.mid - pill.meter.mid) <= 1 && pill.rect.x0 >= pill.meter.x1
         && (pill.inBar || pill.inLine || (!!pill.model && spaced(pill.meter.x1, pill.rect.x0, 4) && spaced(pill.rect.x1, pill.model.x0, 10))),
