@@ -1737,7 +1737,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await look('supervisor-message-narrow', {
         expect: 'In the same narrow sidebar, a message a supervisor sent for the user, at the bottom of the conversation: its time at the right as on the user\'s own messages, '
           + 'and at the top of its bubble a pill with the drawn compass and the supervisor\'s title alone, "Night desk", with no "Open the supervisor" link and no "Sent by the supervisor" line. '
-          + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it.',
+          + 'The bubble has the purple bar and faint purple ground, nothing in it is cut off, and the pill fits inside it. The whole message is one sentence the supervisor '
+          + 'marked as its arrangement, so each of its lines has the lighter purple ground of a marked sentence.',
         unchanged: 'The sidebar shows the same conversation, at the same width.',
       }, async () => {
         const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
@@ -1926,7 +1927,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'VS Code window in ~/work, and asks to close it there, then click Retry. It has no button. ' + NOTICE_TIME,
     }, async () => {
       await exec('notifications.clearAll');
-      await call(`${OWN} own('notice-time').info(vscode, own('patching').heldMessage([{ label: 'another VS Code window in ~/work' }])); return true;`);
+      /* Shown through Codex Plus's own vscode API, so that the notification names Codex Plus as its source, as when the host shows it. */
+      await call(`${OWN} const api = require('module').createRequire(require('path').join(mine.extensionPath, 'extension.js'))('vscode');
+        own('notice-time').info(api, own('patching').heldMessage([{ label: 'another VS Code window in ~/work' }])); return true;`);
       await until(async () => (await toastLines()).some((l) => /clicking Retry 48 times/.test(l)), 15000, 500);
       await expandToast();
       return toastsBox();
