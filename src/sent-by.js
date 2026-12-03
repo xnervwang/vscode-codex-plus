@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Who sent a message that went into a Codex conversation, told from its client message id and its text. The rollout
- * reader (src/codex-files.js rolloutState) and the host (src/patching.js, from the app-server's userMessage items) ask
- * the same question, so they answer it the same way.
+ * Who sent a message into a Codex conversation, judged from its client message id and its text. Both the rollout
+ * reader (src/codex-files.js rolloutState) and the host (src/patching.js, from the app-server's userMessage items)
+ * use it.
  *
  *   'user'        typed in Codex's page, by the user or by a supervisor writing for the user ("Sent by the supervisor")
  *   'wakeup'      a wake-up's prompt (src/wakeup.js)
@@ -21,9 +21,9 @@
 const PLUGIN_MESSAGE = /^codex-plus-/;
 const WAKEUP_ID = /^codex-plus-wakeup-/;
 const BACKGROUND_ID = /^codex-plus-detached-/;
-/* A notice without one of those ids is told by how it begins: with this extension's own wording, or with one of the
-   prefixes Agent Plus gives a supervisor's own notices (STEWARD_NOTICES in codex-plugin/agent-work-plan/hooks/
-   plan_common.py), after the line Claude Code puts before a message from another session (PEER_WRAPPER there). */
+/* Without one of those ids, a notice is recognised by how its text begins: with this extension's own wording, or with
+   one of the prefixes Agent Plus gives a supervisor's own notices (STEWARD_NOTICES in codex-plugin/agent-work-plan/
+   hooks/plan_common.py), after the line Claude Code puts before a message from another session (PEER_WRAPPER there). */
 const WAKEUP_TEXT = /^\[Wake-up set in this conversation/;
 const BACKGROUND_TEXT = /^Codex Plus notice, not a message from the user/;
 const PEER_TEXT = /^(?:Supervisor notice from |Steward notice from )/;
@@ -43,10 +43,9 @@ function sentBy(id, text) {
   return 'user';
 }
 
-/* Whether a turn that had the messages of `kinds` (sentBy's answers, nulls left out) sent into it counts as the user's,
-   as Agent Plus's protocol has lastTurnByUser: it does unless it had at least one and none was the user's or the result
-   of the conversation's own background work. A turn with no message, such as one a goal continues or the meter's
-   compaction, counts as the user's. */
+/* Whether a turn counts as the user's, from `kinds`, sentBy's answers for the messages sent into it with the nulls
+   left out. It does when the user sent one of them, when the end of the conversation's own background work did, or
+   when nothing was sent into it, as when a goal continues or the meter compacts. */
 const OWN = new Set(['user', 'background']);
 const byUserOf = (kinds) => !(kinds.length > 0 && kinds.every((k) => !OWN.has(k)));
 

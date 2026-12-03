@@ -423,19 +423,15 @@ function sessionMeta(file) {
  *   error          the newest task_complete's error, if it failed
  *   askedMs        when the conversation last asked the user something with request_user_input_async, if no message
  *                  of the user's came after it; 0 otherwise. That question has no app-server request. Its answer is a
- *                  user message, sent into the turn while it runs or opening a later one; a turn a wake-up or a notice
- *                  opened does not answer it
+ *                  user message, sent into the turn while it runs or opening a later one; only a message of the
+ *                  user's answers it
  *   lastEndedMs    when the latest finished turn ended, kept while a later turn runs; 0 if no turn ended in these lines
  *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser, and src/sent-by.js sentBy
  *                  'user'), 0 if none is in these lines
- *   lastTurnByUser false when the latest turn has ended and had messages sent into it, none of them the user's or
- *                  the result of the conversation's own background work: a wake-up, a supervisor's notice under its own
- *                  name, or another notice of this extension (src/sent-by.js byUserOf); true otherwise. A turn a
- *                  detached command's or a claude --bg session's end opened counts as the user's. A Stop hook's prompt
- *                  does not count as a message. A turn with no message counts as the user's, as does a wake-up's turn
- *                  that a message from Codex's page, the user's own or one sent for the user, was queued into. When the
- *                  turn's start is further back than the lines read, the messages read decide, as Claude Code Plus
- *                  decides (lastTurnByUser in its src/relay.js).
+ *   lastTurnByUser false when the latest turn has ended and does not count as the user's (src/sent-by.js byUserOf);
+ *                  true otherwise. A Stop hook's prompt does not count as a message. When the turn's start is further
+ *                  back than the lines read, the messages that were read decide it, as in Claude Code Plus
+ *                  (lastTurnByUser in its src/relay.js).
  *
  * lastEndedMs and lastUserMs can be older than the latest turn's start, so the walk keeps going back for them.
  */
@@ -492,8 +488,8 @@ function rolloutState(file, lines = null) {
     const ends = row.type === 'event_msg' && (p.type === 'task_complete' || p.type === 'turn_aborted');
     if (ends && !st.lastEndedMs) st.lastEndedMs = p.completed_at ? p.completed_at * 1000 : at;
     if (!st.lastUserMs && row.type === 'response_item' && p.type === 'message' && p.role === 'user' && usersOwn(textOf(p))) st.lastUserMs = at;
-    /* A message of the user's found here is later than the question, so the question was answered. A turn a wake-up or
-       a notice opened does not answer it, so the question can be in an earlier turn than the latest. */
+    /* A message of the user's found here is later than the question, so the question was answered. The question can be
+       in an earlier turn than the latest. */
     if (row.type === 'response_item' && p.type === 'message' && p.role === 'user') {
       const text = textOf(p);
       if (QUESTION_REPLY.test(text) || usersOwn(text)) replied = true;

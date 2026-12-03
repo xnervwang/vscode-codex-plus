@@ -405,7 +405,7 @@ async function activate(context) {
     try { others = windowEntries.others(install.planDir(files.codexHome())); } catch (_) { /* none readable */ }
     return uninstallPlan.keepsShared({ standing: s, build: String(loadedStamp || '') }, others);
   };
-  /* A wake-up or a notice goes into a conversation once no turn of it has run for SETTLE_MS. Agent Plus announces a
+  /* A wake-up or a notice goes into a conversation once the conversation has been idle for SETTLE_MS. Agent Plus announces a
      reply after five seconds without a new turn, and a turn that a wake-up or a notice opened inside that time would
      hold back the notice of the user's reply until it ended too. */
   const SETTLE_MS = 10000;

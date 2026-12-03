@@ -63,8 +63,7 @@ function noticeText(ends) {
 /*
  * `dir()` is the shared folder in the plugin's data folder, `ask(method, params)` a request on Codex's own connection
  * (src/patching.js hostRequest), `enabled()` whether notices are sent (codexPlus.detachedEndNotices through the token
- * mode), and `settling(thread)` true while the conversation runs a turn or ended one only just now: its notice waits,
- * as a wake-up does (src/wakeup.js).
+ * mode), and `settling(thread)` as for a wake-up (src/wakeup.js): a conversation's notice waits while it is true.
  */
 function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, log = () => {}, settling = () => false }) {
   const seen = new Map();

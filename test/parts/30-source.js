@@ -157,7 +157,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
       const asked = (waiting) => conversationOf(running, { unread: new Map(), openHere: new Set(), state: live, waiting });
       eq([asked({ decide: 1, soon: 0 }).state, asked({ decide: 0, soon: 1 }).state, asked({ decide: 0, soon: 0 }).state, asked(null).state],
         ['prompt', 'working', 'working', 'working'],
-        'a conversation the patch says is stopped on a request the user has to answer reads prompt; one Codex answers by itself when its countdown runs out does not');
+        'a conversation stopped on a request the user has to answer reads prompt, and one stopped on a request with a countdown, which Codex answers itself, does not');
       eq([asked({ decide: 2, soon: 1 }).decide, asked({ decide: 2, soon: 1 }).soon, asked({ decide: 1, soon: 0 }).working,
         asked({ decide: 1, soon: 0 }).running],
       [2, 1, true, true],

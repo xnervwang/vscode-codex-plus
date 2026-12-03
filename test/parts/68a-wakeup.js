@@ -192,7 +192,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(fs.existsSync(path.join(data, `${A}.wakeup`)), false, 'and the file is gone');
   eq(/no wake-up/i.test(call({ thread: A }, 'clear_wakeup').result.content[0].text), true, 'clearing one that is not set says so');
 
-  /* A conversation that runs a turn, or ended one only just now, is woken once it has settled (extension.js settling). */
+  /* A wake-up waits while its conversation is settling (extension.js settling). */
   {
     const here = tmp('wake-settle');
     let busy = true;
@@ -207,6 +207,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const held = adds().length;
     busy = false;
     await s.tick();
-    eq([held, adds().map(([, p]) => p.threadId)], [0, [B]], 'a wake-up that falls due while its conversation is settling waits, and is queued once it has settled');
+    eq([held, adds().map(([, p]) => p.threadId)], [0, [B]], 'a due wake-up is held while its conversation is settling, then queued');
   }
 };

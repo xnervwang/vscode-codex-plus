@@ -6,7 +6,7 @@
 /*
  * lastTurnByUser: whether a conversation's last finished turn counts as the user's (src/codex-files.js rolloutState).
  * Agent Plus does not announce the reply of a turn a wake-up or a supervisor's own notice started, though its envelope
- * stays; a turn the end of the conversation's own background work started is announced. The rollout lines are given newest first, as rolloutState reads them.
+ * stays. The rollout lines are given newest first, as rolloutState reads them.
  */
 const path = require('path');
 

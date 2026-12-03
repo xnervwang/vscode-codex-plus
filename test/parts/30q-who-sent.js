@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Who sent a message into a conversation (src/sent-by.js), and what follows from it: whether the turn that ended last
- * was the user's, as the rollout tells it (src/codex-files.js rolloutState) and as this window's app-server tells it
- * before the rollout does (src/patching.js turnHeard, src/codex-source.js conversationOf); when the user last wrote;
- * and whether a question asked with request_user_input_async still waits after a turn a wake-up opened.
+ * was the user's, read from the rollout (src/codex-files.js rolloutState) and, before the rollout has the turn's end,
+ * from this window's app-server (src/patching.js turnHeard, src/codex-source.js conversationOf); when the user last
+ * wrote; and whether a question asked with request_user_input_async still waits.
  */
 const path = require('path');
 
@@ -23,9 +23,9 @@ module.exports = async ({ eq, root }) => {
   const HOOK = '<hook_prompt hook_run_id="stop:1:/work/hooks">Bring the plan up to date.</hook_prompt>';
 
   eq([sentBy('codex-plus-wakeup-1', 'anything'), sentBy('codex-plus-detached-1', 'anything'), sentBy('codex-plus-other-1', 'anything')],
-    ['wakeup', 'background', 'notice'], 'a message with this extension\'s client id is told by its id');
+    ['wakeup', 'background', 'notice'], 'this extension\'s own messages are recognised by their client id');
   eq([sentBy(UUID, WAKE), sentBy(UUID, ENDED), sentBy(UUID, PEER), sentBy(UUID, 'Run the tests.')], ['wakeup', 'background', 'peer', 'user'],
-    'one with a uuid from Codex\'s page is told by how it begins');
+    'a message with a uuid from Codex\'s page is recognised by how its text begins');
   eq([sentBy(UUID, `Another Claude session sent a message:\n<cross-session-message from="uds:/run/x.sock">\n${PEER}`),
     sentBy(UUID, `<cross-session-message from="a">${WAKE}`), sentBy(UUID, `Please read this: ${PEER}`)], ['peer', 'wakeup', 'user'],
     'the line and tag Claude Code puts before a message from another session are passed over first; a notice quoted inside a message is the user\'s');
@@ -76,7 +76,7 @@ module.exports = async ({ eq, root }) => {
   hear('turn/completed', { threadId: T2, turn: { id: 'h2' } });
   hear('turn/completed', { threadId: T3, turn: { id: 'h3' } });
   eq([patching.turnHeard(T1).byUser, patching.turnHeard(T1).endedTurn, patching.turnHeard(T2).byUser, patching.turnHeard(T3).byUser], [false, 'h1', true, null],
-    'the host knows at a turn\'s end whose it was, even when its first message came before turn/started, and nothing of one it did not hear start');
+    'the host knows at a turn\'s end whose it was, even when its first message came before turn/started; for a turn whose start it did not hear it has no answer');
 
   /* The source takes the host's answer until the rollout has that turn's end, or a later turn's. */
   const thread = { id: T1, title: 'Night run', cwd: '/work', updatedMs: clock, createdMs: clock - 3600e3 };

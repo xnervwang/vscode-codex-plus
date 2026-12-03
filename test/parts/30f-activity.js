@@ -38,7 +38,7 @@ module.exports = async ({ eq }) => {
     'waiting wins over background work');
   eq([pick(conversationOf(th, { ...none, state: running, waiting: { decide: 0, soon: 1 } })), pick(conversationOf(th, { ...none, state: ended, left: ['command'], waiting: { decide: 0, soon: 1 } }))],
     [['working', false, 'working'], ['background', false, 'working']],
-    'a request Codex answers by itself when its countdown runs out does not make a conversation waiting');
+    'a request with a countdown does not make a conversation waiting');
   eq(pick(conversationOf(th, { ...none, state: ended })), ['stopped', false, 'idle'], 'a turn over with nothing left running is stopped');
   eq(pick(conversationOf(th, { ...none, state: null })), ['stopped', false, 'idle'], 'and so is a conversation whose rollout was not read');
   eq(pick(conversationOf({ ...th, updatedMs: now - 5 * 3600e3 }, { ...none, state: { ...running, lastActivityMs: now - 5 * 3600e3 } })),

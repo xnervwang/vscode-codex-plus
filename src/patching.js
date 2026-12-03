@@ -998,9 +998,9 @@ function noteTurn(msg) {
   }
   return thread;
 }
-/* Notes who sent a message of a running turn, from its userMessage item; true for such an item. Codex sends the item
-   when it starts and again when it completes. The item names its turn, so whether it arrives before or after that
-   turn's turn/started does not matter. */
+/* Records who sent a message of a running turn, from its userMessage item. Codex sends the item when it starts and
+   again when it completes. The item names its turn, so whether it arrives before or after that turn's turn/started
+   does not matter. */
 function noteMessage(msg) {
   const method = msg && msg.method, p = (msg && msg.params) || {}, item = p.item || {};
   if ((method !== 'item/started' && method !== 'item/completed') || item.type !== 'userMessage') return false;
@@ -1268,9 +1268,8 @@ function settle(now) {
  * watcher of its own. It runs on a conversation change and when a panel appears, and reads nothing that drawing the
  * figures did not already read.
  */
-/* The chime for a turn that has just ended: the question one when it ended on an asynchronous question, the finished
-   one when the turn counts as the user's, and none for a turn a wake-up or a notice opened, whose reply Agent Plus does
-   not announce either (lastTurnByUser, src/codex-source.js). */
+/* A turn opened by a wake-up or a notice ends without the 'done' chime, as Agent Plus does not announce its reply
+   either (lastTurnByUser, src/codex-source.js). */
 function turnEndChime(c) { return c && c.asking ? 'question' : c && c.lastTurnByUser === false ? '' : 'done'; }
 
 /* What a page's report of a chime says, by the state of its audio context. */

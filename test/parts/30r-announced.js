@@ -59,7 +59,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(await announced(2, WAKE, 'codex-plus-wakeup-2', { heardOnly: true }), { activity: 'stopped', byUser: false, shown: 0 },
     'nor when only this window\'s app-server has heard the turn end and the rollout still shows it running');
   eq(await announced(3, ENDED, 'codex-plus-detached-3'), { activity: 'stopped', byUser: true, shown: 1 },
-    'it announces the reply of a turn the end of a detached command opened');
+    'it announces the reply when the notice that a detached command ended opened the turn');
   eq(await announced(4, 'Run the tests.', '8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f'), { activity: 'stopped', byUser: true, shown: 1 },
     'and of a turn the user opened');
 };
