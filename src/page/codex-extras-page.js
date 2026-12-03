@@ -2935,6 +2935,7 @@
     hideTip();
     rowsBox.textContent = '';
     rows = [];
+    var clocks = [];
     var placeRules = function (upto) {
       for (var r = 0; r < rules.length; r++) if (rules[r].before === upto) addRule(rules[r]);
     };
@@ -2951,6 +2952,7 @@
           clock.style.fontKerning = 'none';
           clock.textContent = when;
           row.appendChild(clock);
+          clocks.push(clock);
         }
         if (when) row.appendChild(document.createTextNode('  '));
         if (sup) row.appendChild(compassIcon());
@@ -2968,6 +2970,11 @@
       })(nodes[j], texts[j], whens[j], sups[j]);
     }
     placeRules(nodes.length);
+    /* A font without tabular figures ignores tabular-nums, and a time with more zeros comes out wider, so each time
+       takes the width of the widest one. */
+    var widest = 0;
+    for (var c = 0; c < clocks.length; c++) widest = Math.max(widest, clocks[c].getBoundingClientRect().width);
+    if (widest) for (var d = 0; d < clocks.length; d++) { clocks[d].style.display = 'inline-block'; clocks[d].style.width = widest + 'px'; }
     applyFilter();
   }
 
