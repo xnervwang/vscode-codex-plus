@@ -199,23 +199,23 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     renamed.length = 0;
     asked('A title of its own');
     const theirs = await ask('A title of its own');
-    eq([theirs.result.isError, theirs.result.content[0].text, renamed.length], [true, 'Not renamed: the user named this conversation, so it is renamed only '
-      + 'when the user asks for it; suggest the new title in your reply instead. Record the suggestion first with set_title and suggest: true.', 0],
+    eq([theirs.result.isError, theirs.result.content[0].text, renamed.length], [true, 'Not renamed: the user named this conversation, so it keeps that title '
+      + 'until they ask for another; suggest the new title in your reply instead. Record the suggestion first with set_title and suggest: true.', 0],
     'a title the user chose is not changed: set_title refuses without asking the window, and says how to record a suggestion instead');
     const noted = await ask('A title of its own', { suggest: true });
     let titling = null;
     try { titling = JSON.parse(fs.readFileSync(path.join(data, `${thread}.titling.json`), 'utf8')); } catch (_) { titling = null; }
-    eq([noted.result.isError, /^Not renamed: "A title of its own" is recorded as a suggestion/.test(noted.result.content[0].text),
+    eq([noted.result.isError, /^Not renamed: "A title of its own" is kept as a suggestion/.test(noted.result.content[0].text),
       titling && titling.suggested.map((x) => [x.from, x.to])], [false, true, [['Chosen by the user', 'A title of its own']]],
     'with suggest it only notes the title in the titling record beside the plan, to put to the user');
     const twice = await ask('A title of its own', { suggest: true });
     const both = await ask('Both at once', { suggest: true, asked: true });
-    eq([twice.result.isError, /was suggested here already/.test(twice.result.content[0].text), both.result.isError, /do not go together/.test(both.result.content[0].text)],
+    eq([twice.result.isError, /was already suggested at/.test(twice.result.content[0].text), both.result.isError, /^Not renamed: asked and suggest cannot be used together\.$/.test(both.result.content[0].text)],
       [true, true, true, true], 'the same suggestion is not recorded twice, and asked and suggest together are refused');
     fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'extension', at: Date.now() - 3 * 86400e3, steward: '' }));
     const wide = await ask('一'.repeat(17));
-    eq([wide.result.isError, wide.result.content[0].text], [true, 'Not renamed: the title is 34 wide and the limit is 32, where a Chinese, '
-      + 'Japanese or Korean character counts 2; shorten it to 32 or less.'], 'one wider than 32 is refused with its width in the answer');
+    eq([wide.result.isError, wide.result.content[0].text], [true, 'Not renamed: the title is 34 wide, over the limit of 32; shorten it. '
+      + 'A CJK or full-width character or an emoji counts 2, any other character 1.'], 'one wider than 32 is refused with its width in the answer');
     fs.writeFileSync(titleFile, JSON.stringify({ format: 1, title: 'Chosen by the user', by: 'user', at: Date.now() - 3 * 86400e3, steward: '' }));
     fs.writeFileSync(rollout, [{ timestamp: new Date(Date.now() - 60e3).toISOString(), type: 'response_item',
       payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Call it "The user asked".' }] } },
@@ -267,7 +267,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
         env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
     };
-    const hinted = (turn) => /the retitle skill renames it/.test(injected(turn));
+    const hinted = (turn) => /rename it with the retitle skill/.test(injected(turn));
     const side = (suffix) => plan.replace(/\.json$/, suffix);
     const addTop = (title) => { const d = JSON.parse(fs.readFileSync(plan, 'utf8')); d.nodes.push({ title, state: 'todo' }); fs.writeFileSync(plan, JSON.stringify(d)); };
     const steward = { format: 1, sourceId: 'codex', sessionId: payload.session_id, stewards: [{ sourceId: 'claude-code', sessionId: 'a1' }], lead: { sourceId: 'claude-code', sessionId: 'a1' } };

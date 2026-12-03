@@ -57,14 +57,14 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([why(null, 'Short'), why({ by: 'extension', at: now }, 'Short'), why({ by: 'self', at: now - day - 1 }, 'Short')], ['', '', ''],
     'a title Codex gave, or the conversation\'s own rename more than a day old, gives way');
   eq([why(null, '一'.repeat(16) + 'x'), why(null, '一'.repeat(16) + 'x', true)],
-    Array(2).fill('the title is 33 wide and the limit is 32, where a Chinese, Japanese or Korean character counts 2; shorten it to 32 or less'),
+    Array(2).fill('the title is 33 wide, over the limit of 32; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1'),
     'a title wider than 32 is refused, asked for or not, in the words of Agent Plus\'s check_title');
   eq([why({ by: 'user', at: now - 30 * day }, 'Short'), why({ by: 'user', at: now - 30 * day }, 'Short', true)],
-    ['the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead', ''],
+    ['the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead', ''],
     'a title the user chose gives way only to a rename the user asked for');
   eq([why({ by: 'supervisor', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short', true)],
-    ['it was renamed by a supervisor at 2026-11-30 11:00 UTC, and is renamed at most once a day; the next rename can come after 2026-12-01 11:00 UTC',
-      'it was renamed by itself at 2026-11-30 11:00 UTC, and is renamed at most once a day; the next rename can come after 2026-12-01 11:00 UTC', ''],
+    ['a supervisor renamed it at 2026-11-30 11:00 UTC; unless the user asks for it, it can be renamed again after 2026-12-01 11:00 UTC',
+      'it renamed itself at 2026-11-30 11:00 UTC; unless the user asks for it, it can be renamed again after 2026-12-01 11:00 UTC', ''],
   'within a day of a rename by itself or a supervisor, another is refused with the time the next may come, unless the user asked');
   eq(/empty/.test(why(null, ' 📩 ')), true, 'a title of marks alone is empty');
 

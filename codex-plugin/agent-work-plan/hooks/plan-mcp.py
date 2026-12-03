@@ -130,8 +130,8 @@ TOOLS = [
                      "properties": {"thread": THREAD}}},
     {"name": "set_title", "description": "Rename this conversation when the retitle skill says to. The VS Code "
      "window hosting it renames it only when the request came from this conversation, and sets the title without "
-     "marks or extra spaces. The tool refuses any title wider than 32. Each Chinese, Japanese or Korean character "
-     "counts as 2. Unless the user asked for this rename in this turn, the tool also refuses it if the title "
+     "marks or extra spaces. The tool refuses any title wider than 32. A CJK or full-width character or an emoji "
+     "counts as 2, any other character 1. Unless the user asked for this rename in this turn, the tool also refuses it if the title "
      "contains a date, a percentage or a word about progress; if the user chose the current title; or if the "
      "conversation or its supervisor renamed it less than a day ago. The answer comes within about 15 seconds, at "
      "most about 25.",
@@ -210,9 +210,9 @@ def clear_wakeup(args):
 
 
 SUGGEST = " Record the suggestion first with set_title and suggest: true."
-NOTED = ('Not renamed: %s is recorded as a suggestion. Suggest it to the user in your reply, saying why; if the user '
-         "agrees, call set_title with it and asked: true.")
-NOTED_AGAIN = "Not noted: %s was suggested here already, at %s; do not suggest it again."
+NOTED = ('Not renamed: %s is kept as a suggestion. Put it to the user in your reply with the reason. If they agree, call '
+         "set_title again with asked: true.")
+NOTED_AGAIN = "Not noted: %s was already suggested at %s; do not bring it up again."
 
 
 def suggest_title(path, title):
@@ -241,8 +241,7 @@ def set_title(args):
         raise Refused("title is the new title, as text.")
     asked, suggesting = args.get("asked") is True, args.get("suggest") is True
     if asked and suggesting:
-        raise Refused("Not renamed: asked and suggest do not go together: a title the user asked for is set, a "
-                      "suggestion is only recorded.")
+        raise Refused("Not renamed: asked and suggest cannot be used together.")
     if suggesting:
         return suggest_title(path, title)
     got = plan_common.request_retitle(os.path.basename(path)[:-len(".json")], title, directory=os.path.dirname(path), via="tool",

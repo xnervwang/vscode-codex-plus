@@ -100,15 +100,15 @@ function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
   const w = width(plain(title));
   if (!plain(title)) return 'the title is empty';
   if (w > WIDTH_MAX) {
-    return `the title is ${w} wide and the limit is ${WIDTH_MAX}, where a Chinese, Japanese or Korean character counts 2; shorten it to ${WIDTH_MAX} or less`;
+    return `the title is ${w} wide, over the limit of ${WIDTH_MAX}; shorten it. A CJK or full-width character or an emoji counts 2, any other character 1`;
   }
   if (asked) return '';
   if (rec && rec.by === 'user') {
-    return 'the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead';
+    return 'the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead';
   }
   if (rec && (rec.by === 'self' || rec.by === 'supervisor') && now - rec.at < DAY_MS) {
-    return `it was renamed by ${rec.by === 'self' ? 'itself' : 'a supervisor'} at ${utc(rec.at)}, and is renamed at most once a day; `
-      + `the next rename can come after ${utc(rec.at + DAY_MS)}`;
+    return `${rec.by === 'self' ? 'it renamed itself' : 'a supervisor renamed it'} at ${utc(rec.at)}; `
+      + `unless the user asks for it, it can be renamed again after ${utc(rec.at + DAY_MS)}`;
   }
   return '';
 }

@@ -115,7 +115,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(recOf(), ['Renamed by the list', 'user', ''], 'a rename from the list is recorded as the user\'s');
     const SUP = '01a1b0b0-0000-7000-8000-0000000000aa';
     eq(await src.runSessionAction('rename', [made[0].id], { title: 'By the supervisor', by: 'supervisor', steward: SUP }),
-      { results: [{ sessionId: made[0].id, outcome: 'refused', reason: 'the user named this conversation, so it is renamed only when the user asks for it; suggest the new title in your reply instead' }] },
+      { results: [{ sessionId: made[0].id, outcome: 'refused', reason: 'the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead' }] },
       'a supervisor\'s rename of a title the user chose is refused, saying why');
     /* The title the fake Codex still lists, so that the worker's list read in the meantime has nothing to write. */
     titles.write(plans, made[0].id, { title: 'First', by: 'extension', at: Date.now() - 86400e3 });

@@ -112,7 +112,7 @@ module.exports = async ({ eq, tmp, root }) => {
   call(A, long, now);
   k = ask(A, long);
   await host.tick();
-  eq([result(k) && result(k).outcome, /200 wide and the limit is 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
+  eq([result(k) && result(k).outcome, /200 wide, over the limit of 32/.test((result(k) || {}).reason || ''), renamed.length], ['refused', true, 0],
     'a title wider than 32 is refused with its width in the answer');
   fs.unlinkSync(path.join(folder, `${k}.result.json`));
 
@@ -145,7 +145,7 @@ module.exports = async ({ eq, tmp, root }) => {
   tr.write(data, A, { title: 'Renamed an hour ago', by: 'self', at: now - 3600e3 });
   call(A, 'Again within the day', now);
   const again = await answered('Again within the day');
-  eq([again[0], /is renamed at most once a day/.test(again[1])], ['refused', true], 'a conversation renamed less than a day ago is not renamed again');
+  eq([again[0], /it can be renamed again after/.test(again[1])], ['refused', true], 'a conversation renamed less than a day ago is not renamed again');
   typed(A, 'Call it "Asked on the command line".', now - 60e3);
   shell(A, `python3 retitle.py --asked ${A} "Asked on the command line"`, now);
   eq(await answered('Asked on the command line', { via: 'command', asked: true }), ['done', 'renamed', ['user']],
