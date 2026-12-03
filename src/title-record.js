@@ -108,7 +108,7 @@ function refusal(rec, { title, asked = false, now = Date.now() } = {}) {
   }
   if (rec && (rec.by === 'self' || rec.by === 'supervisor') && now - rec.at < DAY_MS) {
     return `${rec.by === 'self' ? 'it renamed itself' : 'a supervisor renamed it'} at ${utc(rec.at)}; `
-      + `unless the user asks for it, it can be renamed again after ${utc(rec.at + DAY_MS)}`;
+      + `unless the user asks for a new title, it can be renamed again after ${utc(rec.at + DAY_MS)}`;
   }
   return '';
 }

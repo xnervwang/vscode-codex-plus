@@ -63,8 +63,8 @@ module.exports = async ({ eq, tmp, root }) => {
     ['the user named this conversation, so it keeps that title until they ask for another; suggest the new title in your reply instead', ''],
     'a title the user chose gives way only to a rename the user asked for');
   eq([why({ by: 'supervisor', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short'), why({ by: 'self', at: now - 3600e3 }, 'Short', true)],
-    ['a supervisor renamed it at 2026-11-30 11:00 UTC; unless the user asks for it, it can be renamed again after 2026-12-01 11:00 UTC',
-      'it renamed itself at 2026-11-30 11:00 UTC; unless the user asks for it, it can be renamed again after 2026-12-01 11:00 UTC', ''],
+    ['a supervisor renamed it at 2026-11-30 11:00 UTC; unless the user asks for a new title, it can be renamed again after 2026-12-01 11:00 UTC',
+      'it renamed itself at 2026-11-30 11:00 UTC; unless the user asks for a new title, it can be renamed again after 2026-12-01 11:00 UTC', ''],
   'within a day of a rename by itself or a supervisor, another is refused with the time the next may come, unless the user asked');
   eq(/empty/.test(why(null, ' 📩 ')), true, 'a title of marks alone is empty');
 

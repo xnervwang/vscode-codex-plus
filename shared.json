@@ -1,5 +1,5 @@
 {
-  "core": "0122978788016773187383b844c899402912a2df",
+  "core": "3a9e61fefea234c6af43d8e00eaea9b74fcf4616",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -129,7 +129,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_common.py",
       "from": "shared/plugin/hooks/plan_common.py",
-      "sha256": "8dcae2266c3ea327dfa54fe7f27c0461f4941173fe32e8e5145368ee2e2146af"
+      "sha256": "5e10f96470a27fa658e6d8d86f31b056a2ee435a36425101d2d7503e011ff58d"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan-row.py",
@@ -149,7 +149,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/inject-work-plan.py",
       "from": "shared/plugin/hooks/inject-work-plan.py",
-      "sha256": "860674fdfca6fa2adb83a2599ba8f340d42aadf0ae38af6392db65b976758678"
+      "sha256": "f8d698c6ce79cd5ed1e9fbbcbd46cece5da9f17cdd03afa8f44d497c02bb5cea"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/resume-work-plan.py",
@@ -191,7 +191,7 @@
       "path": "codex-plugin/agent-work-plan/skills/retitle/SKILL.md",
       "from": "shared/plugin/skills/retitle/SKILL.md",
       "fill": "shared/plugin/codex/retitle-skill.txt",
-      "sha256": "e77094282ace249b7dd5c376e1d55e16d1d90831ccb37522e3237a73e18733b5"
+      "sha256": "10b0741edc21455a1fb9593288bb48cb76470b7d9920b566d928ecba3e5edab5"
     }
   ]
 }

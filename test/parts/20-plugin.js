@@ -267,7 +267,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
         env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
       try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch (_) { return ''; }
     };
-    const hinted = (turn) => /rename it with the retitle skill/.test(injected(turn));
+    const hinted = (turn) => /Rename this conversation with the retitle skill/.test(injected(turn));
     const side = (suffix) => plan.replace(/\.json$/, suffix);
     const addTop = (title) => { const d = JSON.parse(fs.readFileSync(plan, 'utf8')); d.nodes.push({ title, state: 'todo' }); fs.writeFileSync(plan, JSON.stringify(d)); };
     const steward = { format: 1, sourceId: 'codex', sessionId: payload.session_id, stewards: [{ sourceId: 'claude-code', sessionId: 'a1' }], lead: { sourceId: 'claude-code', sessionId: 'a1' } };
