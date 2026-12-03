@@ -1960,6 +1960,17 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await exec('codexPlus.openThreadInTab', t0.id);
       codex = await frameWhere((want) => !!document.querySelector('[data-codex-composer-root]') && document.body.innerText.includes(want), 90000, title);
       await sleep(3000);
+      /* Another process's window entry would draw a conversation as open in another window (src/window-entries.js);
+         the extension host the reload replaced withdraws its own as it stops. */
+      const others = await call(`${OWN} const fs = require('fs'), path = require('path');
+        const dir = path.join(own('plugin-install').planDir(own('codex-files').codexHome()), 'windows');
+        let names = []; try { names = fs.readdirSync(dir); } catch (_) { return []; }
+        return names.filter((n) => +n.split('.')[0] !== process.pid).map((n) => {
+          let j = null; try { j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { /* unreadable */ }
+          let alive = false; try { process.kill(+n.split('.')[0], 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
+          return { n, alive, ageMs: j && Date.now() - j.at, pageAgeMs: j && j.pageAt ? Date.now() - j.pageAt : null, sessions: j && j.sessions };
+        });`).catch((e) => [String(e)]);
+      if (others.length) tell(`another process's window entry is in windows/ at the shot: ${JSON.stringify(others)}`);
       return union([await tabsBox(), await part(PARTS.editor)]);
     });
     await look('turn-on-after-remove', {
