@@ -60,6 +60,7 @@ const { envelope, onEnvelopeChange } = require('./envelope');
 const { withoutEnvelope, withEnvelope } = require('./title-marks');
 const { withTemporary, withoutTemporary } = require('./temporary');
 const settingsTable = require('./settings-table');
+const { sentBy, byUserOf } = require('./sent-by');
 const { safeColor } = settingsTable;
 
 /* By a conversation's activity, in Claude Code Plus's colours and at its size (radius 5.5 in a 24-unit box): green
@@ -937,6 +938,14 @@ const keepNewest = (map) => { while (map.size > TURNS_KEPT) map.delete(map.keys(
 const turnThreads = new Map();
 /* Conversation -> when this window first heard a turn of it start. */
 const firstTurns = new Map();
+/*
+ * Who sent each message that went into a conversation's running turn, from the app-server's userMessage items
+ * (src/sent-by.js), and whether the turn that ended last was the user's. The rollout says the same only once Codex has
+ * written the turn's end and the source has read it, which can be later than Agent Plus's stable period for a reply.
+ * `byUser` is null for a turn whose start this window did not hear.
+ */
+const turnSent = new Map();
+const turnsEndedBy = new Map();
 
 /*
  * A page shows the conversation its newest turn belongs to, which is what a panel opened on the new-conversation route
@@ -956,10 +965,15 @@ function noteTurn(msg) {
   const method = msg && msg.method, thread = String(((msg && msg.params) || {}).threadId || '');
   if (!thread || (method !== 'turn/started' && method !== 'turn/completed')) return '';
   if (method === 'turn/completed') {
+    const ended = String((msg.params.turn && msg.params.turn.id) || ''), sent = turnSent.get(thread);
     turnsRunning.delete(thread);
     turnsEnded.delete(thread);
     turnsEnded.set(thread, Date.now());
     keepNewest(turnsEnded);
+    turnSent.delete(thread);
+    turnsEndedBy.delete(thread);
+    turnsEndedBy.set(thread, { turn: ended, byUser: ended && sent && sent.turn === ended ? byUserOf(sent.kinds) : null });
+    keepNewest(turnsEndedBy);
   } else {
     if (!turnsRunning.has(thread) && !turnsEnded.has(thread)) {
       firstTurns.set(thread, Date.now());
@@ -968,6 +982,11 @@ function noteTurn(msg) {
     const turn = msg.params.turn && msg.params.turn.id;
     turnsRunning.set(thread, { at: Date.now(), heard: true, turn: typeof turn === 'string' ? turn : '' });
     keepNewest(turnsRunning);
+    if (typeof turn === 'string' && turn && !(turnSent.get(thread) && turnSent.get(thread).turn === turn)) {
+      turnSent.delete(thread);
+      turnSent.set(thread, { turn, items: new Set(), kinds: [] });
+      keepNewest(turnSent);
+    }
     for (const rec of registry.values()) followed(rec, thread);
     if (typeof turn === 'string' && turn) {
       turnThreads.set(turn, thread);
@@ -978,6 +997,29 @@ function noteTurn(msg) {
     }
   }
   return thread;
+}
+/* Notes who sent a message of a running turn, from its userMessage item; true for such an item. Codex sends the item
+   when it starts and again when it completes. The item names its turn, so whether it arrives before or after that
+   turn's turn/started does not matter. */
+function noteMessage(msg) {
+  const method = msg && msg.method, p = (msg && msg.params) || {}, item = p.item || {};
+  if ((method !== 'item/started' && method !== 'item/completed') || item.type !== 'userMessage') return false;
+  const thread = String(p.threadId || ''), turn = String(p.turnId || '');
+  if (!thread || !turn) return true;
+  let rec = turnSent.get(thread);
+  if (!rec || rec.turn !== turn) {
+    turnSent.delete(thread);
+    rec = { turn, items: new Set(), kinds: [] };
+    turnSent.set(thread, rec);
+    keepNewest(turnSent);
+  }
+  const id = String(item.id || '');
+  if (id && rec.items.has(id)) return true;
+  if (id) rec.items.add(id);
+  const text = (Array.isArray(item.content) ? item.content : []).map((c) => (c && c.type === 'text' && typeof c.text === 'string' ? c.text : '')).join('');
+  const kind = sentBy(item.clientId, text);
+  if (kind) rec.kinds.push(kind);
+  return true;
 }
 /*
  * A page this extension loaded again (src/broken-pages.js) starts on the route its tab's URI names: a new conversation
@@ -1052,7 +1094,9 @@ function goFollowed(rec) {
 function turnHeard(thread) {
   const r = turnsRunning.get(thread);
   const started = r && r.heard ? r.at : 0;
-  return { running: !!started && Date.now() - started < TURN_HEARD_MS, startedMs: started, endedMs: turnsEnded.get(thread) || 0 };
+  const by = turnsEndedBy.get(thread);
+  return { running: !!started && Date.now() - started < TURN_HEARD_MS, startedMs: started, endedMs: turnsEnded.get(thread) || 0,
+    endedTurn: (by && by.turn) || '', byUser: by && typeof by.byUser === 'boolean' ? by.byUser : null };
 }
 async function turnRunning(thread) {
   if (approvals.of(thread).decide > 0) return true;
@@ -1224,8 +1268,10 @@ function settle(now) {
  * watcher of its own. It runs on a conversation change and when a panel appears, and reads nothing that drawing the
  * figures did not already read.
  */
-/* The chime for a turn that has just ended: the question one when it ended on an asynchronous question. */
-function turnEndChime(c) { return c && c.asking ? 'question' : 'done'; }
+/* The chime for a turn that has just ended: the question one when it ended on an asynchronous question, the finished
+   one when the turn counts as the user's, and none for a turn a wake-up or a notice opened, whose reply Agent Plus does
+   not announce either (lastTurnByUser, src/codex-source.js). */
+function turnEndChime(c) { return c && c.asking ? 'question' : c && c.lastTurnByUser === false ? '' : 'done'; }
 
 /* What a page's report of a chime says, by the state of its audio context. */
 const CHIME_STATES = {
@@ -1359,7 +1405,7 @@ async function refreshPanels() {
       }
       /* Against the rollout's own answer, not against `state`: a turn that stopped on an approval has not finished, and
          `state` reads `prompt` for it, which would otherwise ring the finished-turn chime. */
-      if (deps.settings().chime && was && was.working && c && !c.working) postTo(panel, { type: 'codex-extras-chime', kind: turnEndChime(c) });
+      if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) postTo(panel, { type: 'codex-extras-chime', kind: turnEndChime(c) });
       postTo(panel, (figuresOn && figuresOf(c, runningCommands(thread).length)) || NO_FIGURES);
       postTo(panel, meterOn ? usageOf(c, limit, windowFromOf(c)) : NO_USAGE);
       postTo(panel, view);
@@ -1371,7 +1417,7 @@ async function refreshPanels() {
   if (side) {
     const c = now.get(side), was = last.get(side);
     if (!panels.has(side)) {
-      if (deps.settings().chime && was && was.working && c && !c.working) ring(side, turnEndChime(c));
+      if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) ring(side, turnEndChime(c));
       if (c) last.set(side, { state: c.state, working: !!c.working });
     }
     postToSidebar((figuresOn && figuresOf(c, runningCommands(side).length)) || NO_FIGURES);
@@ -1756,6 +1802,8 @@ function installHooks() {
     else if (kind === 'answer') moved = !!approvals.resolve(msg && msg.id);
     else if (kind === 'notification' && msg && msg.method === 'serverRequest/resolved') {
       moved = !!approvals.resolve(msg.params && msg.params.requestId);
+    } else if (kind === 'notification' && noteMessage(msg)) {
+      return;
     } else if (kind === 'notification' && (turn = noteTurn(msg))) {
       if (deps && deps.source && typeof deps.source._heard === 'function') deps.source._heard(turn);
       return;

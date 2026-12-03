@@ -88,6 +88,19 @@ function turnOf(st, heard, now, last) {
   return { working, endedMs: Math.max((st && !st.working && st.endedMs) || 0, heardEnd), lastEndedMs };
 }
 
+/*
+ * Whether the user started the turn that ended last, or wrote during it. The rollout says so once Codex has written the
+ * turn's end and it has been read; until then this window's app-server, which heard the turn's messages, does
+ * (src/patching.js turnHeard). The rollout decides once it has that turn's end, or a later turn's, which may have run
+ * in another window.
+ */
+function turnByUser(st, heard) {
+  const fromRollout = !(st && st.lastTurnByUser === false);
+  if (!heard || typeof heard.byUser !== 'boolean' || !heard.endedTurn) return fromRollout;
+  if (st && !st.working && st.endedMs && (st.turnId === heard.endedTurn || st.endedMs > heard.endedMs)) return fromRollout;
+  return heard.byUser;
+}
+
 /* A reason as Agent Plus's protocol has it (waitingFor), or null for anything else. */
 const REASONS = ['permission', 'question', 'plan', 'choice', 'planQuestion'];
 function reasonOf(r) {
@@ -118,7 +131,8 @@ const lastOf = (thread, st, heard) => Math.max((thread && thread.updatedMs) || 0
  * Agent Plus reads its `prompt` as a permission prompt, and finds the question in the plan itself.
  *
  * `waiting.reason` is the reason those requests give (waitingFor). A conversation waiting on a request takes its reason
- * from the request, not from its rollout or plan.
+ * from the request, not from its rollout or plan. Only requests that wait for the user indefinitely (`decide`) make it
+ * waiting; one Codex answers by itself when its countdown runs out (`soon`) does not (docs/waiting-and-chimes.md).
  */
 function conversationOf(thread, { unread, openHere, now = Date.now(), state = null, hasPlan = false, waiting = null, heard = null, left = [],
   planAsked = 0 }) {
@@ -132,15 +146,15 @@ function conversationOf(thread, { unread, openHere, now = Date.now(), state = nu
   const lastUser = (st && st.lastUserMs) || 0;
   const planned = !working && !!(lastUser && planAsked > lastUser);
   let word = 'idle';
-  if (decide || soon) word = 'prompt';
+  if (decide) word = 'prompt';
   else if (working) word = 'working';
   else if (asking) word = 'prompt';
   else if (unread.has(thread.id)) word = 'unread';
   const after = !working && Array.isArray(left) ? left.slice() : [];
   const own = word;
   if (after.length && (word === 'idle' || word === 'unread')) word = 'working';
-  const waits = !!(decide || soon || asking || planned);
-  const why = decide || soon ? reasonOf(waiting && waiting.reason) : asking ? { kind: 'question' } : planned ? { kind: 'planQuestion' } : null;
+  const waits = !!(decide || asking || planned);
+  const why = decide ? reasonOf(waiting && waiting.reason) : asking ? { kind: 'question' } : planned ? { kind: 'planQuestion' } : null;
   return {
     sessionId: thread.id,
     title: withoutTemporary(withoutEnvelope(thread.title)) || '(untitled)',
@@ -149,9 +163,10 @@ function conversationOf(thread, { unread, openHere, now = Date.now(), state = nu
     activity: waits ? 'waiting' : working ? 'working' : after.length ? 'background' : 'stopped',
     ...(waits && why ? { waitingFor: why } : {}),
     unseen: unread.has(thread.id),
-    /* The turn that ended last was started by a wake-up or a notice of this extension, not by the user
-       (src/codex-files.js rolloutState): its reply keeps the envelope, and Agent Plus does not announce it. */
-    ...(!working && st && st.lastTurnByUser === false ? { lastTurnByUser: false } : {}),
+    /* The turn that ended last was started by a wake-up or a notice that is neither the user's nor the result of the
+       conversation's background work (src/sent-by.js byUserOf): its reply keeps the envelope, and Agent Plus does
+       not announce it. */
+    ...(!working && turnByUser(st, heard) === false ? { lastTurnByUser: false } : {}),
     lastUserAt: (st && st.lastUserMs) || 0,
     running: working || after.length > 0 || openHere.has(thread.id) || now - last < RECENT_MS,
     lastActiveAt: last,

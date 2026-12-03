@@ -34,8 +34,11 @@ module.exports = async ({ eq }) => {
     'a turn stopped on an approval or a choice is waiting');
   eq(pick(conversationOf(th, { ...none, state: { ...ended, askedMs: now - 31e3 } })), ['waiting', false, 'prompt'],
     'a turn that ended on a question asked with request_user_input_async is waiting');
-  eq(pick(conversationOf(th, { ...none, state: ended, left: ['command'], waiting: { decide: 0, soon: 1 } })), ['waiting', false, 'prompt'],
+  eq(pick(conversationOf(th, { ...none, state: ended, left: ['command'], waiting: { decide: 1, soon: 0 } })), ['waiting', false, 'prompt'],
     'waiting wins over background work');
+  eq([pick(conversationOf(th, { ...none, state: running, waiting: { decide: 0, soon: 1 } })), pick(conversationOf(th, { ...none, state: ended, left: ['command'], waiting: { decide: 0, soon: 1 } }))],
+    [['working', false, 'working'], ['background', false, 'working']],
+    'a request Codex answers by itself when its countdown runs out does not make a conversation waiting');
   eq(pick(conversationOf(th, { ...none, state: ended })), ['stopped', false, 'idle'], 'a turn over with nothing left running is stopped');
   eq(pick(conversationOf(th, { ...none, state: null })), ['stopped', false, 'idle'], 'and so is a conversation whose rollout was not read');
   eq(pick(conversationOf({ ...th, updatedMs: now - 5 * 3600e3 }, { ...none, state: { ...running, lastActivityMs: now - 5 * 3600e3 } })),

@@ -405,11 +405,22 @@ async function activate(context) {
     try { others = windowEntries.others(install.planDir(files.codexHome())); } catch (_) { /* none readable */ }
     return uninstallPlan.keepsShared({ standing: s, build: String(loadedStamp || '') }, others);
   };
+  /* A wake-up or a notice goes into a conversation once no turn of it has run for SETTLE_MS. Agent Plus announces a
+     reply after five seconds without a new turn, and a turn that a wake-up or a notice opened inside that time would
+     hold back the notice of the user's reply until it ended too. */
+  const SETTLE_MS = 10000;
+  const settling = (id) => {
+    try {
+      const h = patching.turnHeard(id), c = source.threadState(id);
+      if (h.running || (c && (c.working || c.runningHere))) return true;
+      return Date.now() - Math.max(h.endedMs || 0, (c && c.lastReplyAt) || 0) < SETTLE_MS;
+    } catch (_) { return false; }
+  };
   /* The notice a conversation gets once a command it left running detached is no longer running (src/detached-ends.js). */
   const sharedDir = () => path.join(install.planDir(files.codexHome()), SHARE_DIR);
   const endsOn = () => runs('detachedEndNotices') && trusted() && keepsShared();
   const ends = detachedEnds.createDetachedEnds({ dir: sharedDir,
-    ask: (m, p) => patching.hostRequest(m, p), log: say, enabled: endsOn });
+    ask: (m, p) => patching.hostRequest(m, p), log: say, enabled: endsOn, settling });
   let delivering = false;
   const onScan = (scan) => {
     ends.observe(scan);
@@ -567,7 +578,7 @@ async function activate(context) {
      (src/wakeup.js). Only over Codex's own connection: hostRequest answers 'unavailable' until the patch hands it over,
      and a short-lived app-server would queue for a conversation nobody has open. */
   const wakes = wakeup.createWakeups({ dir: () => install.planDir(files.codexHome()), ask: (m, p) => patching.hostRequest(m, p),
-    log: say, enabled: () => runs('wakeUps') && trusted() && keepsShared() });
+    log: say, enabled: () => runs('wakeUps') && trusted() && keepsShared(), settling });
   context.subscriptions.push(wakes.start(), patching.onAppServerNotification((m, p) => {
     wakes.heard(m, p).catch(() => { /* asked again next time */ });
     /* A goal changed, by a command here, by the model or by Codex itself: the list reads the goals database again. */

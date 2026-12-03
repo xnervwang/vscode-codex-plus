@@ -191,4 +191,22 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(call({ thread: A }, 'clear_wakeup').result.isError, false, 'clear_wakeup removes it');
   eq(fs.existsSync(path.join(data, `${A}.wakeup`)), false, 'and the file is gone');
   eq(/no wake-up/i.test(call({ thread: A }, 'clear_wakeup').result.content[0].text), true, 'clearing one that is not set says so');
+
+  /* A conversation that runs a turn, or ended one only just now, is woken once it has settled (extension.js settling). */
+  {
+    const here = tmp('wake-settle');
+    let busy = true;
+    answers.available = true;
+    answers.loaded = [B];
+    answers.queue[B] = [];
+    const s = wakeup.createWakeups({ dir: () => here, ask, now: () => now, settling: (t) => busy && t === B });
+    fs.writeFileSync(path.join(here, `${B}.wakeup`), JSON.stringify({ thread: B, everyMinutes: 5, prompt: 'Look again.', setAt: (now - 600e3) / 1000,
+      expiresAt: (now - 600e3) / 1000 + 7 * 86400 }));
+    asked.length = 0;
+    await s.tick();
+    const held = adds().length;
+    busy = false;
+    await s.tick();
+    eq([held, adds().map(([, p]) => p.threadId)], [0, [B]], 'a wake-up that falls due while its conversation is settling waits, and is queued once it has settled');
+  }
 };

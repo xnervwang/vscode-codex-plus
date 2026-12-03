@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * lastTurnByUser: whether a conversation's last finished turn was the user's (src/codex-files.js rolloutState). Agent
- * Plus does not announce the reply of a turn a wake-up or a notice of this extension started, though its envelope
- * stays. The rollout lines are given newest first, as rolloutState reads them.
+ * lastTurnByUser: whether a conversation's last finished turn counts as the user's (src/codex-files.js rolloutState).
+ * Agent Plus does not announce the reply of a turn a wake-up or a supervisor's own notice started, though its envelope
+ * stays; a turn the end of the conversation's own background work started is announced. The rollout lines are given newest first, as rolloutState reads them.
  */
 const path = require('path');
 
@@ -33,7 +33,7 @@ module.exports = async ({ eq, root }) => {
     read(turn([UUID])).lastTurnByUser,
     read(turn(['codex-plus-wakeup-1796174640940'])).lastTurnByUser,
     read(turn(['codex-plus-detached-1796173839754'])).lastTurnByUser,
-  ], [true, false, false], 'a turn begun by the user\'s message is the user\'s; one begun by a wake-up or by a detached command\'s end notice is not');
+  ], [true, false, true], 'a turn begun by the user\'s message is the user\'s, and so is one begun by a detached command\'s end notice; one begun by a wake-up is not');
   /* A rollout written with item events records each message as a UserMessage item. */
   const asItems = (lines) => lines.map((l) => (l.payload.type === 'user_message' ? { ...l, payload: { type: 'item_completed', turn_id: 'turn-x',
     item: { type: 'UserMessage', id: 'item-1', ...(l.payload.client_id ? { client_id: l.payload.client_id } : {}), content: [{ type: 'text', text: l.payload.message }] } } } : l));
@@ -42,7 +42,7 @@ module.exports = async ({ eq, root }) => {
     read(asItems(turn(['codex-plus-wakeup-1796174640940']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-detached-1796173839754']))).lastTurnByUser,
     read(asItems(turn(['codex-plus-wakeup-1796174640940', UUID]))).lastTurnByUser,
-  ], [true, false, false, true], 'turns whose messages are UserMessage items read as they do with user_message events');
+  ], [true, false, true, true], 'turns whose messages are UserMessage items read as they do with user_message events');
   /* said() gives each message the uuid one from Codex's page has, so only its text tells a notice from the user's. */
   const said = (texts, { ends = true } = {}) => {
     const lines = turn([], { ends });

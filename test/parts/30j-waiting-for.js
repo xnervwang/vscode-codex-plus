@@ -92,8 +92,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const wf = (opts) => conversationOf(th, { ...none, ...opts }).waitingFor;
   eq(wf({ state: st, waiting: { decide: 1, soon: 0, reason: { kind: 'permission', tool: 'Bash' } } }), { kind: 'permission', tool: 'Bash' },
     'a conversation stopped on an approval reports the tool');
-  eq(wf({ state: st, waiting: { decide: 0, soon: 1, reason: { kind: 'question' } } }), { kind: 'question' },
-    'one stopped on a question Codex will answer by itself reports a question');
+  eq(wf({ state: st, waiting: { decide: 0, soon: 1, reason: { kind: 'question' } } }), undefined,
+    'one stopped on a question Codex will answer by itself does not wait for the user');
   eq(wf({ state: { ...ended, askedMs: now - 31e3 } }), { kind: 'question' },
     'one whose turn ended on a question asked with request_user_input_async reports a question');
   eq(wf({ state: ended, planAsked: now - 10e3 }), { kind: 'planQuestion' },

@@ -421,32 +421,34 @@ function sessionMeta(file) {
  *   model, effort  from the newest turn_context
  *   lastTool       { name, startedMs, endedMs } of the newest tool call, for the working line
  *   error          the newest task_complete's error, if it failed
- *   askedMs        when the latest turn asked the user something with request_user_input_async and no user message
- *                  came after it, 0 otherwise: that question has no app-server request. Its answer is a user message,
- *                  sent into the turn while it runs or opening the next one
+ *   askedMs        when the conversation last asked the user something with request_user_input_async, if no message
+ *                  of the user's came after it; 0 otherwise. That question has no app-server request. Its answer is a
+ *                  user message, sent into the turn while it runs or opening a later one; a turn a wake-up or a notice
+ *                  opened does not answer it
  *   lastEndedMs    when the latest finished turn ended, kept while a later turn runs; 0 if no turn ended in these lines
- *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser), 0 if none is in these lines
- *   lastTurnByUser false when the latest turn has ended and had messages sent into it, all of them notices: a wake-up,
- *                  a notice of this extension or one a supervisor sent under its own name (PLUGIN_MESSAGE,
- *                  NOTICE_TEXT); true otherwise. A Stop hook's prompt does not count as a message (HOOK_PROMPT). A turn
- *                  with no message counts as the user's, as does a wake-up's turn that a message from Codex's page, the
- *                  user's own or one sent for the user, was queued into.
+ *   lastUserMs     when the user's last message was sent (src/user-times.js typedByUser, and src/sent-by.js sentBy
+ *                  'user'), 0 if none is in these lines
+ *   lastTurnByUser false when the latest turn has ended and had messages sent into it, none of them the user's or
+ *                  the result of the conversation's own background work: a wake-up, a supervisor's notice under its own
+ *                  name, or another notice of this extension (src/sent-by.js byUserOf); true otherwise. A turn a
+ *                  detached command's or a claude --bg session's end opened counts as the user's. A Stop hook's prompt
+ *                  does not count as a message. A turn with no message counts as the user's, as does a wake-up's turn
+ *                  that a message from Codex's page, the user's own or one sent for the user, was queued into. When the
+ *                  turn's start is further back than the lines read, the messages read decide, as Claude Code Plus
+ *                  decides (lastTurnByUser in its src/relay.js).
  *
  * lastEndedMs and lastUserMs can be older than the latest turn's start, so the walk keeps going back for them.
  */
-/* The client message ids of what this extension sends into a conversation (src/wakeup.js, src/detached-ends.js); a
-   message from Codex's page carries a uuid. */
-const PLUGIN_MESSAGE = /^codex-plus-/;
-/* A notice without a PLUGIN_MESSAGE id is told by how it begins: with one of the prefixes Agent Plus gives a
-   supervisor's own notices (STEWARD_NOTICES in codex-plugin/agent-work-plan/hooks/plan_common.py), or with this
-   extension's own wording. A supervisor's message for the user begins "Sent by the supervisor" and is the user's. */
-const NOTICE_TEXT = /^\s*(?:Supervisor notice from |Steward notice from |Codex Plus notice, not a message from the user|\[Wake-up set in this conversation)/;
-/* A Stop hook's prompt, which Codex records as a user message of the turn it continues. */
-const HOOK_PROMPT = /^\s*<hook_prompt\b/;
+const { sentBy, byUserOf } = require('./sent-by');
 /* Codex's question that does not wait: the tool returns at once and the card stays on the page. */
 const ASYNC_QUESTION = 'request_user_input_async';
 /* What the page sends when the user answers that card while the turn still runs: a user message of this block alone. */
 const QUESTION_REPLY = /^\s*<send_user_message_question_reply>/;
+
+/* The client id and text of a message sent into a turn: a user_message event, or, in a rollout written with item
+   events, a UserMessage item. */
+const sentOf = (p) => (p.type === 'user_message' ? [String(p.client_id || ''), String(p.message || '')]
+  : [String(p.item.client_id || ''), (Array.isArray(p.item.content) ? p.item.content : []).map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('')]);
 
 function rolloutState(file, lines = null) {
   if (!lines) {
@@ -467,6 +469,7 @@ function rolloutState(file, lines = null) {
   const sentIn = [];
   /* Not required at the top: src/user-times.js requires this module while it loads. */
   const { typedByUser, textOf } = require('./user-times');
+  const usersOwn = (text) => typedByUser(text) && sentBy('', text) === 'user';
   const before = () => !st.context || !st.lastEndedMs || !st.lastUserMs;
   const usage = (info) => {
     const last = info.last_token_usage || {};
@@ -488,7 +491,18 @@ function rolloutState(file, lines = null) {
     const p = row.payload && typeof row.payload === 'object' ? row.payload : {};
     const ends = row.type === 'event_msg' && (p.type === 'task_complete' || p.type === 'turn_aborted');
     if (ends && !st.lastEndedMs) st.lastEndedMs = p.completed_at ? p.completed_at * 1000 : at;
-    if (!st.lastUserMs && row.type === 'response_item' && p.type === 'message' && p.role === 'user' && typedByUser(textOf(p))) st.lastUserMs = at;
+    if (!st.lastUserMs && row.type === 'response_item' && p.type === 'message' && p.role === 'user' && usersOwn(textOf(p))) st.lastUserMs = at;
+    /* A message of the user's found here is later than the question, so the question was answered. A turn a wake-up or
+       a notice opened does not answer it, so the question can be in an earlier turn than the latest. */
+    if (row.type === 'response_item' && p.type === 'message' && p.role === 'user') {
+      const text = textOf(p);
+      if (QUESTION_REPLY.test(text) || usersOwn(text)) replied = true;
+    } else if (row.type === 'event_msg' && (p.type === 'user_message' || (p.type === 'item_completed' && p.item && p.item.type === 'UserMessage'))) {
+      if (sentBy(...sentOf(p)) === 'user') replied = true;
+    }
+    if (row.type === 'response_item' && p.type === 'function_call' && p.name === ASYNC_QUESTION && !st.askedMs && !replied) {
+      st.askedMs = at;
+    }
     if (pastStart) {
       if (row.type === 'event_msg' && p.type === 'token_count' && p.info && !st.context) usage(p.info);
       if (!before()) break;
@@ -503,10 +517,8 @@ function rolloutState(file, lines = null) {
       } else if (sawEnd && !st.startedMs && (p.type === 'user_message' || (p.type === 'item_completed' && p.item && p.item.type === 'UserMessage'))) {
         /* A message sent into the turn is a user_message event, or, in a rollout written with item events, a
            UserMessage item. */
-        const id = String((p.type === 'user_message' ? p.client_id : p.item.client_id) || '');
-        const text = p.type === 'user_message' ? String(p.message || '')
-          : (Array.isArray(p.item.content) ? p.item.content : []).map((c) => (c && typeof c.text === 'string' ? c.text : '')).join('');
-        if (!HOOK_PROMPT.test(text)) sentIn.push(PLUGIN_MESSAGE.test(id) || NOTICE_TEXT.test(text) ? 'notice' : 'user');
+        const kind = sentBy(...sentOf(p));
+        if (kind) sentIn.push(kind);
       } else if ((p.type === 'task_complete' || p.type === 'turn_aborted') && !sawEnd) {
         sawEnd = true;
         st.turnId = String(p.turn_id || '');
@@ -520,14 +532,6 @@ function rolloutState(file, lines = null) {
         if (st.model && !before()) break;
         if (st.model) pastStart = true;
       }
-    }
-    /* A user message found here is later than the question, so the question was answered. */
-    if (!st.startedMs && row.type === 'response_item' && p.type === 'message' && p.role === 'user') {
-      const text = textOf(p);
-      if (QUESTION_REPLY.test(text) || typedByUser(text)) replied = true;
-    }
-    if (row.type === 'response_item' && p.type === 'function_call' && p.name === ASYNC_QUESTION && !st.startedMs && !st.askedMs && !replied) {
-      st.askedMs = at;
     }
     if (row.type === 'response_item' && !st.lastTool) {
       if (p.type === 'function_call' || p.type === 'custom_tool_call' || p.type === 'web_search_call') {
@@ -546,7 +550,7 @@ function rolloutState(file, lines = null) {
   }
   st.openCommandIds = openCommands(lines);
   st.openCommands = st.openCommandIds.length;
-  st.lastTurnByUser = !(sawEnd && !st.working && !!st.startedMs && sentIn.length > 0 && sentIn.every((k) => k === 'notice'));
+  st.lastTurnByUser = !(sawEnd && !st.working) || byUserOf(sentIn);
   return st;
 }
 

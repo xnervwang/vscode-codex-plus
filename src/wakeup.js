@@ -8,9 +8,10 @@
  *
  * The model sets one with the work plan's MCP tool set_wakeup, which writes <thread>.wakeup into the plugin's data
  * folder: the interval, the prompt, when it was set and when it expires, seven days later. Each window runs one timer
- * here. When a wake-up is due for a conversation this window's app-server has loaded (thread/loaded/list), the timer
- * puts the prompt in that conversation's queue (thread/queue/add), and Codex sends it as soon as the conversation is
- * idle, after any turn already running.
+ * here. When a wake-up is due for a conversation this window's app-server has loaded (thread/loaded/list) and no turn
+ * of it has run for a while (`settling`), the timer puts the prompt in that conversation's queue (thread/queue/add),
+ * and Codex sends it at once. A turn the wake-up opened right after the user's would hold back Agent Plus's notice of
+ * the user's reply until the wake-up's turn ended too.
  *
  * Requests go through hostRequest (src/patching.js) to this window's app-server. Conversations not loaded in any window
  * are not woken: a queued message would sit there and be sent whenever the conversation is next opened.
@@ -71,9 +72,10 @@ function planned(dir, now = Date.now()) {
 
 /*
  * `dir()` is the plugin's data folder, `ask(method, params)` a request on Codex's own connection resolving to
- * { outcome, result } (src/patching.js hostRequest), `now()` the clock.
+ * { outcome, result } (src/patching.js hostRequest), `now()` the clock, and `settling(thread)` true while the
+ * conversation runs a turn or ended one only just now.
  */
-function createWakeups({ dir, ask, now = Date.now, log = () => {}, enabled = () => true }) {
+function createWakeups({ dir, ask, now = Date.now, log = () => {}, enabled = () => true, settling = () => false }) {
   const own = (q) => q && typeof q.clientUserMessageId === 'string' && q.clientUserMessageId.startsWith(ID_PREFIX);
   const stateFile = (thread) => path.join(dir(), `${thread}${STATE}`);
 
@@ -95,6 +97,7 @@ function createWakeups({ dir, ask, now = Date.now, log = () => {}, enabled = () 
     const st = readJson(stateFile(w.thread)) || {};
     if (st.pausedAt) return false;
     if (now() < Math.max(w.setMs, +st.firedAt || 0) + w.everyMinutes * 60e3) return false;
+    if (settling(w.thread)) return false;
     const release = lock(w.thread);
     if (!release) return false;
     try {

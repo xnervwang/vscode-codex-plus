@@ -2188,26 +2188,43 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const idle = () => until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d; }, 60000, 500);
       await idle();
       check((await byUser()) === true, 'the last turn, which the user started, reads as the user\'s', await byUser());
+      /* The finished-turn chime follows the same rule as Agent Plus's notice (src/patching.js turnEndChime). The chime
+         goes when a refresh that saw the turn running sees it ended, so each turn's reply is held until it shows as
+         running. */
+      await hearChimes(codex);
+      const seenRunning = () => until(async () => { const d = await dotsOn(title); return d && d.working > 0 && d; }, 20000, 300);
+      model.hold();
       const before = model.sent(LINE);
       const at = Math.floor(Date.now() / 1000);
       fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(set), everyMinutes: 1, setAt: at - 120, expiresAt: at + 7 * 86400 }));
       let sent;
       try { sent = await until(() => model.sent(LINE) > before, 90000, 1000); } finally { fs.writeFileSync(file, set); }
       check(!!sent, 'a wake-up that falls due is sent into the conversation', { sent: model.sent(LINE) - before });
+      await seenRunning();
+      model.release();
       await sleep(1500);
       await idle();
       const after = await until(async () => (await byUser()) === false, 15000, 500);
       check(!!after, 'once the wake-up\'s turn has ended, Codex Plus reads it as not the user\'s', await byUser());
+      await sleep(2000);
+      const woke = await chimesHeard(codex);
+      check(Array.isArray(woke) && !woke.includes('done'), 'the conversation\'s page is not asked to play the finished-turn chime for the wake-up\'s turn', woke);
+      await hearChimes(codex);
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const turns = model.turns();
+      model.hold();
       await intoComposer(codex);
       await page.keyboard.type('Thanks, that will do.');
       await page.keyboard.press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), 'a message the user sends from the page reaches the made-up model', model.seen.slice(-2));
+      await seenRunning();
+      model.release();
       await sleep(1500);
       await idle();
       check(!!await until(async () => (await byUser()) === true, 15000, 500), 'once the user\'s turn has ended, the last turn reads as the user\'s again', await byUser());
+      const rang = await until(async () => { const h = await chimesHeard(codex); return h && h.includes('done') && h; }, 15000, 500);
+      check(!!rang, 'and the page is asked to play the finished-turn chime for it', await chimesHeard(codex));
     });
 
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what

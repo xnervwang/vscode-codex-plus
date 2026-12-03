@@ -51,5 +51,8 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
   eq(/build: String\(loadedStamp \|\| ''\), installed: !standsDown\(\)[,}\s]/.test(ext), true, 'which its own entry carries, with whether it is the installed one');
   eq(/\.\.\.\(heard \? \{ pageAt: Math\.floor\(heard \/ 60000\) \* 60000 \} : \{\}\)/.test(ext) && /const heard = patching\.pageHeardAt\(\);/.test(ext), true,
     'and pageAt');
+  eq(/createDetachedEnds\(\{[^}]*settling \}\)/.test(ext) && /enabled: \(\) => runs\('wakeUps'\) && trusted\(\) && keepsShared\(\), settling \}\)/.test(ext)
+    && /return Date\.now\(\) - Math\.max\(h\.endedMs \|\| 0, \(c && c\.lastReplyAt\) \|\| 0\) < SETTLE_MS;/.test(ext), true,
+  'both wait until no turn of the conversation has run for a while (src/wakeup.js, src/detached-ends.js settling)');
   ok('which window keeps the end notices and wake-ups is checked');
 };

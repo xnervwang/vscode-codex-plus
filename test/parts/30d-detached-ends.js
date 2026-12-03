@@ -137,4 +137,23 @@ module.exports = async ({ eq, tmp, root }) => {
     await c.deliver();
     eq(fs.readdirSync(path.join(shared, de.DIR)).filter((n) => n.startsWith(ID(3))), [], 'the mark a sent notice leaves is removed after a day');
   }
+
+  /* A conversation that runs a turn, or ended one only just now, gets its notice once it has settled (extension.js
+     settling), as it does a wake-up. */
+  {
+    const here = tmp('shared-settle');
+    let busy = true;
+    const s = de.createDetachedEnds({ dir: () => here, ask, now: () => clock, enabled: () => true, settling: (t) => busy && t === ID(5) });
+    const j = job(ID(5), 4700, 'npm test');
+    loaded = [ID(5)];
+    queueAnswer = { outcome: 'done', result: {} };
+    s.observe(scan([j]));
+    clock += 10e3;
+    s.observe(scan([]));
+    asked.length = 0;
+    const held = [await s.deliver(), queued().length];
+    busy = false;
+    eq([held, await s.deliver(), queued().map(([thread]) => thread)], [[0, 0], 1, [ID(5)]],
+      'its notice waits while the conversation is settling, and goes once it has settled');
+  }
 };

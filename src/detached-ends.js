@@ -63,9 +63,10 @@ function noticeText(ends) {
 /*
  * `dir()` is the shared folder in the plugin's data folder, `ask(method, params)` a request on Codex's own connection
  * (src/patching.js hostRequest), `enabled()` whether notices are sent (codexPlus.detachedEndNotices through the token
- * mode).
+ * mode), and `settling(thread)` true while the conversation runs a turn or ended one only just now: its notice waits,
+ * as a wake-up does (src/wakeup.js).
  */
-function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, log = () => {} }) {
+function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, log = () => {}, settling = () => false }) {
   const seen = new Map();
   const folder = () => path.join(dir(), DIR);
   const keyOf = (e) => `${String(e.thread).toLowerCase()}.${e.pid}.${e.start}`;
@@ -130,7 +131,7 @@ function createDetachedEnds({ dir, ask, now = Date.now, enabled = () => true, lo
     const loaded = new Set(r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.map((x) => String(x).toLowerCase()) : []);
     let sent = 0;
     for (const [thread, files] of byThread) {
-      if (!loaded.has(thread)) continue;
+      if (!loaded.has(thread) || settling(thread)) continue;
       const mark = path.join(here, `${thread}.sent`);
       if (now() - (+(readJson(mark) || {}).at || 0) < BATCH_MS) continue;
       const claimed = [];
