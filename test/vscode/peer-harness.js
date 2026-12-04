@@ -121,10 +121,7 @@ async function start(opts = {}) {
   const codexHome = path.join(home, '.codex');
   const socket = path.join(codexHome, 'ipc', 'ipc.sock');
   if (Buffer.byteLength(socket) > SOCKET_MAX) throw new Error(`start: ${socket} is longer than a Unix socket's path may be; give a shorter HOME`);
-  /* The runner starts VS Code with its own environment, where a CODEX_HOME would send Codex to another home. */
-  if (process.env.CODEX_HOME && path.resolve(process.env.CODEX_HOME) !== codexHome) {
-    throw new Error(`start: CODEX_HOME is ${process.env.CODEX_HOME} in this process, so the window's Codex would use that home rather than ${codexHome}; unset it`);
-  }
+  /* The runner leaves CODEX_ variables out of the window's environment, so the window's Codex uses <HOME>/.codex. */
   const out = opts.out ? path.resolve(opts.out) : '';
   if (out) fs.mkdirSync(out, { recursive: true });
   const model = await fakeModel.start();

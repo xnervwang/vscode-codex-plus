@@ -206,9 +206,9 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([send && send.from, send && send.to, send && send.text, send && send.via, asked.map((r) => r.kind).sort()],
       [{ sourceId: 'codex', sessionId: thread }, 'claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f', 'The export is done.', 'tool', ['list', 'send']],
       'message_conversation writes a send request from this thread, marked as a tool call, with the key and text it was given; list_conversations writes a list request');
-    eq([byId(2).isError, byId(2).content[0].text, byId(4).isError, /Conversations this one can message \(1\):/.test(byId(4).content[0].text),
+    eq([byId(2).isError, byId(2).content[0].text, byId(4).isError, /Other conversations on this machine \(1\):/.test(byId(4).content[0].text),
       /send with message_conversation with to "claude-code:8c2b4f9e/.test(byId(4).content[0].text), byId(5).isError, byId(5).content[0].text],
-    [false, 'Sent: "Release notes" (claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f) has the message. That is 1 of the 5 messages in a row the two of you may send before the user writes in either.',
+    [false, 'Sent: "Release notes" (claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f) has the message. That is message 1 of the 5 the two conversations may send in a row.',
       false, true, true, true, 'Not sent: the message is empty.'],
     'each answer is Agent Plus\'s description of the outcome, the list says to send with message_conversation, and a message that cannot be sent comes back as an error');
     eq([order.indexOf(3) < order.indexOf(2), byId(3).isError], [true, false],
