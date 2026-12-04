@@ -85,11 +85,17 @@ function write(home, { folder, modelUrl }) {
      not counted as active since the window started. */
   const twoDaysAgo = new Date(Date.now() - 2 * 86400e3);
   for (const f of rollouts(home, { folder: elsewhereFolder(folder), threads: [ELSEWHERE], ago: () => 2 })) fs.utimesSync(f, twoDaysAgo, twoDaysAgo);
+  config(home, { modelUrl });
+  return { home, threads: THREADS };
+}
+
+/* The config.toml alone, which sends every turn to the made-up model at `modelUrl`. */
+function config(home, { modelUrl }) {
+  fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(path.join(home, 'config.toml'), [
     `model = "${render.MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "high"', '',
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the tests"', `base_url = "${modelUrl}"`, 'wire_api = "responses"',
     'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
-  return { home, threads: THREADS };
 }
 
 /* Conversations Codex archived some time ago: the rollouts go under archived_sessions/, and each one's turns and file
@@ -115,4 +121,4 @@ function wakeup(home, thread, { everyMinutes = 45, prompt = 'Check whether the n
   fs.writeFileSync(path.join(dir, `${thread}.wakeup`), JSON.stringify({ everyMinutes, prompt, setAt: now, expiresAt: now + 7 * 86400 }));
 }
 
-module.exports = { write, wakeup, archived, held, THREADS, BACKGROUND, ELSEWHERE, HELD, elsewhereFolder, PLAN_BLOCK };
+module.exports = { write, config, wakeup, archived, held, THREADS, BACKGROUND, ELSEWHERE, HELD, elsewhereFolder, PLAN_BLOCK };
