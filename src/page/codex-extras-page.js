@@ -3207,14 +3207,34 @@
    * messages as well, and so do the supervisor notices that Claude Code Plus and OpenCode Agent Plus send.
    */
   var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexExtrasHookWired';
+  var HOOK_LINE = MARK + '-hook-line';
   var OWN_NOTICE = /^(?:Codex Plus notice, not a message from the user:|Supervisor notice from |Steward notice from )/;
-  function hookFed(el) {
+  /* The text of the hook's prompt or the notice in `el`, or null for any other user message. */
+  function hookText(el) {
     var f = fiberOf(el);
     for (var i = 0; f && i < HOOK_UP; i++, f = f.return) {
       var p = f.memoizedProps, item = p && typeof p === 'object' ? p.item : null;
-      if (item && typeof item === 'object' && item.type === 'user-message') return item.hookFeedback === true || OWN_NOTICE.test(String(item.message || ''));
+      if (item && typeof item === 'object' && item.type === 'user-message') {
+        var text = String(item.message || '');
+        return item.hookFeedback === true || OWN_NOTICE.test(text) ? text : null;
+      }
     }
-    return false;
+    return null;
+  }
+  /*
+   * The folded line. A supervisor notice puts its news on the lines after "Conversations you manage changed:", which a
+   * one-line clamp of the message as Codex draws it never reaches, so the line is built from the text instead: the
+   * notice's fixed opening shortened to who sent it, the conversation keys in brackets left out, and the lines joined.
+   */
+  var NOTICE_LEAD = /^(?:(Codex Plus) notice, not a message from the user:|(?:Supervisor|Steward) notice from ([^,.:]+?)(?:, not a message from the user)?[.:](?:\s*Conversations you manage changed:)?)/;
+  var NOTICE_KEY = /\s\((?:codex:|opencode-plus:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  function foldLine(text) {
+    var m = NOTICE_LEAD.exec(text);
+    var head = !m ? '' : m[1] ? 'Codex Plus notice: ' : 'Supervisor notice from ' + m[2] + ': ';
+    var lines = (m ? text.slice(m[0].length) : text).replace(NOTICE_KEY, '').split(/\r?\n/);
+    var kept = [];
+    for (var i = 0; i < lines.length; i++) { var l = lines[i].trim().replace(/^[-*]\s+/, ''); if (l) kept.push(l); }
+    return head + kept.join(' · ');
   }
   function toggleHook(b) {
     if (b.getAttribute(HOOK) === null) return;
@@ -3232,20 +3252,35 @@
       css.textContent = SEL.bubble + '[' + HOOK + ']{background:transparent !important;box-shadow:none !important;cursor:pointer;}'
         + SEL.bubble + '[' + HOOK + '],' + SEL.bubble + '[' + HOOK + '] *{color:var(--vscode-descriptionForeground,#9d9d9d) !important;}'
         + SEL.bubble + '[' + HOOK + '="fold"] [data-markdown-text-tone]{display:-webkit-box !important;-webkit-box-orient:vertical;'
-        + '-webkit-line-clamp:1;overflow:hidden;}';
+        + '-webkit-line-clamp:1;overflow:hidden;}'
+        + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']>*{display:none !important;}'
+        + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']::before{content:attr(' + HOOK_LINE + ');display:block;'
+        + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+        /* A reply that is a lone "-", as a supervisor answers a notice that needs nothing, which Codex draws as an
+           empty list item: its bullet becomes a dim dash. */
+        + SEL.assistant + ' [data-markdown-text-style]>ul:only-child:has(>li:only-child:empty){list-style:none !important;'
+        + 'padding-inline-start:0 !important;}'
+        + SEL.assistant + ' [data-markdown-text-style]>ul:only-child>li:only-child:empty::before{content:"-";'
+        + 'color:var(--vscode-descriptionForeground,#9d9d9d);}';
       document.head.appendChild(css);
     }
     var bubbles = on ? all(document, SEL.bubble) : [];
     for (var i = 0; i < bubbles.length; i++) {
-      var b = bubbles[i];
-      if (!hookFed(b)) { if (b.getAttribute(HOOK) !== null) b.removeAttribute(HOOK); continue; }
+      var b = bubbles[i], text = hookText(b), root = one(b, '[data-markdown-text-tone]');
+      if (text === null) {
+        if (b.getAttribute(HOOK) !== null) b.removeAttribute(HOOK);
+        if (root && root.getAttribute(HOOK_LINE) !== null) root.removeAttribute(HOOK_LINE);
+        continue;
+      }
       n++;
       if (b.getAttribute(HOOK) === null) b.setAttribute(HOOK, 'fold');
+      var line = foldLine(text);
+      if (root && root.getAttribute(HOOK_LINE) !== line) root.setAttribute(HOOK_LINE, line);
       if (!b[HOOK_WIRED]) { b[HOOK_WIRED] = true; b.addEventListener('click', toggleHook.bind(null, b)); }
     }
     if (!on) {
-      var marked = all(document, '[' + HOOK + ']');
-      for (var m = 0; m < marked.length; m++) marked[m].removeAttribute(HOOK);
+      var marked = all(document, '[' + HOOK + '],[' + HOOK_LINE + ']');
+      for (var m = 0; m < marked.length; m++) { marked[m].removeAttribute(HOOK); marked[m].removeAttribute(HOOK_LINE); }
       if (sheetEl) sheetEl.remove();
     }
     hookCount = n;

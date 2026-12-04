@@ -28,6 +28,18 @@ const FOUR = [
     reply: ['Make the inventory sync backoff cap configurable through SYNC_MAX_BACKOFF_MS.'] },
 ];
 
+/* A conversation that supervises others: a supervisor notice as Claude Code Plus words it, answered with a lone dash,
+   the answer the notice asks for when none of it needs the user. */
+const NOTICES = [
+  { user: 'Supervisor notice from Claude Code Plus, not a message from the user. Conversations you manage changed:\n'
+      + '- "Release checks" (0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d07) finished its turn.\n'
+      + '  Now: idle; doing: Run the release checks\n'
+      + 'Read one with the supervisor skill\'s steward-peek.py only if you need its latest reply. If none of it needs the user, '
+      + 'reply with exactly [[quiet]] or a single dash.',
+    reply: ['-'] },
+  { user: 'Is anything waiting for me?', reply: ['No. Both conversations are idle.'] },
+];
+
 const TOPICS = ['the retry delay', 'the health check', 'the cache key', 'the batch size', 'the warehouse filter', 'the log level',
   'the import job', 'the price rounding', 'the stock alert', 'the CSV export', 'the timeout', 'the sort order', 'the schema check'];
 
@@ -132,4 +144,4 @@ function write(dir, { turns = FOUR, days = [[0, turns.length]], now = Date.now()
   return { codexHome: home, home: fakeHome, times: sent, figures, turnTimes: (marks && marks.turnTimes) || {} };
 }
 
-module.exports = { write, manyTurns, FOUR, THREAD, CWD, MODEL, turnId };
+module.exports = { write, manyTurns, FOUR, NOTICES, THREAD, CWD, MODEL, turnId };

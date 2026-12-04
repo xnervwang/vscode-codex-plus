@@ -101,6 +101,8 @@ This check rejects a request another program writes in the supervisor's name wit
 
 Claude Code Plus notices about supervised conversations start with `Supervisor notice from Claude Code Plus, not a message from the user`. If a conversation thinks a message belongs elsewhere, it can forward the message to its supervisor. The handoff starts with `Handoff from`. Agent Plus delivers notices and handoffs straight to the supervisor conversation, even when it runs with Full access. With Full access, other messages between conversations wait in the message box. A notice or handoff does not count as your turn or change the time of your last message.
 
+On the Codex page a notice folds to one dim line, as a Stop hook's prompt does. The line names who sent the notice and then joins the lines under its heading, without the conversation IDs. A reply that is only `-`, the answer a notice asks for when it needs nothing from you, shows as a dim dash rather than an empty bullet.
+
 ## Your time zone
 
 When Codex runs on another machine, the plugin tells Codex your time zone, that machine's zone and the current time. It says nothing when Codex's own page (the web page Codex draws its conversation in, in the sidebar or a tab) has told Codex the same zone since the last compaction through `<codex_apps_client_time_context>`. This needs the plugin and the patch. `codexPlus.tellCodexYourTimeZone` turns it off.

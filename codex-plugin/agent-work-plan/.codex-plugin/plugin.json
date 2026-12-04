@@ -8,6 +8,7 @@
   "interface": {
     "displayName": "Work plan",
     "shortDescription": "A per-conversation tree of what is still to do",
-    "developerName": "xnervwang"
+    "developerName": "xnervwang",
+    "logo": "./assets/icon.png"
   }
 }

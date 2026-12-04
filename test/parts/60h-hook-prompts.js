@@ -43,7 +43,12 @@ module.exports = async ({ eq, root }) => {
   const hook = message(dom, 't1b', 'The summary of this conversation has not been written, and the plan has rows.', { hookFeedback: true });
   const notice = message(dom, 't1c', 'Codex Plus notice, not a message from the user: a command this conversation left running detached is no longer running.', {});
   const supNotice = message(dom, 't1d', 'Supervisor notice from Claude Code Plus, not a message from the user: "Release checks" finished its turn.', {});
-  const turn = dom.el('div', { attrs: { 'data-turn-key': 'history-content:turn:t1' }, kids: [asked.anchor, hook.anchor, notice.anchor, supNotice.anchor] });
+  const listNotice = message(dom, 't1e', 'Supervisor notice from OpenCode Agent Plus, not a message from the user. Conversations you manage changed:\n'
+    + '- "Port the parser" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d07) finished its turn.\n  Now: idle\n'
+    + '- "Docs pass" (opencode-plus:ses_4f1a2b3c4d5e6f) is waiting for the user.\nReply with exactly [[quiet]] or a single dash.', {});
+  const longHook = message(dom, 't1f', 'This turn did work, and the status was last written before the turn began.\nWrite the status with plan-row.py.', { hookFeedback: true });
+  const turn = dom.el('div', { attrs: { 'data-turn-key': 'history-content:turn:t1' },
+    kids: [asked.anchor, hook.anchor, notice.anchor, supNotice.anchor, listNotice.anchor, longHook.anchor] });
   const scroller = dom.el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn] });
   dom.setBody(dom.el('body', { kids: [scroller] }));
 
@@ -55,9 +60,18 @@ module.exports = async ({ eq, root }) => {
     "the hook's prompt is folded and has no user edge, and the user's own message is left as it is with its edge");
   eq(notice.bubble.getAttribute('data-codex-extras-hook'), 'fold', 'Codex Plus\'s own notice is folded too, though no hook sent it');
   eq(supNotice.bubble.getAttribute('data-codex-extras-hook'), 'fold', 'and so is a supervisor notice another extension sent this conversation');
+  const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-extras-hook-line');
+  eq(line(listNotice.bubble), 'Supervisor notice from OpenCode Agent Plus: "Port the parser" finished its turn. · Now: idle · '
+    + '"Docs pass" is waiting for the user. · Reply with exactly [[quiet]] or a single dash.',
+  'a folded supervisor notice reads its sender and then the news under its heading on one line, the conversation keys left out');
+  eq([line(notice.bubble), line(supNotice.bubble)], ['Codex Plus notice: a command this conversation left running detached is no longer running.',
+    'Supervisor notice from Claude Code Plus: "Release checks" finished its turn.'], 'a one-line notice keeps its news, with the opening shortened');
+  eq(line(longHook.bubble), 'This turn did work, and the status was last written before the turn began. · Write the status with plan-row.py.',
+    "a hook's prompt is joined onto one line as it is");
+  eq(line(asked.bubble), null, "the user's own message gets no folded line");
   eq(sheets(), 1, 'one stylesheet does the folding');
   const sheet = dom.document.head.querySelector('style[data-codex-extras="hook-fold"]').textContent;
-  const colourRules = sheet.split('}').map((r) => r.split('{')).filter(([sel, body]) => sel && /(^|;)color:/.test(body || '')).map(([sel]) => sel);
+  const colourRules = sheet.split('}').map((r) => r.split('{')).filter(([sel, body]) => sel && !sel.includes('::') && /(^|;)color:/.test(body || '')).map(([sel]) => sel);
   const coloured = (bubble) => { const text = bubble.querySelector('[data-markdown-text-tone]'); return colourRules.some((sel) => text.matches(sel)); };
   eq([coloured(hook.bubble), coloured(asked.bubble)], [true, false],
     "the dim colour is given to the prompt's text itself, inside Codex's markdown, and not to the user's own message");
@@ -72,7 +86,7 @@ module.exports = async ({ eq, root }) => {
   eq(asked.bubble.getAttribute('data-codex-extras-hook'), null, "a click on the user's own message changes nothing");
 
   page.view({ buttons: false });
-  eq([state(), sheets()], [[[null, true], [null, true]], 0], 'with the additions off, nothing of this is left in the page');
+  eq([state(), sheets(), line(listNotice.bubble)], [[[null, true], [null, true]], 0, null], 'with the additions off, nothing of this is left in the page');
   hook.bubble.dispatch('click', {});
   eq(hook.bubble.getAttribute('data-codex-extras-hook'), null, 'and a click on it then does nothing');
 };

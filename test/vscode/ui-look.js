@@ -1183,7 +1183,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     model.script(null);
     await look('detached-end-notice-off', {
       expect: 'In the Custom token mode with codexPlus.detachedEndNotices off, a second detached command, "setsid sleep 8", approved and left running, ends with no notice: '
-        + 'the conversation ends with Codex\'s reply that it started the short job.',
+        + 'no Codex Plus notice comes after Codex\'s reply that it started the short job. The work plan hook may follow that reply with its folded prompt '
+        + 'asking for the status, since the turn ran a command, and Codex\'s answer to it.',
     }, async () => {
       await setting('tokenMode', 'custom', 'agentPlus');
       await setting('detachedEndNotices', false);
@@ -1197,7 +1198,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       const told = lastUserText(t0.id, 'sleep 8');
       tell(told ? `a notice naming "sleep 8" was sent: ${told.slice(0, 200)}` : 'no message naming "sleep 8" was sent into the conversation while codexPlus.detachedEndNotices was off');
       await toBottom();
-      return bottomBox(420);
+      return bottomBox(560);
     });
     await setting('detachedEndNotices', undefined);
     await setting('tokenMode', undefined, 'agentPlus');

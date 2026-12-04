@@ -40,7 +40,7 @@ if (found.missing.length) {
   process.exit(0);
 }
 /* --only <name>[,<name>] runs those scenes alone: conversation, narrow, wide, stamps (stamps-300 and stamps-200), rail (rail-wide,
-   rail-narrow and rail-odd), agentmap (and agentmap-narrow), approval, background, compact, chime, long. */
+   rail-narrow and rail-odd), agentmap (and agentmap-narrow), approval, background, compact, chime, notices, long. */
 const ONLY = arg('--only') ? arg('--only').split(',') : null;
 const want = (name) => !ONLY || ONLY.includes(name);
 const OUT = path.resolve(arg('--out') || fs.mkdtempSync(path.join(os.tmpdir(), 'codex-plus-render-')));
@@ -884,6 +884,47 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       results.blocked.push(...s.b.blocked);
     } finally { await s.close(); }
   }
+
+  if (want('notices')) s = await opened('notices', { turns: fake.NOTICES });
+  if (want('notices')) try {
+    await scrollTo(s, 'bottom');
+    await sleep(800);
+    /* The notice's bubble and the lone-dash reply as drawn: the folded line's text and height against the line height,
+       whether Codex's own list is hidden, and the reply's list marker. */
+    const read = () => s.b.evaluate(`(() => {
+      const bubbles = [...document.querySelectorAll('[data-user-message-bubble]')];
+      const notice = bubbles.find((b) => /Supervisor notice/.test(b.textContent)), other = bubbles.find((b) => /waiting for me/.test(b.textContent));
+      const root = notice && notice.querySelector('[data-markdown-text-tone]');
+      const reply = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style]')][0];
+      const ul = reply && reply.querySelector('ul'), li = ul && ul.querySelector('li');
+      const lh = (e) => parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5;
+      return {
+        fold: notice && notice.getAttribute('data-codex-extras-hook'),
+        line: root && getComputedStyle(root, '::before').content,
+        lines: root && Math.round(root.getBoundingClientRect().height / lh(root) * 10) / 10,
+        listShown: !!(root && root.querySelector('ul') && root.querySelector('ul').getBoundingClientRect().height > 0),
+        otherFolded: !!(other && other.hasAttribute('data-codex-extras-hook')),
+        marker: ul && getComputedStyle(ul).listStyleType, dash: li && getComputedStyle(li, '::before').content,
+        replyLines: reply && Math.round(reply.getBoundingClientRect().height / lh(reply) * 10) / 10 };
+    })()`);
+    const folded = await read();
+    results.scenes.notices.folded = folded;
+    await shot(s, 'notices');
+    console.log(`  note  notices: the folded line reads ${folded.line}`);
+    check(folded.fold === 'fold' && /^"Supervisor notice from Claude Code Plus: \\"Release checks\\" finished its turn\. · Now: idle; doing: Run the release checks · /.test(folded.line || ''),
+      'notices: a folded supervisor notice shows who sent it and then the news from the lines under its heading, joined, without the conversation key', folded);
+    check(folded.lines !== null && folded.lines <= 1.5 && !folded.listShown, 'notices: and it takes one line, Codex\'s own drawing of the notice hidden', folded);
+    check(!folded.otherFolded, 'notices: the user\'s own message is not folded', folded);
+    check(folded.marker === 'none' && folded.dash === '"-"' && folded.replyLines <= 1.5,
+      'notices: a reply that is a lone "-" shows a dash on one line, not an empty bullet', folded);
+    const at = await centre(s, '[data-codex-extras-hook="fold"]');
+    if (at) { await s.b.click(at[0], at[1]); await sleep(500); }
+    const opened3 = await read();
+    results.scenes.notices.opened = opened3;
+    await shot(s, 'notices-open');
+    check(opened3.fold === 'open' && opened3.listShown && opened3.lines > 1.5, 'notices: a click opens the notice as Codex draws it, list and all', opened3);
+    results.blocked.push(...s.b.blocked);
+  } finally { await s.close(); }
 
   if (want('long')) s = await opened('long', { turns: fake.manyTurns(25), days: [[1, 10], [0, 15]] });
   if (want('long')) try {
