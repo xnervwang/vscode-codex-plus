@@ -2087,8 +2087,9 @@
     }
     var out;
     var inner = one(el, SEL.bubble);
-    if (inner && one(inner, '[' + MARK + '="' + SUP_BADGE + '"]')) {
-      /* A supervisor's message: its words, leaving out the badge and the hidden "Sent by the supervisor …" line. */
+    if (inner && (one(inner, '[' + MARK + '="' + SUP_BADGE + '"]') || one(inner, '[' + MARK + '="' + MSG_LABEL + '"]'))) {
+      /* A supervisor's message, or one from another conversation: its words, leaving out the badge or the label and the
+         first line they hide. */
       out = textNodesIn(inner, []).map(function (n) { return n.nodeValue || ''; }).join(' ').replace(/\s+/g, ' ').trim();
     } else if (inner) {
       out = words(inner);
@@ -2336,7 +2337,7 @@
   function colourAll(users) {
     for (var i = 0; i < users.length; i++) {
       var anchor = users[i].node, bubble = one(anchor, SEL.bubble);
-      var hook = !!(bubble && bubble.getAttribute(HOOK) !== null), sup = !!users[i].sup;
+      var hook = !!(bubble && bubble.getAttribute(HOOK) !== null), sup = !!users[i].sup || !!users[i].msg;
       flag(anchor, INK_CLASS, !!view.userColor && !hook && !sup);
       flag(bubble || anchor, EDGE_CLASS, view.userEdge !== false && !hook && !sup);
     }
@@ -3498,6 +3499,145 @@
   }
 
   /*
+   * ── A message from another conversation ──
+   *
+   * Agent Plus types a message one conversation sends another into it as input, after a first line naming the sender
+   * (its src/message-line.js, here codexExtrasMessageLine). The script hides that line, as it hides a supervisor's, and
+   * puts a label at the top of the bubble in its place: who sent it, with the name opening that conversation (the page
+   * posts kind 'openConversation'). The bubble gets a grey ground and a bar down its leading edge in the sender's title
+   * colour, or grey for one without. A message a supervisor of this conversation sent under its own name, not for the
+   * user, gets the supervisor's purple bar and a label saying it is not the user's. The host is asked with kind
+   * 'messageAsk' and the senders' keys, and answers with codex-extras-message-senders: each one's title, title colour and
+   * whether it supervises this conversation. The line's own title stands until it answers. The label's language follows
+   * the supervisor badge's.
+   */
+  var MSG_CLASS = 'codex-extras-msg', MSG_SUP_CLASS = 'codex-extras-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
+  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar';
+  var MSG_WORDS = {
+    zh: { peer: ['来自 ', ' 的消息'], sup: ['主管 ', ' 发来的消息 · 不是你的话'], tip: '打开这个对话' },
+    en: { peer: ['Message from ', ''], sup: ['Message from supervisor ', ' · not from you'], tip: 'Open this conversation' },
+  };
+  /* The theme colour of each title colour, as Agent Plus's session list draws them: VS Code has no chart colour for pink
+     or cyan. */
+  var MSG_COLORS = { red: 'charts-red', blue: 'charts-blue', green: 'charts-green', yellow: 'charts-yellow', purple: 'charts-purple',
+    orange: 'charts-orange', pink: 'terminal-ansiBrightMagenta', cyan: 'terminal-ansiCyan' };
+  var MSG_CSS = '.' + SUP_HIDE + '{display:none !important;}'
+    + '.' + MSG_CLASS + '{background-color:rgba(128,128,128,.12) !important;box-shadow:none !important;'
+    + 'border-inline-start:3px solid var(' + MSG_BAR + ',var(--vscode-descriptionForeground)) !important;padding-inline-start:8px !important;}'
+    + 'body.vscode-light .' + MSG_CLASS + '{background-color:rgba(0,0,0,.05) !important;}'
+    + 'body.vscode-high-contrast .' + MSG_CLASS + ',body.vscode-high-contrast-light .' + MSG_CLASS + '{background-color:transparent !important;}'
+    + '.' + MSG_SUP_CLASS + '{' + MSG_BAR + ':#c084fc;}'
+    + 'body.vscode-light .' + MSG_SUP_CLASS + ',body.vscode-high-contrast-light .' + MSG_SUP_CLASS + '{' + MSG_BAR + ':#7c3aed;}'
+    + '[' + MARK + '="' + MSG_LABEL + '"]{margin:0 0 6px;font-size:.85em;line-height:1.6;text-align:start;font-weight:normal;'
+    + 'color:var(--vscode-descriptionForeground);overflow-wrap:anywhere;user-select:none;}'
+    + '[' + MSG_PART + '="name"]{color:inherit;text-decoration:underline;cursor:pointer;}';
+
+  /* The sender a bubble's first line names, and the elements that hide that line; null for any other bubble. */
+  function messageOf(bubble) {
+    if (!bubble || typeof codexExtrasMessageLine === 'undefined') return null;
+    var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
+    for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
+    if (!block) return null;
+    var line = block, br = null, first = (block.children || [])[0];
+    if (first && first.tagName === 'SPAN' && first.nextSibling && first.nextSibling.nodeName === 'BR') { line = first; br = first.nextSibling; }
+    var text = String(line.textContent || ''), head = text.split('\n')[0].trim();
+    var m = codexExtrasMessageLine.parse(head);
+    if (!m) return null;
+    var whole = text.trim() === head;
+    return { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: whole ? line : null, br: whole ? br : null };
+  }
+
+  /* Puts the label at the top of the bubble, rebuilding it only when its words change. */
+  function messageLabelOn(bubble, m, lang) {
+    var el = null, kids = bubble.children || [];
+    for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === MSG_LABEL) el = kids[i];
+    var w = MSG_WORDS[lang] || MSG_WORDS.en, parts = m.supervisor ? w.sup : w.peer;
+    var key = lang + '|' + m.key + '|' + m.title + '|' + (m.supervisor ? 'S' : '');
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute(MARK, MSG_LABEL);
+    }
+    if (el.getAttribute(MARK + '-key') !== key) {
+      el.setAttribute(MARK + '-key', key);
+      el.setAttribute(MARK + '-kind', m.supervisor ? 'supervisor' : 'peer');
+      el.textContent = '';
+      var open = function (ev) {
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { /* none */ }
+        post({ kind: 'openConversation', sourceId: m.sourceId, sessionId: m.sessionId });
+      };
+      if (parts[0]) el.appendChild(document.createTextNode(parts[0]));
+      var name = document.createElement('span');
+      name.setAttribute(MSG_PART, 'name');
+      name.setAttribute('role', 'link');
+      name.setAttribute('tabindex', '0');
+      name.setAttribute('title', w.tip);
+      name.textContent = m.title || m.sessionId;
+      name.addEventListener('click', open);
+      name.addEventListener('keydown', function (ev) { if (ev && ev.key === 'Enter') open(ev); });
+      el.appendChild(name);
+      if (parts[1]) el.appendChild(document.createTextNode(parts[1]));
+    }
+    if (bubble.firstChild !== el) bubble.insertBefore(el, bubble.firstChild);
+  }
+
+  var msgCounts = { messages: 0, fromSupervisors: 0, lineHidden: 0 };
+  /* The host's answer by key, and the keys last asked about. */
+  var msgSenders = {}, msgAsked = '';
+  function askSenders(found) {
+    var keys = [];
+    for (var i = 0; i < found.length; i++) if (keys.indexOf(found[i].m.key) < 0) keys.push(found[i].m.key);
+    keys.sort();
+    var key = keys.join(',');
+    if (!keys.length || key === msgAsked) return;
+    msgAsked = key;
+    post({ kind: 'messageAsk', keys: keys });
+  }
+  function markMessages(users) {
+    var on = view.buttons !== false, found = [], hidden = 0, fromSup = 0;
+    for (var i = 0; i < users.length; i++) {
+      var bubble = on && !users[i].sup ? one(users[i].node, SEL.bubble) : null;
+      var m = bubble ? messageOf(bubble) : null;
+      users[i].msg = m;
+      if (m) found.push({ bubble: bubble, m: m });
+    }
+    askSenders(found);
+    var sheetEl = one(document, 'style[' + MARK + '="' + MSG_SHEET + '"]');
+    if (found.length && document.head && !sheetEl) {
+      sheetEl = document.createElement('style');
+      sheetEl.setAttribute(MARK, MSG_SHEET);
+      sheetEl.textContent = MSG_CSS;
+      document.head.appendChild(sheetEl);
+    }
+    var lang = found.length ? supervisorLanguage() : 'en';
+    for (var f = 0; f < found.length; f++) {
+      var b = found[f].bubble, msg = found[f].m, known = own(msgSenders, msg.key) ? msgSenders[msg.key] : null;
+      if (known && known.title) msg.title = known.title;
+      msg.supervisor = !!(known && known.supervisor === true);
+      if (msg.supervisor) fromSup++;
+      flag(b, MSG_CLASS, true);
+      flag(b, MSG_SUP_CLASS, msg.supervisor);
+      var color = known && own(MSG_COLORS, known.color) ? 'var(--vscode-' + MSG_COLORS[known.color] + ')' : '';
+      try { if (color && !msg.supervisor) b.style.setProperty(MSG_BAR, color); else b.style.removeProperty(MSG_BAR); } catch (e) { /* none */ }
+      if (msg.hide) { flag(msg.hide, SUP_HIDE, true); if (msg.br) flag(msg.br, SUP_HIDE, true); hidden++; }
+      messageLabelOn(b, msg, lang);
+    }
+    /* Clears what an earlier pass left on bubbles that no longer start with such a line, or on every one once
+       view.buttons is off. */
+    var keep = found.map(function (x) { return x.bubble; });
+    var marked = all(document, '.' + MSG_CLASS);
+    for (var k = 0; k < marked.length; k++) {
+      if (keep.indexOf(marked[k]) >= 0) continue;
+      flag(marked[k], MSG_CLASS, false);
+      flag(marked[k], MSG_SUP_CLASS, false);
+      try { marked[k].style.removeProperty(MSG_BAR); } catch (e) { /* none */ }
+    }
+    var labels = all(document, '[' + MARK + '="' + MSG_LABEL + '"]');
+    for (var g = 0; g < labels.length; g++) if (keep.indexOf(labels[g].parentNode) < 0) labels[g].remove();
+    if (!found.length && sheetEl) sheetEl.remove();
+    msgCounts = { messages: found.length, fromSupervisors: fromSup, lineHidden: hidden };
+  }
+
+  /*
    * Tells the host the id Codex puts on the newest turn this page shows, each time it changes. The host recorded which
    * conversation each started turn belongs to, and a tab opened on Codex's new-conversation route has no other way of
    * saying which conversation it went on to show. Codex first draws a turn under a placeholder key, which the host
@@ -3529,6 +3669,7 @@
     noteShownTurn(list);
     var users = stampAll(list);
     markSupervisors(users);
+    markMessages(users);
     colourAll(users);
     try { linkAll(list); } catch (e) { /* the links wait for the next pass */ }
     if (view.navigation) buildNav(users); else dropNav();
@@ -3653,6 +3794,8 @@
       /* Prompts a Stop hook gave the model, folded to one line. */
       hookPrompts: { folded: hookCount },
       supervisor: supCounts,
+      /* Messages from other conversations drawn with their label. */
+      messages: msgCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },
     };
@@ -3733,6 +3876,17 @@
       supTitles = {};
       if (m.titles && typeof m.titles === 'object') {
         Object.keys(m.titles).forEach(function (k) { if (typeof m.titles[k] === 'string') supTitles[String(k).toLowerCase()] = m.titles[k].slice(0, 200); });
+      }
+      ready();
+    } else if (m.type === 'codex-extras-message-senders') {
+      msgSenders = {};
+      if (m.senders && typeof m.senders === 'object') {
+        Object.keys(m.senders).forEach(function (k) {
+          var v = m.senders[k];
+          if (!v || typeof v !== 'object') return;
+          msgSenders[String(k)] = { title: typeof v.title === 'string' ? v.title.slice(0, 200) : '', color: typeof v.color === 'string' ? v.color : '',
+            supervisor: v.supervisor === true };
+        });
       }
       ready();
     } else if (m.type === 'codex-extras-conversations') {

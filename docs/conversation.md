@@ -52,6 +52,12 @@ Use `codexPlus.supervisorBadgeLanguage` to set the language of the badge and lin
 
 The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enabled`). Neither has a separate off switch.
 
+## Messages from other conversations
+
+The receiving conversation gets the message as input, with the first line `Message from "<title>" (<key>), not from the user:`. On Codex's page, a label at the top of the message replaces that line: "Message from <title>". Click the title to open the sending conversation. The message has a grey background and a 3-pixel bar along its leading edge in the sender's title colour from the session list, or grey if the title has no colour. High-contrast themes omit the background.
+
+When the supervisor sends its own words, the label reads "Message from supervisor <title> · not from you" and the bar is purple. Like the supervisor badge, these labels appear in English or Chinese according to `codexPlus.supervisorBadgeLanguage`.
+
 ## Links to your other conversations
 
 When a reply names another of your conversations, Codex Plus shows the name as a link in the theme's link colour. Agent Plus supplies conversations from every agent it knows, including Claude Code. Codex Plus leaves the reply unchanged while Codex writes it and adds links about half a second after the reply is complete, once Codex has drawn it again.

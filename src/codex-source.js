@@ -49,6 +49,8 @@ const { KINDS, LEFT_EVERY_MS, SHARE_DIR, SHARE_MS, IDLE_SHARE_MS, QUIET_MS } = r
 const { withoutEnvelope } = require('./title-marks');
 const { withoutTemporary } = require('./temporary');
 const waitingMarks = require('./waiting-marks');
+const messageLine = require('./message-line');
+const messages = require('./messages');
 
 /* A turn whose rollout has been silent this long is no longer running, whatever its last line says: the process that
    was writing it is gone (a closed window, a crash). Long tool calls write nothing while they run, so this is generous. */
@@ -286,8 +288,19 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
      first is still running (src/core-link.js). */
   const deliverOnce = oncePerDelivery(async (sessionId, text) => {
     if (!trusted() || !patching) return { outcome: 'notReceived', reason: 'this window cannot type into Codex' };
+    if (messageLine.isMessage(text)) {
+      /* A message from another conversation (src/messages.js): not while it waits for its user, and only into the
+         message box of one that runs with Full access or has run no turn. */
+      const c = source.threadState(sessionId);
+      if (c && c.activity === 'waiting') return { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' };
+      if (messages.heldFor(reader.state(sessionId))) {
+        if (typeof patching.prefill !== 'function') return { outcome: 'notReceived', reason: 'Codex Plus cannot put it in the message box here' };
+        return patching.prefill(sessionId, text, { quiet: true });
+      }
+    }
     return patching.deliver(sessionId, text);
   });
+  const checks = messages.createMessageCheck({ rolloutOf: (id) => files.rolloutOf(id), tail: (file, bytes) => files.tailLines(file, bytes), trusted, log });
   const subs = [];
   /*
    * Whether the user has gone somewhere else since Codex's sidebar last came to the front. The sidebar has no signal
@@ -704,7 +717,11 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
   const source = {
     protocol: PROTOCOL,
     /* ['brief'] while the conversation brief and the work plan both run. */
-    get features() { return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill']); },
+    get features() { return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : []); },
+    /* Messages between conversations (src/messages.js): Agent Plus's channel only; Codex has no channel of its own between
+       conversations. */
+    messaging: { generic: true, channels: [] },
+    madeRequest(sessionId, kind, text, details) { return checks.madeRequest(sessionId, kind, text, details); },
     id: 'codex',
     label: 'Codex',
     extensionId: EXTENSION_ID,
@@ -831,7 +848,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     /*
      * Sent as a user message on Codex's app-server connection, into the running turn if there is one, and through the
      * message box only where the app-server does not take it (src/patching.js deliver). Asked again with a delivery id
-     * it has seen, it sends nothing.
+     * it has seen, it sends nothing. A message from another conversation may instead go into the message box unsent, or
+     * be refused (deliverOnce).
      */
     deliverAnswer(sessionId, text, opts) { return deliverOnce(sessionId, text, opts); },
     /*

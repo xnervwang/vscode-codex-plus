@@ -651,6 +651,17 @@ async function activate(context) {
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
         supervisorTitles: (thread, ids) => supervisors.titles(thread, ids),
+        /* The senders of the messages from other conversations a page shows (src/messages.js): key -> { title, color,
+           supervisor }, title and colour '' where Agent Plus's list does not hold the conversation. */
+        messageSenders: (thread, keys) => {
+          const out = {};
+          for (const key of keys) {
+            const at = key.indexOf(':'), sourceId = key.slice(0, at), sessionId = key.slice(at + 1);
+            const c = convoLinks.find(sourceId, sessionId) || { title: '', color: '' };
+            out[key] = { title: c.title, color: c.color, supervisor: supervisors.isSupervisor(thread, sourceId, sessionId) };
+          }
+          return out;
+        },
         openSupervisor: async (sessionId, thread) => {
           if (await supervisors.open(thread, sessionId)) return;
           say(`the supervisor's conversation ${sessionId} a message names is not among the conversations Agent Plus knows`);

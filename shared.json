@@ -1,5 +1,5 @@
 {
-  "core": "a24b36e6124cd539ff9747a0498e1cc878087cb9",
+  "core": "423f1142a43059584f0c762bbc6b5ea5b7ef87c0",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -179,7 +179,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_agent.py",
       "from": "shared/plugin/codex/plan_agent.py",
-      "sha256": "26e6d88b2508d2a0b4b73eeb048a5dd5b14d93861af011504606bcbb1cd04c7a"
+      "sha256": "082314b96dd5cca580f015ca8629a5867e94ef484cdc8a60f8b36c43299bbeb0"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/maintain/SKILL.md",
@@ -192,6 +192,27 @@
       "from": "shared/plugin/skills/retitle/SKILL.md",
       "fill": "shared/plugin/codex/retitle-skill.txt",
       "sha256": "10b0741edc21455a1fb9593288bb48cb76470b7d9920b566d928ecba3e5edab5"
+    },
+    {
+      "path": "src/message-line.js",
+      "from": "src/message-line.js",
+      "sha256": "f449a2bcdb87d071ba12e9caef7fcc9131f10a7848ceeffef923d10f9e5db01e"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/hooks/messaging.py",
+      "from": "shared/plugin/hooks/messaging.py",
+      "sha256": "833f5dd19ef57ed05c14258da28c0f23cd6cb271b15c839f4d422ca9a34a253a"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/hooks/tell-message-from.py",
+      "from": "shared/plugin/hooks/tell-message-from.py",
+      "sha256": "a9894c64f1d34cdfe689e5cb06a034992fc38164320ade6a265eb5334deaf9cd"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/skills/messages/SKILL.md",
+      "from": "shared/plugin/skills/messages/SKILL.md",
+      "fill": "shared/plugin/codex/messages-skill.txt",
+      "sha256": "04dd3e0a14a87eba3c3be3682cffa3290ad184d9f4be4da7d3a3022891b5ce0e"
     }
   ]
 }

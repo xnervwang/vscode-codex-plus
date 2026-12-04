@@ -25,6 +25,8 @@ const MAX_ID = 200;
 const OPEN_WAIT_MS = 5000;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+/* The title colours Agent Plus names (its docs/protocol.md, allConversations). */
+const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
 
 function createConversationLinks({ core = null, enabled = () => false, onChange = () => {}, exec = async () => {}, log = () => {} } = {}) {
   let sub = null, full = [], list = [], version = 0;
@@ -36,7 +38,8 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
     try { got = core.allConversations(); } catch (e) { log(`reading Agent Plus's conversations: ${(e && e.message) || e}`); }
     full = (Array.isArray(got) ? got : []).filter((c) => c && typeof c.sessionId === 'string' && c.sessionId && c.sessionId.length <= MAX_ID)
       .slice(0, MAX_LIST).map((c) => ({ sourceId: text(c.sourceId, MAX_ID), label: text(c.label, MAX_ID), sessionId: c.sessionId,
-        title: text(c.title, MAX_TITLE), cwd: text(c.cwd, 4096), lastActiveAt: Number.isFinite(+c.lastActiveAt) ? +c.lastActiveAt : 0 }));
+        title: text(c.title, MAX_TITLE), cwd: text(c.cwd, 4096), lastActiveAt: Number.isFinite(+c.lastActiveAt) ? +c.lastActiveAt : 0,
+        color: COLORS.includes(c.color) ? c.color : '' }));
     list = full.map((c) => ({ sourceId: c.sourceId, label: c.label, sessionId: c.sessionId, title: c.title, lastActiveAt: c.lastActiveAt }));
     version++;
   }
@@ -66,6 +69,12 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
 
   /* `version` changes whenever `list` or `on` does, so a page is sent the list again only then. */
   const view = () => ({ on: !!sub, version, list });
+  /* { title, color } of a conversation in the list, for the label on a message it sent (src/messages.js); null while
+     the list is not listened to or does not hold it. */
+  const find = (sourceId, sessionId) => {
+    const c = full.find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
+    return c ? { title: c.title, color: c.color } : null;
+  };
 
   /*
    * Opens a conversation of any agent given only its id, such as the supervisor a message's first line names
@@ -113,7 +122,7 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
     list = [];
   }
 
-  return { sync, view, open, openSession, dispose };
+  return { sync, view, find, open, openSession, dispose };
 }
 
 module.exports = { createConversationLinks, FEATURE, OPEN };

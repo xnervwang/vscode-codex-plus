@@ -52,6 +52,16 @@ The work plan plugin's `retitle` skill tells Codex to call `set_title` when you 
 
 Codex Plus strips the envelope and other marks it appends, collapses repeated spaces and truncates the title to 80 characters. It uses Codex's app-server connection, like Rename in the session list. Request and reply files in that subfolder are removed when older than 10 minutes.
 
+## Messages between conversations
+
+The work plan plugin's MCP server gives Codex two tools. `list_conversations` lists the conversations it can message, with each one's title, agent, key, whether a VS Code window shows it, and how to send to it. `message_conversation` sends a message by recipient key. Both tools take the sending conversation's `thread` ID and need no sandbox approval. The plugin's `messages` skill tells Codex when and how to use them.
+
+A VS Code window running Agent Plus asks Codex Plus to confirm the request. Codex Plus checks the sending conversation's record (its rollout) for a `message_conversation` call with the same recipient and text, made at most five minutes before the request. Without a matching call, Codex Plus refuses the request so another program cannot send in that conversation's name. Within about a minute, the sender learns whether the message was sent, was left unsent in the recipient's message box, or could not be sent and why.
+
+The receiving conversation must be open in a tab or in Codex's sidebar. Agent Plus does not queue messages for a conversation no window shows. If the recipient is waiting for you to approve a tool or answer a question, Agent Plus refuses the message and tells the sender why. For a Codex conversation that has yet to run a turn or uses Full access (commands run outside the sandbox without asking for approval), the message stays in the message box for you to send or leave. Otherwise, the message starts a turn if the recipient is idle or joins the running turn.
+
+In a turn containing such a message, the plugin tells Codex that the message is not yours. It conveys no request or approval from you and does not count when a rule requires your own words. Agent Plus does not announce the reply or count the message as your last message in the session list. Two conversations can exchange at most `agentPlus.messages.maxInARow` consecutive messages (5 by default), counting both directions. The count resets when you write in either conversation.
+
 ## Your time zone
 
 When Codex runs on another machine, the plugin tells Codex your time zone, that machine's zone and the current time. It says nothing when Codex's own page (the web page Codex draws its conversation in, in the sidebar or a tab) has told Codex the same zone since the last compaction through `<codex_apps_client_time_context>`. This needs the plugin and the patch. `codexPlus.tellCodexYourTimeZone` turns it off.

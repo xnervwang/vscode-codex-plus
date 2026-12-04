@@ -6,6 +6,7 @@
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/inject-work-plan.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/tell-time-zone.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/tell-reply-images.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/tell-message-from.py\" \"${PLUGIN_DATA}\"", "timeout": 10 },
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/mark-waiting.py\" \"${PLUGIN_DATA}\"", "timeout": 10 }
         ]
       }

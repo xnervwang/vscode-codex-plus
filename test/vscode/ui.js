@@ -2227,6 +2227,50 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!rang, 'and the page is asked to play the finished-turn chime for it', await chimesHeard(codex));
     });
 
+    /* Messages between conversations (src/messages.js): the conversation in front calls the work plan's
+       message_conversation to another Codex conversation open in a tab of this window. Agent Plus takes the request,
+       Codex Plus confirms it from the sender's rollout, and the message goes into the other conversation as input after
+       a first line naming the sender. Its page draws that as a message from another conversation, and the turn it
+       starts is not the user's. */
+    await step('a message from one conversation to another', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const from = threads[0], to = threads[1];
+      const byUser = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); return r ? f.rolloutState(r).lastTurnByUser : 'no rollout';`, id)
+        .catch((e) => String(e));
+      await call('await vscode.commands.executeCommand("codexPlus.openThreadInTab", arg); return true;', to.id);
+      const opened = await until(() => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => t.input && t.input.uri && String(t.input.uri).includes(arg));', to.id), 30000, 500);
+      check(!!opened, 'messages: the conversation to message is open in a tab of this window', opened);
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      const text = 'The nightly export finished; the release checks can start.';
+      const marker = `(codex:${from.id}), not from the user:`;
+      const before = model.sent(marker), told = model.sent('has the message. That is ');
+      model.script(from.id, [{ call: 'message_conversation', namespace: 'mcp__work_plan', args: { thread: from.id, to: `codex:${to.id}`, text } },
+        { reply: 'Sent it.' }]);
+      await intoComposer(codex);
+      await page.keyboard.type('Tell the release checks the export finished.');
+      await page.keyboard.press('Enter');
+      const arrived = await until(() => model.sent(marker) > before, 90000, 500);
+      check(!!arrived, 'messages: message_conversation in one conversation reaches the other\'s model as input after the line naming the sender', { sent: model.sent(marker) - before });
+      const answered = await until(() => model.sent('has the message. That is ') > told, 30000, 500);
+      check(!!answered, 'messages: and the sender\'s tool call is answered that the other conversation has the message', { told: model.sent('has the message. That is ') - told });
+      model.script(null);
+      await until(async () => (await byUser(to.id)) === false, 60000, 1000);
+      check((await byUser(to.id)) === false, 'messages: the turn the message started in the other conversation is not the user\'s', await byUser(to.id));
+      await tabNamed(to.title).click().catch(() => {});
+      const shown = await until(async () => {
+        for (const f of page.frames()) {
+          const l = await f.evaluate(() => { const e = document.querySelector('[data-codex-extras="msg-label"]'); return e && document.visibilityState === 'visible'
+            ? { text: e.textContent, kind: e.getAttribute('data-codex-extras-kind'), bubble: !!e.closest('.codex-extras-msg') } : null; }).catch(() => null);
+          if (l) return l;
+        }
+        return null;
+      }, 30000, 500);
+      check(!!shown && shown.kind === 'peer' && shown.bubble && shown.text.startsWith('Message from '),
+        'messages: its page draws the message with a label naming the sending conversation, on the grey ground of a message from another conversation', shown);
+      await tabNamed(title).click().catch(() => {});
+    });
+
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what
        goes and what comes back (viewOf in src/patching.js, which src/page/codex-extras-page.js draws from). The turns sent
        above give the replies a duration and figures to show. */

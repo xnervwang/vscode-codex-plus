@@ -541,9 +541,29 @@ function answerSupervisors(webview) {
   asked.sent = json;
   postToWebview(webview, msg);
 }
+/*
+ * A page asks with the keys of the conversations whose messages it shows (src/messages.js), and gets for each the title
+ * and title colour Agent Plus knows, and whether it is a supervisor of the conversation the page shows. Answered at once
+ * and again whenever the answer changes.
+ */
+const SENDERS_ASKED = 20;
+const sendersAsked = new Map();
+function answerSenders(webview) {
+  const asked = sendersAsked.get(webview);
+  if (!asked) return;
+  const thread = asked.rec ? asked.rec.thread : sidebar;
+  let senders = {};
+  if (deps && typeof deps.messageSenders === 'function') { try { senders = deps.messageSenders(thread || '', asked.keys) || {}; } catch (_) { senders = {}; } }
+  const msg = { type: 'codex-extras-message-senders', senders };
+  const json = JSON.stringify(msg);
+  if (json === asked.sent) return;
+  asked.sent = json;
+  postToWebview(webview, msg);
+}
 /* Called when Agent Plus's supervisors or its list of every conversation changed. */
 function refreshSupervisors() {
   for (const webview of supervisorsAsked.keys()) answerSupervisors(webview);
+  for (const webview of sendersAsked.keys()) answerSenders(webview);
 }
 
 function refreshConversationLinks() {
@@ -681,7 +701,8 @@ async function deliverByBox(thread, text, { waitMs = ANSWER_WAIT_MS, panel = pan
 
 /*
  * Text for the message box of a conversation shown here, in a tab or in the sidebar, not to be sent (Agent Plus's
- * pen on a plan row): that view is brought forward and the page script adds the text at the end of the box
+ * pen on a plan row, or a message from another conversation held for the user): that view is brought forward, without
+ * the focus when `quiet`, and the page script adds the text at the end of the box
  * (src/page/codex-extras-page.js takePrefill), which it reports on. A page with no such script cannot take it, and
  * one that does not answer in time leaves the outcome uncertain. Until the page answers or the wait runs out, the
  * message is posted again every PREFILL_AGAIN_MS, since a tab opened for it may not be listening yet; the page takes
@@ -695,7 +716,7 @@ const PREFILL_OUTCOMES = {
   noComposer: { outcome: 'notReceived', reason: 'Codex\'s page shows no message box for it' },
   changed: { outcome: 'uncertain' },
 };
-async function prefill(thread, text, { waitMs = PREFILL_WAIT_MS, againMs = PREFILL_AGAIN_MS } = {}) {
+async function prefill(thread, text, { waitMs = PREFILL_WAIT_MS, againMs = PREFILL_AGAIN_MS, quiet = false } = {}) {
   const panel = panelsOf(thread)[0];
   const inSidebar = !panel && !!thread && sidebarShowing() === thread;
   if (!canType() || (!panel && !inSidebar)) {
@@ -704,7 +725,7 @@ async function prefill(thread, text, { waitMs = PREFILL_WAIT_MS, againMs = PREFI
   const page = pagePatchState();
   if (page && page !== 'patched') return { outcome: 'notReceived', reason: 'Codex\'s page here was built without Codex Plus\'s script; reload the window' };
   try {
-    if (panel) panel.reveal(undefined, false);
+    if (quiet) { if (panel) panel.reveal(undefined, true); } else if (panel) panel.reveal(undefined, false);
     else await deps.vscode.commands.executeCommand('chatgpt.openSidebar');
   } catch (_) { /* the text still goes to the page, only not brought forward */ }
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1646,6 +1667,14 @@ function installHooks() {
       supervisorsAsked.set(webview, { ids, rec, sent: '' });
       while (supervisorsAsked.size > SUPERVISOR_PAGES) supervisorsAsked.delete(supervisorsAsked.keys().next().value);
       answerSupervisors(webview);
+    }
+    if (msg && msg.kind === 'messageAsk' && Array.isArray(msg.keys)) {
+      const rec = recordOfWebview(webview);
+      const keys = [...new Set(msg.keys.filter((x) => typeof x === 'string' && x.includes(':') && x.length <= 300))].slice(0, SENDERS_ASKED);
+      sendersAsked.delete(webview);
+      sendersAsked.set(webview, { keys, rec, sent: '' });
+      while (sendersAsked.size > SUPERVISOR_PAGES) sendersAsked.delete(sendersAsked.keys().next().value);
+      answerSenders(webview);
     }
     if (msg && msg.kind === 'openSupervisor' && typeof msg.sessionId === 'string' && deps && typeof deps.openSupervisor === 'function') {
       const rec = recordOfWebview(webview);

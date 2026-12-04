@@ -40,6 +40,14 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return null;
   }
 
+  /* Whether `sourceId`:`sessionId` is among the supervisors Agent Plus lists for conversation `thread`. */
+  function isSupervisor(thread, sourceId, sessionId) {
+    if (!core || !thread || !coreHas(core, 'stewardList') || typeof core.stewardsOf !== 'function') return false;
+    let list = [];
+    try { list = core.stewardsOf(SOURCE_ID, String(thread)); } catch (_) { list = []; }
+    return (Array.isArray(list) ? list : []).some((s) => s && s.sourceId === sourceId && s.sessionId === sessionId);
+  }
+
   /* The titles for the page: session id -> title, '' where none is known, so the page keeps the line's own. */
   const titles = (thread, ids) => {
     const out = {};
@@ -82,7 +90,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return null;
   }
 
-  return { named, titles, open, onChange, leadOf };
+  return { named, titles, open, onChange, leadOf, isSupervisor };
 }
 
 module.exports = { createSupervisors };

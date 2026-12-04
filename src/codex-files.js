@@ -419,6 +419,11 @@ function sessionMeta(file) {
  *   context        { used, window } from the newest token_count
  *   tokens         what the whole thread has spent, from the same record
  *   model, effort  from the newest turn_context
+ *   fullAccess     from the same record: true when it neither asks for approval (approval_policy never) nor runs
+ *                  commands in a sandbox (sandbox_policy danger-full-access), Codex's Full access; false otherwise;
+ *                  null when no turn_context was read
+ *   autoReview     from the same record: true when Codex's auto-review, not the user, decides its approval requests
+ *                  (approvals_reviewer auto_review)
  *   lastTool       { name, startedMs, endedMs } of the newest tool call, for the working line
  *   error          the newest task_complete's error, if it failed
  *   askedMs        when the conversation last asked the user something with request_user_input_async, if no message
@@ -459,7 +464,7 @@ function rolloutState(file, lines = null) {
       if ((st.startedMs && st.model && st.context && st.lastUserMs) || limit >= size || limit >= TAIL_MAX) return st;
     }
   }
-  const st = { working: false, turnId: '', startedMs: 0, endedMs: 0, durationMs: 0, context: null, tokens: null, model: '', effort: '',
+  const st = { working: false, turnId: '', startedMs: 0, endedMs: 0, durationMs: 0, context: null, tokens: null, model: '', effort: '', fullAccess: null, autoReview: false,
     lastTool: null, error: '', lastActivityMs: 0, aborted: false, askedMs: 0, lastEndedMs: 0, lastUserMs: 0, lastTurnByUser: true };
   let sawEnd = false, pastStart = false, replied = false;
   const sentIn = [];
@@ -507,6 +512,10 @@ function rolloutState(file, lines = null) {
     if (row.type === 'turn_context' && !st.model) {
       st.model = String(p.model || '');
       st.effort = String(p.effort || p.reasoning_effort || '');
+      if (st.fullAccess === null) {
+        st.fullAccess = p.approval_policy === 'never' && !!p.sandbox_policy && p.sandbox_policy.type === 'danger-full-access';
+        st.autoReview = p.approvals_reviewer === 'auto_review';
+      }
     } else if (row.type === 'event_msg') {
       if (p.type === 'token_count' && !st.context && p.info) {
         usage(p.info);

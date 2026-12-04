@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const { withoutMarks } = require('./title-marks');
 const { textOf, typedByUser } = require('./user-times');
+const messageLine = require('./message-line');
 
 const FORMAT = 1;
 const DIR = 'retitle';
@@ -48,7 +49,8 @@ const MCP_NAMESPACE = 'mcp__work_plan';
 const TOOL = 'set_title';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
 const ASKED_WITHIN_MS = 30 * 60e3;
-/* User-side messages the user did not type: this extension's notices and wake-ups, and what a supervisor sent. */
+/* User-side messages the user did not type: this extension's notices and wake-ups, and what a supervisor sent; and
+   messages from other conversations, by their first line (src/message-line.js). */
 const NOT_TYPED = ['Codex Plus notice, not a message from the user', '[Wake-up set in this conversation', 'Sent by the supervisor '];
 
 function cleanTitle(title) {
@@ -80,7 +82,7 @@ function typedSince(older, at) {
     const p = row && row.type === 'response_item' && row.payload;
     if (!p || p.type !== 'message' || p.role !== 'user') continue;
     const text = textOf(p);
-    if (!typedByUser(text) || NOT_TYPED.some((pre) => text.trimStart().startsWith(pre))) continue;
+    if (!typedByUser(text) || NOT_TYPED.some((pre) => text.trimStart().startsWith(pre)) || messageLine.isMessage(text.trimStart())) continue;
     const t = Date.parse(row.timestamp);
     return Number.isFinite(t) && t >= at - ASKED_WITHIN_MS;
   }

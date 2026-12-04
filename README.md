@@ -45,6 +45,10 @@ The model can set a [wake-up](docs/work-plan.md#wake-ups) with the work plan plu
 
 Your Codex conversation can rename itself with `set_title` when you ask for a new title, when the work is clear but the title is still a placeholder or the opening words of your first message, or when the work has moved on and the title no longer fits. Like `set_wakeup`, `set_title` is a tool of the work plan plugin's [MCP server](docs/work-plan.md#work-plan) and needs no sandbox approval. It answers the model within about 15 seconds (at most about 25) with the title Codex Plus set, which may be shorter than requested or lack the marks Codex Plus adds to titles, such as the envelope for an unread reply; if Codex Plus did not rename the conversation, the answer says why. With no Codex Plus window open, it reports that the title did not change. See [renaming the conversation](docs/work-plan.md#renaming-the-conversation).
 
+### Messages between conversations
+
+Agent Plus lets conversations on the same machine message each other across VS Code windows, whether they use Codex, Claude Code (with Claude Code Plus), or OpenCode (with OpenCode Agent Plus). Codex has no messaging channel of its own and uses Agent Plus's channel. See [messages between conversations](docs/work-plan.md#messages-between-conversations) and [how such a message looks](docs/conversation.md#messages-from-other-conversations).
+
 ### Your time zone
 
 When Codex runs on another machine, the work plan plugin tells Codex [your time zone](docs/work-plan.md#your-time-zone), that machine's time zone and the current time. The plugin skips this message if Codex's own page has already told Codex your time zone since the last compaction. You can turn the time zone message off with `codexPlus.tellCodexYourTimeZone`.

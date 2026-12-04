@@ -12,7 +12,8 @@
  *   'wakeup'      a wake-up's prompt (src/wakeup.js)
  *   'background'  a notice that a command left running detached, or a claude --bg session, has stopped
  *                 (src/detached-ends.js, src/bg-ends.js)
- *   'peer'        a supervisor's notice sent under its own name
+ *   'peer'        a supervisor's notice sent under its own name, or a message another conversation sent through Agent
+ *                 Plus, by its first line (src/message-line.js)
  *   'notice'      another message with this extension's client id
  *   null          a Stop hook's prompt, which Codex records as a user message of the turn it continues
  */
@@ -29,6 +30,7 @@ const BACKGROUND_TEXT = /^Codex Plus notice, not a message from the user/;
 const PEER_TEXT = /^(?:Supervisor notice from |Steward notice from )/;
 const PEER_WRAPPER = /^\s*(?:(?:Another Claude session sent a message(?: while you were working)?|A peer session sent a message while you were working):\s*)?(?:<cross-session-message\b[^>]*>\s*)?/;
 const HOOK_PROMPT = /^\s*<hook_prompt\b/;
+const messageLine = require('./message-line');
 
 function sentBy(id, text) {
   const clientId = String(id || ''), body = String(text || '');
@@ -39,7 +41,7 @@ function sentBy(id, text) {
   const start = body.slice(body.match(PEER_WRAPPER)[0].length);
   if (WAKEUP_TEXT.test(start)) return 'wakeup';
   if (BACKGROUND_TEXT.test(start)) return 'background';
-  if (PEER_TEXT.test(start)) return 'peer';
+  if (PEER_TEXT.test(start) || messageLine.isMessage(start)) return 'peer';
   return 'user';
 }
 

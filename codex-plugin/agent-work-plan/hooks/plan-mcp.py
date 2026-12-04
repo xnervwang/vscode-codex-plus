@@ -22,11 +22,18 @@ set_title hands the new title to plan_common.request_retitle, which runs plan_co
 in retitle/ of the same data directory and waits for the window hosting the conversation to answer (src/retitle.js
 there). With suggest it renames nothing and only writes the title into the conversation's titling record, as
 retitle.py --suggest does.
+
+list_conversations and message_conversation hand their request to messaging.request_message, which puts it in the
+messages/ folder Agent Plus's windows share and waits for one of them to answer (Agent Plus's docs/protocol.md,
+"Messages between conversations"). The window checks with Codex Plus that this conversation made the call, from its
+rollout (src/messages.js there). Such a call can wait about a minute, so it runs beside the main loop and the other
+tools keep answering meanwhile.
 """
 import importlib.util
 import json
 import os
 import sys
+import threading
 import time
 import types
 
@@ -48,6 +55,7 @@ def load_row_command():
 
 ROW = load_row_command()
 import plan_common  # noqa: E402
+import messaging  # noqa: E402
 PROTOCOL = "2025-06-18"
 WAKEUP_DAYS = 7
 MAX_EVERY_MINUTES = 24 * 60
@@ -142,7 +150,28 @@ TOOLS = [
                    "this conversation to be renamed. When asked is true, the tool checks only the width limit."},
          "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
                      "to the user in your reply. Not together with asked."}}}},
+    {"name": "list_conversations", "description": "List the other conversations on this machine that this one can "
+     "message through Agent Plus, in any VS Code window: their titles, agents and keys, whether a window shows them, and "
+     "how to send to each. Load the messages skill before messaging one.",
+     "annotations": dict(ANNOTATIONS, title="List the conversations this one can message", readOnlyHint=True, idempotentHint=True),
+     "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
+                     "properties": {"thread": THREAD}}},
+    {"name": "message_conversation", "description": "Send a message to another conversation on this machine through "
+     "Agent Plus, as the messages skill says. The text arrives as that conversation's input after a first line naming "
+     "this conversation; it is not the user's message there. The answer comes within about a minute.",
+     "annotations": dict(ANNOTATIONS, title="Message another conversation"),
+     "inputSchema": {"type": "object", "required": ["thread", "to", "text"], "additionalProperties": False, "properties": {
+         "thread": THREAD,
+         "to": {"type": "string", "description": "The other conversation's key, <source id>:<session id>, as "
+                "list_conversations gives it."},
+         "text": {"type": "string", "description": "The message, at most %d characters." % messaging.MAX_TEXT}}}},
 ]
+# How this agent sends on Agent Plus's channel, for the answers that say how to reach a conversation.
+SEND_HOW = 'message_conversation with to "%s"'
+# The answers to a message that mean it did not go anywhere.
+NOT_SENT = ("refused", "notReceived", "untaken", "failed")
+# The tools that wait for a VS Code window, run beside the main loop (see the module's docstring).
+WAITING = ("list_conversations", "message_conversation")
 
 
 class Refused(Exception):
@@ -257,9 +286,40 @@ def set_title(args):
     raise Refused("Not renamed: %s.%s" % (reason, SUGGEST if rule and rule[0] == "user" else ""))
 
 
+def message_thread(args):
+    thread = args.get("thread") or os.environ.get("CODEX_THREAD_ID") or ""
+    if not isinstance(thread, str) or not SESSION_NAME.match(thread):
+        raise Refused("thread is this conversation's thread id ($CODEX_THREAD_ID), not %r." % (thread,))
+    return thread
+
+
+def list_conversations(args):
+    got = messaging.request_message("list", message_thread(args), via="tool")
+    if got.get("outcome") != "listed":
+        raise Refused(messaging.describe(got, SEND_HOW))
+    return messaging.describe(got, SEND_HOW)
+
+
+def message_conversation(args):
+    to, text = args.get("to"), args.get("text")
+    if not isinstance(to, str) or not to.strip():
+        raise Refused("to is the other conversation's key, <source id>:<session id>, as list_conversations gives it.")
+    if not isinstance(text, str):
+        raise Refused("text is the message, as text.")
+    got = messaging.request_message("send", message_thread(args), to=to, text=text, via="tool")
+    said = messaging.describe(got, SEND_HOW)
+    if got.get("outcome") in NOT_SENT:
+        raise Refused(said)
+    return said
+
+
 def call(name, args):
     if not isinstance(args, dict):
         raise Refused("The arguments are not an object.")
+    if name == "list_conversations":
+        return list_conversations(args)
+    if name == "message_conversation":
+        return message_conversation(args)
     if name == "set_title":
         return set_title(args)
     if name == "set_wakeup":
@@ -318,7 +378,22 @@ def respond(msg):
     raise KeyError(method)
 
 
+WRITING = threading.Lock()
+
+
+def answer(msg):
+    reply = {"jsonrpc": "2.0", "id": msg["id"]}
+    try:
+        reply["result"] = respond(msg)
+    except KeyError:
+        reply["error"] = {"code": -32601, "message": "Method not found: %s" % msg.get("method")}
+    with WRITING:
+        sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
 def main():
+    waiting = []
     for raw in sys.stdin.buffer:
         line = raw.decode("utf-8", "replace").strip()
         if not line:
@@ -329,13 +404,14 @@ def main():
             continue
         if not isinstance(msg, dict) or "id" not in msg:
             continue
-        reply = {"jsonrpc": "2.0", "id": msg["id"]}
-        try:
-            reply["result"] = respond(msg)
-        except KeyError:
-            reply["error"] = {"code": -32601, "message": "Method not found: %s" % msg.get("method")}
-        sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
+        if msg.get("method") == "tools/call" and (msg.get("params") or {}).get("name") in WAITING:
+            t = threading.Thread(target=answer, args=(msg,), daemon=True)
+            t.start()
+            waiting.append(t)
+            continue
+        answer(msg)
+    for t in waiting:
+        t.join()
     return 0
 
 

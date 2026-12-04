@@ -58,8 +58,8 @@ function rolloutLines({ id, cwd, source = 'vscode', turns = [], startMs }) {
     const at = t.startMs;
     out.push({ timestamp: iso(at), type: 'event_msg', payload: { type: 'task_started', turn_id: t.id,
       started_at: Math.floor(at / 1000), model_context_window: 258400 } });
-    out.push({ timestamp: iso(at), type: 'turn_context', payload: { turn_id: t.id, model: t.model || 'gpt-test',
-      effort: t.effort || 'low', cwd } });
+    out.push({ timestamp: iso(at), type: 'turn_context', payload: Object.assign({ turn_id: t.id, model: t.model || 'gpt-test',
+      effort: t.effort || 'low', cwd }, t.approval ? { approval_policy: t.approval } : {}, t.sandbox ? { sandbox_policy: { type: t.sandbox } } : {}) });
     out.push(...userMessageRows({ at: at + 1, threadId: id, turnId: t.id, text: t.prompt || 'hi', item: out.length }));
     if (t.tool) {
       out.push({ timestamp: iso(at + 1000), type: 'response_item', payload: { type: 'function_call', name: t.tool,
