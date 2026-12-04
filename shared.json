@@ -1,5 +1,5 @@
 {
-  "core": "bed29e1b34962a333ce484a9d983ee22341de076",
+  "core": "dc9a5428e4e7e7622015a6e0436e27ade5e4bcdd",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -258,7 +258,7 @@
       "path": "codex-plugin/agent-work-plan/skills/supervisor/SKILL.md",
       "from": "shared/plugin/skills/supervisor/SKILL.md",
       "fill": "shared/plugin/codex/supervisor-skill.txt",
-      "sha256": "d9ac6fe0647b04faa47977ae7aa615e56546effe7e9e883916a1de34c820a10a"
+      "sha256": "c18b90399c9790cd56b43883eff80fd10f629716ddda473096109185511e3880"
     }
   ]
 }
