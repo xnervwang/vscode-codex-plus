@@ -27,6 +27,8 @@
  *   draft(page, handle, key)     the text in the conversation's message box
  *   setInbound(handle, key, { mode })   'bypass' (Codex's Full access) or 'default' for the conversation's turns
  *   lastReceived(page, handle, key)     the newest message from another conversation drawn on its page, or null
+ *   say(page, handle, key, text)        types `text` into the conversation's message box and sends it, as its user
+ *                                       would; resolves once that turn has ended
  *
  * For a Codex conversation `supKey` acting as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"),
  * each of these has the made-up model call one of the work plan's supervise_* tools in it and resolves to the text the
@@ -408,6 +410,15 @@ async function send(page, handle, fromKey, toKey, text) {
   return reason ? { outcome, via: 'generic', reason } : { outcome, via: 'generic' };
 }
 
+async function say(page, handle, key, text) {
+  const conv = known(handle, key);
+  await idle(conv.file, 30000);
+  const f = await pageOf(page, conv);
+  const turns = ended(conv.file);
+  await turnIn(page, handle, conv, f, text);
+  if (!await turnsDone(conv.file, turns + 1, 60000)) throw new Error(`say: the turn typed into ${key} did not end in 60 s`);
+}
+
 /* ── a supervisor's tools ── */
 
 /* The line Codex puts before an MCP tool's answer when it hands the answer to the model. */
@@ -618,5 +629,5 @@ async function ready(page, handle) {
 
 module.exports = { extensions, start, settings, stop, outcomeOf, ready: logged('ready', ready, { pageAt: 0, handleAt: 1 }),
   open: logged('open', open), send: logged('send', send), draft: logged('draft', draft),
-  setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived),
+  setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived), say: logged('say', say),
   manage: logged('manage', manage), relay: logged('relay', relay), peek: logged('peek', peek), lastNotice: logged('lastNotice', lastNotice) };

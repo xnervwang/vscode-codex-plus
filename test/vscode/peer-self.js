@@ -167,6 +167,14 @@ async function testStage() {
       const got = await harness.lastReceived(page, handle, b);
       check(!!got && got.text === fourth, 'lastReceived: the second conversation\'s page draws that message', got);
     });
+    await step('say', async () => {
+      const words = 'Which of the jobs ran longest?';
+      const fileB = handle.convs.get(b).file;
+      await harness.say(page, handle, b, words);
+      const st = rolloutState(fileB);
+      check(!st.working && st.lastTurnByUser === true && fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(words).slice(1, -1)),
+        'say: the words typed into the second conversation run a turn of the user\'s, ended when say resolves', st);
+    });
     await step('supervise', async () => {
       const ida = a.slice('codex:'.length), idb = b.slice('codex:'.length);
       const data = path.join(p.home, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras');
