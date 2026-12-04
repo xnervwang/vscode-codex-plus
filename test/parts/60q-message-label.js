@@ -105,4 +105,40 @@ module.exports = async ({ eq, root }) => {
   page.view({ buttons: false });
   eq([mine.some((m) => m.bubble.classList.contains('codex-extras-msg') || labelOf(m.bubble)), hidden(fromClaude.spans[0])], [false, false],
     'with this extension\'s page additions off, every mark and label goes and the first line shows again');
+
+  /* Codex splits a line into spans and bare text after a colon followed by a letter, as in the real page:
+     <span>…(opencode-plus</span>:ses_5f2c8a1b9d<span>), not from the user:</span><br><span>…</span> */
+  const d2 = createDom();
+  const splitMessage = (key, title, rest, n) => {
+    const at = key.indexOf(':');
+    const p = d2.el('p', { computed: { fontSize: '13px' } });
+    p.appendChild(d2.el('span', { texts: [`Message from "${title}" (${key.slice(0, at)}`] }));
+    p.appendChild(d2.document.createTextNode(key.slice(at)));
+    p.appendChild(d2.el('span', { texts: ['), not from the user:'] }));
+    p.appendChild(d2.el('br'));
+    for (const r of rest) p.appendChild(typeof r === 'string' ? d2.el('span', { texts: [r] }) : d2.document.createTextNode(r.bare));
+    const bubble = d2.el('div', { attrs: { 'data-user-message-bubble': 'true' }, kids: [
+      d2.el('div', { kids: [d2.el('div', { attrs: { 'data-markdown-text-tone': 'user-message' }, kids: [p] })] })] });
+    const anchor = d2.el('div', { attrs: { 'data-local-conversation-user-anchor': 'true', 'data-content-search-unit-key': `s${n}:user` }, kids: [bubble] });
+    return { anchor, bubble, p };
+  };
+  const oc = splitMessage(OPENCODE, 'Migrate the parser', ['The parser is migrated.'], 1);
+  const both = splitMessage(OPENCODE, 'Migrate the parser', ['Use the key ', { bare: 'opencode-plus:ses_5f2c8a1b9d' }, ' for it.'], 2);
+  conversation(d2, [oc, both]);
+  const page2 = pageUnder(root, d2);
+  page2.view({ displayLanguage: 'en' });
+  eq([oc, both].map((m) => [m.bubble.classList.contains('codex-extras-msg'), labelOf(m.bubble) && labelOf(m.bubble).textContent]),
+    [[true, 'Message from Migrate the parser'], [true, 'Message from Migrate the parser']],
+    'a first line Codex split into spans and bare text still names the sender, and the bubble gets its label');
+  const kids = oc.p.childNodes;
+  eq([hidden(kids[0]), kids[1].parentNode === oc.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), oc.p.classList.contains('codex-extras-msg-bare'),
+    oc.p.style.getPropertyValue('--codex-extras-msg-size')], [true, true, true, true, false, true, '13px'],
+  'its spans and the <br> are hidden; the bare text stays where Codex put it, under a paragraph with no font size that gives its other children the size it had');
+  eq([both.p.classList.contains('codex-extras-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
+    'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
+  const css2 = d2.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-extras') === 'msg-style').textContent;
+  eq(/\.codex-extras-msg-bare\{font-size:0 !important;\}\.codex-extras-msg-bare>:not\(\.codex-extras-sup-line\)\{font-size:var\(--codex-extras-msg-size\) !important;\}/.test(css2), true,
+    'the style sheet gives such a paragraph no font size and its children the size it had');
+  page2.view({ buttons: false });
+  eq([oc.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
 };

@@ -3410,8 +3410,12 @@
   }
   function textNodesIn(el, out) {
     var kids = el.childNodes || [];
+    /* In a paragraph whose hidden first line has bare text, that text is skipped up to the first <br>. */
+    var skip = !!(el.classList && el.classList.contains(MSG_BARE));
     for (var i = 0; i < kids.length; i++) {
       var n = kids[i];
+      if (skip && n.nodeName === 'BR') skip = false;
+      if (skip) continue;
       if (n.nodeType === 3) out.push(n);
       else if (n.nodeType === 1 && !isOurs(n) && !(n.classList && n.classList.contains(SUP_HIDE))) textNodesIn(n, out);
     }
@@ -3512,7 +3516,7 @@
    * answers, the label uses the title in the first line. The label's language follows the supervisor badge's.
    */
   var MSG_CLASS = 'codex-extras-msg', MSG_SUP_CLASS = 'codex-extras-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
-  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar';
+  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar', MSG_BARE = 'codex-extras-msg-bare', MSG_SIZE = '--codex-extras-msg-size';
   var MSG_WORDS = {
     zh: { peer: ['来自 ', ' 的消息'], sup: ['主管 ', ' 发来的消息 · 不是你的话'], tip: '打开这个对话' },
     en: { peer: ['Message from ', ''], sup: ['Message from supervisor ', ' · not from you'], tip: 'Open this conversation' },
@@ -3522,6 +3526,7 @@
   var MSG_COLORS = { red: 'charts-red', blue: 'charts-blue', green: 'charts-green', yellow: 'charts-yellow', purple: 'charts-purple',
     orange: 'charts-orange', pink: 'terminal-ansiBrightMagenta', cyan: 'terminal-ansiCyan' };
   var MSG_CSS = '.' + SUP_HIDE + '{display:none !important;}'
+    + '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}'
     + '.' + MSG_CLASS + '{background-color:rgba(128,128,128,.12) !important;box-shadow:none !important;'
     + 'border-inline-start:3px solid var(' + MSG_BAR + ',var(--vscode-descriptionForeground)) !important;padding-inline-start:8px !important;}'
     + 'body.vscode-light .' + MSG_CLASS + '{background-color:rgba(0,0,0,.05) !important;}'
@@ -3538,13 +3543,31 @@
     var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
     for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
     if (!block) return null;
-    var line = block, br = null, first = (block.children || [])[0];
-    if (first && first.tagName === 'SPAN' && first.nextSibling && first.nextSibling.nodeName === 'BR') { line = first; br = first.nextSibling; }
-    var text = String(line.textContent || ''), head = text.split('\n')[0].trim();
+    /* Codex draws each line of a user message as a span with a <br> after it, but can split a line into spans and bare
+       text, as it does after a colon followed by a letter ("(opencode-plus:ses_…)"): the first line is every node
+       before the first <br>. */
+    var nodes = block.childNodes || [], cut = -1;
+    for (var j = 0; j < nodes.length && cut < 0; j++) if (nodes[j].nodeName === 'BR') cut = j;
+    var parts = [], text = '';
+    if (cut > 0) { for (var p = 0; p < cut; p++) { parts.push(nodes[p]); text += String(nodes[p].textContent || ''); } } else text = String(block.textContent || '');
+    var head = text.split('\n')[0].trim();
     var m = codexExtrasMessageLine.parse(head);
     if (!m) return null;
-    var whole = text.trim() === head;
-    return { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: whole ? line : null, br: whole ? br : null };
+    var out = { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: null, br: null, bare: null };
+    if (cut <= 0) {
+      if (text.trim() === head) out.hide = [block];
+      return out;
+    }
+    var bareText = function (n) { return n.nodeType === 3 && /\S/.test(n.nodeValue || ''); };
+    var lineBare = parts.some(bareText), restBare = false;
+    for (var r = cut + 1; r < nodes.length && !restBare; r++) restBare = bareText(nodes[r]);
+    /* Bare text cannot take a class, and moving Codex's own nodes would break its page: such a line is hidden by
+       giving the paragraph no font size and its other children their own, unless the rest also has bare text. */
+    if (lineBare && restBare) return out;
+    out.hide = parts.filter(function (n) { return n.nodeType === 1; });
+    out.br = nodes[cut];
+    if (lineBare) out.bare = block;
+    return out;
   }
 
   /* Rebuilds the label only when its words change. */
@@ -3618,7 +3641,16 @@
       flag(b, MSG_SUP_CLASS, msg.supervisor);
       var color = known && own(MSG_COLORS, known.color) ? 'var(--vscode-' + MSG_COLORS[known.color] + ')' : '';
       try { if (color && !msg.supervisor) b.style.setProperty(MSG_BAR, color); else b.style.removeProperty(MSG_BAR); } catch (e) { /* none */ }
-      if (msg.hide) { flag(msg.hide, SUP_HIDE, true); if (msg.br) flag(msg.br, SUP_HIDE, true); hidden++; }
+      if (msg.hide) {
+        for (var e = 0; e < msg.hide.length; e++) flag(msg.hide[e], SUP_HIDE, true);
+        if (msg.br) flag(msg.br, SUP_HIDE, true);
+        if (msg.bare) {
+          var size = msg.bare.style.getPropertyValue(MSG_SIZE);
+          if (!size) { var cs = styleOf(msg.bare); size = cs ? String(cs.fontSize || '') : ''; }
+          if (size) { msg.bare.style.setProperty(MSG_SIZE, size); flag(msg.bare, MSG_BARE, true); }
+        }
+        hidden++;
+      }
       messageLabelOn(b, msg, lang);
     }
     /* Clears what an earlier pass left on bubbles that no longer start with such a line, or on every one once
@@ -3633,6 +3665,8 @@
     }
     var labels = all(document, '[' + MARK + '="' + MSG_LABEL + '"]');
     for (var g = 0; g < labels.length; g++) if (keep.indexOf(labels[g].parentNode) < 0) labels[g].remove();
+    var bares = all(document, '.' + MSG_BARE), still = found.map(function (x) { return x.m.bare; });
+    for (var q = 0; q < bares.length; q++) if (still.indexOf(bares[q]) < 0) flag(bares[q], MSG_BARE, false);
     if (!found.length && sheetEl) sheetEl.remove();
     msgCounts = { messages: found.length, fromSupervisors: fromSup, lineHidden: hidden };
   }
