@@ -215,23 +215,38 @@ function stageMarketplace(stage, source = SOURCE, python = SHIPPED_PYTHON) {
 
 /*
  * One install at a time per staging folder, across the windows of the editor: a second window's staging would replace
- * the folder Codex is copying from. The lock is a directory beside the folder, since mkdir is atomic; one older than
- * STAGE_LOCK_STALE_MS was left by a window that died holding it, as an install is bounded by the app-server's timeout.
+ * the folder Codex is copying from. The lock is a directory beside the folder, since mkdir is atomic, holding the
+ * process id of the extension host that took it. A lock whose holder has exited, as one does when the window reloads
+ * during the install that runs at its first start, is taken over at once. One older than STAGE_LOCK_STALE_MS is taken
+ * over too, as an install is bounded by the app-server's timeout and the holder's id may since belong to another
+ * process.
  */
 const STAGE_LOCK_STALE_MS = 120000;
 const STAGE_LOCK_WAIT_MS = 130000;
 const STAGE_LOCK_POLL_MS = 200;
+const HOLDER = 'pid';
+function holderGone(lock) {
+  let pid = 0;
+  try { pid = Number(fs.readFileSync(path.join(lock, HOLDER), 'utf8').trim()); } catch (_) { return false; }
+  if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return false;
+  try { process.kill(pid, 0); return false; } catch (e) { return !!e && e.code === 'ESRCH'; }
+}
 async function stageLock(stage) {
   const lock = `${stage}.lock`;
   fs.mkdirSync(path.dirname(stage), { recursive: true });
   const until = Date.now() + STAGE_LOCK_WAIT_MS;
+  const drop = () => { try { fs.rmSync(lock, { recursive: true, force: true }); } catch (_) { /* taken by another */ } };
   for (;;) {
-    try { fs.mkdirSync(lock); return () => { try { fs.rmdirSync(lock); } catch (_) { /* gone */ } }; } catch (e) {
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, HOLDER), String(process.pid)); } catch (_) { /* held by age alone */ }
+      return drop;
+    } catch (e) {
       if (!e || e.code !== 'EEXIST') throw e;
     }
     let stale = false;
-    try { stale = Date.now() - fs.statSync(lock).mtimeMs > STAGE_LOCK_STALE_MS; } catch (_) { continue; }
-    if (stale) { try { fs.rmdirSync(lock); } catch (_) { /* taken by another */ } continue; }
+    try { stale = Date.now() - fs.statSync(lock).mtimeMs > STAGE_LOCK_STALE_MS || holderGone(lock); } catch (_) { continue; }
+    if (stale) { drop(); continue; }
     if (Date.now() > until) throw new Error(`another window has been installing the plugin from ${stage} for too long; try again`);
     await new Promise((r) => setTimeout(r, STAGE_LOCK_POLL_MS));
   }
