@@ -523,10 +523,9 @@ function postConvosToSidebar(thread, all = convosNow()) {
 /* Sends the list of conversations again to every conversation page in this window and to the sidebar, with the titles
    the last redraw read; called when the list itself changes. */
 /*
- * A page asks with the keys of the supervisors its messages name, <sourceId>:<sessionId> as their first lines give them
- * (claude-code:<session id> for a Claude Code supervisor), and gets their titles for its badges by the same keys, as
- * Agent Plus names them for the conversation that page shows (src/supervisors.js). It is answered at once and again
- * whenever the answer changes (refreshSupervisors).
+ * A page sends the keys of the supervisors its messages name (claude-code:<session id> for a Claude Code supervisor)
+ * and gets back, by the same keys, their titles for its badges, as Agent Plus names them for the conversation that page
+ * shows (src/supervisors.js). It is answered at once and again whenever the answer changes (refreshSupervisors).
  */
 const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
 const supervisorsAsked = new Map();

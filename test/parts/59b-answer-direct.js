@@ -129,8 +129,8 @@ module.exports = async ({ eq, tmp }) => {
   depsNow.openSupervisor = async (key, thread) => { opened.push([key, thread]); };
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', keys: ['claude-code:sup-a', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
   eq([askedFor, toPage], [[[THREAD, ['claude-code:sup-a', 'opencode-plus:ses_B']]], [['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': '' }]]],
-    'a page asking about the supervisors on its messages, by their keys, gets their titles by the same keys, looked up for the conversation it shows; '
-      + 'what is not a key is left out');
+    'a page that asks about the supervisors on its messages by their keys gets their titles back under the same keys, looked up for the conversation '
+      + 'it shows; anything that is not a key is left out');
   patching.refreshSupervisors();
   eq(toPage.length, 1, 'asked again with nothing changed, the page is sent nothing');
   names = { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': 'Day desk' };
@@ -140,8 +140,8 @@ module.exports = async ({ eq, tmp }) => {
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
   await new Promise((r) => setImmediate(r));
   eq(opened, [['opencode-plus:ses_B', THREAD]],
-    'a click on a badge opens that supervisor by its agent and session id, looked up among the supervisors of the conversation the page shows; '
-      + 'a click that names no agent opens nothing');
+    'a click on a badge opens that supervisor by its agent and session id, looked up among the supervisors of the conversation the page shows, '
+      + 'and a click without an agent opens nothing');
 
   /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
   const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };

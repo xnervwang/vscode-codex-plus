@@ -3204,7 +3204,7 @@
    *
    * It folds other hooks' prompts too: after the window reloads, Codex no longer says which hook a prompt came from.
    * The notices from src/detached-ends.js and src/bg-ends.js, about work a conversation left running, go in as user
-   * messages as well, and so do the notices another extension sends a conversation that supervises others.
+   * messages as well, and so do the supervisor notices that Claude Code Plus and OpenCode Agent Plus send.
    */
   var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexExtrasHookWired';
   var OWN_NOTICE = /^(?:Codex Plus notice, not a message from the user:|Supervisor notice from |Steward notice from )/;
@@ -3254,20 +3254,21 @@
   /*
    * ── The first line of a user message ──
    *
-   * A supervisor's message and a message from another conversation both start with a line naming who sent it, which
-   * the page hides. Codex draws each line of a user message as a span with a <br> after it, but can split a line into
-   * spans and bare text, as it does after a colon followed by a letter ("(opencode-plus:ses_…)"), so the first line is
-   * every node before the first <br>. Bare text cannot take a class, and moving Codex's own nodes would break its page:
-   * a line with bare text is hidden by giving the paragraph no font size and its other children the size it had
-   * (BARE_CSS), unless the rest of the message also has bare text.
+   * A message a supervisor passes on for the user and a message another conversation sends under its own name both
+   * start with a line naming who sent it, which the page hides. Codex draws each line of a user message as a span with
+   * a <br> after it, but can split a line into spans and bare text, as it does at a colon followed by a letter, as in
+   * an OpenCode conversation's key "(opencode-plus:ses_…)", so the first line is every node before the first <br>. Bare
+   * text cannot take a class, and moving Codex's own nodes would break its page: a line with bare text is hidden by
+   * giving the paragraph no font size and its other children the size it had (BARE_CSS), unless the rest of the message
+   * also has bare text.
    */
   var MSG_BARE = 'codex-extras-msg-bare', MSG_SIZE = '--codex-extras-msg-size', SUP_HIDE = 'codex-extras-sup-line';
   var BARE_CSS = '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}';
 
   /*
-   * The first line of `bubble` when `parse` accepts its text, else null: { got, root, hide, br, bare }. `got` is what
-   * `parse` returned, `root` the markdown root of the bubble, `hide` the elements to hide (null when the line is left
-   * showing), `br` the <br> after the line, and `bare` the paragraph to give no font size when the line has bare text.
+   * The first line of `bubble` when `parse` accepts its text, else null. `hide` holds the elements to hide (null when
+   * the line is left showing), `br` the <br> after the line, and `bare` the paragraph to give no font size when the
+   * line has bare text.
    */
   function firstLineOf(bubble, parse) {
     if (!bubble) return null;
@@ -3282,7 +3283,8 @@
     var got = parse(head);
     if (!got) return null;
     var out = { got: got, root: root, hide: null, br: null, bare: null };
-    /* The line is hidden only when it is all the text before the first <br>, or the whole message when there is no <br>. */
+    /* Hidden only when the nodes to hide hold that line and nothing else, so no word of the message itself is
+       hidden. */
     if (text.trim() !== head) return out;
     if (cut <= 0) { out.hide = [block]; return out; }
     var bareText = function (n) { return n.nodeType === 3 && /\S/.test(n.nodeValue || ''); };
@@ -3295,7 +3297,6 @@
     return out;
   }
 
-  /* Hides a line firstLineOf() found; false when it is left showing. */
   function hideFirstLine(line) {
     if (!line.hide) return false;
     for (var e = 0; e < line.hide.length; e++) flag(line.hide[e], SUP_HIDE, true);
@@ -3307,7 +3308,8 @@
     }
     return true;
   }
-  /* The paragraphs markSupervisors gave no font size in this pass, which markMessages, run after it, leaves so. */
+  /* The paragraphs markSupervisors gave no font size in this pass. markMessages runs after it and gives every other
+     paragraph marked MSG_BARE its size back, so it skips these. */
   var supBares = [];
 
   /*
@@ -3316,24 +3318,24 @@
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
    * supervisor: Sent by the supervisor "<title>" (<key>) for the user:, the key being a Claude Code conversation's
    * session id or another agent's <sourceId>:<sessionId> (Agent Plus's src/supervisor-line.js, here
-   * codexExtrasSupervisorLine, reads it). The line stays in the message, which is what the model reads. On the page the line is hidden, and a
-   * badge at the top of the bubble, just below the message's time, says who sent it, with a link that opens the
-   * supervisor's conversation (the page posts kind 'openSupervisor' with the supervisor's sourceId and sessionId, and
-   * the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and
-   * each sentence the supervisor marked as its own arrangement or finding, ending with a note such as "(what the
-   * supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
-   * messages, carry a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
-   * emoji font shows as an empty box; OpenCode Agent Plus draws the same compass. A page no wider than SUP_NARROW_PX
-   * shows the badge as the compass and the supervisor's title alone.
+   * codexExtrasSupervisorLine, parses the line). The line stays in the message, which is what the model reads. On the
+   * page the line is hidden, and a badge at the top of the bubble, just below the message's time, says who sent it,
+   * with a link that opens the supervisor's conversation (the page posts kind 'openSupervisor' and the host asks Agent
+   * Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the
+   * supervisor marked as its own arrangement or finding, ending with a note such as "(what the supervisor found)", a
+   * stronger tint. The badge, and the message's row in the list of the user's messages, carry a compass drawn in the
+   * text's colour rather than the 🧭 character, which a machine without an emoji font shows as an empty box; OpenCode
+   * Agent Plus draws the same compass. A page no wider than SUP_NARROW_PX shows the badge as the compass and the
+   * supervisor's title alone.
    *
    * The first line is read and hidden as in "The first line of a user message". The marked sentences are tinted with
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
    * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
-   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that supervisor (the
-   * host is asked with kind 'supervisorAsk' and the supervisors' keys, and answers with codex-extras-supervisors), or
-   * else the line's.
+   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives it (the host is asked with
+   * kind 'supervisorAsk' and the supervisors' keys, formed as in supervisorOf below, and answers with
+   * codex-extras-supervisors), or else the line's.
    */
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
   var SUP_CLASS = 'codex-extras-sup', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
@@ -3479,7 +3481,6 @@
   }
 
   var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
-  /* The host's titles by supervisor key, as asked, and the keys last asked about. */
   var supTitles = {}, supAsked = '';
   function askSupervisors(found) {
     var keys = [];

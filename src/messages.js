@@ -7,21 +7,20 @@
  * How Codex Plus takes part in messages between conversations (Agent Plus's docs/protocol.md, "Messages between
  * conversations"). A Codex conversation sends a message by calling the work plan server's message_conversation tool,
  * which writes the request through shared/plugin/hooks/messaging.py. Agent Plus then asks this extension, the sender's
- * source, to confirm that the conversation made the call (madeRequest). A shell command cannot write that request
- * without the user's approval, so Codex Plus accepts only a request the tool made.
+ * source, to confirm that the conversation made the call (madeRequest). A shell command can write the same request, in
+ * Codex's sandbox only with the user's approval and with Full access (below) without it, so Codex Plus accepts only a
+ * request the tool made.
  *
  * Codex Plus confirms the request only when the sender's rollout records a message_conversation call with the same
  * recipient and text, made no more than CALL_BEFORE_MS before the request. Codex writes that record on its own
  * schedule, which can be after the tool has started, so the rollout is read again for up to VERIFY_MS, inside the 10
  * seconds Agent Plus allows.
  *
- * A Codex conversation that supervises others asks Claude Code Plus for things through the work plan server's
- * supervise_relay, supervise_manage, supervise_take_lead and supervise_hand_over (Agent Plus's docs/protocol.md,
- * "Supervisor request kinds"). Claude Code Plus asks Agent Plus's confirmRequest(), which asks this source with kind
- * relay, manage, take-lead or hand-over. The request is confirmed only when the rollout records a call of that tool
- * made at or before the request and no more than CALL_BEFORE_MS before it, by the tool rather than a command, whose
- * text and other parameters, with the defaults in SUPERVISE filled in, equal the request's. `details` must carry
- * exactly the tool's parameters besides at and via, so that a field the tool does not have cannot ride along.
+ * A Codex conversation that supervises others asks Claude Code Plus for things through the work plan server's four
+ * supervise_* request tools (Agent Plus's docs/protocol.md, "Supervisor request kinds"). Claude Code Plus asks Agent
+ * Plus's confirmRequest(), which asks this source. The request is confirmed only when its `via` is 'tool' and the
+ * supervisor's rollout records the supervise_* call (supervisorCallFor). `details` must carry exactly the tool's
+ * parameters besides at and via, so that a field the tool does not have cannot ride along.
  *
  * A message Agent Plus hands to a Codex conversation goes into its message box, unsent, when the conversation has run
  * no turn yet and so its access is not known, or when it runs with Codex's Full access, which asks for no approval and
@@ -29,8 +28,8 @@
  */
 const MCP_NAMESPACE = 'mcp__work_plan';
 const TOOL = 'message_conversation';
-/* For each supervisor request kind: its tool, whether the tool's text parameter is the request's text, and the tool's
-   other parameters with the values a call that leaves one out stands for. */
+/* For each supervisor request kind: its tool, whether the request's text is the tool's text parameter (for the other
+   kinds the request's text must be empty), and the tool's other parameters with their defaults. */
 const SUPERVISE = {
   relay: { tool: 'supervise_relay', text: true, params: { to: '', action: 'send', asked: false } },
   manage: { tool: 'supervise_manage', text: false, params: { op: '', key: '', value: '' } },
@@ -47,8 +46,8 @@ function parse(text) {
   try { const v = JSON.parse(text); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
 }
 
-/* Whether a rollout's `lines` (newest first) hold a call of the work plan server's tool `tool` that `fits(args, at)`
-   accepts, `at` being when the rollout recorded it. */
+/* Looks in a rollout's `lines` for a call of the work plan server's `tool` that `fits(args, at)` accepts, `at` being
+   when the rollout recorded it. */
 function callOf(lines, tool, fits) {
   for (const line of lines) {
     if (!line.includes('function_call') || !line.includes(tool)) continue;
@@ -67,16 +66,14 @@ function callOf(lines, tool, fits) {
 const callFor = (lines, req) => callOf(lines, TOOL, (args, at) => at >= req.at - CALL_BEFORE_MS
   && typeof args.to === 'string' && args.to.trim() === req.to && args.text === req.text);
 
-/* The value of parameter `name` in a call's `args`, or the value a call that leaves it out stands for; undefined when
-   the call gives it as another type than `fallback`'s. */
 function paramOf(args, name, fallback) {
   if (!Object.prototype.hasOwnProperty.call(args, name)) return fallback;
   if (typeof fallback === 'boolean') return args[name] === true;
   return typeof args[name] === typeof fallback ? args[name] : undefined;
 }
 
-/* `details` and `text` as a supervisor request of `kind` has them, or null when they are not its fields: exactly the
-   tool's parameters besides at and via, with values of the types the tool takes, `via` 'tool' and `at` a time. */
+/* supervisorCallFor's `req`, from `kind`, `text` and `details`, or null when they are not a valid request of that
+   kind. */
 function supervisorRequest(kind, text, d) {
   const spec = Object.prototype.hasOwnProperty.call(SUPERVISE, kind) ? SUPERVISE[kind] : null;
   if (!spec || !d || typeof d !== 'object' || d.via !== 'tool' || typeof d.at !== 'number' || !Number.isFinite(d.at) || typeof text !== 'string') return null;
@@ -88,7 +85,7 @@ function supervisorRequest(kind, text, d) {
   return { spec, text, details: d, at: d.at };
 }
 
-/* Whether `lines` hold the call that supervisor request `req` (supervisorRequest) asks for. */
+/* callFor's counterpart for a supervisor request `req` from supervisorRequest. */
 const supervisorCallFor = (lines, req) => callOf(lines, req.spec.tool, (args, at) => at <= req.at && at >= req.at - CALL_BEFORE_MS
   && (!req.spec.text || args.text === req.text)
   && Object.keys(req.spec.params).every((n) => paramOf(args, n, req.spec.params[n]) === req.details[n]));

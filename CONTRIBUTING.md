@@ -12,7 +12,7 @@
 - `src/codex-source.js`: Codex as a source of Agent Plus, protocol 1, defined in Agent Plus's `docs/protocol.md`.
 - `src/host-link.js`: finding Agent Plus's `agentPlus` interface, registering, the `codexPlus.registered` key.
 - `src/workplan.js`: plan files: the states and limits they share with the plugin and Agent Plus, and the sweep of plans whose conversation is gone.
-- `src/reply-file.js`: `<thread id>.reply.json` beside each plan, the conversation's latest messages from the user and its reply after them, in the form OpenCode Agent Plus writes and a supervisor's peek reads; the worker's snapshot writes it once a turn has ended, from the rollout states it has just read.
+- `src/reply-file.js`: while building its periodic snapshot, the worker uses the rollouts it has just read to find conversations whose turn has ended and writes `<conversation id>.reply.json` beside each one's plan file, at most once per ended turn. The file holds the user's last five messages, as many as a peek shows, and the text Codex wrote after the last one. Its format matches the one OpenCode Agent Plus writes and a supervisor's peek (`supervise_peek`) reads.
 - `src/logo-dot.js`: Codex's logo with an activity dot or ring, for the tab icons.
 - `src/supervisor-marks.js`: which Codex conversations are supervisors, read from Claude Code Plus's `stewards.json` when it changes, for the crown after their titles in Agent Plus's list and on their tabs.
 - `src/title-marks.js` (from Agent Plus): the envelope for a reply not seen, kept out of a conversation's name and drawn once after its title; `src/envelope.js` (from Agent Plus) picks its form for the colour theme.
@@ -123,7 +123,7 @@ What bounds a single pass:
 | `DECOMPRESSED_MAX` (`src/codex-files.js`) | 256 MB | Largest decompressed rollout; compressed rollouts are decompressed once per read, however far back in the file the latest turn starts |
 | `STATES_KEPT` (`src/codex-files.js`) | 500 | Rollout states the worker keeps between snapshots. The worker skips a rollout file if it has not changed since the last read and its change time was at least `SETTLED_MS` (2 s, the coarsest file-time tick) old at that read |
 | `HELD_MAX` (`src/codex-reader.js`) | 200 | Conversation states retained after an on-demand read |
-| `TAIL_MAX` (`src/reply-file.js`) | 4 MB | How far back from a rollout's end its latest reply file is read, once per ended turn, in windows from 64 KB that grow fourfold until the user's last five messages are found |
+| `TAIL_MAX` (`src/reply-file.js`) | 4 MB | Maximum number of bytes read back from the end of a rollout to fill the reply file, as far back as a peek reads a Claude Code transcript. The worker reads the last 64 KB and quadruples the window until it finds the user's last five messages, reaches the start of the rollout, or hits the limit |
 | `TIMEOUT_MS` (`src/codex-reader.js`) | 60 s | How long the reader waits for the worker thread to answer a request |
 | `STRIKES` (`src/codex-reader.js`) | 2 | Request timeouts before the reader treats the worker thread as stuck and starts a new one. Any reply from the worker resets the count. Further requests for the operation the stuck thread is in are not sent until that thread exits |
 | `REPLACE_MAX` (`src/codex-reader.js`) | 3 | Replacement worker threads one window starts in its lifetime; a thread stuck in the kernel cannot be ended and keeps its memory |

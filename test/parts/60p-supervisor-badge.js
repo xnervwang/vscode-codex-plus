@@ -177,7 +177,7 @@ module.exports = async ({ eq, root }) => {
   {
     const dom = createDom();
     const OC = 'opencode-plus:ses_5f2C8a1b9d', CX = 'codex:019a6a10-0000-7000-8000-0000000000e1';
-    /* Codex splits the line after the key's colon, which a letter follows:
+    /* Codex splits the line at the key's colon when a letter follows it, as in this OpenCode key:
        <span>Sent by the supervisor "Parser lead" (opencode-plus</span>:ses_…<span>) for the user:</span><br>… */
     const p = dom.el('p', { computed: { fontSize: '13px' } });
     p.appendChild(dom.el('span', { texts: ['Sent by the supervisor "Parser lead" (opencode-plus'] }));
@@ -195,15 +195,15 @@ module.exports = async ({ eq, root }) => {
     page.view({ displayLanguage: 'en' });
     eq([parts(fromOc.bubble) && parts(fromOc.bubble).full, parts(fromCx.bubble) && parts(fromCx.bubble).full, !!badgeOf(wrongCase.bubble)],
       ['Instruction from supervisor Parser lead', 'Instruction from supervisor Release desk', false],
-      'a supervisor of OpenCode Agent Plus or of Codex is named by its key <source id>:<session id>, also when Codex split the line after the colon; a source id in capitals is no key');
+      'a supervisor of OpenCode Agent Plus or of Codex is named by its key <source id>:<session id>, also when Codex split the line at the colon; a source id in capitals is no key');
     const kids = fromOc.p.childNodes;
     eq([hidden(kids[0]), hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), fromOc.p.classList.contains('codex-extras-msg-bare')], [true, true, true, false, true],
-      'that split line is hidden, its bare key staying in a paragraph with no font size');
+      'that split line is hidden, the bare part of the key staying in a paragraph with no font size');
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk').pop(), { type: 'codex-extras', kind: 'supervisorAsk', keys: [CX, OC] },
-      'the page asks for their titles by their keys, the OpenCode session id in its own case');
+      'the page asks for their titles by their keys, keeping the capitals of the OpenCode session id');
     page.send({ type: 'codex-extras-supervisors', titles: { [OC]: 'Parser lead (lead)', [CX.toUpperCase()]: 'Wrong key' } });
     eq([parts(fromOc.bubble).full, parts(fromCx.bubble).full], ['Instruction from supervisor Parser lead (lead)', 'Instruction from supervisor Release desk'],
-      'a title comes back by the key the page asked with, and an answer by another spelling of a key is not taken for it');
+      'the page takes a title only under the exact key it asked with, not under the same key in other capitals');
     for (const b of [fromOc.bubble, fromCx.bubble]) badgeOf(b).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open').dispatch('click', { preventDefault() {}, stopPropagation() {} });
     eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [
       { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_5f2C8a1b9d' },
@@ -211,7 +211,7 @@ module.exports = async ({ eq, root }) => {
     'the link opens each supervisor by its agent and session id');
   }
 
-  /* Codex splits a line into spans and bare text after a colon followed by a letter, here in the title:
+  /* Codex splits a line into spans and bare text at a colon followed by a letter, here in the title:
      <span>Sent by the supervisor "Docs</span>:review<span>" (…) for the user:</span><br><span>…</span> */
   {
     const dom = createDom();
@@ -238,7 +238,8 @@ module.exports = async ({ eq, root }) => {
     const kids = one.p.childNodes;
     eq([hidden(kids[0]), kids[1].parentNode === one.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), one.p.classList.contains('codex-extras-msg-bare'),
       one.p.style.getPropertyValue('--codex-extras-msg-size')], [true, true, true, true, false, true, '13px'],
-    'its spans and the <br> are hidden as a message\'s from another conversation are; the bare text stays where Codex put it, in a paragraph with no font size whose other children keep the size it had');
+    'its spans and the <br> are hidden the way a message\'s from another conversation are; the bare text stays where Codex put it, '
+      + 'and its paragraph gets no font size while the paragraph\'s other children keep the size it had');
     const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
     eq(notes && notes.ranges.map((r) => r.node.nodeValue.slice(r.start, r.end)), ['Run the tests again. (the supervisor\'s arrangement)'],
       'the bare text of the hidden line is not read for marked sentences, and the marked sentence after it is tinted');
@@ -246,9 +247,9 @@ module.exports = async ({ eq, root }) => {
       'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
     const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]').textContent;
     eq(sheet.includes('.codex-extras-msg-bare{font-size:0 !important;}.codex-extras-msg-bare>:not(.codex-extras-sup-line){font-size:var(--codex-extras-msg-size) !important;}'),
-      true, 'the supervisor\'s style sheet carries the rule for such a paragraph, with no message from another conversation on the page');
+      true, 'the supervisor\'s style sheet carries the rule for a paragraph with no font size, with no message from another conversation on the page');
     page.view({ displayLanguage: 'en' });
-    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, run after it, leaves that paragraph as it is');
+    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, which runs after the supervisor pass, leaves that paragraph as it is');
     page.view({ buttons: false });
     eq([one.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
   }

@@ -4,7 +4,9 @@
 
 Codex conversations appear in Agent Plus's Work plan, Conversations and Answer views. [Agent Plus's README](https://github.com/xnervwang/vscode-agent-plus) says what each view shows. Each conversation can have a work plan: numbered rows, each with a state. Open rows are `discussing`, `todo`, `doing`, `waiting` or `parked`; closed ones are `done` or `dropped`. Codex keeps the plan across turns (one message of yours and Codex's work on it) and compactions (when context fills up and Codex replaces the conversation so far with a summary).
 
-Agent Plus's Work plan view shows the plan, which Codex receives with every message. Each conversation's plan is a file, `<conversation ID>.json` (the thread ID the [information button](message-box-toolbar.md#the-information-button) shows), in the work plan plugin's data folder, `plugins/data/agent-work-plan-codex-extras/` in Codex's home folder (`~/.codex` unless you set another). When a turn ends, Codex Plus writes `<conversation ID>.reply.json` in the same folder, even before the conversation has a plan: your last five messages and what Codex wrote after the last of them, which a supervisor reads. It is deleted with the conversation.
+Agent Plus's Work plan view shows the plan, which Codex receives with every message. Each conversation's plan is a file, `<conversation ID>.json` (the thread ID the [information button](message-box-toolbar.md#the-information-button) shows), in the work plan plugin's data folder, `plugins/data/agent-work-plan-codex-extras/` in Codex's home folder (`~/.codex` unless you set another).
+
+When a turn ends, Codex Plus writes `<conversation ID>.reply.json` in the same folder, even if your conversation has no plan yet. The file contains your last five messages, as many as a supervisor reads, and what Codex wrote after the last one. A supervisor conversation (see [Supervising other conversations](#supervising-other-conversations)) reads the file to see what yours last said. The file is deleted with your conversation.
 
 ![Agent Plus's Work plan view for a Codex conversation, with done, to-do and parked rows](../images/shots/work-plan.png)
 
@@ -64,26 +66,40 @@ In a turn containing such a message, the plugin tells Codex that the message is 
 
 ## Supervising other conversations
 
+A supervisor is a conversation you pick to look after other conversations for you. It gets a status update at the start of each of its turns, can read their latest replies and can pass your words on as your own messages to conversations it leads. Of the supervisors that look after a conversation, one leads it and can pass your words on; the others only observe. A Codex conversation that supervises has a crown after its title, in Agent Plus's list and on its tab.
+
 In Claude Code Plus's Supervisor panel, pick a Codex conversation as supervisor and tick the Claude Code, Codex or OpenCode Agent Plus conversations it should look after. Codex Plus offers conversations to Agent Plus as supervisors when the window is outside Restricted Mode, the work plan is on and Codex loads the work plan plugin.
 
-At the start of each turn, the plugin lists each supervised conversation and shows whether the supervisor leads or observes it, what state it is in, which rows of its plan are in progress and how many questions it has for you. If nothing changed since the previous turn, it says so in one sentence. At the start of each turn, the plugin tells each Codex conversation under a supervisor's lead which supervisor leads it. If a conversation neither supervises another conversation nor has a supervisor, the plugin reads the list once and adds nothing.
+At the start of each of its turns, a supervisor gets a list of the conversations it looks after, saying whether it leads or observes each. Each entry includes the conversation's state, the plan rows in progress and the number of questions it has for you. If nothing changed since the previous turn, the plugin says so in one sentence instead.
 
-The plugin's `supervisor` skill guides Codex. Its MCP server gives Codex six tools. Each tool takes the supervisor conversation's `thread` ID. None needs sandbox approval.
+When a supervisor leads a Codex conversation, the plugin names that supervisor at the start of each of the conversation's turns. The plugin reads Claude Code Plus's table of supervisors once at the start of each turn. If the conversation neither supervises another conversation nor has a supervisor, the plugin adds nothing to the turn.
+
+The plugin's `supervisor` skill tells Codex how to act as a supervisor. The plugin's MCP server gives Codex six tools it can use without sandbox approval.
 
 - `supervise_list` reads the current start-of-turn list.
-- `supervise_peek` reads a conversation's title, state, open plan rows with questions for you, and latest reply (your latest messages instead with `said` set to `true`).
-- `supervise_relay` sends your words as your own message to a conversation it leads, or renames it with `action` set to `rename`.
+- `supervise_peek` reads a conversation's title, state, open plan rows with questions for you, and latest reply. It can read your latest messages in that conversation in place of the latest reply.
+- `supervise_relay` sends your words as your own message to a conversation the supervisor leads, or renames that conversation.
 - `supervise_manage` ticks or unticks conversations or toggles "All, including new ones" or "New conversations" when you ask in the supervisor conversation.
-- `supervise_take_lead` takes over the lead of a conversation the supervisor only observes, after the supervisor asks you.
-- `supervise_hand_over` hands a led conversation to another supervisor with a short note for the conversation.
+- `supervise_take_lead` lets the supervisor take the lead of a conversation it observes.
+- `supervise_hand_over` hands a conversation the supervisor leads to another supervisor.
 
-The first two read local files without a VS Code window: Claude Code's transcript or `<session ID>.reply.json`, which Codex Plus or OpenCode Agent Plus writes beside the plan.
+Before taking the lead, the supervisor asks you and takes the lead only if you clearly say yes. It hands a conversation over only when a notice asks it to. The notice comes after you agree to let another supervisor take over or move the conversation to that supervisor in the Supervisor panel. The supervisor handing over the conversation writes a short note, which Claude Code Plus passes to the conversation being handed over.
 
-Claude Code Plus keeps the assignments. The other four tools need it installed locally and open in a VS Code window. The window asks Agent Plus to check with Codex Plus. The supervisor's record (its rollout) must show the same tool, text and other arguments at or before the request, within five minutes. Unknown fields also cause refusal, so another program cannot act as supervisor. Refusal returns a tool error. If no window takes the request within about 15 seconds, it is withdrawn and the error says no window took it.
+The first two tools read only files on the machine Codex runs on and need no VS Code window. `supervise_list` reads Claude Code Plus's table of supervisors. It reads each conversation's state from Claude Code's session records for Claude Code conversations and from Agent Plus's files for other agents' conversations. `supervise_peek` reads Claude Code's transcript for a Claude Code conversation. For a Codex or OpenCode Agent Plus conversation, it reads the `.reply.json` file that Codex Plus or OpenCode Agent Plus writes beside the plan.
 
-Claude Code Plus notices about supervised conversations start with `Supervisor notice from Claude Code Plus, not a message from the user`. If a conversation thinks a message belongs elsewhere, it can forward the message to its supervisor. The handoff starts with `Handoff from`. Both enter through Agent Plus directly, even with Full access. Only messages from other conversations wait in the message box. Neither counts as your turn or changes when you last wrote.
+Only a Claude Code supervisor can open a new conversation or one that no window shows, close tabs, archive conversations, move conversations to another supervisor at your request, draft suggested answers in Agent Plus's Answer view or record title suggestions. If you ask a Codex supervisor for one of these actions, it tells you the action requires a Claude Code supervisor.
 
-Only a Claude Code supervisor can open a new conversation or one that no window shows, close tabs, archive conversations, move conversations to another supervisor, draft suggested answers in Agent Plus's Answer view or record title suggestions. If you ask a Codex supervisor to do any of these, it tells you that only a Claude Code supervisor can do it.
+### Requests through Claude Code Plus
+
+Claude Code Plus keeps the assignments. The other four tools need it installed on the machine Codex runs on and open in a VS Code window.
+
+Before Claude Code Plus carries out a request from a Codex supervisor, Codex Plus checks the supervisor's rollout, Codex's record of the conversation. The rollout must show a call to the same tool with the same text and other arguments, made at or before the request and no more than five minutes earlier.
+
+This check rejects a request another program writes in the supervisor's name without a matching call. A request with a field the tool does not have is also refused. When the window refuses a tool's request, the model gets a tool error. A request that stays pending for about 15 seconds is withdrawn, and the tool returns an error saying that no VS Code window took it.
+
+### Notices and handoffs
+
+Claude Code Plus notices about supervised conversations start with `Supervisor notice from Claude Code Plus, not a message from the user`. If a conversation thinks a message belongs elsewhere, it can forward the message to its supervisor. The handoff starts with `Handoff from`. Agent Plus delivers notices and handoffs straight to the supervisor conversation, even when it runs with Full access. With Full access, other messages between conversations wait in the message box. A notice or handoff does not count as your turn or change the time of your last message.
 
 ## Your time zone
 

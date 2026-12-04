@@ -393,7 +393,6 @@ async function activate(context) {
   /* Said once, in the log only: an unrecorded Codex is a thing to know, not a thing to interrupt anyone about. */
   { const line = supported.noticeLine(codexVersion()); if (line) say(line); }
 
-  /* The latest reply files are for a supervisor's peek, which finds them beside the plans. */
   reader = new CodexReader({ log: say, replies: () => runs('workPlan') });
   context.subscriptions.push(reader);
   /* A conversation is shown as working while something it started is still running (src/left-running.js). A window
@@ -436,9 +435,8 @@ async function activate(context) {
       await ends.deliver({ sub: bgEnds.ENDS_DIR, text: bgEnds.noticeText });
     })().catch((e) => say(`claude --bg session notices: ${e.message}`)).finally(() => { delivering = false; });
   };
-  /* Whether Codex holds the work plan plugin and loads it, read again at most every PLUGIN_SEEN_MS, since Agent Plus
-     reads the source's features often, and at once after this window installs the plugin or changes whether Codex
-     loads it (pluginChanged). A change tells Agent Plus to read them again. */
+  /* pluginLoaded() checks again at most every PLUGIN_SEEN_MS, since Agent Plus reads the source's features often, and
+     at once after this window installs the work plan plugin or changes whether Codex loads it (pluginChanged). */
   const PLUGIN_SEEN_MS = 30000;
   let pluginSeen = { at: -Infinity, on: false };
   pluginChanged = () => { pluginSeen = { at: -Infinity, on: pluginSeen.on }; pluginLoaded(); };
@@ -1404,7 +1402,6 @@ const downloadPython = pythonOffer.single(async (context, say) => {
  * the check that finds it. When several apply, the first in that order is shown, since it has to be fixed first.
  */
 let planSource = null;
-/* Set by activate: reads again whether Codex holds the work plan plugin and loads it, for the source's features. */
 let pluginChanged = () => {};
 const problems = { install: null, python: null, trust: null };
 function problem(kind, notice) {

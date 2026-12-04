@@ -47,7 +47,7 @@ module.exports = async ({ eq }) => {
   stewards.push({ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: true, lead: false });
   eq(sup.titles(THREAD, [`opencode-plus:${OC}`, KEY, `opencode-plus:${OC.toLowerCase()}`]),
     { [`opencode-plus:${OC}`]: 'Parser lead', [KEY]: 'Night desk (lead)', [`opencode-plus:${OC.toLowerCase()}`]: 'Parser lead' },
-    'titles come back by each key as the page asked, an OpenCode session id keeping its case and a Claude Code supervisor under claude-code:<session id>');
+    'titles come back under each key as the page asked; an OpenCode session id keeps its case, and a Claude Code supervisor is under claude-code:<session id>');
 
   stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: false, lead: true }];
   all = [];

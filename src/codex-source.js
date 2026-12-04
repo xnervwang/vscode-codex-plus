@@ -273,13 +273,13 @@ function threadOfCodexTab(vscode, patching, tab) {
 }
 
 /*
- * `deps`: reader (src/codex-reader.js), patching (src/patching.js), enabled() (codexPlus.workPlan as the token mode
- * has it), trusted() (not in Restricted Mode), pluginLoaded() (Codex holds the work plan plugin and loads it, so its
- * conversations have the supervisor skill and the supervise_* tools), seen (src/seen.js) and log. scanLeft() says whether this window scans
- * for what conversations left running after their turn (src/left-running.js): no more often than leftEveryMs, in
- * procDir and in the Claude Code session records under claudeSessions. A window that stands down for a newer build
- * does not scan. While holdSeen() is true, the conversation in front is not marked as read. supervisors
- * (src/supervisor-marks.js) says which conversations are supervisors; each poll reads it again.
+ * `deps`: reader (src/codex-reader.js), patching (src/patching.js), enabled() (codexPlus.workPlan as the token mode has
+ * it), trusted() (not in Restricted Mode), pluginLoaded() (the work plan plugin is installed and Codex loads it, so
+ * Codex's conversations have the supervisor skill and the supervise_* tools), seen (src/seen.js) and log. scanLeft()
+ * says whether this window scans for what conversations left running after their turn (src/left-running.js): no more
+ * often than leftEveryMs, in procDir and in the Claude Code session records under claudeSessions. A window that stands
+ * down for a newer build does not scan. While holdSeen() is true, the conversation in front is not marked as read.
+ * supervisors (src/supervisor-marks.js) says which conversations are supervisors; each poll reads it again.
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
   pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
@@ -722,8 +722,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
 
   const source = {
     protocol: PROTOCOL,
-    /* ['brief'] while the conversation brief and the work plan both run; 'supervise' while the work plan runs from a
-       plugin Codex loads, which gives the model the supervisor skill and tools. */
+    /* ['brief'] while the conversation brief and the work plan both run; 'supervise' outside Restricted Mode while the
+       work plan runs from a plugin Codex loads. */
     get features() {
       return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
         trusted() && enabled() && pluginLoaded() ? ['supervise'] : []);

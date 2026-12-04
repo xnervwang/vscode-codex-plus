@@ -50,9 +50,9 @@ const MCP_NAMESPACE = 'mcp__work_plan';
 const TOOL = 'set_title';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
 const ASKED_WITHIN_MS = 30 * 60e3;
-/* Whether the user typed `text`, a user-side message: not this extension's notices and wake-ups, nor what reaches a
-   supervisor or comes from another conversation (src/sent-by.js), nor a message a supervisor passed on for the user,
-   by its first line (src/supervisor-line.js). */
+/* Whether the user typed `text`: not this extension's notices and wake-ups, nor what reaches a supervisor or comes
+   from another conversation (src/sent-by.js), nor a message a supervisor passed on for the user (src/supervisor-line.js
+   reads its first line). */
 const typedHere = (text) => typedByUser(text) && sentBy('', text) === 'user' && !supervisorLine.senderOf(text);
 
 function cleanTitle(title) {
