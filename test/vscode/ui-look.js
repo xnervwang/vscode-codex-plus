@@ -1260,7 +1260,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'titled by its command line with a solid green dot, and under it "background terminal" or "codex exec", the pid when the scan found its process (one only this '
         + 'window\'s Codex reports has none) and when it started; only a card that shows a pid has a small Stop button below it. '
         + 'Then WAKE-UPS 1: a card of the wake-up\'s prompt, "Check whether the nightly export has finished.", '
-        + 'with a grey dot and a small arrow at its right, "every 45 min" and the next and last times under it, and a Remove button below the card. Then GOAL 1: a card '
+        + 'with an orange dot, since it will be sent, and a small arrow at its right, "every 45 min" and the next and last times under it, and a Remove button below the card. Then GOAL 1: a card '
         + 'of "Make the nightly export include archived rows" with a grey dot, "paused" and its tokens under it, and Resume and Clear buttons below. Each heading is in '
         + 'capitals, smaller and bolder than the cards, with a thin line across the dialog above it; every card is the same width, with a 1 px border and rounded corners.';
       await look('background-work-agent-map', {
