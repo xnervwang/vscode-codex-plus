@@ -542,9 +542,9 @@ function answerSupervisors(webview) {
   postToWebview(webview, msg);
 }
 /*
- * A page asks with the keys of the conversations whose messages it shows (src/messages.js), and gets for each the title
- * and title colour Agent Plus knows, and whether it is a supervisor of the conversation the page shows. Answered at once
- * and again whenever the answer changes.
+ * A page sends the keys of the senders of the messages it shows (src/messages.js). For each it gets back the title and
+ * title colour from Agent Plus's list, and whether that sender supervises the conversation on the page. The answer goes
+ * out at once and again whenever it changes.
  */
 const SENDERS_ASKED = 20;
 const sendersAsked = new Map();
@@ -701,9 +701,9 @@ async function deliverByBox(thread, text, { waitMs = ANSWER_WAIT_MS, panel = pan
 
 /*
  * Text for the message box of a conversation shown here, in a tab or in the sidebar, not to be sent (Agent Plus's
- * pen on a plan row, or a message from another conversation held for the user): that view is brought forward, without
- * the focus when `quiet`, and the page script adds the text at the end of the box
- * (src/page/codex-extras-page.js takePrefill), which it reports on. A page with no such script cannot take it, and
+ * pen on a plan row, or a message from another conversation held for the user): a tab showing it comes forward, without
+ * the focus when `quiet`, or else the sidebar is opened unless `quiet`. The page script adds the text at the end of
+ * the box (src/page/codex-extras-page.js takePrefill), which it reports on. A page with no such script cannot take it, and
  * one that does not answer in time leaves the outcome uncertain. Until the page answers or the wait runs out, the
  * message is posted again every PREFILL_AGAIN_MS, since a tab opened for it may not be listening yet; the page takes
  * each id once.

@@ -8,7 +8,7 @@ The note button beside the information button in the message box's toolbar turns
 
 ## Waiting for your permission
 
-A conversation stopped for your permission shows as waiting in Agent Plus's Conversations view, puts a red dot on its tab, and chimes. This needs the patch. When Codex's auto-review decides a conversation's approval requests, a request it reviews does not count as waiting for you. Codex asks its client for approval in a request but does not save that request in its own files. Codex Plus reads requests passing through this window's extension host (the process VS Code runs extensions in), which the patch hands over, and reads the approval card on a Codex page.
+A conversation stopped for your permission shows as waiting in Agent Plus's Conversations view, puts a red dot on its tab, and chimes. This needs the patch. A request that Codex's auto-review decides does not count as waiting for you. Codex asks its client for approval in a request but does not save that request in its own files. Codex Plus reads requests passing through this window's extension host (the process VS Code runs extensions in), which the patch hands over, and reads the approval card on a Codex page.
 
 Only requests that wait indefinitely count as waiting. These include the three `requestApproval` methods (for a command, a file change, and permissions), the older `execCommandApproval` and `applyPatchApproval` methods, a blocking input request, and an input request from an MCP server (an elicitation) for which Codex set no countdown. Requests Codex answers itself when a countdown runs out do not count. That usually happens within 90 seconds, with an empty input or a declined elicitation.
 

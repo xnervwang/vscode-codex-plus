@@ -47,7 +47,7 @@ Your Codex conversation can rename itself with `set_title` when you ask for a ne
 
 ### Messages between conversations
 
-Agent Plus lets conversations on the same machine message each other across VS Code windows, whether they use Codex, Claude Code (with Claude Code Plus), or OpenCode (with OpenCode Agent Plus). Codex has no messaging channel of its own and uses Agent Plus's channel. See [messages between conversations](docs/work-plan.md#messages-between-conversations) and [how such a message looks](docs/conversation.md#messages-from-other-conversations).
+With Agent Plus, a Codex conversation can message another conversation in any VS Code window on the same machine. Claude Code conversations can take part through Claude Code Plus, and OpenCode conversations through OpenCode Agent Plus. See [messages between conversations](docs/work-plan.md#messages-between-conversations) and [how such a message looks](docs/conversation.md#messages-from-other-conversations).
 
 ### Your time zone
 

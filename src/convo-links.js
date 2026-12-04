@@ -25,7 +25,7 @@ const MAX_ID = 200;
 const OPEN_WAIT_MS = 5000;
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-/* The title colours Agent Plus names (its docs/protocol.md, allConversations). */
+/* The colour names a conversation's title can have in Agent Plus. */
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
 
 function createConversationLinks({ core = null, enabled = () => false, onChange = () => {}, exec = async () => {}, log = () => {} } = {}) {
@@ -69,8 +69,8 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
 
   /* `version` changes whenever `list` or `on` does, so a page is sent the list again only then. */
   const view = () => ({ on: !!sub, version, list });
-  /* { title, color } of a conversation in the list, for the label on a message it sent (src/messages.js); null while
-     the list is not listened to or does not hold it. */
+  /* { title, color } of a conversation in the list, for the label on a message it sent (src/messages.js); null when
+     this extension has not subscribed to the list or the list lacks that conversation. */
   const find = (sourceId, sessionId) => {
     const c = full.find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
     return c ? { title: c.title, color: c.color } : null;

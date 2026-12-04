@@ -50,7 +50,7 @@ const TOOL = 'set_title';
 const SHELLS = new Set(['exec_command', 'shell', 'local_shell', 'container.exec']);
 const ASKED_WITHIN_MS = 30 * 60e3;
 /* User-side messages the user did not type: this extension's notices and wake-ups, and what a supervisor sent; and
-   messages from other conversations, by their first line (src/message-line.js). */
+   messages from other conversations, by their first line. */
 const NOT_TYPED = ['Codex Plus notice, not a message from the user', '[Wake-up set in this conversation', 'Sent by the supervisor '];
 
 function cleanTitle(title) {

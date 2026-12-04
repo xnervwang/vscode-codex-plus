@@ -26,8 +26,8 @@ retitle.py --suggest does.
 list_conversations and message_conversation hand their request to messaging.request_message, which puts it in the
 messages/ folder Agent Plus's windows share and waits for one of them to answer (Agent Plus's docs/protocol.md,
 "Messages between conversations"). The window checks with Codex Plus that this conversation made the call, from its
-rollout (src/messages.js there). Such a call can wait about a minute, so it runs beside the main loop and the other
-tools keep answering meanwhile.
+rollout (src/messages.js there). Such a call can wait about a minute, so it runs on its own thread and the other
+tools keep answering.
 """
 import importlib.util
 import json
@@ -151,13 +151,13 @@ TOOLS = [
          "suggest": {"type": "boolean", "description": "Record the title as a suggestion instead of renaming, to put it "
                      "to the user in your reply. Not together with asked."}}}},
     {"name": "list_conversations", "description": "List the other conversations on this machine that this one can "
-     "message through Agent Plus, in any VS Code window: their titles, agents and keys, whether a window shows them, and "
-     "how to send to each. Load the messages skill before messaging one.",
+     "message through Agent Plus, in any VS Code window. For each it gives the title, agent and key, says whether a window "
+     "shows it, and how to send to it. Load the messages skill before messaging one.",
      "annotations": dict(ANNOTATIONS, title="List the conversations this one can message", readOnlyHint=True, idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
                      "properties": {"thread": THREAD}}},
     {"name": "message_conversation", "description": "Send a message to another conversation on this machine through "
-     "Agent Plus, as the messages skill says. The text arrives as that conversation's input after a first line naming "
+     "Agent Plus. The text arrives as that conversation's input after a first line naming "
      "this conversation; it is not the user's message there. The answer comes within about a minute.",
      "annotations": dict(ANNOTATIONS, title="Message another conversation"),
      "inputSchema": {"type": "object", "required": ["thread", "to", "text"], "additionalProperties": False, "properties": {
@@ -166,11 +166,9 @@ TOOLS = [
                 "list_conversations gives it."},
          "text": {"type": "string", "description": "The message, at most %d characters." % messaging.MAX_TEXT}}}},
 ]
-# How this agent sends on Agent Plus's channel, for the answers that say how to reach a conversation.
 SEND_HOW = 'message_conversation with to "%s"'
-# The answers to a message that mean it did not go anywhere.
+# Outcomes that mean the message was not delivered.
 NOT_SENT = ("refused", "notReceived", "untaken", "failed")
-# The tools that wait for a VS Code window, run beside the main loop (see the module's docstring).
 WAITING = ("list_conversations", "message_conversation")
 
 

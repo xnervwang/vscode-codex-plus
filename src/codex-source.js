@@ -289,8 +289,6 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
   const deliverOnce = oncePerDelivery(async (sessionId, text) => {
     if (!trusted() || !patching) return { outcome: 'notReceived', reason: 'this window cannot type into Codex' };
     if (messageLine.isMessage(text)) {
-      /* A message from another conversation (src/messages.js): not while it waits for its user, and only into the
-         message box of one that runs with Full access or has run no turn. */
       const c = source.threadState(sessionId);
       if (c && c.activity === 'waiting') return { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' };
       if (messages.heldFor(reader.state(sessionId))) {
@@ -718,8 +716,6 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     protocol: PROTOCOL,
     /* ['brief'] while the conversation brief and the work plan both run. */
     get features() { return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : []); },
-    /* Messages between conversations (src/messages.js): Agent Plus's channel only; Codex has no channel of its own between
-       conversations. */
     messaging: { generic: true, channels: [] },
     madeRequest(sessionId, kind, text, details) { return checks.madeRequest(sessionId, kind, text, details); },
     id: 'codex',

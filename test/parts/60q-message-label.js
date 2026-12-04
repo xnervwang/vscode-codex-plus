@@ -65,7 +65,7 @@ module.exports = async ({ eq, root }) => {
     [true, false, false], 'a bubble whose whole first line names another conversation is marked as a message from it; the user\'s own, and one only starting "Message from", are not');
   eq([mine.every((m) => !m.anchor.classList.contains('codex-extras-user-ink') && !m.bubble.classList.contains('codex-extras-user-edge')),
     own.anchor.classList.contains('codex-extras-user-ink'), own.bubble.classList.contains('codex-extras-user-edge')], [true, true, true],
-  'such a message keeps neither the colour nor the bar of the user\'s own messages, which keep theirs');
+  'such a message does not get the colour and bar that the user\'s own message still has');
   eq([hidden(fromClaude.spans[0]), hidden(fromClaude.brs[0]), hidden(fromClaude.spans[1]), fromClaude.p.textContent.startsWith(lineFor('Release notes', CLAUDE))],
     [true, true, false, true], 'its first line is hidden, the rest is not, and the line stays in the message');
   eq(mine.map((m) => labelOf(m.bubble) && [labelOf(m.bubble).textContent, labelOf(m.bubble).getAttribute('data-codex-extras-kind'), m.bubble.firstChild === labelOf(m.bubble)]),
@@ -83,10 +83,10 @@ module.exports = async ({ eq, root }) => {
   const bar = (m) => m.bubble.style.getPropertyValue('--codex-extras-msg-bar');
   eq([labelOf(fromClaude.bubble).textContent, bar(fromClaude), bar(fromOpen), bar(fromCodex)],
     ['Message from Release notes v2', 'var(--vscode-terminal-ansiBrightMagenta)', '', ''],
-    'the host\'s title replaces the line\'s, and the bar takes the sender\'s title colour as the session list draws it; none, or one it does not know, leaves the grey');
+    'the host\'s title replaces the line\'s, and the bar takes the sender\'s title colour as the session list draws it; a sender with no colour, or one the page does not know, keeps the grey bar');
   eq([labelOf(fromSup.bubble).textContent, labelOf(fromSup.bubble).getAttribute('data-codex-extras-kind'), fromSup.bubble.classList.contains('codex-extras-msg-sup'), bar(fromSup)],
     ['Message from supervisor Night desk · not from you', 'supervisor', true, ''],
-    'a message from a supervisor of this conversation says so and that it is not the user\'s, with the supervisor\'s purple bar rather than its title colour');
+    'a message from a supervisor of this conversation has a label saying it comes from the supervisor and is not the user\'s, with the supervisor\'s purple bar rather than its title colour');
   const sheet = dom.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-extras') === 'msg-style');
   const css = sheet ? sheet.textContent : '';
   eq([/\.codex-extras-msg\{background-color:rgba\(128,128,128,\.12\) !important/.test(css), /body\.vscode-light \.codex-extras-msg\{background-color:rgba\(0,0,0,\.05\) !important/.test(css),
@@ -94,7 +94,7 @@ module.exports = async ({ eq, root }) => {
     /border-inline-start:3px solid var\(--codex-extras-msg-bar,var\(--vscode-descriptionForeground\)\)/.test(css),
     /\.codex-extras-msg-sup\{--codex-extras-msg-bar:#c084fc;\}/.test(css), /body\.vscode-light \.codex-extras-msg-sup,body\.vscode-high-contrast-light \.codex-extras-msg-sup\{--codex-extras-msg-bar:#7c3aed;\}/.test(css)],
   [true, true, true, true, true, true],
-  'the ground is grey, lighter in a light theme and none in high contrast; the bar is 3 px, grey without a colour, and the supervisor\'s purple in each theme');
+  'the ground is grey, a lighter grey in a light theme, and absent in high contrast; the bar is 3 px, grey without a colour, and the supervisor\'s purple in each theme');
   const name = labelOf(fromOpen.bubble).children.find((c) => c.getAttribute && c.getAttribute('data-codex-extras-msg') === 'name');
   name.dispatch('click', { preventDefault() {}, stopPropagation() {} });
   eq(page.posted.filter((m) => m.kind === 'openConversation').pop(), { type: 'codex-extras', kind: 'openConversation', sourceId: 'opencode-plus', sessionId: 'ses_5f2c8a1b9d' },

@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * Codex Plus's part in Agent Plus's messages between conversations (Agent Plus's docs/protocol.md, "Messages between
- * conversations"). A Codex conversation sends with the work plan server's message_conversation tool, which writes the
- * request through shared/plugin/hooks/messaging.py; the window that takes it asks this extension, as the sender's
- * source, whether the conversation made the call (madeRequest). A shell command cannot write that request without
- * the user's approval, so only the tool is taken.
+ * How Codex Plus takes part in messages between conversations (Agent Plus's docs/protocol.md, "Messages between
+ * conversations"). A Codex conversation sends a message by calling the work plan server's message_conversation tool,
+ * which writes the request through shared/plugin/hooks/messaging.py. Agent Plus then asks this extension, the sender's
+ * source, to confirm that the conversation made the call (madeRequest). A shell command cannot write that request
+ * without the user's approval, so Codex Plus accepts only a request the tool made.
  *
- * The request is believed only when the conversation's own rollout records the call, to the same conversation and
- * with the same text, made no more than CALL_BEFORE_MS before the request. Codex writes that record on its own
+ * Codex Plus confirms the request only when the sender's rollout records a message_conversation call with the same
+ * recipient and text, made no more than CALL_BEFORE_MS before the request. Codex writes that record on its own
  * schedule, which can be after the tool has started, so the rollout is read again for up to VERIFY_MS, inside the 10
  * seconds Agent Plus allows.
  *
- * A message Agent Plus hands to a Codex conversation goes into its message box, unsent, when the conversation runs
- * with Codex's Full access, asking for no approval and running commands outside the sandbox, or when it has run no
- * turn yet and so its access is not known (heldFor). It is refused while the conversation waits for its user.
+ * A message Agent Plus hands to a Codex conversation goes into its message box, unsent, when the conversation has run
+ * no turn yet and so its access is not known, or when it runs with Codex's Full access, which asks for no approval and
+ * runs commands outside the sandbox (heldFor). It is refused while the conversation waits for its user.
  */
 const MCP_NAMESPACE = 'mcp__work_plan';
 const TOOL = 'message_conversation';
@@ -31,8 +31,8 @@ function parse(text) {
   try { const v = JSON.parse(text); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
 }
 
-/* Whether `lines`, a rollout's lines newest first, hold the message_conversation call that `req` ({ to, text, at })
-   asks to send. */
+/* Whether a rollout's `lines` (newest first) hold the message_conversation call that `req` ({ to, text, at }) asks
+   for. */
 function callFor(lines, req) {
   for (const line of lines) {
     if (!line.includes('function_call') || !line.includes(TOOL)) continue;
@@ -73,8 +73,8 @@ function createMessageCheck({ rolloutOf, tail, trusted = () => true, now = Date.
   return { madeRequest };
 }
 
-/* Whether a message to the conversation whose rollout state is `st` (src/codex-files.js rolloutState) only goes into
-   its message box. */
+/* True when a message to a conversation with rollout state `st` (src/codex-files.js rolloutState) only goes into its
+   message box. */
 const heldFor = (st) => !st || st.fullAccess !== false;
 
 module.exports = { createMessageCheck, callFor, heldFor, TOOL, MCP_NAMESPACE, VERIFY_MS, CALL_BEFORE_MS };

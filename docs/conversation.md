@@ -54,9 +54,9 @@ The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enable
 
 ## Messages from other conversations
 
-The receiving conversation gets the message as input, with the first line `Message from "<title>" (<key>), not from the user:`. On Codex's page, a label at the top of the message replaces that line: "Message from <title>". Click the title to open the sending conversation. The message has a grey background and a 3-pixel bar along its leading edge in the sender's title colour from the session list, or grey if the title has no colour. High-contrast themes omit the background.
+When another conversation sends a message, the first line of the input reads `Message from "<title>" (<key>), not from the user:`. On Codex's page, a label at the top of the message replaces that line: "Message from <title>". Click the title to open the sending conversation. The message has a grey background and a 3-pixel bar along its leading edge. The bar matches the sender's title colour in the session list. If the title has no colour, the bar is grey. High-contrast themes omit the background.
 
-When the supervisor sends its own words, the label reads "Message from supervisor <title> · not from you" and the bar is purple. Like the supervisor badge, these labels appear in English or Chinese according to `codexPlus.supervisorBadgeLanguage`.
+For a message the supervisor sends under its own name, the label reads "Message from supervisor <title> · not from you" and the bar is purple. Like the supervisor badge, these labels appear in English or Chinese according to `codexPlus.supervisorBadgeLanguage`.
 
 ## Links to your other conversations
 

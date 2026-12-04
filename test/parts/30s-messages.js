@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Codex Plus's part in messages between conversations (src/messages.js): a message from another conversation counts
- * as not the user's, how a conversation's access is read from its rollout, how a request to send is confirmed from the
- * rollout, what the source does with a message handed to it, and the work plan server's two tools.
+ * Checks Codex Plus's part in messages between conversations (src/messages.js), from telling a message from another
+ * conversation apart from the user's to the work plan server's two tools.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -27,7 +26,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([sentBy('', FROM_CLAUDE), sentBy('8c2b4f9e-0000-4000-8000-000000000001', FROM_CLAUDE), sentBy('', 'Message from me: the notes are ready.'),
     byUserOf([sentBy('', FROM_CLAUDE)])],
   ['peer', 'peer', 'user', false],
-  'a message whose first line names another conversation is not the user\'s, whatever id it carries; the words "Message from" alone are');
+  'a message whose first line names another conversation is not the user\'s, whatever id it carries; one that only starts with "Message from" is the user\'s');
 
   /* ── what the rollout says ── */
   {
@@ -43,13 +42,13 @@ module.exports = async ({ eq, tmp, root }) => {
     const userAt = typed.lastUserMs;
     const after = read(start('t1'), said('Write the notes.'), end('t1'), start('t2'), said(FROM_CLAUDE), end('t2'));
     eq([after.lastTurnByUser, after.lastUserMs === userAt, typed.lastTurnByUser], [false, true, true],
-      'a turn a message from another conversation opened is not the user\'s, and the user\'s last message is still the one they typed');
+      'a turn opened by a message from another conversation is not the user\'s, and the user\'s last message is still the one they typed');
     const full = read(start('t1', { approval_policy: 'never', sandbox_policy: { type: 'danger-full-access' } }), said('Go.'), end('t1'));
     const boxed = read(start('t1', { approval_policy: 'never', sandbox_policy: { type: 'read-only' } }), said('Go.'), end('t1'));
     const asks = read(start('t1', { approval_policy: 'on-request', sandbox_policy: { type: 'danger-full-access' } }), said('Go.'), end('t1'));
     const before = read([row('session_meta', { id: 'x' })]);
     eq([full.fullAccess, boxed.fullAccess, asks.fullAccess, before.fullAccess], [true, false, false, null],
-      'Full access is read from the newest turn_context: no approval and no sandbox; a sandbox or an approval is not it, and no turn gives null');
+      'fullAccess comes from the newest turn_context: true with no approval and no sandbox, false with either, null before the first turn');
     eq([messages.heldFor(full), messages.heldFor(boxed), messages.heldFor(asks), messages.heldFor(before), messages.heldFor(null)],
       [true, false, false, true, true], 'a message is held in the box for Full access and for a conversation not yet known');
   }
@@ -83,7 +82,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await messages.createMessageCheck({ rolloutOf: () => '/rollout', tail: () => [call({ to: req.to, text: req.text })], trusted: () => false })
         .madeRequest('t', 'send', req.text, { to: req.to, at: now, via: 'tool' })],
     [true, false, false, false, false],
-    'a call the rollout records a moment later is found by reading again; none is refused after the wait, as are a shell command, a list and Restricted Mode');
+    'a call the rollout records a moment later is found by reading again; without one the request is refused after the wait, and so are a request from a shell command, a list request and any request in Restricted Mode');
   }
 
   /* ── a message handed to the source ── */
@@ -108,7 +107,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const source = createCodexSource(vscode, { reader, patching, trusted: () => true });
     try {
       eq([source.features.includes('messages'), source.messaging, typeof source.madeRequest], [true, { generic: true, channels: [] }, 'function'],
-        'the source takes part in messages: Agent Plus\'s channel only, and it confirms its conversations\' requests');
+        'the source lists messages among its features, offers only Agent Plus\'s channel, and confirms its conversations\' requests');
       const [asks, full, boxed, fresh] = made;
       const got = [];
       for (const t of [asks, full, boxed, fresh]) got.push((await source.deliverAnswer(t.id, FROM_CLAUDE, { deliveryId: `m-${t.id}` })).outcome);
@@ -144,7 +143,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([sup.isSupervisor('t1', 'claude-code', 'lead'), sup.isSupervisor('t2', 'claude-code', 'lead'), sup.isSupervisor('t1', 'opencode-plus', 'lead'),
       links.find('claude-code', 'lead'), links.find('opencode-plus', 'ses_1'), links.find('codex', 'x')],
     [true, false, false, { title: 'Night desk', color: 'purple' }, { title: 'Parser', color: '' }, null],
-    'a sender is a supervisor only of the conversations Agent Plus lists it for, by agent and id; its title and title colour come from Agent Plus\'s list, a colour it does not name left out');
+    'a sender is a supervisor only of the conversations Agent Plus lists it for, by agent and id; its title and title colour come from Agent Plus\'s list, and a colour Agent Plus does not name is dropped');
     links.dispose();
   }
 
@@ -206,13 +205,13 @@ module.exports = async ({ eq, tmp, root }) => {
     const send = asked.find((r) => r.kind === 'send');
     eq([send && send.from, send && send.to, send && send.text, send && send.via, asked.map((r) => r.kind).sort()],
       [{ sourceId: 'codex', sessionId: thread }, 'claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f', 'The export is done.', 'tool', ['list', 'send']],
-      'message_conversation writes a request from this thread, as a tool call, to the key and with the text it was given; list_conversations one to list');
+      'message_conversation writes a send request from this thread, marked as a tool call, with the key and text it was given; list_conversations writes a list request');
     eq([byId(2).isError, byId(2).content[0].text, byId(4).isError, /Conversations this one can message \(1\):/.test(byId(4).content[0].text),
       /send with message_conversation with to "claude-code:8c2b4f9e/.test(byId(4).content[0].text), byId(5).isError, byId(5).content[0].text],
     [false, 'Sent: "Release notes" (claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f) has the message. That is 1 of the 5 messages in a row the two of you may send before the user writes in either.',
       false, true, true, true, 'Not sent: the message is empty.'],
-    'the answers are Agent Plus\'s words for the outcome, the list says to send with message_conversation, and a message that cannot go is an error');
+    'each answer is Agent Plus\'s description of the outcome, the list says to send with message_conversation, and a message that cannot be sent comes back as an error');
     eq([order.indexOf(3) < order.indexOf(2), byId(3).isError], [true, false],
-      'a row changed while a message waits for its answer is answered first: the waiting tools run beside the main loop');
+      'a set_row call made while a message waits for its answer gets its reply first: the tools that wait run on their own threads');
   }
 };

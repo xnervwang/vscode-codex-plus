@@ -651,8 +651,8 @@ async function activate(context) {
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
         supervisorTitles: (thread, ids) => supervisors.titles(thread, ids),
-        /* The senders of the messages from other conversations a page shows (src/messages.js): key -> { title, color,
-           supervisor }, title and colour '' where Agent Plus's list does not hold the conversation. */
+        /* key -> { title, color, supervisor } for patching.js's answer to a page's messageAsk; title and colour are ''
+           for a conversation Agent Plus's list does not have. */
         messageSenders: (thread, keys) => {
           const out = {};
           for (const key of keys) {

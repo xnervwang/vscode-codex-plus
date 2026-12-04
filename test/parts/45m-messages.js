@@ -9,9 +9,9 @@
  * Code and OpenCode are stand-in sources registered as Agent Plus's protocol has them: Claude Code with its own
  * SendMessage channel and Agent Plus's, OpenCode with Agent Plus's only. Each direction a Codex conversation takes part
  * in is sent once: from Codex with the work plan server's message_conversation, confirmed from the sender's rollout, and
- * to Codex as Agent Plus hands it over, into a tab the patch has, or into the message box of one with Full access.
+ * to Codex as Agent Plus hands it over, into a Codex tab Codex Plus can type into, or into the message box of one with Full access.
  *
- * How the page draws a message, and that its turn is not the user's, are in test/parts/60q-message-label.js and
+ * How the page draws a message is checked in test/parts/60q-message-label.js, and that its turn is not the user's in
  * test/parts/30s-messages.js.
  */
 const cp = require('child_process');
@@ -155,7 +155,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const held = await request('claude-code', CLAUDE, `codex:${open.id}`, 'Please merge the branch.');
     eq([held && held.outcome, drafted.pop(), into(open.id)],
       ['drafted', [open.id, `${line.firstLine({ title: 'Release notes', sourceId: 'claude-code', sessionId: CLAUDE })}\nPlease merge the branch.`], []],
-      'to a Codex conversation with Full access the message goes into its message box unsent, and the sender is told it is not sent yet');
+      'a message to a Codex conversation with Full access goes into its message box unsent, and the sender is told it is not sent yet');
   } finally {
     for (const c of [selfContext, coreContext]) for (const d of c.subscriptions.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } }
     try { require(path.join(root, 'extension.js')).deactivate(); } catch (_) { /* closing */ }

@@ -3501,15 +3501,15 @@
   /*
    * ── A message from another conversation ──
    *
-   * Agent Plus types a message one conversation sends another into it as input, after a first line naming the sender
-   * (its src/message-line.js, here codexExtrasMessageLine). The script hides that line, as it hides a supervisor's, and
-   * puts a label at the top of the bubble in its place: who sent it, with the name opening that conversation (the page
-   * posts kind 'openConversation'). The bubble gets a grey ground and a bar down its leading edge in the sender's title
-   * colour, or grey for one without. A message a supervisor of this conversation sent under its own name, not for the
-   * user, gets the supervisor's purple bar and a label saying it is not the user's. The host is asked with kind
-   * 'messageAsk' and the senders' keys, and answers with codex-extras-message-senders: each one's title, title colour and
-   * whether it supervises this conversation. The line's own title stands until it answers. The label's language follows
-   * the supervisor badge's.
+   * A message from another conversation arrives as a user message whose first line names the sender (Agent Plus's
+   * src/message-line.js, here codexExtrasMessageLine). The script hides that line, as it hides a supervisor's, and
+   * puts a label naming the sender at the top of the bubble in its place; clicking the name opens that conversation
+   * (the page posts kind 'openConversation'). The bubble gets a grey ground and a bar down its leading edge in the
+   * sender's title colour, or grey for one without. When a supervisor of this conversation sends a message under its
+   * own name rather than for the user, the bubble gets the supervisor's purple bar and a label saying it is not the
+   * user's. The page asks the host with kind 'messageAsk' and the senders' keys; the host answers with
+   * codex-extras-message-senders: each one's title, title colour and whether it supervises this conversation. Until it
+   * answers, the label uses the title in the first line. The label's language follows the supervisor badge's.
    */
   var MSG_CLASS = 'codex-extras-msg', MSG_SUP_CLASS = 'codex-extras-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
   var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar';
@@ -3517,8 +3517,8 @@
     zh: { peer: ['来自 ', ' 的消息'], sup: ['主管 ', ' 发来的消息 · 不是你的话'], tip: '打开这个对话' },
     en: { peer: ['Message from ', ''], sup: ['Message from supervisor ', ' · not from you'], tip: 'Open this conversation' },
   };
-  /* The theme colour of each title colour, as Agent Plus's session list draws them: VS Code has no chart colour for pink
-     or cyan. */
+  /* Agent Plus's session list draws each title colour with these theme colours; VS Code has no chart colour for pink or
+     cyan. */
   var MSG_COLORS = { red: 'charts-red', blue: 'charts-blue', green: 'charts-green', yellow: 'charts-yellow', purple: 'charts-purple',
     orange: 'charts-orange', pink: 'terminal-ansiBrightMagenta', cyan: 'terminal-ansiCyan' };
   var MSG_CSS = '.' + SUP_HIDE + '{display:none !important;}'
@@ -3532,7 +3532,7 @@
     + 'color:var(--vscode-descriptionForeground);overflow-wrap:anywhere;user-select:none;}'
     + '[' + MSG_PART + '="name"]{color:inherit;text-decoration:underline;cursor:pointer;}';
 
-  /* The sender a bubble's first line names, and the elements that hide that line; null for any other bubble. */
+  /* The sender named in a bubble's first line and the elements hiding that line, or null if it has no such line. */
   function messageOf(bubble) {
     if (!bubble || typeof codexExtrasMessageLine === 'undefined') return null;
     var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
@@ -3547,7 +3547,7 @@
     return { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: whole ? line : null, br: whole ? br : null };
   }
 
-  /* Puts the label at the top of the bubble, rebuilding it only when its words change. */
+  /* Rebuilds the label only when its words change. */
   function messageLabelOn(bubble, m, lang) {
     var el = null, kids = bubble.children || [];
     for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === MSG_LABEL) el = kids[i];
@@ -3581,7 +3581,7 @@
   }
 
   var msgCounts = { messages: 0, fromSupervisors: 0, lineHidden: 0 };
-  /* The host's answer by key, and the keys last asked about. */
+  /* msgSenders: the host's answer, by key; msgAsked: the keys last asked about. */
   var msgSenders = {}, msgAsked = '';
   function askSenders(found) {
     var keys = [];

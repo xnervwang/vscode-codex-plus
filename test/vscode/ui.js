@@ -2253,10 +2253,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       const arrived = await until(() => model.sent(marker) > before, 90000, 500);
       check(!!arrived, 'messages: message_conversation in one conversation reaches the other\'s model as input after the line naming the sender', { sent: model.sent(marker) - before });
       const answered = await until(() => model.sent('has the message. That is ') > told, 30000, 500);
-      check(!!answered, 'messages: and the sender\'s tool call is answered that the other conversation has the message', { told: model.sent('has the message. That is ') - told });
+      check(!!answered, 'messages: and the sender\'s tool call gets the answer that the other conversation has the message', { told: model.sent('has the message. That is ') - told });
       model.script(null);
       await until(async () => (await byUser(to.id)) === false, 60000, 1000);
-      check((await byUser(to.id)) === false, 'messages: the turn the message started in the other conversation is not the user\'s', await byUser(to.id));
+      check((await byUser(to.id)) === false, 'messages: the turn it started there is not the user\'s', await byUser(to.id));
       await tabNamed(to.title).click().catch(() => {});
       const shown = await until(async () => {
         for (const f of page.frames()) {
@@ -2267,7 +2267,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return null;
       }, 30000, 500);
       check(!!shown && shown.kind === 'peer' && shown.bubble && shown.text.startsWith('Message from '),
-        'messages: its page draws the message with a label naming the sending conversation, on the grey ground of a message from another conversation', shown);
+        'messages: its page draws the message with a label naming the sender, on the grey ground used for such messages', shown);
       await tabNamed(title).click().catch(() => {});
     });
 
