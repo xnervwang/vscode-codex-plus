@@ -2240,6 +2240,23 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await call('await vscode.commands.executeCommand("codexPlus.openThreadInTab", arg); return true;', to.id);
       const opened = await until(() => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => t.input && t.input.uri && String(t.input.uri).includes(arg));', to.id), 30000, 500);
       check(!!opened, 'messages: the conversation to message is open in a tab of this window', opened);
+      /* The sample conversations' rollouts have no turn_context, as if they had never run a turn, and a message to such a
+         conversation only goes into its message box (src/messages.js heldFor). One turn in it first records the default
+         access, as it is for any conversation that has run. */
+      const stateOf = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); if (!r) return 'no rollout'; `
+        + 'const s = f.rolloutState(r); return { fullAccess: s.fullAccess, working: !!s.working };', id).catch((e) => String(e));
+      if ((await stateOf(to.id)).fullAccess !== false) {
+        await tabNamed(to.title).click();
+        const toPage = await until(async () => { const f = await frontPage(); return f && f !== codex ? f : null; }, 15000, 300);
+        if (toPage) {
+          await intoComposer(toPage);
+          await page.keyboard.type('Note where the export stands.');
+          await page.keyboard.press('Enter');
+        }
+        await until(async () => { const s = await stateOf(to.id); return s.fullAccess === false && !s.working; }, 90000, 1000);
+      }
+      const access = await stateOf(to.id);
+      check(access.fullAccess === false && !access.working, 'messages: the conversation to message has run a turn with the default access, and is idle', access);
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const text = 'The nightly export finished; the release checks can start.';
