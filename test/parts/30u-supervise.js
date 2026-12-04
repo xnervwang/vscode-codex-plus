@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Checks what Codex Plus does for supervisors of any agent (Agent Plus's docs/protocol.md, "Supervisors in any
- * agent"): the source's 'supervise' feature, how a supervisor's request is confirmed from the rollout (src/messages.js
+ * Checks what Codex Plus does for supervisors of any agent (Agent Plus's docs/protocol.md, "Supervisors in any agent"):
+ * the source's 'supervise' feature, how a supervisor's request is confirmed from the rollout (src/messages.js
  * madeRequest), which messages reaching a supervisor are not the user's (src/sent-by.js), the work plan server's six
- * supervise_* tools, and the hook that tells a conversation each turn where it stands in the supervisors' table
- * (tell-supervisor.py).
+ * supervise_* tools, and the hook that tells a conversation each turn whether it supervises or has a supervisor in the
+ * supervisors' table (tell-supervisor.py).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -19,7 +19,7 @@ const fixture = require('../fixture');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const THREAD = '019a6a10-0000-7000-8000-0000000000f1', THREAD2 = '019a6a10-0000-7000-8000-0000000000f2', THREAD3 = '019a6a10-0000-7000-8000-0000000000f3';
 const SUP = `codex:${THREAD}`, CX2 = `codex:${THREAD2}`, OC = 'opencode-plus:ses_Docs01', CC = 'c1a0d000-1111-4222-8333-444455556666';
-/* An OpenCode conversation a Claude Code supervisor leads and this one only observes. */
+/* An OpenCode conversation a Claude Code supervisor leads and the Codex supervisor SUP only observes. */
 const OC2 = 'opencode-plus:ses_Night02', NIGHT = 'c1a0d000-9999-4222-8333-444455556666';
 /* The kind of each action a request names (docs/protocol.md, "Confirming a request"). */
 const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
@@ -162,7 +162,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const got = [];
       for (const [i, t] of [notice, handoff, message].entries()) got.push((await source.deliverAnswer(full.id, t, { deliveryId: `n-${i}` })).outcome);
       eq([got, typed, drafted], [['submitted', 'submitted', 'drafted'], [notice, handoff], [message]],
-        'a supervisor\'s notice and a hand-over go straight into a supervisor conversation with Full access; a message from another conversation waits in its box');
+        'a supervisor\'s notice and a hand-over go straight into a supervisor conversation with Full access; a message from another conversation waits in the supervisor\'s message box');
     } finally {
       source.dispose();
       reader.dispose();
@@ -247,14 +247,14 @@ module.exports = async ({ eq, note, tmp, root }) => {
     let got = null;
     try { got = JSON.parse(cost.stdout); } catch (_) { got = cost.stdout + cost.stderr; }
     eq(got, { text: '', opened: [path.join(data, 'stewards.json')], steward: false },
-      'for a conversation that neither supervises nor is looked after, the hook reads the table once and nothing else, and does not load the list\'s module');
+      'for a conversation that neither supervises nor is looked after, the hook reads the table once and nothing else, and does not import steward.py');
     eq(JSON.parse(fs.readFileSync(path.join(hooks, 'hooks.json'), 'utf8')).hooks.UserPromptSubmit[0].hooks.map((h) => /hooks\/([\w-]+\.py)/.exec(h.command)[1]).slice(0, 2),
       ['inject-work-plan.py', 'tell-supervisor.py'], 'the plugin runs it on every prompt, beside the work plan\'s own injection');
   }
 
   /* ── the work plan server's supervise_* tools ── */
   {
-    /* Claude Code Plus's window: it takes each request by renaming it and answers as the window would. */
+    /* A stand-in for Claude Code Plus's window: it takes each request from the relay folder and answers it. */
     const taken = [];
     let stop = false, refuseSend = false;
     const answerOf = (r) => {
@@ -302,13 +302,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([list[0], list[1].startsWith('You are the supervisor of 4 conversations'), list[1].includes('Nothing has changed'), list[1].includes(`"Port the writer" (${CX2}, Codex Plus)`),
       fs.existsSync(seen) ? fs.readFileSync(seen, 'utf8') : null],
     [false, true, false, true, seenBefore],
-    'supervise_list gives the whole list as it stands, whatever the last turn saw, and changes nothing the next turn compares with');
+    'supervise_list gives the whole list as it stands, whatever the last turn saw, and leaves unchanged the .steward-seen file the next turn compares with');
     eq(none, [false, 'This conversation looks after no conversations: the user picks a supervisor and ticks conversations for it in Claude Code Plus\'s Supervisor panel.'],
-      'for a conversation that supervises nothing, it says so and how the user picks one');
+      'for a conversation that supervises nothing, supervise_list says so and how the user picks a supervisor');
     eq([peek[0], peek[1].split('\n')[0], peek[1].includes('[doing] Proofread the guide'), peek[1].split('latest reply:\n')[1], said[0], /UTC:\n {2}Do the docs pass, please\.$/.test(said[1]),
       peekCc[0], peekCc[1].split('latest reply:\n')[1]],
     [false, 'source: OpenCode Agent Plus', true, 'The docs pass is done.', false, true, false, 'The build is green again.'],
-    'supervise_peek reads another agent\'s conversation from the reply file beside its recorded plan, and a Claude Code one from its transcript; with said true it reads the user\'s messages there instead');
+    'supervise_peek reads an OpenCode conversation from the reply file beside its recorded plan, and a Claude Code one from its transcript; with said true it reads the user\'s messages from the reply file in place of the latest reply');
     eq([bad, badSaid], [[true, 'Not done: no key is neither a Claude Code session id nor a key "<source id>:<session id>".'], [true, 'said is true or false, not \'yes\'.']],
       'a key that is neither a session id nor <source id>:<session id>, or a said that is not a boolean, comes back as an error');
 
@@ -334,8 +334,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
         [SUP, SUP, 'tool', { tool: 'supervise_take_lead', text: '', key: OC2, ask: true }],
         [SUP, SUP, 'tool', { tool: 'supervise_hand_over', text: 'Over to the night desk.', key: OC }]],
       'each request names this conversation as codex:<thread>, says it came from a tool, and carries the call with its parameters as given and the defaults filled in');
-    /* What Claude Code Plus asks Codex Plus through confirmRequest(): the text from the request's `call`, and its other
-       fields with the request's at and via, checked against the calls the rollout records. */
+    /* What Claude Code Plus asks Codex Plus through confirmRequest(): the text from the request's `call` and the call's
+       other fields, with the request's at and via, checked against the calls the rollout records. */
     const rollout = CALLS.map(([name, args]) => JSON.stringify({ timestamp: new Date(t0).toISOString(), type: 'response_item',
       payload: { type: 'function_call', name, namespace: 'mcp__work_plan', call_id: `c-${name}`, arguments: JSON.stringify(args) } })).reverse();
     const check = messages.createMessageCheck({ rolloutOf: () => '/rollout', tail: () => rollout });

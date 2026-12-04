@@ -70,13 +70,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const got = reply.replyOf(newestFirst(...rows));
   eq(got.said, [{ text: 'Find the retry delay.', at: atOf(typed) }, { text: FOR_USER, at: atOf(forUser) }],
     'said holds the messages the user typed, oldest first, each with its time, and a supervisor\'s message for the user with its first line; '
-      + 'the context Codex adds, a wake-up, a Stop hook\'s prompt, and the notices and messages from a supervisor, another conversation or this '
-      + 'extension are left out');
+      + 'the instructions from AGENTS.md that Codex adds, a wake-up, a Stop hook\'s prompt, a message from another conversation, a supervisor notice and a '
+      + 'Codex Plus notice are left out');
   eq([got.lastUserAt, got.reply], [atOf(forUser), 'Running them again.\n\nAll pass.\n\nNoted the message.\n\nNoted the notice.\n\nThe command ended.'],
-    'lastUserAt is the newest of them, and reply is every reply written after it, across turns, each trimmed and joined by a blank line, '
+    'lastUserAt is when the newest message in said was sent, and reply is every reply written after it, across turns, each trimmed and joined by a blank line, '
       + 'without reasoning or tool output');
   const old = reply.replyOf(newestFirst(start('t1'), legacy('Ship it.'), wrote('Shipped.'), end('t1')));
-  eq([old.said.map((x) => x.text), old.reply], [['Ship it.'], 'Shipped.'], 'a user_message event counts as a UserMessage item does');
+  eq([old.said.map((x) => x.text), old.reply], [['Ship it.'], 'Shipped.'], 'a user_message event counts the same as a UserMessage item');
   eq(reply.replyOf(newestFirst(start('t1'), wrote('Started on my own.'), end('t1'))), { said: [], lastUserAt: 0, reply: 'Started on my own.', full: false },
     'with none of the user\'s messages among the lines, said is empty and reply is everything written');
 
@@ -130,11 +130,11 @@ module.exports = async ({ eq, note, tmp, root }) => {
       { format: 1, at: st1.endedMs, lastUserAt: atOf(first), said: [{ text: 'Find the retry delay.', at: atOf(first) }], reply: 'Looking.\n\nIt is 8 seconds.' },
       null],
     'it is the plan\'s path with .reply.json for .json, written though no plan is there yet; it holds the end of the turn, what the user said and the '
-      + 'reply, read past a tool output larger than the first window; a conversation whose turn still runs gets none');
+      + 'reply, read past a tool output larger than the 64 KB read first from the rollout\'s end; a conversation whose turn still runs gets none');
   eq(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), [], 'no temporary file is left beside it');
   const stamp = fs.statSync(fileOf(done)).mtimeMs;
   eq([reply.update(dir, threads(), statesOf(), handled), reply.update(dir, threads(), statesOf(), new Map()), fs.statSync(fileOf(done)).mtimeMs === stamp],
-    [0, 0, true], 'it is not written again for the same turn, by this window or by another one that finds the file already holds it');
+    [0, 0, true], 'the file is not written again for the same turn, neither by this window nor by another that finds it already holds that turn');
 
   clock = Date.now() - 200e3;
   const busy = [start('a2'), sent('Now ship it.'), wrote('Shipping.')];
@@ -185,7 +185,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
         'said = [[x["text"].strip(), m.sent_by(x["text"])] for x in d["said"] if not m.is_message(x["text"])]',
         'print(json.dumps([fmt, said, d["reply"]]))',
       ].join('\n');
-      /* -B: nothing is written beside the plugin's hooks, which -I's isolation would not stop. */
+      /* -B: no bytecode is written beside the plugin's hooks; -I's isolation alone would not stop that. */
       const r = cp.spawnSync(py, ['-I', '-B', '-c', script, hooks, plan], { encoding: 'utf8' });
       let out = null;
       try { out = JSON.parse(r.stdout); } catch (_) { out = r.stdout + r.stderr; }

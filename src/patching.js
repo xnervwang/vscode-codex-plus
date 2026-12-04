@@ -525,8 +525,7 @@ function postConvosToSidebar(thread, all = convosNow()) {
 /*
  * A page sends the keys of the supervisors its messages name (claude-code:<session id> for a Claude Code supervisor)
  * and gets back, by the same keys, their titles for its badges, as Agent Plus names them for the conversation that page
- * shows (src/supervisors.js). It is answered at once and again
- * whenever the answer changes (refreshSupervisors).
+ * shows (src/supervisors.js). It is answered at once and again whenever the answer changes (refreshSupervisors).
  */
 const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
 const supervisorsAsked = new Map();

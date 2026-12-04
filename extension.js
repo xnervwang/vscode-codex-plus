@@ -434,9 +434,8 @@ async function activate(context) {
       await ends.deliver({ sub: bgEnds.ENDS_DIR, text: bgEnds.noticeText });
     })().catch((e) => say(`claude --bg session notices: ${e.message}`)).finally(() => { delivering = false; });
   };
-  /* Whether the work plan plugin is installed in Codex and Codex is set to load it, checked again at most every
-     PLUGIN_SEEN_MS, since Agent Plus reads the source's features often, and at once after this window installs the
-     plugin or changes whether Codex loads it (pluginChanged). A change makes Agent Plus read the features again. */
+  /* pluginLoaded() checks again at most every PLUGIN_SEEN_MS, since Agent Plus reads the source's features often, and
+     at once after this window installs the work plan plugin or changes whether Codex loads it (pluginChanged). */
   const PLUGIN_SEEN_MS = 30000;
   let pluginSeen = { at: -Infinity, on: false };
   pluginChanged = () => { pluginSeen = { at: -Infinity, on: pluginSeen.on }; pluginLoaded(); };
@@ -1402,7 +1401,6 @@ const downloadPython = pythonOffer.single(async (context, say) => {
  * the check that finds it. When several apply, the first in that order is shown, since it has to be fixed first.
  */
 let planSource = null;
-/* Set by activate: checks the plugin again at once, for the source's features. */
 let pluginChanged = () => {};
 const problems = { install: null, python: null, trust: null };
 function problem(kind, notice) {

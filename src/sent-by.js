@@ -23,8 +23,8 @@ const PLUGIN_MESSAGE = /^codex-plus-/;
 const WAKEUP_ID = /^codex-plus-wakeup-/;
 const BACKGROUND_ID = /^codex-plus-detached-/;
 /* Without one of those ids, a notice is recognised by how its text begins: with this extension's own wording, or with
-   one of the prefixes Agent Plus's protocol gives what reaches a supervisor and is not the user's ("Notices and
-   hand-offs" in its docs/protocol.md): a notice, also in the "Steward notice" wording of older builds, and a hand-over.
+   one of the prefixes in Agent Plus's protocol ("Notices and hand-offs" in its docs/protocol.md): a notice, also in the
+   "Steward notice" wording of older builds, and a hand-over.
    Claude Code may have put the line it uses for a message from another session before it (PEER_WRAPPER in
    codex-plugin/agent-work-plan/hooks/plan_common.py). */
 const WAKEUP_TEXT = /^\[Wake-up set in this conversation/;

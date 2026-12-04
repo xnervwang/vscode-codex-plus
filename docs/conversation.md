@@ -38,7 +38,7 @@ A supervisor can pass your words on to Codex. Codex Plus sends them as a user me
 
 ### The badge
 
-The message starts with `Sent by the supervisor "<title>" (<key>) for the user:`. If your supervisor is a Claude Code conversation, `<key>` is its session ID. For a Codex or OpenCode Agent Plus conversation, `<key>` has the form `<source id>:<session id>`, for example `codex:<thread ID>` or `opencode-plus:<session ID>`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time: a small compass icon, then for example `Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. When the badge is in Chinese (see the setting below), it reads `主管「Night desk」的指示` and the link reads `打开主管 ↗`.
+The message starts with `Sent by the supervisor "<title>" (<key>) for the user:`. If your supervisor is a Claude Code conversation, `<key>` is its session ID. For a Codex or OpenCode Agent Plus conversation, `<key>` is `codex:<thread ID>` or `opencode-plus:<session ID>`. The model reads the whole message, including that line. Codex Plus hides the line on the page and shows a badge just below the message time: a small compass icon, then for example `Instruction from supervisor Night desk`, with the link `Open the supervisor ↗` beside it. When the badge is in Chinese (see the setting below), it reads `主管「Night desk」的指示` and the link reads `打开主管 ↗`.
 
 The badge shows the supervisor's title from Agent Plus for this Codex conversation or, if Agent Plus hasn't supplied one, the title on the first line of the message. The title appears in its original language.
 

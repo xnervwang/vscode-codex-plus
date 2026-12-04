@@ -7,16 +7,17 @@
  * Supervisors across agents with Agent Plus from its own checkout (AGENT_WORK_PLAN_DIR, or vscode-agent-plus beside this
  * repository) and this extension activated together in one stand-in VS Code, as test/parts/45m-messages.js does for
  * messages (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Claude Code and OpenCode are stand-in sources
- * listing 'supervise', each keeping a record of its conversations' supervise_* calls, which its madeRequest looks up
+ * listing 'supervise'. Each records the supervise_* calls of its conversations, and its madeRequest looks them up
  * field by field as Agent Plus's test/parts/89q-shared-supervisor-cross.js does.
  *
  * Three supervisors: a Codex one of a Claude Code and of an OpenCode conversation, an OpenCode one of a Codex
- * conversation, and a Claude Code one of a Codex conversation. For each, a notice reaches the supervisor, a
- * message passed on is confirmed and reaches the conversation while a forged one is refused, peek reads the
- * conversation, a Codex one through the reply file this extension writes, and a change of the supervisor's list is
- * taken. Claude Code Plus's part is played here: the table it writes, and its window taking each request from the relay
- * folder, asking Agent Plus's confirmRequest() for a supervisor outside Claude Code (a Claude Code supervisor's
- * transcript check is taken as passed), and passing a message on through deliver() after the supervisor's first line.
+ * conversation, and a Claude Code one of a Codex conversation. For each, a notice reaches the supervisor, and a message
+ * passed on is confirmed and reaches the conversation while a forged one is refused. supervise_peek reads the
+ * conversation, a Codex one through the reply file this extension writes, and a change to the supervisor's list of
+ * conversations is carried out. Claude Code Plus is played here: the test writes its supervisors' table, and its window
+ * takes each request from the relay folder, asks Agent Plus's confirmRequest() about a supervisor outside Claude Code,
+ * treats a Claude Code supervisor as having passed the check of its transcript, and passes a message on through
+ * deliver() after a line naming the supervisor.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -34,7 +35,6 @@ const until = async (fn, ms = 20000, every = 100) => {
 };
 const CC1 = '4c1e0000-1111-4222-8333-444455556666', CCS = '4c1e0000-9999-4222-8333-444455556666';
 const OC1 = 'ses_DocsPass01', OCS = 'ses_OpenDesk01';
-/* The tool of each kind and its parameters besides text, with the defaults of those a call may leave out. */
 const TOOLS = { relay: 'supervise_relay', manage: 'supervise_manage', 'take-lead': 'supervise_take_lead', 'hand-over': 'supervise_hand_over' };
 const NAMES = { relay: ['to', 'action', 'asked'], manage: ['op', 'key', 'value'], 'take-lead': ['key', 'ask'], 'hand-over': ['key'] };
 const DEFAULTS = { relay: { action: 'send', asked: false }, manage: { key: '', value: '' }, 'take-lead': { ask: false }, 'hand-over': {} };
@@ -81,7 +81,6 @@ module.exports = async ({ eq, note, tmp, root }) => {
     { title: 'Port the parser', cwd: ws, turns: [{}] },
     { title: 'Port the writer', cwd: ws, turns: [{}] },
   ]);
-  /* The replies the two Codex conversations under a supervisor wrote just before their turns ended. */
   const replied = { [parser.id]: 'The parser is ported.', [writer.id]: 'The writer is half done.' };
   for (const t of [parser, writer]) {
     const rows = fs.readFileSync(t.rollout, 'utf8').trim().split('\n');
@@ -90,7 +89,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: replied[t.id] }] } }), end);
     fs.writeFileSync(t.rollout, rows.join('\n') + '\n');
   }
-  /* Codex holds the plugin, so the source lists 'supervise'. */
+  /* Codex holds the work plan plugin, so Codex Plus's source lists 'supervise'. */
   fs.mkdirSync(path.join(install.cacheDir(home), install.pluginVersion(), '.codex-plugin'), { recursive: true });
   const plans = install.planDir(home);
   fs.mkdirSync(plans, { recursive: true });
@@ -130,7 +129,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const coreContext = context('core'), selfContext = context('codex');
 
   /* A stand-in for Claude Code's or OpenCode's extension. It keeps what deliver() typed into its conversations and the
-     supervise_* calls they made, which its madeRequest looks up. */
+     supervise_* calls they made. */
   const standIn = (id, label, sessions) => {
     const calls = [], typed = [], asked = [];
     const via = id === 'claude-code' ? 'command' : 'tool';
@@ -243,7 +242,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
         child.stdin.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { thread: desk.id, ...args } } }) + '\n');
       });
     };
-    /* The shared Python another agent's plugin carries (supervising.py, peeking.py), run from this plugin's copy. */
+    /* Runs the Python that every agent's plugin shares (supervising.py, peeking.py), from this plugin's copy. */
     const pyRun = (code, args = []) => new Promise((resolve) => {
       const c = cp.spawn(py, ['-B', '-c', `import json, sys\nsys.path.insert(0, ${JSON.stringify(hooks)})\n${code}`, ...args], { env });
       let out = '', err = '';
@@ -266,8 +265,6 @@ print(json.dumps({"outcome": got.get("outcome"), "said": S.describe(got, kind), 
       const got = await api.deliver({ sourceId: 'codex', sessionId: desk.id, text: notice });
       eq([got.outcome, into(desk.id).pop()], ['submitted', notice],
         'Codex supervisor: Claude Code Plus\'s notice goes through deliver() straight into the supervisor\'s Codex tab, though it runs with Full access');
-      /* The shared functions' answer to a send differs by agent: for Claude Code it says the message was typed into its
-         message input. */
       const SENT = { claude: 'Sent: it was typed into the conversation\'s message input and sent as the user\'s message.',
         opencode: 'Sent: it reached the conversation as the user\'s message.' };
       for (const [key, sessionId, agent, name, said] of [[CC1, CC1, claude, 'a Claude Code', SENT.claude], [OCK, OC1, opencode, 'an OpenCode', SENT.opencode]]) {

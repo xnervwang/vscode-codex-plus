@@ -106,7 +106,7 @@ module.exports = async ({ eq, root }) => {
   eq([mine.some((m) => m.bubble.classList.contains('codex-extras-msg') || labelOf(m.bubble)), hidden(fromClaude.spans[0])], [false, false],
     'with this extension\'s page additions off, every mark and label goes and the first line shows again');
 
-  /* Codex splits a line into spans and bare text after a colon followed by a letter, as in the real page:
+  /* Codex splits a line into spans and bare text at a colon followed by a letter, as in the real page:
      <span>…(opencode-plus</span>:ses_5f2c8a1b9d<span>), not from the user:</span><br><span>…</span> */
   const d2 = createDom();
   const splitMessage = (key, title, rest, n) => {

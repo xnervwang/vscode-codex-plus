@@ -29,14 +29,14 @@ messages/ folder Agent Plus's windows share and waits for one of them to answer 
 rollout (src/messages.js there). Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
 
-The six supervise_* tools are for a conversation the user picked as a supervisor in Claude Code Plus's Supervisor
-panel (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Codex Plus's key for the
-conversation, codex:<thread>. supervise_list prints the conversations it looks after, from steward.py --key <key>
---list, and supervise_peek one conversation's state, plan and latest reply, from peeking.peek(); both read files on
-this machine only. The other four hand their request to supervising.py (request_relay and the three like it), which
-puts it in Claude Code Plus's relay folder and waits for one of its windows to answer. Before carrying a request out,
-the window has Codex Plus confirm, through Agent Plus's confirmRequest(), that this conversation's rollout records the
-call (src/messages.js there). They run on their own threads too.
+The six supervise_* tools are for a conversation the user picked as a supervisor in Claude Code Plus's Supervisor panel
+(Agent Plus's docs/protocol.md, "Supervisors in any agent"). Each names its caller by Codex Plus's key for the
+conversation, codex:<thread>. supervise_list prints the conversations the supervisor looks after (steward.py --key <key>
+--list), and supervise_peek prints one conversation's state, plan and latest reply (peeking.peek()); both read files on
+this machine only. The other four hand their request to supervising.py (request_relay and the other request_*
+functions), which puts it in Claude Code Plus's relay folder and waits for one of its windows to answer. Before carrying
+a request out, the window has Codex Plus confirm that this conversation's rollout records the call (src/messages.js
+there). All six run on their own threads too.
 """
 import importlib.util
 import json
@@ -185,15 +185,15 @@ SUPERVISE_ANSWER = (" A VS Code window with Claude Code Plus open carries the re
                     "15 seconds when no window takes it, at most about %d seconds otherwise.")
 TOOLS += [
     {"name": "supervise_list", "description": "List the conversations you look after for the user as their supervisor: "
-     "whether you lead or observe each and how each stands now, in the form the start of each turn gives. Load the "
-     "supervisor skill before acting on one.",
+     "whether you lead or observe each and how each stands now. Load the supervisor skill before acting on one.",
      "annotations": dict(ANNOTATIONS, title="List the conversations this supervisor looks after", readOnlyHint=True,
                          idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
                      "properties": {"thread": THREAD}}},
     {"name": "supervise_peek", "description": "Read one conversation you look after as a supervisor: its title and who "
      "set it, its state, its open work plan rows with the questions it has for the user, and the text of its latest "
-     "reply. With said true, the user's latest messages in it instead, oldest first, each with its time.",
+     "reply. With said true, the user's latest messages in it in place of the latest reply, oldest first, each with "
+     "its time.",
      "annotations": dict(ANNOTATIONS, title="Read a conversation this supervisor looks after", readOnlyHint=True,
                          idempotentHint=True),
      "inputSchema": {"type": "object", "required": ["thread", "key"], "additionalProperties": False, "properties": {
@@ -382,11 +382,10 @@ def message_conversation(args):
 
 
 def supervisor(args):
-    """This conversation's key as the supervisors' table names it, codex:<thread>."""
+    """codex:<thread>, this conversation's key in Claude Code Plus's table of supervisors."""
     return "codex:" + message_thread(args)
 
 
-# What each text argument of the supervise_* tools holds.
 ARG_TEXT = {"to": "the conversation's session id or key", "key": "the conversation's session id or key, or with supervise_manage "
             "its exact title", "text": "the message, the new title or the note", "action": "send or rename",
             "op": "take, drop, all or new", "value": "on or off"}
@@ -438,8 +437,8 @@ def supervise_peek(args):
 
 
 def supervise_request(name, args):
-    """Passes one of the four request tools' calls to supervising.py with the parameters unchanged: Codex Plus matches
-    them against what the rollout records."""
+    """Passes the call to supervising.py with the parameters unchanged: Codex Plus matches them against what the rollout
+    records."""
     me = supervisor(args)
     if name == "supervise_relay":
         kind = "relay"

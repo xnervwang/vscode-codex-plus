@@ -177,7 +177,7 @@ module.exports = async ({ eq, root }) => {
   {
     const dom = createDom();
     const OC = 'opencode-plus:ses_5f2C8a1b9d', CX = 'codex:019a6a10-0000-7000-8000-0000000000e1';
-    /* Codex splits the line at the key's colon:
+    /* Codex splits the line at the key's colon when a letter follows it, as in this OpenCode key:
        <span>Sent by the supervisor "Parser lead" (opencode-plus</span>:ses_…<span>) for the user:</span><br>… */
     const p = dom.el('p', { computed: { fontSize: '13px' } });
     p.appendChild(dom.el('span', { texts: ['Sent by the supervisor "Parser lead" (opencode-plus'] }));
@@ -247,9 +247,9 @@ module.exports = async ({ eq, root }) => {
       'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
     const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]').textContent;
     eq(sheet.includes('.codex-extras-msg-bare{font-size:0 !important;}.codex-extras-msg-bare>:not(.codex-extras-sup-line){font-size:var(--codex-extras-msg-size) !important;}'),
-      true, 'the supervisor\'s style sheet carries the rule for such a paragraph, with no message from another conversation on the page');
+      true, 'the supervisor\'s style sheet carries the rule for a paragraph with no font size, with no message from another conversation on the page');
     page.view({ displayLanguage: 'en' });
-    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, run after it, leaves that paragraph as it is');
+    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, which runs after the supervisor pass, leaves that paragraph as it is');
     page.view({ buttons: false });
     eq([one.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
   }

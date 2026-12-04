@@ -34,7 +34,7 @@ const REPLACE_MAX = 3;
 const HELD_MAX = 200;
 
 class CodexReader {
-  /* `replies()` says whether each snapshot also writes the latest reply files (src/reply-file.js). */
+  /* With `replies()` true, each snapshot also writes the latest reply files (src/reply-file.js). */
   constructor({ log = () => {}, inline = false, workerFile = path.join(__dirname, 'codex-worker.js'), timeoutMs = TIMEOUT_MS, replies = () => false } = {}) {
     this.log = log;
     this.replies = replies;

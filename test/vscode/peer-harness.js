@@ -31,13 +31,14 @@
  *                                       would; resolves once that turn has ended
  *
  * For a Codex conversation `supKey` acting as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"),
- * the first three of these have the made-up model call one of the work plan's supervise_* tools in it:
+ * the first three of these have the made-up model call one of the work plan's supervise_* tools:
  *
  *   manage(page, handle, supKey, key, op)    supervise_manage: op 'take' or 'drop' with the conversation `key`, or
  *                                            'all' or 'new' with `key` 'on' or 'off'
  *   relay(page, handle, supKey, key, text)   supervise_relay: passes `text` on to `key`
  *   peek(page, handle, supKey, key)          supervise_peek: the state, plan and latest reply of `key`
- *   lastNotice(page, handle, supKey)         the newest supervisor's notice or hand-over drawn on its page, as text, or null
+ *   lastNotice(page, handle, supKey)         the newest notice or hand-over to the supervisor drawn on its page, as
+ *                                            text, or null
  */
 const fs = require('fs');
 const path = require('path');
@@ -195,7 +196,7 @@ function watchTrust(handle, page) {
   })();
 }
 
-/* The Codex page VS Code shows in an editor: the frame with a message box whose webview is visible in the editor area. */
+/* The frame of the Codex page in the editor area, the one with a visible message box. */
 async function frontFrame(page) {
   for (const f of page.frames()) {
     if (await visiblePage(f)) return f;
@@ -217,7 +218,7 @@ async function hostOf(f) {
   return top.parentFrame() ? top.frameElement() : null;
 }
 /* Whether a webview's iframe lies over the editor area, not a side bar. VS Code lays webviews over the workbench, so the
-   iframe's place in the page says nothing; its centre is compared with the editor part's box. Sizes in CSS pixels
+   iframe's place in the DOM says nothing; its centre is compared with the editor part's box. Sizes in CSS pixels
    depend on the window's scale and on how the editor groups and side bars split the window. */
 function inEditorArea(host) {
   return host.evaluate((el) => {
@@ -420,9 +421,9 @@ async function say(page, handle, key, text) {
 
 /* ── a supervisor's tools ── */
 
-/* The line Codex puts before an MCP tool's answer when it hands the answer to the model. */
+/* The two lines Codex puts before an MCP tool's answer in what it sends the model. */
 const WALL_TIME = /^Wall time: [^\n]*\nOutput:\n/;
-/* Has the made-up model call the work plan's `tool` with `args` in conversation `supKey`, in a turn of its own. */
+/* The call behind manage, relay and peek, made in a turn of its own. */
 async function supervise(page, handle, supKey, tool, args) {
   const sup = known(handle, supKey);
   await idle(sup.file, 30000);

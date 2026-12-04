@@ -2282,10 +2282,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await tabNamed(title).click().catch(() => {});
     });
 
-    /* A Codex conversation as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Claude Code Plus
-       is not installed here, so the test writes its table: the conversation in front supervises another Codex
-       conversation. A notice delivered through Agent Plus starts a turn in which the made-up model calls the work
-       plan's supervise_list and then supervise_peek; each answer reaches the model. */
+    /* A Codex conversation as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Claude Code
+       Plus is not installed here, so the test writes its supervisors' table: the conversation in front supervises
+       another Codex conversation. A notice delivered through Agent Plus starts a turn in which the made-up model calls
+       the work plan's supervise_list and then supervise_peek; each answer reaches the model. */
     await step('a Codex conversation as a supervisor', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const sup = threads[0], other = threads[1];
@@ -2309,7 +2309,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const notice = `Supervisor notice from Claude Code Plus, not a message from the user: "${other.title}" finished its turn.`;
-      /* As each request body carries them, in JSON. */
+      /* The notice and the two answers as they appear in the JSON of the requests Codex sends the made-up model. */
       const NOTICE = JSON.stringify(notice).slice(1, -1);
       const LISTED = 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 Codex Plus)', PEEKED = 'source: Codex Plus';
       const before = { notice: model.sent(NOTICE), listed: model.sent(LISTED), peeked: model.sent(PEEKED) };
@@ -2318,7 +2318,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       try {
         const told = await call(`${AP} return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: sup.id, text: notice }, 90000).catch((e) => ({ outcome: String(e) }));
         check(told && told.outcome === 'submitted', 'supervisor: Agent Plus\'s deliver() hands the notice to the supervisor\'s tab', told);
-        check(!!await until(() => model.sent(NOTICE) > before.notice, 60000, 500), 'supervisor: the notice reaches its model as input, starting a turn',
+        check(!!await until(() => model.sent(NOTICE) > before.notice, 60000, 500), 'supervisor: the notice reaches the supervisor\'s model as input',
           { sent: model.sent(NOTICE) - before.notice });
         check(!!await until(() => model.sent(LISTED) > before.listed, 60000, 500),
           'supervisor: the model\'s supervise_list call is answered with a list naming that one Codex conversation', { left: model.left() });
