@@ -34,8 +34,10 @@ const REPLACE_MAX = 3;
 const HELD_MAX = 200;
 
 class CodexReader {
-  constructor({ log = () => {}, inline = false, workerFile = path.join(__dirname, 'codex-worker.js'), timeoutMs = TIMEOUT_MS } = {}) {
+  /* `replies()` says whether each snapshot also writes the latest reply files (src/reply-file.js). */
+  constructor({ log = () => {}, inline = false, workerFile = path.join(__dirname, 'codex-worker.js'), timeoutMs = TIMEOUT_MS, replies = () => false } = {}) {
     this.log = log;
+    this.replies = replies;
     this.workerFile = workerFile;
     this.timeoutMs = timeoutMs;
     this.inline = inline;
@@ -207,7 +209,9 @@ class CodexReader {
     /* `force` is for a request for states the last stamp cannot have moved for: a snapshot asked to compare stamps
        would answer "nothing changed" and read no rollout, and the rows that asked would stay blank. */
     const previous = !force && this.snap && this.snap.home === home ? this.snap.stamp : '';
-    this.busy = this.request('snapshot', { home, previous, extra }).then((r) => {
+    let replies = false;
+    try { replies = this.replies() === true; } catch (_) { replies = false; }
+    this.busy = this.request('snapshot', { home, previous, extra, replies }).then((r) => {
       if (!r || r.same) return false;
       this.snap = {
         home, stamp: r.stamp, readable: r.readable, backfilled: r.backfilled !== false, threads: r.threads, byId: new Map(r.threads.map((t) => [t.id, t])),

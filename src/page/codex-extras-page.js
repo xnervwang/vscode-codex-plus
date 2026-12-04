@@ -3252,31 +3252,91 @@
   }
 
   /*
+   * ── The first line of a user message ──
+   *
+   * A supervisor's message and a message from another conversation both start with a line naming who sent it, which
+   * the page hides. Codex draws each line of a user message as a span with a <br> after it, but can split a line into
+   * spans and bare text, as it does after a colon followed by a letter ("(opencode-plus:ses_…)"), so the first line is
+   * every node before the first <br>. Bare text cannot take a class, and moving Codex's own nodes would break its page:
+   * a line with bare text is hidden by giving the paragraph no font size and its other children the size it had
+   * (BARE_CSS), unless the rest of the message also has bare text.
+   */
+  var MSG_BARE = 'codex-extras-msg-bare', MSG_SIZE = '--codex-extras-msg-size', SUP_HIDE = 'codex-extras-sup-line';
+  var BARE_CSS = '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}';
+
+  /*
+   * The first line of `bubble` when `parse` accepts its text, else null: { got, root, hide, br, bare }. `got` is what
+   * `parse` returned, `root` the markdown root of the bubble, `hide` the elements to hide (null when the line is left
+   * showing), `br` the <br> after the line, and `bare` the paragraph to give no font size when the line has bare text.
+   */
+  function firstLineOf(bubble, parse) {
+    if (!bubble) return null;
+    var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
+    for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
+    if (!block) return null;
+    var nodes = block.childNodes || [], cut = -1;
+    for (var j = 0; j < nodes.length && cut < 0; j++) if (nodes[j].nodeName === 'BR') cut = j;
+    var parts = [], text = '';
+    if (cut > 0) { for (var p = 0; p < cut; p++) { parts.push(nodes[p]); text += String(nodes[p].textContent || ''); } } else text = String(block.textContent || '');
+    var head = text.split('\n')[0].trim();
+    var got = parse(head);
+    if (!got) return null;
+    var out = { got: got, root: root, hide: null, br: null, bare: null };
+    /* The line is hidden only when it is all the text before the first <br>, or the whole message when there is no <br>. */
+    if (text.trim() !== head) return out;
+    if (cut <= 0) { out.hide = [block]; return out; }
+    var bareText = function (n) { return n.nodeType === 3 && /\S/.test(n.nodeValue || ''); };
+    var lineBare = parts.some(bareText), restBare = false;
+    for (var r = cut + 1; r < nodes.length && !restBare; r++) restBare = bareText(nodes[r]);
+    if (lineBare && restBare) return out;
+    out.hide = parts.filter(function (n) { return n.nodeType === 1; });
+    out.br = nodes[cut];
+    if (lineBare) out.bare = block;
+    return out;
+  }
+
+  /* Hides a line firstLineOf() found; false when it is left showing. */
+  function hideFirstLine(line) {
+    if (!line.hide) return false;
+    for (var e = 0; e < line.hide.length; e++) flag(line.hide[e], SUP_HIDE, true);
+    if (line.br) flag(line.br, SUP_HIDE, true);
+    if (line.bare) {
+      var size = line.bare.style.getPropertyValue(MSG_SIZE);
+      if (!size) { var cs = styleOf(line.bare); size = cs ? String(cs.fontSize || '') : ''; }
+      if (size) { line.bare.style.setProperty(MSG_SIZE, size); flag(line.bare, MSG_BARE, true); }
+    }
+    return true;
+  }
+  /* The paragraphs markSupervisors gave no font size in this pass, which markMessages, run after it, leaves so. */
+  var supBares = [];
+
+  /*
    * ── A message a supervisor sent for the user ──
    *
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
-   * supervisor: Sent by the supervisor "<title>" (<session id>) for the user:. The line stays in the message, which is
-   * what the model reads. On the page the line is hidden, and a badge at the top of the bubble, just below the
-   * message's time, says who sent it, with a link that opens the supervisor's conversation (the page posts kind
-   * 'openSupervisor' and the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the
-   * user's own messages, and each sentence the supervisor marked as its own arrangement or finding, ending with a note
-   * such as "(what the supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
+   * supervisor: Sent by the supervisor "<title>" (<session id>) for the user:, the session id being a Claude Code
+   * conversation's. The line stays in the message, which is what the model reads. On the page the line is hidden, and a
+   * badge at the top of the bubble, just below the message's time, says who sent it, with a link that opens the
+   * supervisor's conversation (the page posts kind 'openSupervisor' with the supervisor's sourceId and sessionId, and
+   * the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and
+   * each sentence the supervisor marked as its own arrangement or finding, ending with a note such as "(what the
+   * supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
    * messages, carry a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
    * emoji font shows as an empty box; OpenCode Agent Plus draws the same compass. A page no wider than SUP_NARROW_PX
    * shows the badge as the compass and the supervisor's title alone.
    *
-   * Codex draws each line of a user message as a span with a <br> after it, so the first line is hidden by a class on
-   * that span and on that <br>. A first line drawn any other way is left showing. The marked sentences are tinted with
+   * The first line is read and hidden as in "The first line of a user message". The marked sentences are tinted with
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
    * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
-   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that session
-   * id (the host is asked with kind 'supervisorAsk' and answers with codex-extras-supervisors), or else the line's.
+   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that supervisor (the
+   * host is asked with kind 'supervisorAsk' and the supervisors' keys, and answers with codex-extras-supervisors), or
+   * else the line's.
    */
   var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
-  var SUP_CLASS = 'codex-extras-sup', SUP_HIDE = 'codex-extras-sup-line', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
+  var SUP_CLASS = 'codex-extras-sup', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
   var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
   var SUP_NARROW_PX = 560;
   var SUP_WORDS = {
@@ -3308,7 +3368,7 @@
     return svg;
   }
   var SUP_CSS = '.' + SUP_CLASS + '{border-inline-start:3px solid #c084fc !important;padding-inline-start:8px !important;background-color:#2a2333 !important;}'
-    + '.' + SUP_HIDE + '{display:none !important;}'
+    + '.' + SUP_HIDE + '{display:none !important;}' + BARE_CSS
     + '[' + MARK + '="' + SUP_BADGE + '"]{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 6px;font-size:.85em;line-height:1.6;'
     + 'text-align:start;font-weight:normal;user-select:none;}'
     + '[' + MARK + '="' + SUP_COMPASS + '"]{display:inline-block;flex:none;width:1em;height:1em;vertical-align:-0.15em;margin-inline-end:5px;}'
@@ -3326,20 +3386,14 @@
     + 'body.vscode-light ::highlight(' + SUP_HIGHLIGHT + '),body.vscode-high-contrast-light ::highlight(' + SUP_HIGHLIGHT + '){background-color:#e6d6fb;color:#581c87;}'
     + 'body.vscode-light .' + SUP_NOTE_LINE + ',body.vscode-high-contrast-light .' + SUP_NOTE_LINE + '{background-color:#e6d6fb;color:#581c87;}';
 
-  /* Finds the supervisor that a bubble's first line names, and the elements that hide that line; null for any other
-     bubble. */
+  /* The supervisor that a bubble's first line names, with that line (firstLineOf); null for any other bubble. `id` is
+     its key, <sourceId>:<sessionId> in lower case, which the host is asked about and gives the titles by. */
   function supervisorOf(bubble) {
-    if (!bubble) return null;
-    var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
-    for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
-    if (!block) return null;
-    var line = block, br = null, first = (block.children || [])[0];
-    if (first && first.tagName === 'SPAN' && first.nextSibling && first.nextSibling.nodeName === 'BR') { line = first; br = first.nextSibling; }
-    var text = String(line.textContent || ''), head = text.split('\n')[0].trim();
-    var m = SUP_LINE.exec(head);
-    if (!m) return null;
-    var whole = text.trim() === head;
-    return { title: m[1] || '', id: m[2].toLowerCase(), root: root, hide: whole ? line : null, br: whole ? br : null };
+    var line = firstLineOf(bubble, function (head) { return SUP_LINE.exec(head); });
+    if (!line) return null;
+    var sessionId = line.got[2].toLowerCase();
+    return { title: line.got[1] || '', id: 'claude-code:' + sessionId, sourceId: 'claude-code', sessionId: sessionId,
+      root: line.root, hide: line.hide, br: line.br, bare: line.bare };
   }
 
   var supLanguage = 'en';
@@ -3363,7 +3417,7 @@
       el.textContent = '';
       var open = function (ev) {
         try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { /* none */ }
-        post({ kind: 'openSupervisor', sessionId: s.id });
+        post({ kind: 'openSupervisor', sourceId: s.sourceId, sessionId: s.sessionId });
       };
       var part = function (name, text, link, compass) {
         var p = document.createElement('span');
@@ -3423,16 +3477,16 @@
   }
 
   var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
-  /* The host's titles by session id, and the ids last asked about. */
+  /* The host's titles by supervisor key in lower case, and the keys last asked about. */
   var supTitles = {}, supAsked = '';
   function askSupervisors(found) {
-    var ids = [];
-    for (var i = 0; i < found.length; i++) if (ids.indexOf(found[i].s.id) < 0) ids.push(found[i].s.id);
-    ids.sort();
-    var key = ids.join(',');
-    if (!ids.length || key === supAsked) return;
+    var keys = [];
+    for (var i = 0; i < found.length; i++) if (keys.indexOf(found[i].s.id) < 0) keys.push(found[i].s.id);
+    keys.sort();
+    var key = keys.join(',');
+    if (!keys.length || key === supAsked) return;
     supAsked = key;
-    post({ kind: 'supervisorAsk', ids: ids });
+    post({ kind: 'supervisorAsk', keys: keys });
   }
   function markSupervisors(users) {
     var on = view.buttons !== false, n = 0, hidden = 0, ranges = [], lines = [];
@@ -3457,11 +3511,13 @@
       sheetEl.textContent = SUP_CSS;
       document.head.appendChild(sheetEl);
     }
+    supBares = [];
     for (var f = 0; f < found.length; f++) {
       var b = found[f].bubble, sup = found[f].s;
       n++;
       flag(b, SUP_CLASS, true);
-      if (sup.hide) { flag(sup.hide, SUP_HIDE, true); if (sup.br) flag(sup.br, SUP_HIDE, true); hidden++; }
+      if (hideFirstLine(sup)) hidden++;
+      if (sup.bare && sup.bare.classList.contains(MSG_BARE)) supBares.push(sup.bare);
       badgeOn(b, sup, supLanguage);
       var texts = textNodesIn(sup.root, []);
       for (var t = 0; t < texts.length; t++) {
@@ -3516,7 +3572,7 @@
    * answers, the label uses the title in the first line. The label's language follows the supervisor badge's.
    */
   var MSG_CLASS = 'codex-extras-msg', MSG_SUP_CLASS = 'codex-extras-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
-  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar', MSG_BARE = 'codex-extras-msg-bare', MSG_SIZE = '--codex-extras-msg-size';
+  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar';
   var MSG_WORDS = {
     zh: { peer: ['来自 ', ' 的消息'], sup: ['主管 ', ' 发来的消息 · 不是你的话'], tip: '打开这个对话' },
     en: { peer: ['Message from ', ''], sup: ['Message from supervisor ', ' · not from you'], tip: 'Open this conversation' },
@@ -3525,8 +3581,7 @@
      cyan. */
   var MSG_COLORS = { red: 'charts-red', blue: 'charts-blue', green: 'charts-green', yellow: 'charts-yellow', purple: 'charts-purple',
     orange: 'charts-orange', pink: 'terminal-ansiBrightMagenta', cyan: 'terminal-ansiCyan' };
-  var MSG_CSS = '.' + SUP_HIDE + '{display:none !important;}'
-    + '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}'
+  var MSG_CSS = '.' + SUP_HIDE + '{display:none !important;}' + BARE_CSS
     + '.' + MSG_CLASS + '{background-color:rgba(128,128,128,.12) !important;box-shadow:none !important;'
     + 'border-inline-start:3px solid var(' + MSG_BAR + ',var(--vscode-descriptionForeground)) !important;padding-inline-start:8px !important;}'
     + 'body.vscode-light .' + MSG_CLASS + '{background-color:rgba(0,0,0,.05) !important;}'
@@ -3537,37 +3592,13 @@
     + 'color:var(--vscode-descriptionForeground);overflow-wrap:anywhere;user-select:none;}'
     + '[' + MSG_PART + '="name"]{color:inherit;text-decoration:underline;cursor:pointer;}';
 
-  /* The sender named in a bubble's first line and the elements hiding that line, or null if it has no such line. */
+  /* The sender named in a bubble's first line and that line (firstLineOf), or null if it has no such line. */
   function messageOf(bubble) {
     if (!bubble || typeof codexExtrasMessageLine === 'undefined') return null;
-    var root = one(bubble, '[data-markdown-text-tone]') || bubble, block = null, kids = root.children || [];
-    for (var i = 0; i < kids.length && !block; i++) if (!isOurs(kids[i])) block = kids[i];
-    if (!block) return null;
-    /* Codex draws each line of a user message as a span with a <br> after it, but can split a line into spans and bare
-       text, as it does after a colon followed by a letter ("(opencode-plus:ses_…)"): the first line is every node
-       before the first <br>. */
-    var nodes = block.childNodes || [], cut = -1;
-    for (var j = 0; j < nodes.length && cut < 0; j++) if (nodes[j].nodeName === 'BR') cut = j;
-    var parts = [], text = '';
-    if (cut > 0) { for (var p = 0; p < cut; p++) { parts.push(nodes[p]); text += String(nodes[p].textContent || ''); } } else text = String(block.textContent || '');
-    var head = text.split('\n')[0].trim();
-    var m = codexExtrasMessageLine.parse(head);
-    if (!m) return null;
-    var out = { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: null, br: null, bare: null };
-    if (cut <= 0) {
-      if (text.trim() === head) out.hide = [block];
-      return out;
-    }
-    var bareText = function (n) { return n.nodeType === 3 && /\S/.test(n.nodeValue || ''); };
-    var lineBare = parts.some(bareText), restBare = false;
-    for (var r = cut + 1; r < nodes.length && !restBare; r++) restBare = bareText(nodes[r]);
-    /* Bare text cannot take a class, and moving Codex's own nodes would break its page: such a line is hidden by
-       giving the paragraph no font size and its other children their own, unless the rest also has bare text. */
-    if (lineBare && restBare) return out;
-    out.hide = parts.filter(function (n) { return n.nodeType === 1; });
-    out.br = nodes[cut];
-    if (lineBare) out.bare = block;
-    return out;
+    var line = firstLineOf(bubble, function (head) { return codexExtrasMessageLine.parse(head); });
+    if (!line) return null;
+    var m = line.got;
+    return { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: line.hide, br: line.br, bare: line.bare };
   }
 
   /* Rebuilds the label only when its words change. */
@@ -3641,16 +3672,7 @@
       flag(b, MSG_SUP_CLASS, msg.supervisor);
       var color = known && own(MSG_COLORS, known.color) ? 'var(--vscode-' + MSG_COLORS[known.color] + ')' : '';
       try { if (color && !msg.supervisor) b.style.setProperty(MSG_BAR, color); else b.style.removeProperty(MSG_BAR); } catch (e) { /* none */ }
-      if (msg.hide) {
-        for (var e = 0; e < msg.hide.length; e++) flag(msg.hide[e], SUP_HIDE, true);
-        if (msg.br) flag(msg.br, SUP_HIDE, true);
-        if (msg.bare) {
-          var size = msg.bare.style.getPropertyValue(MSG_SIZE);
-          if (!size) { var cs = styleOf(msg.bare); size = cs ? String(cs.fontSize || '') : ''; }
-          if (size) { msg.bare.style.setProperty(MSG_SIZE, size); flag(msg.bare, MSG_BARE, true); }
-        }
-        hidden++;
-      }
+      if (hideFirstLine(msg)) hidden++;
       messageLabelOn(b, msg, lang);
     }
     /* Clears what an earlier pass left on bubbles that no longer start with such a line, or on every one once
@@ -3665,7 +3687,7 @@
     }
     var labels = all(document, '[' + MARK + '="' + MSG_LABEL + '"]');
     for (var g = 0; g < labels.length; g++) if (keep.indexOf(labels[g].parentNode) < 0) labels[g].remove();
-    var bares = all(document, '.' + MSG_BARE), still = found.map(function (x) { return x.m.bare; });
+    var bares = all(document, '.' + MSG_BARE), still = found.map(function (x) { return x.m.bare; }).concat(supBares);
     for (var q = 0; q < bares.length; q++) if (still.indexOf(bares[q]) < 0) flag(bares[q], MSG_BARE, false);
     if (!found.length && sheetEl) sheetEl.remove();
     msgCounts = { messages: found.length, fromSupervisors: fromSup, lineHidden: hidden };

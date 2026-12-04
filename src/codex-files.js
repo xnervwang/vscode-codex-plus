@@ -666,5 +666,5 @@ function rolloutExists(id, home = codexHome()) {
 
 module.exports = {
   existingRollout, THREAD_ID, THREAD_COLUMNS, COMPRESSED_MAX, DECOMPRESSED_MAX, codexHome, setCodexHome, stateDbPath, goalsDbPath, query, listThreads, sourceKind, sections, goals, backfillDone, unreadThreads, tailLines,
-  sessionMeta, rolloutState, cachedRolloutState, rolloutOf, rolloutExists, closeAll, ASYNC_QUESTION, SETTLED_MS, STATES_KEPT,
+  sessionMeta, rolloutState, cachedRolloutState, rolloutOf, rolloutExists, closeAll, ASYNC_QUESTION, SETTLED_MS, STATES_KEPT, sentOf,
 };

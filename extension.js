@@ -392,7 +392,8 @@ async function activate(context) {
   /* Said once, in the log only: an unrecorded Codex is a thing to know, not a thing to interrupt anyone about. */
   { const line = supported.noticeLine(codexVersion()); if (line) say(line); }
 
-  reader = new CodexReader({ log: say });
+  /* The latest reply files are for a supervisor's peek, which finds them beside the plans. */
+  reader = new CodexReader({ log: say, replies: () => runs('workPlan') });
   context.subscriptions.push(reader);
   /* A conversation is shown as working while something it started is still running (src/left-running.js). A window
      running an older build than the installed one leaves this scan, the end notices and wake-ups to the windows running
@@ -662,9 +663,10 @@ async function activate(context) {
           }
           return out;
         },
-        openSupervisor: async (sessionId, thread) => {
-          if (await supervisors.open(thread, sessionId)) return;
-          say(`the supervisor's conversation ${sessionId} a message names is not among the conversations Agent Plus knows`);
+        /* `key` is <sourceId>:<sessionId>, from the badge on the message. */
+        openSupervisor: async (key, thread) => {
+          if (await supervisors.open(thread, key)) return;
+          say(`the supervisor's conversation ${key} a message names is not among the conversations Agent Plus knows`);
           noticeTime.info(vscode, 'Codex Plus: the supervisor\'s conversation that sent this message is not among the conversations Agent Plus knows of.');
         },
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action) => planBars.act(id, action),

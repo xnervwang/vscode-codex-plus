@@ -87,9 +87,9 @@ module.exports = async ({ eq, root }) => {
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
     const short = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'short');
     short.dispatch('click', { preventDefault() {}, stopPropagation() {} });
-    eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [{ type: 'codex-extras', kind: 'openSupervisor', sessionId: SUP },
-      { type: 'codex-extras', kind: 'openSupervisor', sessionId: SUP }],
-    'its link, and the narrow badge, each ask the host to open the supervisor\'s conversation, by the session id on the first line');
+    eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [{ type: 'codex-extras', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP },
+      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP }],
+    'its link, and the narrow badge, each ask the host to open the supervisor\'s conversation, a Claude Code one by the session id on the first line');
     const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
     const text = sup.spans[1].firstChild.nodeValue;
     eq(notes && notes.ranges.map((r) => [r.node === sup.spans[1].firstChild, text.slice(r.start, r.end)]), [[true, '先看日志里第一条报错，再改重试次数。（主管的安排）']],
@@ -100,11 +100,11 @@ module.exports = async ({ eq, root }) => {
     page.view({ displayLanguage: 'zh-cn' });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
-    eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', ids: [SUP] }],
-      'the page asks the host once for the supervisor\'s title, sending only the session id');
-    page.send({ type: 'codex-extras-supervisors', titles: { [SUP.toUpperCase()]: '夜班主管（值班）' } });
+    eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', keys: [`claude-code:${SUP}`] }],
+      'the page asks the host once for the supervisor\'s title, sending only its key');
+    page.send({ type: 'codex-extras-supervisors', titles: { [`CLAUDE-CODE:${SUP.toUpperCase()}`]: '夜班主管（值班）' } });
     eq(parts(sup.bubble).full, '主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
-    page.send({ type: 'codex-extras-supervisors', titles: { [SUP]: '' } });
+    page.send({ type: 'codex-extras-supervisors', titles: { [`claude-code:${SUP}`]: '' } });
     eq(parts(sup.bubble).short, '夜班主管', 'with no title from the host, the badge keeps the one on the line');
     page.view({ buttons: false });
     eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
@@ -171,5 +171,47 @@ module.exports = async ({ eq, root }) => {
     [[0, false, false, 'Can you find where the retry delay is set?'], [1, true, false, 'Run the tests again.']],
     'in the list of the user\'s messages, the row for the supervisor\'s message shows the badge\'s drawn compass and then the message\'s own words, '
       + 'without the badge text or the hidden first line, while the row for the user\'s own message has no compass');
+  }
+
+  /* Codex splits a line into spans and bare text after a colon followed by a letter, here in the title:
+     <span>Sent by the supervisor "Docs</span>:review<span>" (…) for the user:</span><br><span>…</span> */
+  {
+    const dom = createDom();
+    const split = (key, rest) => {
+      const p = dom.el('p', { computed: { fontSize: '13px' } });
+      p.appendChild(dom.el('span', { texts: ['Sent by the supervisor "Docs'] }));
+      p.appendChild(dom.document.createTextNode(':review'));
+      p.appendChild(dom.el('span', { texts: [`" (${SUP}) for the user:`] }));
+      p.appendChild(dom.el('br'));
+      for (const r of rest) p.appendChild(typeof r === 'string' ? dom.el('span', { texts: [r] }) : dom.document.createTextNode(r.bare));
+      const bubble = dom.el('div', { attrs: { 'data-user-message-bubble': 'true' }, kids: [
+        dom.el('div', { kids: [dom.el('div', { attrs: { 'data-markdown-text-tone': 'user-message' }, kids: [p] })] })] });
+      const anchor = dom.el('div', { attrs: { 'data-local-conversation-user-anchor': 'true', 'data-content-search-unit-key': `${key}:user` }, kids: [bubble] });
+      return { anchor, bubble, p };
+    };
+    const one = split('k1', ['Run the tests again. (the supervisor\'s arrangement)']);
+    const both = split('k2', ['Open ', { bare: 'docs:review' }, ' first.']);
+    conversation(dom, [one, both]);
+    const page = pageUnder(root, dom);
+    page.view({ displayLanguage: 'en' });
+    eq([one, both].map((m) => [m.bubble.classList.contains('codex-extras-sup'), parts(m.bubble) && parts(m.bubble).full]),
+      [[true, 'Instruction from supervisor Docs:review'], [true, 'Instruction from supervisor Docs:review']],
+      'a supervisor\'s first line Codex split into spans and bare text is still read, title and all, and the bubble gets the badge');
+    const kids = one.p.childNodes;
+    eq([hidden(kids[0]), kids[1].parentNode === one.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), one.p.classList.contains('codex-extras-msg-bare'),
+      one.p.style.getPropertyValue('--codex-extras-msg-size')], [true, true, true, true, false, true, '13px'],
+    'its spans and the <br> are hidden as a message\'s from another conversation are; the bare text stays where Codex put it, in a paragraph with no font size whose other children keep the size it had');
+    const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
+    eq(notes && notes.ranges.map((r) => r.node.nodeValue.slice(r.start, r.end)), ['Run the tests again. (the supervisor\'s arrangement)'],
+      'the bare text of the hidden line is not read for marked sentences, and the marked sentence after it is tinted');
+    eq([both.p.classList.contains('codex-extras-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
+      'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
+    const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]').textContent;
+    eq(sheet.includes('.codex-extras-msg-bare{font-size:0 !important;}.codex-extras-msg-bare>:not(.codex-extras-sup-line){font-size:var(--codex-extras-msg-size) !important;}'),
+      true, 'the supervisor\'s style sheet carries the rule for such a paragraph, with no message from another conversation on the page');
+    page.view({ displayLanguage: 'en' });
+    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, run after it, leaves that paragraph as it is');
+    page.view({ buttons: false });
+    eq([one.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
   }
 };

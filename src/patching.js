@@ -523,9 +523,9 @@ function postConvosToSidebar(thread, all = convosNow()) {
 /* Sends the list of conversations again to every conversation page in this window and to the sidebar, with the titles
    the last redraw read; called when the list itself changes. */
 /*
- * A page asks with the session ids of the supervisors its messages name, and gets their titles for its badges, as
- * Agent Plus names them for the conversation that page shows (src/supervisors.js). It is answered at once and again
- * whenever the answer changes (refreshSupervisors).
+ * A page asks with the keys of the supervisors its messages name, <sourceId>:<sessionId> in lower case, and gets their
+ * titles for its badges, as Agent Plus names them for the conversation that page shows (src/supervisors.js). It is
+ * answered at once and again whenever the answer changes (refreshSupervisors).
  */
 const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
 const supervisorsAsked = new Map();
@@ -534,7 +534,7 @@ function answerSupervisors(webview) {
   if (!asked) return;
   const thread = asked.rec ? asked.rec.thread : sidebar;
   let titles = {};
-  if (deps && typeof deps.supervisorTitles === 'function') { try { titles = deps.supervisorTitles(thread || '', asked.ids) || {}; } catch (_) { titles = {}; } }
+  if (deps && typeof deps.supervisorTitles === 'function') { try { titles = deps.supervisorTitles(thread || '', asked.keys) || {}; } catch (_) { titles = {}; } }
   const msg = { type: 'codex-extras-supervisors', titles };
   const json = JSON.stringify(msg);
   if (json === asked.sent) return;
@@ -1657,14 +1657,15 @@ function installHooks() {
       if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
-    /* The badge on a supervisor's message: the page sends the session id read from the message's first line, to get
+    /* The badge on a supervisor's message: the page sends the supervisor read from the message's first line, to get
        that supervisor's title or to open its conversation (src/supervisors.js), looked up among the supervisors of
        the conversation the page shows. */
-    if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.ids)) {
+    if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.keys)) {
       const rec = recordOfWebview(webview);
-      const ids = [...new Set(msg.ids.filter((x) => typeof x === 'string' && x && x.length <= 200).map((x) => x.toLowerCase()))].slice(0, SUPERVISORS_ASKED);
+      const keys = [...new Set(msg.keys.filter((x) => typeof x === 'string' && x.includes(':') && x.length <= 300).map((x) => x.toLowerCase()))]
+        .slice(0, SUPERVISORS_ASKED);
       supervisorsAsked.delete(webview);
-      supervisorsAsked.set(webview, { ids, rec, sent: '' });
+      supervisorsAsked.set(webview, { keys, rec, sent: '' });
       while (supervisorsAsked.size > SUPERVISOR_PAGES) supervisorsAsked.delete(supervisorsAsked.keys().next().value);
       answerSupervisors(webview);
     }
@@ -1676,10 +1677,11 @@ function installHooks() {
       while (sendersAsked.size > SUPERVISOR_PAGES) sendersAsked.delete(sendersAsked.keys().next().value);
       answerSenders(webview);
     }
-    if (msg && msg.kind === 'openSupervisor' && typeof msg.sessionId === 'string' && deps && typeof deps.openSupervisor === 'function') {
+    if (msg && msg.kind === 'openSupervisor' && typeof msg.sourceId === 'string' && typeof msg.sessionId === 'string'
+      && deps && typeof deps.openSupervisor === 'function') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
-      Promise.resolve().then(() => deps.openSupervisor(msg.sessionId.slice(0, 200), thread || ''))
+      Promise.resolve().then(() => deps.openSupervisor(`${msg.sourceId.slice(0, 64)}:${msg.sessionId.slice(0, 200)}`, thread || ''))
         .catch((e) => { if (deps.log) deps.log(`opening a supervisor's conversation: ${(e && e.message) || e}`); });
     }
     /* A link in a reply to another conversation (src/convo-links.js): only the agent and the id come from the page. */

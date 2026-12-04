@@ -64,6 +64,11 @@ module.exports = async ({ eq, tmp, root }) => {
     [true, ['agentPlus.openConversation', { sourceId: 'claude-code', sessionId: Z, title: '回归测试 CSV和 JSON', cwd: '/w/z' }]],
     'an id alone, in any case, finds the conversation under whichever agent has it and opens it with its title and folder');
   {
+    const own = createConversationLinks({ core: coreWith(everyone), enabled: () => false, onChange: () => {}, exec: async (...a) => { ran.push(a); } });
+    eq([await own.openSession(Z, { sourceId: 'codex', waitMs: 20 }), ran.length, await own.openSession(Z, { sourceId: 'claude-code' }), ran.pop() && ran.length],
+      [false, 0, true, 0], 'with an agent given as well, only that agent\'s conversation of that id is opened');
+  }
+  {
     const later = coreWith([]);
     const lone = createConversationLinks({ core: later, enabled: () => false, onChange: () => {}, exec: async (...a) => { ran.push(a); } });
     const asked = lone.openSession(Z, { waitMs: 2000 });

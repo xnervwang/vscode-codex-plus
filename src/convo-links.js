@@ -77,17 +77,19 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
   };
 
   /*
-   * Opens a conversation of any agent given only its id, such as the supervisor a message's first line names
-   * (src/supervisors.js). Agent Plus builds its list only while something listens, so the list is listened to until it
-   * holds that conversation, for up to `waitMs`, whether or not the links are on. Resolves to whether it was opened.
+   * Opens a conversation given its id, and with `sourceId` only one of that agent, such as the supervisor a message's
+   * first line names (src/supervisors.js). Agent Plus builds its list only while something listens, so the list is
+   * listened to until it holds that conversation, for up to `waitMs`, whether or not the links are on. Resolves to
+   * whether it was opened.
    */
-  async function openSession(sessionId, { waitMs = OPEN_WAIT_MS } = {}) {
+  async function openSession(sessionId, { waitMs = OPEN_WAIT_MS, sourceId = '' } = {}) {
     if (typeof sessionId !== 'string' || !sessionId || sessionId.length > MAX_ID || !offered()) return false;
     const want = sessionId.toLowerCase();
     const find = () => {
       let got = [];
       try { got = core.allConversations(); } catch (_) { got = []; }
-      return (Array.isArray(got) ? got : []).find((c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want) || null;
+      return (Array.isArray(got) ? got : []).find((c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want
+        && (!sourceId || c.sourceId === sourceId)) || null;
     };
     const c = find() || await new Promise((resolve) => {
       let listening = null, timer = null;

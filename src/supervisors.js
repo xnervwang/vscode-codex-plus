@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Looks up the supervisor whose session id a message's first line gives, for the badge Codex's page draws on that
- * message (src/page/codex-extras-page.js markSupervisors): its title, and the agent whose conversation the badge's
- * link opens. The supervisor is looked for among the ones Agent Plus lists for the
- * conversation the message is in (stewardsOf, feature 'stewardList'), and then among every agent's conversations
- * (allConversations), which Agent Plus fills only while something listens to it, as Codex Plus does while
- * codexPlus.conversationLinks is on (src/convo-links.js).
+ * Looks up the supervisor a message's first line names, for the badge Codex's page draws on that message
+ * (src/page/codex-extras-page.js markSupervisors): its title, and the agent whose conversation the badge's link opens.
+ * The page names the supervisor by its key, <sourceId>:<sessionId>, and both parts have to match. The supervisor is
+ * looked for among the ones Agent Plus lists for the conversation the message is in (stewardsOf, feature
+ * 'stewardList'), and then among every agent's conversations (allConversations), which Agent Plus fills only while
+ * something listens to it, as Codex Plus does while codexPlus.conversationLinks is on (src/convo-links.js).
  */
 const { coreHas } = require('./core-link');
 
@@ -19,12 +19,23 @@ const MAX_ID = 200;
 const MAX_TITLE = 200;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+/* { sourceId, sessionId } of `key`, <sourceId>:<sessionId>, split at its first colon; null when either part is empty or
+   too long. */
+function whoOf(key) {
+  const s = typeof key === 'string' ? key : '';
+  const at = s.indexOf(':');
+  if (at <= 0 || at > 64 || at === s.length - 1 || s.length - at - 1 > MAX_ID) return null;
+  return { sourceId: s.slice(0, at).toLowerCase(), sessionId: s.slice(at + 1) };
+}
+
 function createSupervisors({ core = null, links = null, exec = async () => {}, log = () => {} } = {}) {
-  /* Supervisor `id` of conversation `thread` as { sourceId, sessionId, title, cwd }, or null. */
-  function named(thread, id) {
-    const want = String(id || '').toLowerCase();
-    if (!core || !want || want.length > MAX_ID) return null;
-    const same = (c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want && typeof c.sourceId === 'string' && c.sourceId;
+  /* Supervisor `key` of conversation `thread` as { sourceId, sessionId, title, cwd }, or null. The session id is matched
+     in any case. */
+  function named(thread, key) {
+    const who = whoOf(key);
+    if (!core || !who) return null;
+    const want = who.sessionId.toLowerCase();
+    const same = (c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want && c.sourceId === who.sourceId;
     if (thread && coreHas(core, 'stewardList') && typeof core.stewardsOf === 'function') {
       let list = [];
       try { list = core.stewardsOf(SOURCE_ID, String(thread)); } catch (e) { log(`asking Agent Plus for the supervisors of ${thread}: ${(e && e.message) || e}`); }
@@ -48,22 +59,24 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return (Array.isArray(list) ? list : []).some((s) => s && s.sourceId === sourceId && s.sessionId === sessionId);
   }
 
-  /* The titles for the page: session id -> title, '' where none is known, so the page keeps the line's own. */
-  const titles = (thread, ids) => {
+  /* The titles for the page: each of `keys` in lower case -> title, '' where none is known, so the page keeps the
+     line's own. */
+  const titles = (thread, keys) => {
     const out = {};
-    for (const id of ids) { const s = named(thread, id); out[String(id).toLowerCase()] = s ? s.title : ''; }
+    for (const key of keys) { const s = named(thread, key); out[String(key).toLowerCase()] = s ? s.title : ''; }
     return out;
   };
 
-  /* Opens supervisor `id` in its own agent. If Agent Plus does not name it yet, openSession waits for it among every
+  /* Opens supervisor `key` in its own agent. If Agent Plus does not name it yet, openSession waits for it among that
      agent's conversations (src/convo-links.js). Resolves to whether it was opened. */
-  async function open(thread, id) {
-    const s = named(thread, id);
+  async function open(thread, key) {
+    const s = named(thread, key);
     if (s) {
       await exec(OPEN, { sourceId: s.sourceId, sessionId: s.sessionId, title: s.title, cwd: s.cwd });
       return true;
     }
-    return !!(links && typeof links.openSession === 'function' && await links.openSession(String(id || '')));
+    const who = whoOf(key);
+    return !!(who && links && typeof links.openSession === 'function' && await links.openSession(who.sessionId, { sourceId: who.sourceId }));
   }
 
   /* Calls `fn` when Agent Plus's supervisors change. */

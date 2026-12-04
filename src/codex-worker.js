@@ -36,6 +36,8 @@ const owners = new Map();
 const states = new Map();
 /* When each plan last asked the user something, kept while its file is the same one, of the same size and time. */
 const asks = new Map();
+/* The turn end each conversation's latest reply file was last found or written with (src/reply-file.js update). */
+const replied = new Map();
 
 let home = '';
 function at(h) {
@@ -99,9 +101,10 @@ const ops = {
   /*
    * What the extension shows of Codex: { stamp, same } when nothing moved since `previous`, otherwise every thread with
    * `present` (its rollout exists), the unread and section tables, the rollout state of the recent and the `extra`
-   * threads, and which threads have a plan file.
+   * threads, and which threads have a plan file. With `replies`, the latest reply file of each of those conversations
+   * whose turn has ended since is written beside its plan, from the states just read (src/reply-file.js).
    */
-  snapshot({ home: h, previous = '', extra = [] }) {
+  snapshot({ home: h, previous = '', extra = [], replies = false }) {
     const dir = at(h);
     const filesPart = filesStampOf(dir);
     /* Read before the threads: a pass that finishes between the two would otherwise pair threads read before it with
@@ -122,6 +125,10 @@ const ops = {
         || (t.kind === 'subagent' && t.updatedMs >= subs))) {
         try { found[t.id] = files.cachedRolloutState(t.rollout, states); } catch (_) { /* left out */ }
       }
+    }
+    if (replies) {
+      const people = (threads || []).filter((t) => t.kind === 'user' && t.present);
+      try { require('./reply-file').update(install.planDir(dir), people, found, replied); } catch (_) { /* tried again after the next turn */ }
     }
     /* Bring the title records (src/title-record.js) up to date with the titles this list shows. A conversation whose
        rollout has gone is being deleted, and gets no record. */

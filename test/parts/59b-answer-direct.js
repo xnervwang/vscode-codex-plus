@@ -121,23 +121,27 @@ module.exports = async ({ eq, tmp }) => {
   const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-extras-supervisors') toPage.push([w.id, m.titles]); } });
   const panel2 = { webview: ownWebview, reveal() {}, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(panel2, THREAD, watcher);
-  let names = { 'sup-a': 'Night desk' };
+  let names = { 'claude-code:sup-a': 'Night desk' };
   const askedFor = [], opened = [];
   patching._state().active = true;
   const depsNow = patching._deps();
-  depsNow.supervisorTitles = (thread, ids) => { askedFor.push([thread, ids]); return Object.fromEntries(ids.map((i) => [i, names[i] || ''])); };
-  depsNow.openSupervisor = async (id, thread) => { opened.push([id, thread]); };
-  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', ids: ['SUP-A', 'sup-b', 7] }, watcher);
-  eq([askedFor, toPage], [[[THREAD, ['sup-a', 'sup-b']]], [['tab', { 'sup-a': 'Night desk', 'sup-b': '' }]]],
-    'a page asking about the supervisors on its messages gets their titles, looked up for the conversation it shows');
+  depsNow.supervisorTitles = (thread, keys) => { askedFor.push([thread, keys]); return Object.fromEntries(keys.map((i) => [i, names[i] || ''])); };
+  depsNow.openSupervisor = async (key, thread) => { opened.push([key, thread]); };
+  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', keys: ['CLAUDE-CODE:SUP-A', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
+  eq([askedFor, toPage], [[[THREAD, ['claude-code:sup-a', 'opencode-plus:ses_b']]], [['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': '' }]]],
+    'a page asking about the supervisors on its messages, by their keys, gets their titles, looked up for the conversation it shows; '
+      + 'what is not a key is left out');
   patching.refreshSupervisors();
   eq(toPage.length, 1, 'asked again with nothing changed, the page is sent nothing');
-  names = { 'sup-a': 'Night desk', 'sup-b': 'Day desk' };
+  names = { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': 'Day desk' };
   patching.refreshSupervisors();
-  eq(toPage.pop(), ['tab', { 'sup-a': 'Night desk', 'sup-b': 'Day desk' }], 'and once a title changes, it is sent the new ones');
+  eq(toPage.pop(), ['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': 'Day desk' }], 'and once a title changes, it is sent the new ones');
+  globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_B' }, watcher);
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
   await new Promise((r) => setImmediate(r));
-  eq(opened, [['sup-a', THREAD]], 'a click on a badge opens that supervisor, looked up among the supervisors of the conversation the page shows');
+  eq(opened, [['opencode-plus:ses_B', THREAD]],
+    'a click on a badge opens that supervisor by its agent and session id, looked up among the supervisors of the conversation the page shows; '
+      + 'a click that names no agent opens nothing');
 
   /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
   const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };

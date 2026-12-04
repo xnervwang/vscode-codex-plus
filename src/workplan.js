@@ -76,6 +76,7 @@ function liveSessions(home = files.codexHome()) {
  *                again after it, and the injection gives the whole plan again
  *   .briefed     what the Stop hook last asked about the brief, so it does not ask it again
  *   .injected    what the plan looked like when the injection hook last showed it, so an unchanged plan is one line
+ *   .reply.json  the conversation's latest reply, for a supervisor's peek (src/reply-file.js)
  *
  * The row command also moves rows closed for a day to closed/<session id>.json (CLOSED_DIR), deleted with the rest.
  *
@@ -84,7 +85,7 @@ function liveSessions(home = files.codexHome()) {
  * left by a writer killed before its rename.
  */
 const SIDE_SUFFIXES = ['.json', '.offered', '.nudged', '.settled', '.turn', '.watermark', '.tz', '.wakeup', '.woke', '.compacted',
-  '.briefed', '.injected', '.images-told', '.title.json', '.titling.json', '.steward.json'];
+  '.briefed', '.injected', '.images-told', '.title.json', '.titling.json', '.steward.json', '.reply.json'];
 const CLOSED_DIR = 'closed';
 const SIDE_FILE = new RegExp('^[0-9a-f][0-9a-f-]{7,}(?:' + SIDE_SUFFIXES.map((s) => s.replace(/\./g, '\\.')).join('|') + ')$', 'i');
 const PLAN_FILE = /^[0-9a-f][0-9a-f-]{7,}\.json$/i;
