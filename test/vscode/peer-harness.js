@@ -194,8 +194,7 @@ function watchTrust(handle, page) {
   })();
 }
 
-/* The Codex page VS Code shows in an editor: the frame with a message box whose webview is visible. Codex's sidebar
-   page is narrower than 600 px. */
+/* The Codex page VS Code shows in an editor: the frame with a message box whose webview is visible in the editor area. */
 async function frontFrame(page) {
   for (const f of page.frames()) {
     if (await visiblePage(f)) return f;
@@ -205,10 +204,28 @@ async function frontFrame(page) {
 async function visiblePage(f) {
   if (!f || f.isDetached()) return false;
   try {
-    if (!await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && innerWidth > 600)) return false;
-    const host = f.parentFrame() && await f.parentFrame().frameElement();
-    return !!host && await host.isVisible();
+    if (!await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]'))) return false;
+    const host = await hostOf(f);
+    return !!host && await host.isVisible() && await inEditorArea(host);
   } catch (_) { return false; }
+}
+/* The iframe in the workbench that holds frame `f`'s webview. */
+async function hostOf(f) {
+  let top = f;
+  while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+  return top.parentFrame() ? top.frameElement() : null;
+}
+/* Whether a webview's iframe lies over the editor area, not a side bar. VS Code lays webviews over the workbench, so the
+   iframe's place in the page says nothing; its centre is compared with the editor part's box. Sizes in CSS pixels
+   depend on the window's scale and on how the editor groups and side bars split the window. */
+function inEditorArea(host) {
+  return host.evaluate((el) => {
+    const part = document.getElementById('workbench.parts.editor');
+    if (!part) return false;
+    const r = el.getBoundingClientRect(), p = part.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    return r.width > 0 && x > p.left && x < p.right && y > p.top && y < p.bottom;
+  }).catch(() => false);
 }
 
 const tabLabel = (tab) => tab.evaluate((t) => { const l = t.querySelector('.label-name'); return (l || t).textContent || ''; }).catch(() => '');
@@ -309,8 +326,10 @@ async function open(page, handle, title) {
   const f = await until(async () => {
     for (const x of page.frames()) {
       if (before.has(x)) continue;
-      if (await x.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth > 600)
-        .catch(() => false)) return x;
+      if (!await x.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]'))
+        .catch(() => false)) continue;
+      const host = await hostOf(x).catch(() => null);
+      if (host && await inEditorArea(host)) return x;
     }
     return null;
   }, 60000, 500);
@@ -468,7 +487,10 @@ async function pick(page, f, mode) {
   const item = MODES[mode];
   await hideToasts(page);
   const button = f.locator(PERMISSIONS).first();
+  /* In a narrow page Codex shows the button as an icon alone, labelled "Change permissions", which names no mode. The
+     mode picked is then known only from the turns that run with it (setInbound checks the rollout). */
   const says = () => button.innerText().catch(() => '');
+  const named = (s) => Object.values(MODES).some((m) => s.includes(m));
   if ((await says()).includes(item)) return;
   await button.click();
   const entry = f.locator('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]').filter({ hasText: item }).first();
@@ -486,7 +508,9 @@ async function pick(page, f, mode) {
       await ask.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
     }
   }
-  if (!await until(async () => (await says()).includes(item), 5000, 300)) throw new Error(`Codex's permissions button reads "${await says()}" after "${item}" was picked`);
+  if (!await until(async () => { const s = await says(); return s.includes(item) || (!named(s) && !await entry.isVisible().catch(() => false)); }, 5000, 300)) {
+    throw new Error(`Codex's permissions button reads "${await says()}" after "${item}" was picked`);
+  }
 }
 
 /* Starts a turn in `conv` by sending `text`, under the permissions of its mode. */
@@ -498,6 +522,7 @@ async function turnIn(page, handle, conv, f, text) {
   try {
     await sendFrom(page, f, text);
     if (!await until(() => count(conv.file, STARTS) > started, 10000, 200)) throw new Error(`the turn typed into "${conv.title}" did not start in 10 s`);
+    if (rolloutState(conv.file).fullAccess !== true) throw new Error(`the turn typed into "${conv.title}" started without Full access`);
   } finally {
     try { await pick(page, f, 'default'); } finally { handle.model.release(); }
   }
