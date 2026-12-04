@@ -146,4 +146,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
   } finally {
     source.dispose();
   }
+
+  /* With Codex's auto-review on, Codex runs the PermissionRequest hook before the review decides, and the user is not
+     asked: the mark it leaves is not a wait for the user. */
+  {
+    const marks = require('../../src/waiting-marks');
+    const files = require('../../src/codex-files');
+    const mark = [{ at: Date.now() - 1000, turn: 't1', tool: 'exec_command', file: '/x' }];
+    const ctx = (extra) => [{ timestamp: new Date(Date.now() - 5000).toISOString(), type: 'event_msg', payload: { type: 'task_started', turn_id: 't1' } },
+      { timestamp: new Date(Date.now() - 5000).toISOString(), type: 'turn_context', payload: Object.assign({ model: 'gpt-test', approval_policy: 'on-request' }, extra) }];
+    const st = (extra) => files.rolloutState('', ctx(extra).map((l) => JSON.stringify(l)).reverse());
+    const reviewed = st({ approvals_reviewer: 'auto_review' }), asked = st({ approvals_reviewer: 'user' }), plain = st({});
+    eq([reviewed.autoReview, asked.autoReview, plain.autoReview], [true, false, false], 'the rollout says when Codex\'s auto-review decides approvals');
+    eq([marks.counted(mark, { state: reviewed }).count, marks.counted(mark, { state: asked }).count, marks.counted(mark, { state: plain }).count], [0, 1, 1],
+      'a permission mark counts as waiting for the user only where the user, not the auto-review, decides');
+  }
 };

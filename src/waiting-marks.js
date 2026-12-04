@@ -67,6 +67,9 @@ const keyOf = (marks) => JSON.stringify([...marks].sort(([a], [b]) => (a < b ? -
 function counted(list, { state = null, askedHereAt = 0, askedHere = false } = {}) {
   let count = 0, tool = '';
   const over = [];
+  /* Codex runs the hook before its auto-review looks at the request, and with auto-review on, the review decides and
+     the user is not asked; an approval Codex does put to the user here comes in on the app-server (src/approvals.js). */
+  if (state && state.autoReview) return { count, over, tool };
   for (const m of list || []) {
     if (!askedHere && askedHereAt && m.at <= askedHereAt) { over.push(m.file); continue; }
     if (state && (state.startedMs > m.at || (!state.working && state.endedMs > m.at))) { over.push(m.file); continue; }
