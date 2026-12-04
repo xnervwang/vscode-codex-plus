@@ -12,8 +12,8 @@
  *   'wakeup'      a wake-up's prompt (src/wakeup.js)
  *   'background'  a notice that a command left running detached, or a claude --bg session, has stopped
  *                 (src/detached-ends.js, src/bg-ends.js)
- *   'peer'        a supervisor's notice sent under its own name, or a message another conversation sent through Agent
- *                 Plus, by its first line (src/message-line.js)
+ *   'peer'        a supervisor's notice sent under its own name, a hand-over to a supervisor, or a message another
+ *                 conversation sent through Agent Plus, by its first line (src/message-line.js)
  *   'notice'      another message with this extension's client id
  *   null          a Stop hook's prompt, which Codex records as a user message of the turn it continues
  */
@@ -23,11 +23,13 @@ const PLUGIN_MESSAGE = /^codex-plus-/;
 const WAKEUP_ID = /^codex-plus-wakeup-/;
 const BACKGROUND_ID = /^codex-plus-detached-/;
 /* Without one of those ids, a notice is recognised by how its text begins: with this extension's own wording, or with
-   one of the prefixes Agent Plus gives a supervisor's own notices (STEWARD_NOTICES in codex-plugin/agent-work-plan/
-   hooks/plan_common.py), after the line Claude Code puts before a message from another session (PEER_WRAPPER there). */
+   one of the prefixes Agent Plus's protocol gives what reaches a supervisor and is not the user's ("Notices and
+   hand-offs" in its docs/protocol.md): a notice, as an older build words it too, and a hand-over. Claude Code may have
+   put the line it uses for a message from another session before it (PEER_WRAPPER in codex-plugin/agent-work-plan/
+   hooks/plan_common.py). */
 const WAKEUP_TEXT = /^\[Wake-up set in this conversation/;
 const BACKGROUND_TEXT = /^Codex Plus notice, not a message from the user/;
-const PEER_TEXT = /^(?:Supervisor notice from |Steward notice from )/;
+const PEER_TEXT = /^(?:Supervisor notice from |Steward notice from |Handoff from )/;
 const PEER_WRAPPER = /^\s*(?:(?:Another Claude session sent a message(?: while you were working)?|A peer session sent a message while you were working):\s*)?(?:<cross-session-message\b[^>]*>\s*)?/;
 const HOOK_PROMPT = /^\s*<hook_prompt\b/;
 const messageLine = require('./message-line');

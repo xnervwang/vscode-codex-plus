@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The latest reply of a Codex conversation, in <plans>/<thread id>.reply.json beside where its plan is or would be. A
- * supervisor's peek (steward-peek.py in Agent Plus) reads this file for a conversation that is not Claude Code's, and
- * OpenCode Agent Plus writes the same file for its own conversations (its src/host/reply-file.js):
+ * supervisor's peek (peeking.py, which Agent Plus shares with every agent's plugin, supervise_peek here) reads this file
+ * for a conversation that is not Claude Code's, and OpenCode Agent Plus writes the same file for its own conversations
+ * (its src/host/reply-file.js):
  *
  *   { format: 1, at, lastUserAt, said: [{ text, at }], reply }
  *
@@ -37,7 +38,7 @@ const MAX_SAID = 5;
 const MAX_SAID_CHARS = 2000;
 const MAX_REPLY_CHARS = 6000;
 const TAIL_START = 64 * 1024;
-/* As far back as peek reads a Claude Code transcript (TAIL_BYTES in steward-peek.py). */
+/* As far back as peek reads a Claude Code transcript (TAIL_BYTES in peeking.py). */
 const TAIL_MAX = 4 * 1024 * 1024;
 /* How many conversations' last handled turn ends update() remembers. */
 const KEEP = 1000;

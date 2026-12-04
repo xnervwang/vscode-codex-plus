@@ -31,7 +31,7 @@ module.exports = async ({ eq }) => {
   eq(sup.named(THREAD, KEY), { sourceId: 'claude-code', sessionId: SUP, title: 'Night desk', cwd: '/w/z' },
     'one it does not list is looked for among every agent\'s conversations');
   all = [];
-  eq([sup.named(THREAD, KEY), sup.titles(THREAD, [KEY.toUpperCase(), 'claude-code:feedf00d-0000-4000-8000-000000000000'])],
+  eq([sup.named(THREAD, KEY), sup.titles(THREAD, [KEY, 'claude-code:feedf00d-0000-4000-8000-000000000000'])],
     [null, { [KEY]: '', 'claude-code:feedf00d-0000-4000-8000-000000000000': '' }], 'and a supervisor found nowhere gets no title, so the page keeps the title on the line');
 
   /* Supervisors of other agents. */
@@ -44,8 +44,10 @@ module.exports = async ({ eq }) => {
   eq([sup.named(THREAD, `codex:${SUP}`), sup.named(THREAD, `claude-code:${CX}`), sup.named(THREAD, SUP), sup.named(THREAD, 'codex:'), sup.named(THREAD, ':x')],
     [null, null, null, null, null],
     'a session id under another agent than its own is not that supervisor, and a bare id or a key missing a part names no one');
-  eq(sup.titles(THREAD, [`opencode-plus:${OC}`]), { [`opencode-plus:${OC.toLowerCase()}`]: 'Parser lead' },
-    'titles come back by the key in lower case, which is how the page asks');
+  stewards.push({ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: true, lead: false });
+  eq(sup.titles(THREAD, [`opencode-plus:${OC}`, KEY, `opencode-plus:${OC.toLowerCase()}`]),
+    { [`opencode-plus:${OC}`]: 'Parser lead', [KEY]: 'Night desk (lead)', [`opencode-plus:${OC.toLowerCase()}`]: 'Parser lead' },
+    'titles come back by each key as the page asked, an OpenCode session id keeping its case and a Claude Code supervisor under claude-code:<session id>');
 
   stewards = [{ sourceId: 'claude-code', sessionId: SUP, title: 'Night desk (lead)', open: false, lead: true }];
   all = [];

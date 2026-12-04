@@ -8,8 +8,9 @@
  * fills in with its base and content-security tags.
  *
  * The page's policy runs scripts from the extension's own folder and no inline ones, so the addition is a file,
- * webview/codex-extras-page.js, made from src/page/ (Agent Plus's shared page code, kit.js and plan-bar.js, and its
- * src/message-line.js as the value of codexExtrasMessageLine, then this extension's script), and one module script tag
+ * webview/codex-extras-page.js, made from src/page/ (Agent Plus's shared page code, kit.js and plan-bar.js, its
+ * src/message-line.js as the value of codexExtrasMessageLine and its src/supervisor-line.js as the value of
+ * codexExtrasSupervisorLine, then this extension's script), and one module script tag
  * for it placed ahead of Codex's own entry script, so it runs first.
  * The tag carries the digest of the whole file, so a page patched by an older version is recognised as outdated.
  */
@@ -26,14 +27,16 @@ const PAGE_SOURCE = path.join(__dirname, 'page', PAGE_FILE);
 const KIT_SOURCE = path.join(__dirname, 'page', 'kit.js');
 const PLAN_BAR_SOURCE = path.join(__dirname, 'page', 'plan-bar.js');
 const MESSAGE_LINE_SOURCE = path.join(__dirname, 'message-line.js');
+const SUPERVISOR_LINE_SOURCE = path.join(__dirname, 'supervisor-line.js');
 const ANY_MARK = '<!-- CODEX-EXTRAS-PAGE v';
 const BACKUP_SUFFIX = '.codex-extras-page.bak';
 const VERSION = 1;
 
-/* message-line.js is a CommonJS module, so it is given a `module` of its own. */
-const messageLinePart = () => `var codexExtrasMessageLine = (function (module) {\n${fs.readFileSync(MESSAGE_LINE_SOURCE, 'utf8')}\n`
+/* message-line.js and supervisor-line.js are CommonJS modules, so each is given a `module` of its own. */
+const modulePart = (name, file) => `var ${name} = (function (module) {\n${fs.readFileSync(file, 'utf8')}\n`
   + 'return module.exports;\n})({ exports: {} });';
-const pageScript = () => [fs.readFileSync(KIT_SOURCE, 'utf8'), fs.readFileSync(PLAN_BAR_SOURCE, 'utf8'), messageLinePart(),
+const pageScript = () => [fs.readFileSync(KIT_SOURCE, 'utf8'), fs.readFileSync(PLAN_BAR_SOURCE, 'utf8'),
+  modulePart('codexExtrasMessageLine', MESSAGE_LINE_SOURCE), modulePart('codexExtrasSupervisorLine', SUPERVISOR_LINE_SOURCE),
   fs.readFileSync(PAGE_SOURCE, 'utf8')].join('\n');
 const mark = () => `${ANY_MARK}${VERSION}-${crypto.createHash('sha256').update(pageScript()).digest('hex').slice(0, 12)} -->`;
 

@@ -164,34 +164,31 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* ── what a supervisor's peek reads of it ── */
   {
-    const core = process.env.AGENT_WORK_PLAN_DIR || path.join(root, '..', 'vscode-agent-plus');
-    const peek = path.join(core, 'shared', 'plugin', 'claude', 'steward-peek.py');
+    const hooks = path.join(root, 'codex-plugin', 'agent-work-plan', 'hooks');
     let py = '';
     for (const exe of ['python3', 'python']) {
       const r = cp.spawnSync(exe, ['-c', 'import sys; print(sys.version_info[:2] >= (3, 7))'], { encoding: 'utf8' });
       if (r.status === 0 && r.stdout.trim() === 'True') { py = exe; break; }
     }
-    if (!fs.existsSync(peek) || !py) note(`no steward-peek.py at ${peek} or no Python: the file was not read the way peek reads it`);
+    if (!py) note('no Python 3.7 or later here: the file was not read the way peek reads it');
     else {
       clock = Date.now() - 100e3;
       write(done.rollout, [turn1, busy, shipped, start('a3'), sent(FOR_USER), wrote('Running them again.'), end('a3')]);
       reply.update(dir, threads(), statesOf(), handled);
       const script = [
-        'import importlib.util, json, sys',
-        'sys.path[:0] = [sys.argv[1], sys.argv[2]]',
-        'spec = importlib.util.spec_from_file_location("peek", sys.argv[3])',
-        'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
-        'fmt, d = m.reply_file(sys.argv[4])',
+        'import json, sys',
+        'sys.path.insert(0, sys.argv[1])',
+        'import peeking as m',
+        'fmt, d = m.reply_file(sys.argv[2])',
         'said = [[x["text"].strip(), m.sent_by(x["text"])] for x in d["said"] if not m.is_message(x["text"])]',
         'print(json.dumps([fmt, said, d["reply"]]))',
       ].join('\n');
-      /* -B: nothing is written into the Agent Plus checkout, which -I's isolation would not stop. */
-      const r = cp.spawnSync(py, ['-I', '-B', '-c', script, path.join(core, 'shared', 'plugin', 'claude'), path.join(core, 'shared', 'plugin', 'hooks'), peek, plan],
-        { encoding: 'utf8' });
+      /* -B: nothing is written beside the plugin's hooks, which -I's isolation would not stop. */
+      const r = cp.spawnSync(py, ['-I', '-B', '-c', script, hooks, plan], { encoding: 'utf8' });
       let out = null;
       try { out = JSON.parse(r.stdout); } catch (_) { out = r.stdout + r.stderr; }
       eq(out, [1, [['Find the retry delay.', ''], ['Now ship it.', ''], [FOR_USER, `"Night desk" (${SUP})`]], 'Running them again.'],
-        'steward-peek.py finds the file from the plan\'s path, reads its format, and names the supervisor that sent the message for the user');
+        'the plugin\'s peeking.py, which supervise_peek runs, finds the file from the plan\'s path, reads its format, and names the supervisor that sent the message for the user');
     }
   }
 

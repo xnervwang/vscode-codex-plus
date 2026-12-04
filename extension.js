@@ -435,7 +435,22 @@ async function activate(context) {
       await ends.deliver({ sub: bgEnds.ENDS_DIR, text: bgEnds.noticeText });
     })().catch((e) => say(`claude --bg session notices: ${e.message}`)).finally(() => { delivering = false; });
   };
-  const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'),
+  /* Whether Codex holds the work plan plugin and loads it, read again at most every PLUGIN_SEEN_MS: Agent Plus reads the
+     source's features often. A change tells Agent Plus to read them again. */
+  const PLUGIN_SEEN_MS = 30000;
+  let pluginSeen = { at: -Infinity, on: false };
+  const pluginLoaded = () => {
+    const now = Date.now();
+    if (now - pluginSeen.at < PLUGIN_SEEN_MS) return pluginSeen.on;
+    const home = files.codexHome();
+    let on = false;
+    try { on = install.installedVersions(home).length > 0 && install.pluginLoadState(home) !== 'not loaded'; } catch (_) { on = false; }
+    const was = pluginSeen.on;
+    pluginSeen = { at: now, on };
+    if (on !== was && planSource) setImmediate(() => { if (planSource) planSource.featuresChanged(); });
+    return on;
+  };
+  const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'), pluginLoaded,
     briefs: () => runs('conversationBrief'), seen: createSeen(context.globalState),
     scanLeft: () => keepsShared() && (settings().enabled !== false || listManages()), onPoll: () => { publishWindow(); if (archiveSweeper) archiveSweeper.tick(); }, onScan,
     holdSeen: () => loadingTabs });

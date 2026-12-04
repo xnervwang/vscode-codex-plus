@@ -62,6 +62,29 @@ The receiving conversation must be open in a tab or in Codex's sidebar, since Ag
 
 In a turn containing such a message, the plugin tells Codex that the message is not yours. It conveys no request or approval from you and does not count when a rule requires your own words. Agent Plus does not announce the reply or count the message as your last message in the session list. Two conversations can exchange at most `agentPlus.messages.maxInARow` consecutive messages (5 by default), counting both directions. The count resets when you write in either conversation.
 
+## Supervising other conversations
+
+In Claude Code Plus's Supervisor panel, pick a Codex conversation as supervisor and tick the Claude Code, Codex or OpenCode Agent Plus conversations it should look after. Codex Plus offers conversations to Agent Plus as supervisors when the window is outside Restricted Mode, the work plan is on and Codex loads the work plan plugin.
+
+At the start of each turn, the plugin lists each supervised conversation and shows whether the supervisor leads or observes it, what state it is in, which rows of its plan are in progress and how many questions it has for you. If nothing changed since the previous turn, it says so in one sentence. At the start of each turn, the plugin tells each Codex conversation under a supervisor's lead which supervisor leads it. If a conversation neither supervises another conversation nor has a supervisor, the plugin reads the list once and adds nothing.
+
+The plugin's `supervisor` skill guides Codex. Its MCP server gives Codex six tools. Each tool takes the supervisor conversation's `thread` ID. None needs sandbox approval.
+
+- `supervise_list` reads the current start-of-turn list.
+- `supervise_peek` reads a conversation's title, state, open plan rows with questions for you, and latest reply (your latest messages instead with `said` set to `true`).
+- `supervise_relay` sends your words as your own message to a conversation it leads, or renames it with `action` set to `rename`.
+- `supervise_manage` ticks or unticks conversations or toggles "All, including new ones" or "New conversations" when you ask in the supervisor conversation.
+- `supervise_take_lead` takes over the lead of a conversation the supervisor only observes, after the supervisor asks you.
+- `supervise_hand_over` hands a led conversation to another supervisor with a short note for the conversation.
+
+The first two read local files without a VS Code window: Claude Code's transcript or `<session ID>.reply.json`, which Codex Plus or OpenCode Agent Plus writes beside the plan.
+
+Claude Code Plus keeps the assignments. The other four tools need it installed locally and open in a VS Code window. The window asks Agent Plus to check with Codex Plus. The supervisor's record (its rollout) must show the same tool, text and other arguments at or before the request, within five minutes. Unknown fields also cause refusal, so another program cannot act as supervisor. Refusal returns a tool error. If no window takes the request within about 15 seconds, it is withdrawn and the error says no window took it.
+
+Claude Code Plus notices about supervised conversations start with `Supervisor notice from Claude Code Plus, not a message from the user`. If a conversation thinks a message belongs elsewhere, it can forward the message to its supervisor. The handoff starts with `Handoff from`. Both enter through Agent Plus directly, even with Full access. Only messages from other conversations wait in the message box. Neither counts as your turn or changes when you last wrote.
+
+Only a Claude Code supervisor can open a new conversation or one that no window shows, close tabs, archive conversations, move conversations to another supervisor, draft suggested answers in Agent Plus's Answer view or record title suggestions. If you ask a Codex supervisor to do any of these, it tells you that only a Claude Code supervisor can do it.
+
 ## Your time zone
 
 When Codex runs on another machine, the plugin tells Codex your time zone, that machine's zone and the current time. It says nothing when Codex's own page (the web page Codex draws its conversation in, in the sidebar or a tab) has told Codex the same zone since the last compaction through `<codex_apps_client_time_context>`. This needs the plugin and the patch. `codexPlus.tellCodexYourTimeZone` turns it off.

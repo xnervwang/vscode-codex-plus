@@ -27,6 +27,16 @@
  *   draft(page, handle, key)     the text in the conversation's message box
  *   setInbound(handle, key, { mode })   'bypass' (Codex's Full access) or 'default' for the conversation's turns
  *   lastReceived(page, handle, key)     the newest message from another conversation drawn on its page, or null
+ *
+ * For a Codex conversation `supKey` acting as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"),
+ * each of these has the made-up model call one of the work plan's supervise_* tools in it and resolves to the text the
+ * tool answered:
+ *
+ *   manage(page, handle, supKey, key, op)    supervise_manage: op 'take' or 'drop' with the conversation `key`, or
+ *                                            'all' or 'new' with `key` 'on' or 'off'
+ *   relay(page, handle, supKey, key, text)   supervise_relay: passes `text` on to `key`
+ *   peek(page, handle, supKey, key)          supervise_peek: the state, plan and latest reply of `key`
+ *   lastNotice(page, handle, supKey)         the newest supervisor's notice or hand-over drawn on its page, as text, or null
  */
 const fs = require('fs');
 const path = require('path');
@@ -324,14 +334,14 @@ async function open(page, handle, title) {
   return key;
 }
 
-/* Tool answers in a request body's input for calls of TOOL, oldest first, each as { args, text }. */
-function toolAnswers(body) {
+/* Tool answers in a request body's input for calls of `tool` (TOOL when left out), oldest first, each as { args, text }. */
+function toolAnswers(body, tool = TOOL) {
   let input;
   try { input = JSON.parse(body).input; } catch (_) { return []; }
   if (!Array.isArray(input)) return [];
   const calls = new Map();
   for (const it of input) {
-    if (it && it.type === 'function_call' && (it.name === TOOL || it.name === `${NAMESPACE}__${TOOL}`)) calls.set(it.call_id, it.arguments);
+    if (it && it.type === 'function_call' && (it.name === tool || it.name === `${NAMESPACE}__${tool}`)) calls.set(it.call_id, it.arguments);
   }
   return input.filter((it) => it && /_output$/.test(String(it.type)) && calls.has(it.call_id))
     .map((it) => ({ args: calls.get(it.call_id), text: textIn(it.output) }));
@@ -380,6 +390,58 @@ async function send(page, handle, fromKey, toKey, text) {
   await turnsDone(from.file, turns + 1, 10000);
   const { outcome, reason } = outcomeOf(answer.text);
   return reason ? { outcome, via: 'generic', reason } : { outcome, via: 'generic' };
+}
+
+/* ── a supervisor's tools ── */
+
+/* Has the made-up model call the work plan's `tool` with `args` in conversation `supKey`, in a turn of its own, and
+   resolves to the text the tool answered. */
+async function supervise(page, handle, supKey, tool, args) {
+  const sup = known(handle, supKey);
+  await idle(sup.file, 30000);
+  const f = await pageOf(page, sup);
+  const { model } = handle;
+  const before = toolAnswers(newestBody(model, sup.id), tool).length;
+  const turns = ended(sup.file);
+  model.script(sup.id, [{ call: tool, namespace: NAMESPACE, args: { thread: sup.id, ...args } }, { reply: '-' }]);
+  let answer = null;
+  try {
+    await turnIn(page, handle, sup, f, `Call ${tool}.`);
+    answer = await until(async () => {
+      const got = toolAnswers(newestBody(model, sup.id), tool);
+      if (got.length > before) return got[got.length - 1];
+      const yes = f.locator('[data-codex-approval-surface] button').filter({ hasText: /^(Yes|Allow once|Allow this time|Approve|Run)\b/ }).first();
+      if (await yes.count().catch(() => 0)) await yes.click().catch(() => {});
+      return null;
+    }, 120000, 500);
+  } finally {
+    model.script(null);
+  }
+  if (!answer) throw new Error(`${tool}: ${supKey}'s call got no answer in 120 s; the made-up model was asked ${model.turns()} times`);
+  await turnsDone(sup.file, turns + 1, 10000);
+  return answer.text;
+}
+
+const SWITCHES = ['all', 'new'];
+function manage(page, handle, supKey, key, op) {
+  if (op === 'take' || op === 'drop') return supervise(page, handle, supKey, 'supervise_manage', { op, key });
+  if (SWITCHES.includes(op)) return supervise(page, handle, supKey, 'supervise_manage', { op, value: key });
+  throw new Error(`manage: op is take, drop, all or new, not ${JSON.stringify(op)}`);
+}
+const relay = (page, handle, supKey, key, text) => supervise(page, handle, supKey, 'supervise_relay', { to: key, text });
+const peek = (page, handle, supKey, key) => supervise(page, handle, supKey, 'supervise_peek', { key });
+
+/* How a notice to a supervisor, or a hand-over to one, begins (Agent Plus's docs/protocol.md, "Notices and
+   hand-offs"). */
+const NOTICE = /^(?:Supervisor notice from |Steward notice from |Handoff from )/;
+async function lastNotice(page, handle, supKey) {
+  const f = await pageOf(page, known(handle, supKey));
+  const read = () => f.evaluate((source) => {
+    const re = new RegExp(source);
+    const texts = [...document.querySelectorAll('[data-user-message-bubble]')].map((b) => b.innerText.trim()).filter((t) => re.test(t));
+    return texts.length ? texts[texts.length - 1] : null;
+  }, NOTICE.source).catch(() => null);
+  return (await until(read, 8000, 500)) || null;
 }
 
 /* The box's text as Codex sends it: each paragraph, and each line break within one, starts a new line. */
@@ -532,4 +594,5 @@ async function ready(page, handle) {
 
 module.exports = { extensions, start, settings, stop, outcomeOf, ready: logged('ready', ready, { pageAt: 0, handleAt: 1 }),
   open: logged('open', open), send: logged('send', send), draft: logged('draft', draft),
-  setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived) };
+  setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived),
+  manage: logged('manage', manage), relay: logged('relay', relay), peek: logged('peek', peek), lastNotice: logged('lastNotice', lastNotice) };

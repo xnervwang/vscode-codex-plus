@@ -270,13 +270,14 @@ function threadOfCodexTab(vscode, patching, tab) {
 
 /*
  * `deps`: reader (src/codex-reader.js), patching (src/patching.js), enabled() (codexPlus.workPlan as the token mode
- * has it), trusted() (not in Restricted Mode), seen (src/seen.js) and log. scanLeft() says whether this window scans
+ * has it), trusted() (not in Restricted Mode), pluginLoaded() (Codex holds the work plan plugin and loads it, so its
+ * conversations have the supervisor skill and the supervise_* tools), seen (src/seen.js) and log. scanLeft() says whether this window scans
  * for what conversations left running after their turn (src/left-running.js): no more often than leftEveryMs, in
  * procDir and in the Claude Code session records under claudeSessions. A window that stands down for a newer build
  * does not scan. While holdSeen() is true, the conversation in front is not marked as read.
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
-  briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
+  pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
   claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false } = {}) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
@@ -714,8 +715,12 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
 
   const source = {
     protocol: PROTOCOL,
-    /* ['brief'] while the conversation brief and the work plan both run. */
-    get features() { return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : []); },
+    /* ['brief'] while the conversation brief and the work plan both run; 'supervise' while the work plan runs from a
+       plugin Codex loads, which gives the model the supervisor skill and tools. */
+    get features() {
+      return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
+        trusted() && enabled() && pluginLoaded() ? ['supervise'] : []);
+    },
     messaging: { generic: true, channels: [] },
     madeRequest(sessionId, kind, text, details) { return checks.madeRequest(sessionId, kind, text, details); },
     id: 'codex',

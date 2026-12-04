@@ -3314,8 +3314,9 @@
    * ── A message a supervisor sent for the user ──
    *
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
-   * supervisor: Sent by the supervisor "<title>" (<session id>) for the user:, the session id being a Claude Code
-   * conversation's. The line stays in the message, which is what the model reads. On the page the line is hidden, and a
+   * supervisor: Sent by the supervisor "<title>" (<key>) for the user:, the key being a Claude Code conversation's
+   * session id or another agent's <sourceId>:<sessionId> (Agent Plus's src/supervisor-line.js, here
+   * codexExtrasSupervisorLine, reads it). The line stays in the message, which is what the model reads. On the page the line is hidden, and a
    * badge at the top of the bubble, just below the message's time, says who sent it, with a link that opens the
    * supervisor's conversation (the page posts kind 'openSupervisor' with the supervisor's sourceId and sessionId, and
    * the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and
@@ -3334,7 +3335,6 @@
    * host is asked with kind 'supervisorAsk' and the supervisors' keys, and answers with codex-extras-supervisors), or
    * else the line's.
    */
-  var SUP_LINE = /^Sent by the (?:supervisor|steward) (?:"(.*)" )?\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\) for the user:\s*$/i;
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
   var SUP_CLASS = 'codex-extras-sup', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
   var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
@@ -3387,12 +3387,14 @@
     + 'body.vscode-light .' + SUP_NOTE_LINE + ',body.vscode-high-contrast-light .' + SUP_NOTE_LINE + '{background-color:#e6d6fb;color:#581c87;}';
 
   /* The supervisor that a bubble's first line names, with that line (firstLineOf); null for any other bubble. `id` is
-     its key, <sourceId>:<sessionId> in lower case, which the host is asked about and gives the titles by. */
+     <sourceId>:<sessionId> as the line gives them, claude-code:<session id> for a Claude Code supervisor, which the
+     host is asked about and gives the titles by. */
   function supervisorOf(bubble) {
-    var line = firstLineOf(bubble, function (head) { return SUP_LINE.exec(head); });
+    if (typeof codexExtrasSupervisorLine === 'undefined') return null;
+    var line = firstLineOf(bubble, function (head) { return codexExtrasSupervisorLine.parse(head); });
     if (!line) return null;
-    var sessionId = line.got[2].toLowerCase();
-    return { title: line.got[1] || '', id: 'claude-code:' + sessionId, sourceId: 'claude-code', sessionId: sessionId,
+    var g = line.got;
+    return { title: g.title || '', id: g.sourceId + ':' + g.sessionId, sourceId: g.sourceId, sessionId: g.sessionId,
       root: line.root, hide: line.hide, br: line.br, bare: line.bare };
   }
 
@@ -3477,7 +3479,7 @@
   }
 
   var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
-  /* The host's titles by supervisor key in lower case, and the keys last asked about. */
+  /* The host's titles by supervisor key, as asked, and the keys last asked about. */
   var supTitles = {}, supAsked = '';
   function askSupervisors(found) {
     var keys = [];
@@ -3931,7 +3933,7 @@
     } else if (m.type === 'codex-extras-supervisors') {
       supTitles = {};
       if (m.titles && typeof m.titles === 'object') {
-        Object.keys(m.titles).forEach(function (k) { if (typeof m.titles[k] === 'string') supTitles[String(k).toLowerCase()] = m.titles[k].slice(0, 200); });
+        Object.keys(m.titles).forEach(function (k) { if (typeof m.titles[k] === 'string') supTitles[String(k)] = m.titles[k].slice(0, 200); });
       }
       ready();
     } else if (m.type === 'codex-extras-message-senders') {

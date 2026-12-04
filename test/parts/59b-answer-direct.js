@@ -127,15 +127,15 @@ module.exports = async ({ eq, tmp }) => {
   const depsNow = patching._deps();
   depsNow.supervisorTitles = (thread, keys) => { askedFor.push([thread, keys]); return Object.fromEntries(keys.map((i) => [i, names[i] || ''])); };
   depsNow.openSupervisor = async (key, thread) => { opened.push([key, thread]); };
-  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', keys: ['CLAUDE-CODE:SUP-A', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
-  eq([askedFor, toPage], [[[THREAD, ['claude-code:sup-a', 'opencode-plus:ses_b']]], [['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': '' }]]],
-    'a page asking about the supervisors on its messages, by their keys, gets their titles, looked up for the conversation it shows; '
+  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', keys: ['claude-code:sup-a', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
+  eq([askedFor, toPage], [[[THREAD, ['claude-code:sup-a', 'opencode-plus:ses_B']]], [['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': '' }]]],
+    'a page asking about the supervisors on its messages, by their keys, gets their titles by the same keys, looked up for the conversation it shows; '
       + 'what is not a key is left out');
   patching.refreshSupervisors();
   eq(toPage.length, 1, 'asked again with nothing changed, the page is sent nothing');
-  names = { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': 'Day desk' };
+  names = { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': 'Day desk' };
   patching.refreshSupervisors();
-  eq(toPage.pop(), ['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_b': 'Day desk' }], 'and once a title changes, it is sent the new ones');
+  eq(toPage.pop(), ['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': 'Day desk' }], 'and once a title changes, it is sent the new ones');
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_B' }, watcher);
   globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
   await new Promise((r) => setImmediate(r));

@@ -59,11 +59,11 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     return (Array.isArray(list) ? list : []).some((s) => s && s.sourceId === sourceId && s.sessionId === sessionId);
   }
 
-  /* The titles for the page: each of `keys` in lower case -> title, '' where none is known, so the page keeps the
-     line's own. */
+  /* The titles for the page: each of `keys`, as the page gave it -> title, '' where none is known, so the page keeps
+     the line's own. */
   const titles = (thread, keys) => {
     const out = {};
-    for (const key of keys) { const s = named(thread, key); out[String(key).toLowerCase()] = s ? s.title : ''; }
+    for (const key of keys) { const s = named(thread, key); out[String(key)] = s ? s.title : ''; }
     return out;
   };
 

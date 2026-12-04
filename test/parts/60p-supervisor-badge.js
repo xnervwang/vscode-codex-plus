@@ -102,7 +102,7 @@ module.exports = async ({ eq, root }) => {
       'the next pass leaves the one badge where it is');
     eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', keys: [`claude-code:${SUP}`] }],
       'the page asks the host once for the supervisor\'s title, sending only its key');
-    page.send({ type: 'codex-extras-supervisors', titles: { [`CLAUDE-CODE:${SUP.toUpperCase()}`]: '夜班主管（值班）' } });
+    page.send({ type: 'codex-extras-supervisors', titles: { [`claude-code:${SUP}`]: '夜班主管（值班）' } });
     eq(parts(sup.bubble).full, '主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
     page.send({ type: 'codex-extras-supervisors', titles: { [`claude-code:${SUP}`]: '' } });
     eq(parts(sup.bubble).short, '夜班主管', 'with no title from the host, the badge keeps the one on the line');
@@ -171,6 +171,44 @@ module.exports = async ({ eq, root }) => {
     [[0, false, false, 'Can you find where the retry delay is set?'], [1, true, false, 'Run the tests again.']],
     'in the list of the user\'s messages, the row for the supervisor\'s message shows the badge\'s drawn compass and then the message\'s own words, '
       + 'without the badge text or the hidden first line, while the row for the user\'s own message has no compass');
+  }
+
+  /* ── supervisors of other agents, named by their key ── */
+  {
+    const dom = createDom();
+    const OC = 'opencode-plus:ses_5f2C8a1b9d', CX = 'codex:019a6a10-0000-7000-8000-0000000000e1';
+    /* Codex splits the line after the key's colon, which a letter follows:
+       <span>Sent by the supervisor "Parser lead" (opencode-plus</span>:ses_…<span>) for the user:</span><br>… */
+    const p = dom.el('p', { computed: { fontSize: '13px' } });
+    p.appendChild(dom.el('span', { texts: ['Sent by the supervisor "Parser lead" (opencode-plus'] }));
+    p.appendChild(dom.document.createTextNode(OC.slice(OC.indexOf(':'))));
+    p.appendChild(dom.el('span', { texts: [') for the user:'] }));
+    p.appendChild(dom.el('br'));
+    p.appendChild(dom.el('span', { texts: ['Rebase on main. (the supervisor\'s arrangement)'] }));
+    const bubble = dom.el('div', { attrs: { 'data-user-message-bubble': 'true' }, kids: [
+      dom.el('div', { kids: [dom.el('div', { attrs: { 'data-markdown-text-tone': 'user-message' }, kids: [p] })] })] });
+    const fromOc = { anchor: dom.el('div', { attrs: { 'data-local-conversation-user-anchor': 'true', 'data-content-search-unit-key': 'oc:user' }, kids: [bubble] }), bubble, p };
+    const fromCx = message(dom, 'cx', [`Sent by the supervisor "Release desk" (${CX}) for the user:`, 'Tag the release.']);
+    const wrongCase = message(dom, 'wc', ['Sent by the supervisor "Release desk" (CODEX:019a6a10-0000-7000-8000-0000000000e1) for the user:', 'Tag it.']);
+    conversation(dom, [fromOc, fromCx, wrongCase]);
+    const page = pageUnder(root, dom);
+    page.view({ displayLanguage: 'en' });
+    eq([parts(fromOc.bubble) && parts(fromOc.bubble).full, parts(fromCx.bubble) && parts(fromCx.bubble).full, !!badgeOf(wrongCase.bubble)],
+      ['Instruction from supervisor Parser lead', 'Instruction from supervisor Release desk', false],
+      'a supervisor of OpenCode Agent Plus or of Codex is named by its key <source id>:<session id>, also when Codex split the line after the colon; a source id in capitals is no key');
+    const kids = fromOc.p.childNodes;
+    eq([hidden(kids[0]), hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), fromOc.p.classList.contains('codex-extras-msg-bare')], [true, true, true, false, true],
+      'that split line is hidden, its bare key staying in a paragraph with no font size');
+    eq(page.posted.filter((m) => m.kind === 'supervisorAsk').pop(), { type: 'codex-extras', kind: 'supervisorAsk', keys: [CX, OC] },
+      'the page asks for their titles by their keys, the OpenCode session id in its own case');
+    page.send({ type: 'codex-extras-supervisors', titles: { [OC]: 'Parser lead (lead)', [CX.toUpperCase()]: 'Wrong key' } });
+    eq([parts(fromOc.bubble).full, parts(fromCx.bubble).full], ['Instruction from supervisor Parser lead (lead)', 'Instruction from supervisor Release desk'],
+      'a title comes back by the key the page asked with, and an answer by another spelling of a key is not taken for it');
+    for (const b of [fromOc.bubble, fromCx.bubble]) badgeOf(b).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open').dispatch('click', { preventDefault() {}, stopPropagation() {} });
+    eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [
+      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_5f2C8a1b9d' },
+      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'codex', sessionId: '019a6a10-0000-7000-8000-0000000000e1' }],
+    'the link opens each supervisor by its agent and session id');
   }
 
   /* Codex splits a line into spans and bare text after a colon followed by a letter, here in the title:

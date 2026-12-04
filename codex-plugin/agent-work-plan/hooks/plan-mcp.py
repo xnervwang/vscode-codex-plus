@@ -28,10 +28,20 @@ messages/ folder Agent Plus's windows share and waits for one of them to answer 
 "Messages between conversations"). The window checks with Codex Plus that this conversation made the call, from its
 rollout (src/messages.js there). Such a call can wait about a minute, so it runs on its own thread and the other
 tools keep answering.
+
+The six supervise_* tools are for a conversation the user picked as a supervisor in Claude Code Plus's Supervisor
+panel (Agent Plus's docs/protocol.md, "Supervisors in any agent"), each naming its caller by Codex Plus's key for the
+conversation, codex:<thread>. supervise_list prints the conversations it looks after, from steward.py --key <key>
+--list, and supervise_peek one conversation's state, plan and latest reply, from peeking.peek(); both read files on
+this machine only. supervise_relay, supervise_manage, supervise_take_lead and supervise_hand_over hand their request to
+the function of the same name in supervising.py, which puts it in Claude Code Plus's relay folder and waits for one of
+its windows to answer. That window asks Agent Plus, which asks Codex Plus, whether this conversation's rollout records
+the call (src/messages.js there). They run on their own threads too.
 """
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -56,6 +66,9 @@ def load_row_command():
 ROW = load_row_command()
 import plan_common  # noqa: E402
 import messaging  # noqa: E402
+import peeking  # noqa: E402
+import steward_table  # noqa: E402
+import supervising  # noqa: E402
 PROTOCOL = "2025-06-18"
 WAKEUP_DAYS = 7
 MAX_EVERY_MINUTES = 24 * 60
@@ -166,10 +179,66 @@ TOOLS = [
                 "list_conversations gives it."},
          "text": {"type": "string", "description": "The message, at most %d characters." % messaging.MAX_TEXT}}}},
 ]
+SUPERVISE_KEY = {"type": "string", "description": "The conversation's session id, or its key "
+                 "<source id>:<session id>, exactly as supervise_list gives it."}
+SUPERVISE_ANSWER = (" A VS Code window with Claude Code Plus open carries the request out; the answer comes within about "
+                    "15 seconds when no window takes it, at most about %d seconds otherwise.")
+TOOLS += [
+    {"name": "supervise_list", "description": "For a supervisor: list the conversations you look after for the user, "
+     "whether you lead or observe each, and how each stands, as the start of each turn gives them, read now. Load the "
+     "supervisor skill before acting on one.",
+     "annotations": dict(ANNOTATIONS, title="List the conversations this supervisor looks after", readOnlyHint=True,
+                         idempotentHint=True),
+     "inputSchema": {"type": "object", "required": ["thread"], "additionalProperties": False,
+                     "properties": {"thread": THREAD}}},
+    {"name": "supervise_peek", "description": "For a supervisor: read one conversation you look after: its title and who "
+     "set it, its state, its open work plan rows with the questions it has for the user, and the text of its latest "
+     "reply. With said true, the user's latest messages in it instead, oldest first, each with its time.",
+     "annotations": dict(ANNOTATIONS, title="Read a conversation this supervisor looks after", readOnlyHint=True,
+                         idempotentHint=True),
+     "inputSchema": {"type": "object", "required": ["thread", "key"], "additionalProperties": False, "properties": {
+         "thread": THREAD, "key": SUPERVISE_KEY,
+         "said": {"type": "boolean", "description": "True for the user's latest messages there; false when left out."}}}},
+    {"name": "supervise_relay", "description": "For a supervisor: pass the user's words on to a conversation you lead, "
+     "where they arrive as the user's own message, or rename it. Follow the supervisor skill for what to pass on and "
+     "when to rename." + SUPERVISE_ANSWER % 65,
+     "annotations": dict(ANNOTATIONS, title="Pass a message on, or rename a conversation"),
+     "inputSchema": {"type": "object", "required": ["thread", "to", "text"], "additionalProperties": False, "properties": {
+         "thread": THREAD, "to": SUPERVISE_KEY,
+         "text": {"type": "string", "description": "The whole message to pass on, or the new title."},
+         "action": {"type": "string", "enum": list(supervising.ACTIONS), "description": "send (when left out) or rename."},
+         "asked": {"type": "boolean", "description": "With rename: true only when the user asked for this rename or "
+                   "agreed to the title; false when left out."}}}},
+    {"name": "supervise_manage", "description": "For a supervisor, when the user asks for it in this conversation: tick "
+     "a conversation for you in the Supervisor panel (op take) or untick it (drop), or turn All, including new ones (all) "
+     "or New conversations (new) on or off." + SUPERVISE_ANSWER % 40,
+     "annotations": dict(ANNOTATIONS, title="Change the conversations this supervisor looks after"),
+     "inputSchema": {"type": "object", "required": ["thread", "op"], "additionalProperties": False, "properties": {
+         "thread": THREAD,
+         "op": {"type": "string", "enum": list(supervising.OPS)},
+         "key": {"type": "string", "description": "With take and drop: the conversation's session id, key or exact title."},
+         "value": {"type": "string", "enum": list(supervising.SWITCH_VALUES), "description": "With all and new."}}}},
+    {"name": "supervise_take_lead", "description": "For a supervisor: take over the lead of a conversation you observe. "
+     "First call it with ask true and put the question it gives to the user; only after a clear yes, call it again "
+     "without ask." + SUPERVISE_ANSWER % 40,
+     "annotations": dict(ANNOTATIONS, title="Take over a conversation"),
+     "inputSchema": {"type": "object", "required": ["thread", "key"], "additionalProperties": False, "properties": {
+         "thread": THREAD, "key": SUPERVISE_KEY,
+         "ask": {"type": "boolean", "description": "True to get the question for the user; false when left out."}}}},
+    {"name": "supervise_hand_over", "description": "For a supervisor asked by a notice to hand a conversation you lead "
+     "over to another supervisor: hand it over, with a short note the conversation is shown first." + SUPERVISE_ANSWER % 40,
+     "annotations": dict(ANNOTATIONS, title="Hand a conversation over"),
+     "inputSchema": {"type": "object", "required": ["thread", "key", "text"], "additionalProperties": False, "properties": {
+         "thread": THREAD, "key": SUPERVISE_KEY,
+         "text": {"type": "string", "description": "The note for that conversation."}}}},
+]
 SEND_HOW = 'message_conversation with to "%s"'
-# Outcomes that mean the message was not delivered.
+# Outcomes that mean the message was not delivered, or a supervisor's request not carried out.
 NOT_SENT = ("refused", "notReceived", "untaken", "failed")
-WAITING = ("list_conversations", "message_conversation")
+WAITING = ("list_conversations", "message_conversation", "supervise_list", "supervise_peek", "supervise_relay",
+           "supervise_manage", "supervise_take_lead", "supervise_hand_over")
+# How long supervise_list lets steward.py run.
+LIST_SECONDS = 30
 
 
 class Refused(Exception):
@@ -311,9 +380,97 @@ def message_conversation(args):
     return said
 
 
+def supervisor(args):
+    """This conversation's key as the supervisors' table names it, codex:<thread>."""
+    return "codex:" + message_thread(args)
+
+
+# What each text argument of the supervise_* tools holds, for the refusal of one given as something else.
+ARG_TEXT = {"to": "the conversation's session id or key", "key": "the conversation's session id or key, or with supervise_manage "
+            "its exact title", "text": "the message, the new title or the note", "action": "send or rename",
+            "op": "take, drop, all or new", "value": "on or off"}
+
+
+def text_arg(args, name, default=None):
+    """Argument `name` as text, `default` when it is left out; refused when it is given as something else."""
+    value = args.get(name, default)
+    if not isinstance(value, str):
+        raise Refused("%s is %s, as text." % (name, ARG_TEXT.get(name, "text")))
+    return value
+
+
+def flag_arg(args, name):
+    """Argument `name` as a boolean, false when it is left out; refused when it is given as something else."""
+    value = args.get(name, False)
+    if not isinstance(value, bool):
+        raise Refused("%s is true or false, not %r." % (name, value))
+    return value
+
+
+NO_LIST = ("This conversation looks after no conversations: the user picks a supervisor and ticks conversations for it "
+           "in Claude Code Plus's Supervisor panel.")
+# The first version of the supervisors' table that can name a Codex conversation as a supervisor.
+TABLE_VERSION = 5
+
+
+def supervise_list(args):
+    key = supervisor(args)
+    table = steward_table.read(steward_table.claude_data_dir())
+    if table.version < TABLE_VERSION or key not in table:
+        return NO_LIST
+    steward = os.path.join(os.path.dirname(os.path.abspath(__file__)), "steward.py")
+    try:
+        done = subprocess.run([sys.executable, "-B", steward, "--key", key, "--list", PLAN_DIR], capture_output=True,
+                              timeout=LIST_SECONDS, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    except (OSError, subprocess.SubprocessError) as e:
+        raise Refused("The list could not be read: %s." % e)
+    text = done.stdout.decode("utf-8", "replace").strip()
+    if done.returncode != 0:
+        raise Refused("The list could not be read: %s" % (done.stderr.decode("utf-8", "replace").strip() or
+                                                          "steward.py ended with %d." % done.returncode))
+    return text or NO_LIST
+
+
+def supervise_peek(args):
+    text = peeking.peek(supervisor(args), text_arg(args, "key"), said=flag_arg(args, "said"))
+    if text.startswith("Not done:"):
+        raise Refused(text)
+    return text
+
+
+def supervise_request(name, args):
+    """Hands a supervise_relay, supervise_manage, supervise_take_lead or supervise_hand_over call to supervising.py, the
+    parameters as the call gave them."""
+    me = supervisor(args)
+    if name == "supervise_relay":
+        kind = "relay"
+        got = supervising.request_relay(me, text_arg(args, "to"), text_arg(args, "text"), action=text_arg(args, "action", "send"),
+                                        asked=flag_arg(args, "asked"), via="tool")
+    elif name == "supervise_manage":
+        kind = "manage"
+        got = supervising.request_manage(me, text_arg(args, "op"), key=text_arg(args, "key", ""),
+                                         value=text_arg(args, "value", ""), via="tool")
+    elif name == "supervise_take_lead":
+        kind = "take-lead"
+        got = supervising.request_take_lead(me, text_arg(args, "key"), ask=flag_arg(args, "ask"), via="tool")
+    else:
+        kind = "hand-over"
+        got = supervising.request_hand_over(me, text_arg(args, "key"), text_arg(args, "text"), via="tool")
+    said = supervising.describe(got, kind)
+    if got.get("outcome") in NOT_SENT:
+        raise Refused(said)
+    return said
+
+
 def call(name, args):
     if not isinstance(args, dict):
         raise Refused("The arguments are not an object.")
+    if name == "supervise_list":
+        return supervise_list(args)
+    if name == "supervise_peek":
+        return supervise_peek(args)
+    if name in ("supervise_relay", "supervise_manage", "supervise_take_lead", "supervise_hand_over"):
+        return supervise_request(name, args)
     if name == "list_conversations":
         return list_conversations(args)
     if name == "message_conversation":

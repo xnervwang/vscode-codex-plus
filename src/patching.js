@@ -523,9 +523,10 @@ function postConvosToSidebar(thread, all = convosNow()) {
 /* Sends the list of conversations again to every conversation page in this window and to the sidebar, with the titles
    the last redraw read; called when the list itself changes. */
 /*
- * A page asks with the keys of the supervisors its messages name, <sourceId>:<sessionId> in lower case, and gets their
- * titles for its badges, as Agent Plus names them for the conversation that page shows (src/supervisors.js). It is
- * answered at once and again whenever the answer changes (refreshSupervisors).
+ * A page asks with the keys of the supervisors its messages name, <sourceId>:<sessionId> as their first lines give them
+ * (claude-code:<session id> for a Claude Code supervisor), and gets their titles for its badges by the same keys, as
+ * Agent Plus names them for the conversation that page shows (src/supervisors.js). It is answered at once and again
+ * whenever the answer changes (refreshSupervisors).
  */
 const SUPERVISORS_ASKED = 20, SUPERVISOR_PAGES = 50;
 const supervisorsAsked = new Map();
@@ -1662,8 +1663,7 @@ function installHooks() {
        the conversation the page shows. */
     if (msg && msg.kind === 'supervisorAsk' && Array.isArray(msg.keys)) {
       const rec = recordOfWebview(webview);
-      const keys = [...new Set(msg.keys.filter((x) => typeof x === 'string' && x.includes(':') && x.length <= 300).map((x) => x.toLowerCase()))]
-        .slice(0, SUPERVISORS_ASKED);
+      const keys = [...new Set(msg.keys.filter((x) => typeof x === 'string' && x.includes(':') && x.length <= 300))].slice(0, SUPERVISORS_ASKED);
       supervisorsAsked.delete(webview);
       supervisorsAsked.set(webview, { keys, rec, sent: '' });
       while (supervisorsAsked.size > SUPERVISOR_PAGES) supervisorsAsked.delete(supervisorsAsked.keys().next().value);
