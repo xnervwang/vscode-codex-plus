@@ -3204,10 +3204,10 @@
    *
    * It folds other hooks' prompts too: after the window reloads, Codex no longer says which hook a prompt came from.
    * The notices from src/detached-ends.js and src/bg-ends.js, about work a conversation left running, go in as user
-   * messages as well.
+   * messages as well, and so do the notices another extension sends a conversation that supervises others.
    */
   var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexExtrasHookWired';
-  var OWN_NOTICE = /^Codex Plus notice, not a message from the user:/;
+  var OWN_NOTICE = /^(?:Codex Plus notice, not a message from the user:|Supervisor notice from |Steward notice from )/;
   function hookFed(el) {
     var f = fiberOf(el);
     for (var i = 0; f && i < HOOK_UP; i++, f = f.return) {
