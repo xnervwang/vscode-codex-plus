@@ -135,9 +135,12 @@ const lastOf = (thread, st, heard) => Math.max((thread && thread.updatedMs) || 0
  * `waiting.reason` is the reason those requests give (waitingFor). A conversation waiting on a request takes its reason
  * from the request, not from its rollout or plan. Only requests that wait for the user indefinitely (`decide`) make it
  * waiting; one Codex answers by itself when its countdown runs out (`soon`) does not (docs/waiting-and-chimes.md).
+ *
+ * `steward` is whether the conversation is a supervisor (src/supervisor-marks.js); Agent Plus then puts a crown after
+ * its title.
  */
 function conversationOf(thread, { unread, openHere, now = Date.now(), state = null, hasPlan = false, waiting = null, heard = null, left = [],
-  planAsked = 0 }) {
+  planAsked = 0, steward = false }) {
   const st = state;
   const last = lastOf(thread, st, heard);
   const { working, lastEndedMs } = turnOf(st, heard, now, last);
@@ -160,6 +163,7 @@ function conversationOf(thread, { unread, openHere, now = Date.now(), state = nu
   return {
     sessionId: thread.id,
     title: withoutTemporary(withoutEnvelope(thread.title)) || '(untitled)',
+    ...(steward ? { steward: true } : {}),
     cwd: thread.cwd,
     state: word,
     activity: waits ? 'waiting' : working ? 'working' : after.length ? 'background' : 'stopped',
@@ -274,11 +278,12 @@ function threadOfCodexTab(vscode, patching, tab) {
  * conversations have the supervisor skill and the supervise_* tools), seen (src/seen.js) and log. scanLeft() says whether this window scans
  * for what conversations left running after their turn (src/left-running.js): no more often than leftEveryMs, in
  * procDir and in the Claude Code session records under claudeSessions. A window that stands down for a newer build
- * does not scan. While holdSeen() is true, the conversation in front is not marked as read.
+ * does not scan. While holdSeen() is true, the conversation in front is not marked as read. supervisors
+ * (src/supervisor-marks.js) says which conversations are supervisors; each poll reads it again.
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
   pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
-  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false } = {}) {
+  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false, supervisors = null } = {}) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
   /* The row above the work plan, set by the extension (_setNotice): { title, description, detail, command, arguments }. */
@@ -676,13 +681,15 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     const here = openThreads();
     let marked = false;
     try { marked = readMarks(); } catch (e) { log(`approval marks: ${(e && e.message) || e}`); }
+    let crowned = false;
+    try { crowned = !!(supervisors && supervisors.refresh()); } catch (e) { log(`supervisors: ${(e && e.message) || e}`); }
     const extra = [...new Set([...here, ...kidsOf([...here, sidebarInFront()]), ...wanted, ...marks.keys()])];
     return reader.refresh({ home: files.codexHome(), extra, force }).then((moved) => {
       // An answered request is dropped: the reader keeps that state, so asking again would read the rollout afresh
       // every pass for a row that has not changed.
       for (const id of [...wanted]) if (reader.state(id)) wanted.delete(id);
       const cleared = markFront();
-      if (tell || cleared || moved || marked) changed.fire();
+      if (tell || cleared || moved || marked || crowned) changed.fire();
     }).catch((e) => log(`codex source: ${(e && e.message) || e}`));
   }
   /*
@@ -708,7 +715,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     const kids = childIndex(), now = Date.now();
     const out = threads.map((t) => conversationOf(t, { unread, openHere, state: reader.state(t.id),
       hasPlan: enabled() && reader.hasPlan(t.id), waiting: waitingOn(t.id), heard: heardOf(t.id), left: leftOf(t.id, kids, now),
-      planAsked: planAskedOf(t.id) }));
+      planAsked: planAskedOf(t.id), steward: !!(supervisors && supervisors.has(t.id)) }));
     if (snap && !snap.readable) out.problem = 'Codex\'s list of conversations could not be read from ' + files.codexHome();
     return out;
   }
@@ -764,7 +771,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       if (!t || !st) return null;
       const unread = new Set(seen.unread(id, endedOf(id)) ? [id] : []);
       return conversationOf(t, { unread, openHere: new Set(), state: st, waiting: waitingOn(id), heard: heardOf(id), left: leftOf(id),
-        planAsked: planAskedOf(id) });
+        planAsked: planAskedOf(id), steward: !!(supervisors && supervisors.has(id)) });
     },
     leftOf: (id) => (id ? leftOf(id) : []),
     /* For the session list's read marks: when the user last had `id` in front of them in any window (src/seen.js

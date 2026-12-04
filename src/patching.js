@@ -57,7 +57,7 @@ const { activeThread } = require('./codex-tabs');
 const { iconsFor } = require('./logo-dot');
 const { createApprovals } = require('./approvals');
 const { envelope, onEnvelopeChange } = require('./envelope');
-const { withoutEnvelope, withEnvelope } = require('./title-marks');
+const { withoutEnvelope, withMarks } = require('./title-marks');
 const { withTemporary, withoutTemporary } = require('./temporary');
 const settingsTable = require('./settings-table');
 const { sentBy, byUserOf } = require('./sent-by');
@@ -1413,10 +1413,10 @@ async function refreshPanels() {
         panel.iconPath = pair ? { light: vscode.Uri.file(pair.light), dark: vscode.Uri.file(pair.dark) } : (logo || panel.iconPath);
       } catch (_) { /* disposed */ }
       /* The tab is titled by its conversation, kept in step as Codex names or renames it: Codex itself titles only a
-         tab opened on an existing conversation, once, so one started in a tab stays "Codex". A reply not seen adds the
-         envelope after the title, which is cut first so the envelope always shows. */
+         tab opened on an existing conversation, once, so one started in a tab stays "Codex". A supervisor's title gets the
+         crown after it, and a reply not seen the envelope last; the title is cut first so the marks always show. */
       const bare = c && c.title && c.title !== '(untitled)' ? withoutTemporary(withoutEnvelope(c.title)).slice(0, TITLE_MAX) : '';
-      const enveloped = bare ? withEnvelope(bare, dots && !!(c && c.unseen), mark) : '';
+      const enveloped = bare ? withMarks(bare, { steward: dots && !!(c && c.steward), unseen: dots && !!(c && c.unseen), envelope: mark }) : '';
       const rec0 = registry.get(panel);
       const title = enveloped && (temporaryNow(thread) || (rec0 && rec0.temporary)) ? withTemporary(enveloped) : enveloped;
       if (title) {

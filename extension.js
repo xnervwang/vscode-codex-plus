@@ -22,6 +22,7 @@ const loadTabs = require('./src/load-tabs');
 const install = require('./src/plugin-install');
 const { codexBinary } = require('./src/appserver');
 const { createCodexSource } = require('./src/codex-source');
+const { createSupervisorMarks } = require('./src/supervisor-marks');
 const { createSeen } = require('./src/seen');
 const { CodexReader } = require('./src/codex-reader');
 const hostLink = require('./src/host-link');
@@ -455,7 +456,7 @@ async function activate(context) {
   const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'), pluginLoaded,
     briefs: () => runs('conversationBrief'), seen: createSeen(context.globalState),
     scanLeft: () => keepsShared() && (settings().enabled !== false || listManages()), onPoll: () => { publishWindow(); if (archiveSweeper) archiveSweeper.tick(); }, onScan,
-    holdSeen: () => loadingTabs });
+    holdSeen: () => loadingTabs, supervisors: createSupervisorMarks() });
   context.subscriptions.push(source);
   planSource = source;
   /* The user's time zone, as Codex's page reported it through the patch. */

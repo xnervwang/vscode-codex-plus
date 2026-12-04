@@ -2304,6 +2304,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           .then((ids) => ids.includes(sup.id) && ids), 30000, 1000);
         check(!!can, 'supervisor: Agent Plus lists the Codex conversations as ones that can supervise', can);
       } else note('supervisor: the Agent Plus installed has no supervise feature, so whether it lists Codex conversations as supervisors was not checked');
+      /* The crown after a supervisor's title (src/supervisor-marks.js), in Agent Plus's list and on its tab. */
+      const CROWN = '\u{1F451}';
+      const crowned = await until(() => call(`${AP} const c = ap.allConversations().find((x) => x.sourceId === 'codex' && x.sessionId === arg); `
+        + 'return c ? { steward: c.steward === true, title: c.title } : null;', sup.id).then((c) => c && c.steward && c.title.endsWith(CROWN) && c), 30000, 1000);
+      check(!!crowned, 'supervisor: Agent Plus lists the supervisor as a steward, with the crown after its title', crowned);
+      const tabLabel = () => tabNamed(title).innerText().catch(() => '');
+      const onTab = await until(async () => { const l = await tabLabel(); return l.includes(CROWN) && l; }, 30000, 1000);
+      check(!!onTab, 'supervisor: its tab has the crown after its title', onTab || await tabLabel());
       const reply = path.join(plansDir, `${other.id}.reply.json`);
       check(!!await until(() => fs.existsSync(reply), 30000, 1000), 'supervisor: Codex Plus has written the reply file of the conversation it looks after', reply);
       await tabNamed(title).click();
@@ -2350,6 +2358,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         model.script(null);
       }
       check(!!await until(async () => (await byUser()) === false, 60000, 1000), 'supervisor: the turn the notice started is not the user\'s', await byUser());
+      /* The later steps have no supervisors' table. */
+      fs.rmSync(path.join(data, 'stewards.json'), { force: true });
+      const plain = await until(async () => { const l = await tabLabel(); return l && !l.includes(CROWN) && l; }, 30000, 1000);
+      check(!!plain, 'supervisor: once the table no longer names it, its tab loses the crown', plain || await tabLabel());
     });
 
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what

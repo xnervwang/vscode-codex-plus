@@ -6,7 +6,8 @@
 /*
  * A Codex tab shows its conversation's activity as the dot on its logo (a green dot working, a green ring with only
  * background work left, a red dot waiting for the user, Codex's own logo when stopped) and an unread reply as an
- * envelope at the end of its title. The envelope is only drawn: the conversation's name in Codex is left alone.
+ * envelope at the end of its title, after the crown of a supervisor. The marks are only drawn: the conversation's name in
+ * Codex is left alone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +15,7 @@ const fake = require('../fake-vscode');
 
 const X = '01a2f3f3-0000-7000-8000-00000000000a';
 const Y = '01a2f3f3-0000-7000-8000-00000000000b';
-const COLOUR = '\u{1F4E9}', TEXT = '✉︎';
+const COLOUR = '\u{1F4E9}', TEXT = '✉︎', CROWN = '\u{1F451}';
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async ({ eq, tmp }) => {
@@ -42,9 +43,10 @@ module.exports = async ({ eq, tmp }) => {
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
   const onX = panelOf('tab on X');
   globalThis.__codexExtrasPanel(onX, X, provider, `/local/${X}`);
-  const conv = (activity, unseen, title = 'Fix the retry delay') => [{ sessionId: X, title, activity, unseen, working: activity === 'working' }];
-  const drawn = async (activity, unseen, title) => {
-    conversations = conv(activity, unseen, title);
+  const conv = (activity, unseen, title = 'Fix the retry delay', steward = false) => [{ sessionId: X, title, activity, unseen, working: activity === 'working',
+    ...(steward ? { steward: true } : {}) }];
+  const drawn = async (activity, unseen, title, steward) => {
+    conversations = conv(activity, unseen, title, steward);
     await patching.refreshPanels();
     const icon = onX.iconPath;
     const file = icon && icon.dark && icon.dark.fsPath;
@@ -82,9 +84,16 @@ module.exports = async ({ eq, tmp }) => {
   control.setTheme(2);
   await tick();
   eq(onX.title, `Fix the retry delay ${COLOUR}`, 'and back to a dark one, with the colour form');
+  /* ── the crown ── */
+  d = await drawn('stopped', false, undefined, true);
+  eq(d.title, `Fix the retry delay ${CROWN}`, 'a supervisor\'s tab has the crown after its title');
+  d = await drawn('stopped', true, `Fix the retry delay ${CROWN} ${COLOUR}`, true);
+  eq(d.title, `Fix the retry delay ${CROWN} ${COLOUR}`, 'with a reply not seen, the crown comes before the envelope, each once');
+  d = await drawn('stopped', false, `Fix the retry delay ${CROWN}`);
+  eq(d.title, 'Fix the retry delay', 'a conversation that is no longer a supervisor loses the crown');
   enabled = false;
-  d = await drawn('stopped', true);
-  eq([d.title, d.logo], ['Fix the retry delay', true], 'with Codex Plus turned off, neither the envelope nor a dot is drawn');
+  d = await drawn('stopped', true, undefined, true);
+  eq([d.title, d.logo], ['Fix the retry delay', true], 'with Codex Plus turned off, neither the crown, the envelope nor a dot is drawn');
   enabled = true;
 
   /* ── a New tab is still found by its title, envelope and all ── */
