@@ -109,10 +109,10 @@ module.exports = async ({ eq, root }) => {
   eq([wake.slice(0, 3), /^every 10 min · next (\d\d\/\d\d )?\d\d:\d\d · until (\d\d\/\d\d )?\d\d:\d\d$/.test(wake[3]), wake[4],
     text('[data-codex-extras="map-wakeups"] pre'), card('map-goal'),
     p.q('[data-codex-extras="map-goal"] [data-codex-extras="map-act"]').map((b) => b.textContent)],
-  [['wakeup', 'summary', 'Keep going with the open rows.'], true, 'idle', 'Keep going with the open rows.',
+  [['wakeup', 'summary', 'Keep going with the open rows.'], true, 'timer', 'Keep going with the open rows.',
     ['goal', 'summary', 'Make the export skip archived rows', 'paused · 120,000 of 1,000,000 tokens', 'idle'], ['Resume', 'Clear']],
-  'the wake-up\'s card is its prompt\'s first line over how often, when next and until when, and opens to the prompt; the goal\'s its first '
-  + 'line over its state and its tokens, with Resume and Clear for a paused one; both with a grey dot, as Claude Code Plus\'s scheduled prompts');
+  'the wake-up\'s card is its prompt\'s first line over how often, when next and until when, and opens to the prompt, with an orange dot '
+  + 'since it will be sent; the goal\'s its first line over its state and its tokens, with Resume and Clear for a paused one and a grey dot');
   const hover = (el) => { el.dispatch('mouseenter', {}); const l = p.q('[data-codex-extras="map-label"]')[0]; const t = l ? l.textContent : null; el.dispatch('mouseleave', {}); return t; };
   const overlayZ = Number((/z-index:\s*(\d+)/.exec(dlg().style.cssText) || [])[1]);
   p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0].dispatch('mouseenter', {});
@@ -216,5 +216,32 @@ module.exports = async ({ eq, root }) => {
     eq([!!back, back && back.parentNode === s.right, back && back.nextElementSibling === s.modelSlot, meter.isConnected && meter.nextElementSibling === back],
       [true, true, true, true],
       'a map that arrives while the pointer is on the meter still puts the pill in the row, after the meter, which stays where it was');
+  }
+
+  {
+    /* The pill and the wake-up's card are orange while a wake-up will be sent and nothing else runs or waits; running work
+       stays green and a sub-agent waiting for the user stays red; a paused wake-up is grey. */
+    const s = page(root);
+    s.send({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true });
+    const dotOf = (el) => (el && el.querySelectorAll('[data-codex-extras-dot]')[0]) || null;
+    const pillDot = () => dotOf(s.q('[data-codex-extras="agents"]')[0]);
+    const wakeDot = () => { s.q('[data-codex-extras="agents"]')[0].dispatch('click', { stopPropagation() {}, preventDefault() {} });
+      return dotOf(s.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0]); };
+    const only = (wake, agents = []) => Object.assign({}, MAP, { goal: null, agents, wakeups: [Object.assign({}, MAP.wakeups[0], wake)] });
+    s.send(only({}));
+    const armed = pillDot();
+    eq([armed && armed.getAttribute('data-codex-extras-dot'), armed && /background:\s*var\(--vscode-charts-orange,\s*#d18616\)/.test(armed.style.cssText),
+      s.q('[data-codex-extras="agents"]')[0].getAttribute('aria-label')],
+    ['timer', true, 'A wake-up is set · Click to open the agent map'],
+    'with only a wake-up that will be sent, the pill\'s dot is the theme\'s orange');
+    const card = wakeDot();
+    eq(card && card.getAttribute('data-codex-extras-dot'), 'timer', 'and so is the wake-up\'s card in the map');
+    s.send(only({ paused: true }));
+    eq((pillDot() || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot'), 'idle',
+      'a paused wake-up, which is not sent until a turn starts, leaves the pill grey');
+    s.send(only({}, [{ id: ID(3), name: 'scout', title: 'scout', dot: 'working', updatedMs: Date.now() }]));
+    eq((pillDot() || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot'), 'working', 'running work beside the wake-up keeps the pill green');
+    s.send(only({}, [{ id: ID(3), name: 'scout', title: 'scout', dot: 'waiting', updatedMs: Date.now() }]));
+    eq((pillDot() || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot'), 'waiting', 'and a sub-agent waiting for the user keeps it red');
   }
 };

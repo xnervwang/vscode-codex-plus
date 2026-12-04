@@ -698,16 +698,18 @@
   var DIM = 'var(--vscode-descriptionForeground,#9d9d9d)';
   var EDGE = 'var(--vscode-inlineChatInput-border,var(--vscode-input-border,var(--vscode-widget-border,#7f7f7f66)))';
   /* The dots the tabs and the session list draw: green while a turn runs, a green ring once only work it started is
-     left, red while it waits for the user. A stopped sub-agent has none, in a space of the same size, and the pill is
-     grey once everything has ended. */
-  var GREEN = '#22c55e', RED = '#ef4444';
+     left, red while it waits for the user. A stopped sub-agent has none, in a space of the same size. A wake-up that
+     will be sent is orange, and so is the pill while nothing runs or waits but such a wake-up; the pill is grey once
+     everything has ended. */
+  var GREEN = '#22c55e', RED = '#ef4444', ORANGE = 'var(--vscode-charts-orange, #d18616)';
   var GOAL_SHORT = { active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' };
   var GOAL_STATE = { active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' };
   var GOAL_RESUMABLE = ['paused', 'blocked', 'usageLimited', 'budgetLimited'];
   var PILL_TITLE = { waiting: 'An agent is waiting for you · Click to open the agent map',
-    working: 'Work this conversation started is still running · Click to open the agent map', idle: 'Click to open the agent map' };
+    working: 'Work this conversation started is still running · Click to open the agent map',
+    timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' };
   /* The work besides sub-agents and detached commands, in the order the pill counts it: [one, more, in the dialog]. */
   var WORK = ['command', 'codexExec', 'claudeWorker', 'claudeBg'];
   var WORK_WORD = { command: ['terminal', 'terminals', 'Background terminal'], codexExec: ['codex exec', 'codex exec', 'codex exec'],
@@ -729,6 +731,7 @@
     if (state === 'working') css += 'background:' + GREEN + ';';
     else if (state === 'background') css += 'border:2px solid ' + GREEN + ';';
     else if (state === 'waiting') css += 'background:' + RED + ';';
+    else if (state === 'timer') css += 'background:' + ORANGE + ';';
     else if (state === 'idle') css += 'background:' + DIM + ';opacity:.4;';
     var d = mk('span', css);
     d.setAttribute(MARK + '-dot', state);
@@ -742,7 +745,8 @@
     var dots = m.agents.map(function (a) { return a.dot; });
     if (dots.indexOf('waiting') >= 0) return 'waiting';
     var busy = dots.indexOf('working') >= 0 || dots.indexOf('background') >= 0 || jobsOf(m).length || workOf(m).length || kindsOf(m).length;
-    return busy ? 'working' : 'idle';
+    if (busy) return 'working';
+    return m.wakeups.some(function (w) { return !w.paused; }) ? 'timer' : 'idle';
   }
   /* Its label as Claude Code Plus writes it: "2 agents · 1 detached · 1 timer", each part only when there is one, and the
      running work before the timers. */
@@ -987,7 +991,7 @@
     if (m.wakeups.length) {
       out.push(mapSection('map-wakeups', mapHead('Wake-ups', m.wakeups.length, WAKE_NOTE), m.wakeups.map(function (w, i) {
         var when = w.paused ? 'paused until a turn starts' : 'next ' + kit.stamp(w.nextMs, false);
-        return withActs(mapCard({ kind: 'wakeup', key: 'wake' + i, dot: 'idle', title: cutTo(firstLine(w.prompt), CMD_SHOWN) || '(no prompt)',
+        return withActs(mapCard({ kind: 'wakeup', key: 'wake' + i, dot: w.paused ? 'idle' : 'timer', title: cutTo(firstLine(w.prompt), CMD_SHOWN) || '(no prompt)',
           meta: 'every ' + w.everyMinutes + ' min · ' + when + ' · until ' + kit.stamp(w.expiresMs, false),
           body: [mk('pre', PRE, String(w.prompt || ''))] }, open), [actButton('Remove', 'removeWakeup')]);
       })));

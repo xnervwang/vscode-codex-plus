@@ -119,8 +119,8 @@ module.exports = async ({ eq, root }) => {
   eq(info2.rows('019a6a10-0000-7000-8000-00000000ffff', { pid: '4242' }).map((r) => r.label), ['Thread', 'Process'],
     'the box names its rows in a word or two, as Claude Code Plus\'s Session and Process');
   /* ── the Agent map: the session list's dots, the dialog's border while it has the focus ── */
-  eq([/var GREEN = '#22c55e', RED = '#ef4444';/.test(source), /'border:2px solid ' \+ GREEN/.test(source)], [true, true],
-    'a sub-agent\'s dot has the colours of Agent Plus\'s session list: green, a green ring and red');
+  eq([/var GREEN = '#22c55e', RED = '#ef4444', ORANGE = 'var\(--vscode-charts-orange, #d18616\)';/.test(source), /'border:2px solid ' \+ GREEN/.test(source)], [true, true],
+    'a sub-agent\'s dot has the colours of Agent Plus\'s session list: green, a green ring and red; a wake-up that will be sent is the theme\'s orange, as in Claude Code Plus\'s map');
   eq(/\[data-codex-extras="map-dialog"\]:focus-within\{border-color:color-mix\(in srgb,var\(--vscode-inputOption-activeBorder,#2488db\) 65%,transparent\) !important;\}/.test(css()),
     true, 'the dialog\'s border turns to the active input border at 65% while it holds the focus, as Claude Code\'s');
 

@@ -826,7 +826,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await look('agent-map', {
       expect: 'The pill opens the Agent map. At the top THIS CONVERSATION, with no count and no line above it, over a card titled by the conversation (cut short with an ellipsis), '
         + 'with the same dot as its tab and, under the title, the model and the tokens in context. Below, after a thin line, WAKE-UPS with a count badge 1 over the wake-up\'s card: '
-        + 'its prompt\'s first line over "every 45 min", the next time and when it ends, and a Remove button under the card. The card, clicked open, shows the whole prompt '
+        + 'an orange dot, as the wake-up will be sent, and its prompt\'s first line over "every 45 min", the next time and when it ends, and a Remove button under the card. The card, clicked open, shows the whole prompt '
         + '"Check whether the nightly export has finished." under it, and its arrow points down.',
     }, async () => {
       await openMap();
