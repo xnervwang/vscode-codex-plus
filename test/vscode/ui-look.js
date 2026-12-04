@@ -1431,6 +1431,49 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await setting('colorTheme', 'Default Dark Modern', 'workbench');
     await sleep(1500);
 
+    /* ═══ a message from another conversation (src/page/codex-extras-page.js markMessages) ═══ */
+    const MSG_LINE = 'Message from "Release notes" (claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f), not from the user:';
+    const msgBubble = (want, f = codex) => f.evaluate((w) => {
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="msg-label"]') && x.textContent.includes(w));
+      if (!b) return null;
+      (b.closest('[data-content-search-unit-key]') || b).scrollIntoView({ block: 'center', container: 'nearest' });
+      return true;
+    }, want).catch(() => null);
+    const msgBox = async (f = codex) => {
+      const b = await boxIn(f, '[data-codex-extras="msg-label"]');
+      const fb = await (await f.frameElement()).boundingBox();
+      if (!b || !fb) return b;
+      const top = Math.max(fb.y, b.y - 60);
+      return { x: fb.x, y: top, width: fb.width, height: Math.min(fb.y + fb.height, b.y + 200) - top };
+    };
+    await look('message-from-conversation', {
+      expect: 'The last message on the user\'s side came from another conversation, "Release notes". At the top of its bubble a small grey line reads "Message from Release notes", with "Release notes" underlined. '
+        + 'The line "Message from "Release notes" (claude-code:…), not from the user:" itself is not shown. The bubble has a faint grey ground and a grey bar down its left edge, 3 px wide; '
+        + 'there is no blue bar or blue ground as on the user\'s own messages above, no purple and no badge. Its text reads "The release notes are ready for review."',
+    }, async () => {
+      const said = await call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; return await ap.deliver(arg);`,
+        { sourceId: 'codex', sessionId: t0.id, text: `${MSG_LINE}\nThe release notes are ready for review.` });
+      if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
+      if (!await until(async () => { await toBottom(); return msgBubble('The release notes are ready'); }, 30000, 500)) throw new Error('no label was drawn on the message from another conversation');
+      await until(() => model.sent('The release notes are ready') > 0, 20000, 500);
+      await sleep(2500);
+      await msgBubble('The release notes are ready');
+      await sleep(800);
+      return msgBox();
+    });
+    await look('message-from-conversation-light', {
+      expect: 'The same message in the Default Light Modern theme: the label is a darker grey and readable, the ground a very faint grey on the light background, and the bar down its left edge grey.',
+      unchanged: 'The same conversation, now in the light theme.',
+    }, async () => {
+      await setting('colorTheme', 'Default Light Modern', 'workbench');
+      await sleep(2000);
+      await msgBubble('The release notes are ready');
+      await sleep(800);
+      return msgBox();
+    });
+    await setting('colorTheme', 'Default Dark Modern', 'workbench');
+    await sleep(1500);
+
     /* ═══ a wake-up ═══ */
     await look('wake-ups-off', {
       expect: 'In the Custom token mode with codexPlus.wakeUps off, a wake-up that falls due is not sent: a minute and a half later the conversation still ends '

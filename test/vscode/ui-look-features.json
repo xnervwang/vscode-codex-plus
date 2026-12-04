@@ -95,7 +95,7 @@
       "steps": ["supervisor-message", "supervisor-message-light", "supervisor-message-narrow"], "checks": ["a message a supervisor sent for the user", "a message a supervisor sent while the turn runs"],
       "settings": ["codexPlus.supervisorBadgeLanguage"], "commands": [] },
     { "id": "messages", "what": "Messages between conversations: the work plan plugin's list_conversations and message_conversation tools send a message to another conversation through Agent Plus, which Codex Plus confirms from the sender's rollout; a message from another conversation arrives as input after a line naming the sender and is drawn with that line hidden, a label naming the sender with a link that opens it, a grey ground and a bar in the sender's title colour, or the supervisor's purple for a supervisor's own message, and only goes into the message box of a conversation with Full access",
-      "steps": [], "checks": ["a message from one conversation to another"], "settings": [], "commands": [],
+      "steps": ["message-from-conversation", "message-from-conversation-light"], "checks": ["a message from one conversation to another"], "settings": [], "commands": [],
       "agentPlus": { "settings": ["agentPlus.messages.maxInARow"] } },
     { "id": "hook-prompt-fold", "what": "A Stop hook's prompt in the conversation folded to one dim line, unfolded on a click",
       "steps": ["hook-prompt-folded", "hook-prompt-unfolded"], "settings": [], "commands": [] },
