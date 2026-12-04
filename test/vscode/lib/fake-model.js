@@ -132,4 +132,4 @@ async function start({ reply = 'Done. The cap is configurable.' } = {}) {
     turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length };
 }
 
-module.exports = { start };
+module.exports = { start, threadOf };

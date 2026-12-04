@@ -36,6 +36,27 @@ const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); if (i < 0) return ''; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
 const has = (name) => { const i = args.indexOf(name); if (i < 0) return false; args.splice(i, 1); return true; };
 const NO_PROXY_TO = 'http://127.0.0.1:9';
+/* The test stage's processes are given a proxy that does not exist, with loopback left out of it. */
+const PROXY_ENV = { HTTP_PROXY: NO_PROXY_TO, HTTPS_PROXY: NO_PROXY_TO, ALL_PROXY: NO_PROXY_TO, http_proxy: NO_PROXY_TO, https_proxy: NO_PROXY_TO,
+  NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
+/* The user settings every window of the test starts with, before the stage's own. */
+const WINDOW_SETTINGS = {
+  'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
+  'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
+  'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
+  'http.proxy': NO_PROXY_TO, 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
+  /* On macOS and Windows the window opens at VS Code's default 1024 px, and a tab bar that narrow can scroll the dot
+     on a Codex tab's logo out of view. */
+  'workbench.editor.wrapTabs': true,
+  /* Agent Plus would otherwise offer to edit VS Code's own files, which are what is under test here. */
+  'agentPlus.webviewRequestLimit': 'leave',
+  /* Draw modal dialogs, such as Delete's confirmation, inside the window so Playwright can read them and click their
+     buttons. VS Code's default is the system dialog on every platform. */
+  'window.dialogStyle': 'custom',
+  /* macOS draws context menus, a tab's among them, as system menus by default, out of Playwright's reach; Linux and
+     Windows draw them in the window already. */
+  ...(process.platform === 'darwin' ? { 'window.menuStyle': 'custom' } : {}),
+};
 
 /* The environment for VS Code and everything it starts. It drops the variables a VS Code that runs this script sets
    (ELECTRON_RUN_AS_NODE would start VS Code as plain Node, and VSCODE_IPC_HOOK_CLI would send an install to that other
@@ -154,9 +175,7 @@ async function testStage() {
   /* ui-look.js changes how VS Code is started before lib/window.js is loaded, so it is required before anything else
      that loads that module. */
   const ui = require(LOOK ? './ui-look' : './ui');
-  const proxy = { HTTP_PROXY: NO_PROXY_TO, HTTPS_PROXY: NO_PROXY_TO, ALL_PROXY: NO_PROXY_TO, http_proxy: NO_PROXY_TO, https_proxy: NO_PROXY_TO,
-    NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' };
-  const env = cleanEnv(root, proxy);
+  const env = cleanEnv(root, PROXY_ENV);
   /* The suite's VS Code is started by @vscode/test-electron with this process's own environment. */
   for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
   Object.assign(process.env, env);
@@ -178,21 +197,7 @@ async function testStage() {
   fs.writeFileSync(path.join(p.folder, 'notes.txt'), 'A file to have an editor open, so the tab bar has its buttons.\n');
   fs.mkdirSync(path.join(p.user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(p.user, 'User', 'settings.json'), JSON.stringify({
-    'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
-    'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
-    'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
-    'http.proxy': NO_PROXY_TO, 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
-    /* On macOS and Windows the window opens at VS Code's default 1024 px, and a tab bar that narrow can scroll the dot
-       on a Codex tab's logo out of view. */
-    'workbench.editor.wrapTabs': true,
-    /* Agent Plus would otherwise offer to edit VS Code's own files, which are what is under test here. */
-    'agentPlus.webviewRequestLimit': 'leave',
-    /* Draw modal dialogs, such as Delete's confirmation, inside the window so Playwright can read them and click their
-       buttons. VS Code's default is the system dialog on every platform. */
-    'window.dialogStyle': 'custom',
-    /* macOS draws context menus, a tab's among them, as system menus by default, out of Playwright's reach; Linux and
-       Windows draw them in the window already. */
-    ...(process.platform === 'darwin' ? { 'window.menuStyle': 'custom' } : {}),
+    ...WINDOW_SETTINGS,
     ...(LOOK ? ui.LOOK_SETTINGS : ui.SETTINGS || {}),
   }, null, 2));
 
@@ -244,7 +249,9 @@ const OUT = flag('--out');
 const VSCODE = flag('--vscode');
 const LOCAL = has('--local');
 const LOOK = has('--look');
-(async () => {
+/* test/vscode/peer-self.js and peer-harness.js take the pieces above without running a stage. */
+module.exports = { cleanEnv, profileOf, cli, offlineWrapper, codexToInstall, keepLogs, WINDOW_SETTINGS, PROXY_ENV };
+if (require.main === module) (async () => {
   if (STAGE === 'test') return testStage();
   /* Every home is a temporary one, but on someone's own machine the runner still asks to be told it is meant to run. */
   if (process.env.CI !== 'true' && !LOCAL) throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
