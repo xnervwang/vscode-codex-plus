@@ -179,7 +179,10 @@ function watchTrust(handle, page) {
   const w = handle.trustWatch = { on: true };
   w.done = (async () => {
     while (w.on) {
-      if (await cancelTrust(page).catch(() => false)) note(handle, 'cancelled Codex Plus\'s question whether to trust the work plan hooks');
+      if (await cancelTrust(page).catch(() => false)) {
+        w.cancelled = true;
+        note(handle, 'cancelled Codex Plus\'s question whether to trust the work plan hooks');
+      }
       await sleep(500);
     }
   })();
@@ -462,9 +465,22 @@ async function lastReceived(page, handle, key) {
     const all = [...document.querySelectorAll('.codex-extras-msg')].filter((b) => b.querySelector('[data-codex-extras="msg-label"]'));
     const b = all[all.length - 1];
     if (!b) return null;
-    const label = b.querySelector('[data-codex-extras="msg-label"]'), said = label.innerText, whole = b.innerText;
+    const label = b.querySelector('[data-codex-extras="msg-label"]'), said = label.innerText;
+    /* The words the page shows under the label. innerText would also count the bare text of a first line Codex split,
+       which the page hides by giving its paragraph no font size (codex-extras-msg-bare) rather than by moving it. */
+    const shown = (el) => {
+      let out = '', skip = el.classList && el.classList.contains('codex-extras-msg-bare');
+      for (const n of el.childNodes) {
+        if (skip && n.nodeName === 'BR') { skip = false; continue; }
+        if (skip) continue;
+        if (n.nodeType === 3) out += n.nodeValue;
+        else if (n.nodeName === 'BR') out += '\n';
+        else if (n.nodeType === 1 && n !== label && getComputedStyle(n).display !== 'none') out += shown(n) + (/^(P|DIV|LI)$/.test(n.nodeName) ? '\n' : '');
+      }
+      return out;
+    };
     const css = getComputedStyle(b);
-    return { text: (whole.startsWith(said) ? whole.slice(said.length) : whole.replace(said, '')).trim(), kind: label.getAttribute('data-codex-extras-kind') || '',
+    return { text: shown(b).trim(), kind: label.getAttribute('data-codex-extras-kind') || '',
       label: said.trim(), barColor: css.borderInlineStartColor || css.borderLeftColor, n: all.length };
   }).catch(() => null);
   /* A message delivered a moment ago may still be on its way into the page; the label's name can change once the host
@@ -506,6 +522,15 @@ function logged(name, fn, { pageAt = 0, handleAt = 1 } = {}) {
   };
 }
 
-module.exports = { extensions, start, settings, stop, outcomeOf,
+/* Called once after the window opens and before any module opens a conversation: Codex Plus asks on its first start
+   whether to trust the work plan hooks, and that dialog would take the clicks of another agent's module too. Waits
+   until the dialog has been cancelled, or READY_MS without it showing. */
+const READY_MS = 15000;
+async function ready(page, handle) {
+  watchTrust(handle, page);
+  await until(() => handle.trustWatch.cancelled === true, READY_MS, 250);
+}
+
+module.exports = { extensions, start, settings, stop, outcomeOf, ready: logged('ready', ready, { pageAt: 0, handleAt: 1 }),
   open: logged('open', open), send: logged('send', send), draft: logged('draft', draft),
   setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived) };
