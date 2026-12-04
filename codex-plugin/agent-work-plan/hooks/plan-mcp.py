@@ -417,8 +417,8 @@ def supervise_list(args):
     if table.version < TABLE_VERSION or key not in table:
         return NO_LIST
     steward = os.path.join(os.path.dirname(os.path.abspath(__file__)), "steward.py")
-    # stdin is this server's request pipe, which the main thread is reading. On Windows a child given that pipe stalls
-    # at its start until the read returns, which is after this answer, so the child gets no stdin.
+    # On Windows a child handed this server's stdin, the request pipe the main thread is reading, stalls at its start
+    # until that read returns, which is after supervise_list has answered.
     try:
         done = subprocess.run([sys.executable, "-B", steward, "--key", key, "--list", PLAN_DIR], capture_output=True,
                               stdin=subprocess.DEVNULL, timeout=LIST_SECONDS,

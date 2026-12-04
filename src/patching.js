@@ -1412,8 +1412,9 @@ async function refreshPanels() {
         panel.iconPath = pair ? { light: vscode.Uri.file(pair.light), dark: vscode.Uri.file(pair.dark) } : (logo || panel.iconPath);
       } catch (_) { /* disposed */ }
       /* The tab is titled by its conversation, kept in step as Codex names or renames it: Codex itself titles only a
-         tab opened on an existing conversation, once, so one started in a tab stays "Codex". A supervisor's title gets the
-         crown after it, and a reply not seen the envelope last; the title is cut first so the marks always show. */
+         tab opened on an existing conversation, once, so one started in a tab stays "Codex". The crown goes after a
+         supervisor's title, and the envelope for an unread reply after that. Cutting the title to TITLE_MAX first keeps
+         the marks from being cut. */
       const bare = c && c.title && c.title !== '(untitled)' ? withoutTemporary(withoutEnvelope(c.title)).slice(0, TITLE_MAX) : '';
       const enveloped = bare ? withMarks(bare, { steward: dots && !!(c && c.steward), unseen: dots && !!(c && c.unseen), envelope: mark }) : '';
       const rec0 = registry.get(panel);

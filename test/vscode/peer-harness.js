@@ -26,8 +26,8 @@
  *   send(page, handle, from, to, text)   `from` sends `text` to `to` with the work plan's message_conversation
  *   draft(page, handle, key)     the text in the conversation's message box
  *   setInbound(handle, key, { mode })   'bypass' (Codex's Full access) or 'default' for the conversation's turns
- *   lastReceived(page, handle, key)     the newest message from another conversation, or passed on by a supervisor,
- *                                       drawn on its page, or null
+ *   lastReceived(page, handle, key)     the newest message on its page that another conversation sent or a supervisor
+ *                                       passed on, or null
  *   say(page, handle, key, text)        types `text` into the conversation's message box and sends it, as its user
  *                                       would; resolves once that turn has ended
  *
@@ -557,8 +557,8 @@ async function setInbound(handle, key, { mode } = {}) {
 /* `text` is the message without the line naming its sender, which the page hides behind the label. */
 async function lastReceived(page, handle, key) {
   const f = await pageOf(page, known(handle, key));
-  /* A message from another conversation carries a label naming the sender; one a supervisor passed on for the user
-     carries the supervisor's badge instead, whose "full" part names the supervisor. */
+  /* A message from another conversation carries a label naming the sender. A message passed on by a supervisor for the
+     user carries a badge instead, whose part marked data-codex-extras-sup="full" has the supervisor's title. */
   const read = () => f.evaluate(() => {
     const LABELS = '[data-codex-extras="msg-label"], [data-codex-extras="sup-badge"]';
     const all = [...document.querySelectorAll('.codex-extras-msg, .codex-extras-sup')].filter((b) => b.querySelector(LABELS));

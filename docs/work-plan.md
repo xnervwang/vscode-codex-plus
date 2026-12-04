@@ -66,7 +66,7 @@ In a turn containing such a message, the plugin tells Codex that the message is 
 
 ## Supervising other conversations
 
-A supervisor is a conversation you pick to look after other conversations for you. It gets a status update at the start of each of its turns, can read their latest replies and can pass your words on as your own messages to conversations it leads. Of the supervisors that look after a conversation, one leads it and can pass your words on; the others only observe. A Codex conversation that supervises has a crown after its title, in Agent Plus's list and on its tab.
+A supervisor is a conversation you pick to look after other conversations for you. It gets a status update at the start of each of its turns, can read their latest replies and can pass your words on as your own messages to conversations it leads. Of the supervisors that look after a conversation, one leads it and can pass your words on; the others only observe. A Codex conversation that supervises has a crown after its title on its tab and in Agent Plus's Conversations view and session list.
 
 In Claude Code Plus's Supervisor panel, pick a Codex conversation as supervisor and tick the Claude Code, Codex or OpenCode Agent Plus conversations it should look after. Codex Plus offers conversations to Agent Plus as supervisors when the window is outside Restricted Mode, the work plan is on and Codex loads the work plan plugin.
 

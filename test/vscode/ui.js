@@ -2304,14 +2304,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
           .then((ids) => ids.includes(sup.id) && ids), 30000, 1000);
         check(!!can, 'supervisor: Agent Plus marks the Codex conversations as able to supervise', can);
       } else note('supervisor: the Agent Plus installed has no supervise feature, so that check was skipped');
-      /* The crown after a supervisor's title (src/supervisor-marks.js), in Agent Plus's list and on its tab. */
+      /* The crown after a supervisor's title (src/supervisor-marks.js), in allConversations() and on its tab. */
       const CROWN = '\u{1F451}';
       const crowned = await until(() => call(`${AP} const c = ap.allConversations().find((x) => x.sourceId === 'codex' && x.sessionId === arg); `
         + 'return c ? { steward: c.steward === true, title: c.title } : null;', sup.id).then((c) => c && c.steward && c.title.endsWith(CROWN) && c), 30000, 1000);
       check(!!crowned, 'supervisor: Agent Plus lists the supervisor as a steward, with the crown after its title', crowned);
       const tabLabel = () => tabNamed(title).innerText().catch(() => '');
       const onTab = await until(async () => { const l = await tabLabel(); return l.includes(CROWN) && l; }, 30000, 1000);
-      check(!!onTab, 'supervisor: its tab has the crown after its title', onTab || await tabLabel());
+      check(!!onTab, 'supervisor: and its tab shows the crown', onTab || await tabLabel());
       const reply = path.join(plansDir, `${other.id}.reply.json`);
       check(!!await until(() => fs.existsSync(reply), 30000, 1000), 'supervisor: Codex Plus has written the reply file of the other conversation', reply);
       await tabNamed(title).click();
@@ -2328,7 +2328,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         check(told && told.outcome === 'submitted', 'supervisor: Agent Plus\'s deliver() hands the notice to the supervisor\'s tab', told);
         check(!!await until(() => model.sent(NOTICE) > before.notice, 60000, 500), 'supervisor: the notice reaches the supervisor\'s model as input',
           { sent: model.sent(NOTICE) - before.notice });
-        /* What the model was given back for its supervise_list call, for the log when it is not the list. */
         const listAnswer = () => {
           const b = model.lastBodies(200).reverse().find((x) => x.includes('supervise_list') && x.includes('function_call_output')) || '';
           const i = b.indexOf('function_call_output', b.indexOf('supervise_list'));
@@ -2337,7 +2336,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const listed = !!await until(() => model.sent(LISTED) > before.listed, 60000, 500);
         check(listed, 'supervisor: the model\'s supervise_list call is answered with a list naming that one Codex conversation', { left: model.left(), answer: listAnswer() });
         if (!listed) {
-          /* The command supervise_list runs, run here as well, with Python's stacks dumped after 20 s, for where it waits. */
+          /* Runs supervise_list's command, steward.py --list, here too; Python dumps its stacks after 20 s, so the log
+             shows where it waits. */
           const cache = path.join(profile.codexHome, 'plugins', 'cache', 'codex-extras', 'agent-work-plan');
           let script = '';
           try { script = path.join(cache, fs.readdirSync(cache)[0], 'hooks', 'steward.py'); } catch (_) { /* not installed */ }
@@ -2358,10 +2358,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         model.script(null);
       }
       check(!!await until(async () => (await byUser()) === false, 60000, 1000), 'supervisor: the turn the notice started is not the user\'s', await byUser());
-      /* The later steps have no supervisors' table. */
+      /* The later steps use threads[0] again, not as a supervisor. */
       fs.rmSync(path.join(data, 'stewards.json'), { force: true });
       const plain = await until(async () => { const l = await tabLabel(); return l && !l.includes(CROWN) && l; }, 30000, 1000);
-      check(!!plain, 'supervisor: once the table no longer names it, its tab loses the crown', plain || await tabLabel());
+      check(!!plain, 'supervisor: with the table removed, its tab loses the crown', plain || await tabLabel());
     });
 
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what

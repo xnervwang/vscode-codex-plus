@@ -5,9 +5,9 @@
 'use strict';
 /*
  * A Codex tab shows its conversation's activity as the dot on its logo (a green dot working, a green ring with only
- * background work left, a red dot waiting for the user, Codex's own logo when stopped) and an unread reply as an
- * envelope at the end of its title, after the crown of a supervisor. The marks are only drawn: the conversation's name in
- * Codex is left alone.
+ * background work left, a red dot waiting for the user, Codex's own logo when stopped) and marks after its title: a
+ * crown for a supervisor, an envelope for an unread reply. The marks are only drawn: the conversation's name in Codex
+ * is left alone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -88,12 +88,12 @@ module.exports = async ({ eq, tmp }) => {
   d = await drawn('stopped', false, undefined, true);
   eq(d.title, `Fix the retry delay ${CROWN}`, 'a supervisor\'s tab has the crown after its title');
   d = await drawn('stopped', true, `Fix the retry delay ${CROWN} ${COLOUR}`, true);
-  eq(d.title, `Fix the retry delay ${CROWN} ${COLOUR}`, 'with a reply not seen, the crown comes before the envelope, each once');
+  eq(d.title, `Fix the retry delay ${CROWN} ${COLOUR}`, 'with an unread reply, the title ends in the crown and then the envelope');
   d = await drawn('stopped', false, `Fix the retry delay ${CROWN}`);
   eq(d.title, 'Fix the retry delay', 'a conversation that is no longer a supervisor loses the crown');
   enabled = false;
   d = await drawn('stopped', true, undefined, true);
-  eq([d.title, d.logo], ['Fix the retry delay', true], 'with Codex Plus turned off, neither the crown, the envelope nor a dot is drawn');
+  eq([d.title, d.logo], ['Fix the retry delay', true], 'with Codex Plus turned off, the tab gets no marks and no dot');
   enabled = true;
 
   /* ── a New tab is still found by its title, envelope and all ── */

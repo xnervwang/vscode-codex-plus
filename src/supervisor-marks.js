@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * Which Codex conversations are supervisors, for the crown after their titles in Agent Plus's list (a conversation's
- * `steward`) and on their tabs. The supervisors' table is Claude Code Plus's stewards.json (Agent Plus's
- * docs/protocol.md, "Conversation keys and the supervisors' table"). A Codex conversation is a supervisor when the table
- * has an entry under its key, codex:<thread>, that looks after a conversation or has "All, including new ones" or "New
- * conversations" on, as steward_table.is_steward decides in the work plan plugin. Tables older than version 5 cannot
- * name a Codex conversation as a supervisor. The file is read again only when its size or modification time changes.
+ * Tells which Codex conversations are supervisors. Their titles get a crown in Agent Plus's list, which reads a
+ * conversation's `steward`, and on their tabs. The supervisors' table is Claude Code Plus's stewards.json (Agent Plus's
+ * docs/protocol.md, "Conversation keys and the supervisors' table"). A Codex conversation is a supervisor when the
+ * table's entry for its key, codex:<thread>, looks after a conversation or has "All, including new ones" or "New
+ * conversations" on. The work plan plugin's steward_table.is_steward decides the same way. A table older than version
+ * 5, written by a build that knew only Claude Code supervisors, is read as having no Codex supervisors. The file is
+ * read again only when its size, modification time or inode changes, or after a read that failed.
  */
 const fs = require('fs');
 const os = require('os');
@@ -20,13 +21,12 @@ const FILE = 'stewards.json';
 const PREFIX = 'codex:';
 const FIRST_VERSION = 5;
 
-/* Where Claude Code Plus keeps the table, found as steward_table.claude_data_dir finds it. */
+/* Where Claude Code Plus keeps the table: stewards.json in the directory steward_table.claude_data_dir gives. */
 function tablePath(env = process.env) {
   const base = env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
   return path.join(base, 'plugins', 'data', DATA_NAME, FILE);
 }
 
-/* The thread ids of the Codex supervisors in a parsed table. */
 function supervisorsIn(data) {
   const out = new Set();
   if (!data || typeof data !== 'object' || !Number.isInteger(data.version) || data.version < FIRST_VERSION) return out;
@@ -43,7 +43,6 @@ function createSupervisorMarks({ file = tablePath() } = {}) {
   let stamp = null;
   let ids = new Set();
   return {
-    /* Reads the table again if the file changed; true when the set of supervisors changed. */
     refresh() {
       let now = '';
       try {
@@ -56,7 +55,6 @@ function createSupervisorMarks({ file = tablePath() } = {}) {
         try {
           next = supervisorsIn(JSON.parse(fs.readFileSync(file, 'utf8')));
         } catch (_) {
-          /* Read again on the next call. */
           stamp = null;
           return false;
         }

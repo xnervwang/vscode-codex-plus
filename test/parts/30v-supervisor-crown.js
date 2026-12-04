@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Which Codex conversations are supervisors (src/supervisor-marks.js), read from Claude Code Plus's supervisors'
- * table, and the `steward` that tells Agent Plus to put a crown after such a conversation's title.
+ * table, and the `steward` field on the conversations src/codex-source.js lists: Agent Plus reads that field to put a
+ * crown after a supervisor's title.
  */
 const fs = require('fs');
 const path = require('path');
@@ -28,9 +29,9 @@ module.exports = async ({ eq, tmp, root }) => {
     'opencode-plus:ses_Docs01': { manages: [`codex:${OTHER}`], at: 6 },
   });
   eq([...supervisorsIn(five)].sort(), [SUP, ALL, NEW].sort(),
-    'a Codex conversation is a supervisor when its entry looks after a conversation, or has All or New conversations on');
+    'a Codex conversation is a supervisor when its entry looks after a conversation, or has all or newSince set');
   eq(supervisorsIn(table(five.stewards, 4)).size, 0, 'a table older than version 5 names no Codex supervisor');
-  eq([supervisorsIn(null).size, supervisorsIn({ version: 5 }).size, supervisorsIn('x').size], [0, 0, 0], 'no table, or one without entries, names none');
+  eq([supervisorsIn(null).size, supervisorsIn({ version: 5 }).size, supervisorsIn('x').size], [0, 0, 0], 'no table, or a table without entries, has no supervisors');
 
   eq(tablePath({ CLAUDE_CONFIG_DIR: path.join('/', 'cfg') }), path.join('/', 'cfg', 'plugins', 'data', 'agent-work-plan-claude-code-extras', 'stewards.json'),
     'the table is in Claude Code Plus\'s plugin data under CLAUDE_CONFIG_DIR when that is set');
@@ -39,18 +40,18 @@ module.exports = async ({ eq, tmp, root }) => {
   const marks = createSupervisorMarks({ file });
   eq([marks.refresh(), marks.has(SUP)], [false, false], 'with no table there is no supervisor, and nothing changed');
   fs.writeFileSync(file, JSON.stringify(five));
-  eq([marks.refresh(), marks.has(SUP), marks.has(IDLE)], [true, true, false], 'once the table is written, its supervisors are known and the change is reported');
-  eq(marks.refresh(), false, 'a table not changed since is not read again as a change');
+  eq([marks.refresh(), marks.has(SUP), marks.has(IDLE)], [true, true, false], 'refresh() reports a newly written table as a change, and has() then finds its supervisors');
+  eq(marks.refresh(), false, 'refresh() with the table unchanged reports no change');
   const later = new Date(Date.now() + 5000);
   fs.utimesSync(file, later, later);
-  eq(marks.refresh(), false, 'a table written again with the same supervisors is not a change');
+  eq(marks.refresh(), false, 'a table with a new modification time and the same supervisors is not a change');
   fs.writeFileSync(file, '{"version": 5, "stew');
-  eq([marks.refresh(), marks.has(SUP)], [false, true], 'a table that cannot be read keeps the supervisors last read');
+  eq([marks.refresh(), marks.has(SUP)], [false, true], 'a table that does not parse leaves the earlier supervisors in place');
   fs.writeFileSync(file, JSON.stringify(table({ [`codex:${SUP}`]: { manages: [], at: 1 } })));
-  eq([marks.refresh(), marks.has(SUP)], [true, false], 'a supervisor that no longer looks after anything loses its crown, and that is a change');
+  eq([marks.refresh(), marks.has(SUP)], [true, false], 'a supervisor that no longer looks after anything loses its crown, and refresh() reports a change');
 
   const thread = { id: SUP, title: 'Release desk', cwd: '/w', updatedMs: Date.now() };
   const base = { unread: new Set(), openHere: new Set() };
-  eq(conversationOf(thread, { ...base, steward: true }).steward, true, 'the source reports a supervisor as steward, for the crown in Agent Plus');
+  eq(conversationOf(thread, { ...base, steward: true }).steward, true, 'the Codex source reports a supervisor as steward');
   eq('steward' in conversationOf(thread, base), false, 'and leaves steward out for any other conversation');
 };

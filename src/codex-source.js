@@ -135,9 +135,6 @@ const lastOf = (thread, st, heard) => Math.max((thread && thread.updatedMs) || 0
  * `waiting.reason` is the reason those requests give (waitingFor). A conversation waiting on a request takes its reason
  * from the request, not from its rollout or plan. Only requests that wait for the user indefinitely (`decide`) make it
  * waiting; one Codex answers by itself when its countdown runs out (`soon`) does not (docs/waiting-and-chimes.md).
- *
- * `steward` is whether the conversation is a supervisor (src/supervisor-marks.js); Agent Plus then puts a crown after
- * its title.
  */
 function conversationOf(thread, { unread, openHere, now = Date.now(), state = null, hasPlan = false, waiting = null, heard = null, left = [],
   planAsked = 0, steward = false }) {
@@ -279,7 +276,6 @@ function threadOfCodexTab(vscode, patching, tab) {
  * says whether this window scans for what conversations left running after their turn (src/left-running.js): no more
  * often than leftEveryMs, in procDir and in the Claude Code session records under claudeSessions. A window that stands
  * down for a newer build does not scan. While holdSeen() is true, the conversation in front is not marked as read.
- * supervisors (src/supervisor-marks.js) says which conversations are supervisors; each poll reads it again.
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
   pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
