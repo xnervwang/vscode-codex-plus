@@ -2283,9 +2283,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
     });
 
     /* A Codex conversation as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"). Claude Code Plus
-       is not installed here, so the table it writes is: the conversation in front supervises another Codex conversation.
-       A notice delivered through Agent Plus starts a turn in which the made-up model calls the work plan's
-       supervise_list and then supervise_peek; each answer reaches the model, and the turn is not the user's. */
+       is not installed here, so the test writes its table: the conversation in front supervises another Codex
+       conversation. A notice delivered through Agent Plus starts a turn in which the made-up model calls the work
+       plan's supervise_list and then supervise_peek; each answer reaches the model. */
     await step('a Codex conversation as a supervisor', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const sup = threads[0], other = threads[1];
@@ -2302,10 +2302,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (await call(`${AP} return ap.features.includes('supervise');`).catch(() => false)) {
         const can = await until(() => call(`${AP} return ap.allConversations().filter((c) => c.sourceId === 'codex' && c.supervises === true).map((c) => c.sessionId);`)
           .then((ids) => ids.includes(sup.id) && ids), 30000, 1000);
-        check(!!can, 'supervisor: Agent Plus lists the Codex conversations as ones that can supervise', can);
-      } else note('supervisor: the Agent Plus installed has no supervise feature, so whether it lists Codex conversations as supervisors was not checked');
+        check(!!can, 'supervisor: Agent Plus marks the Codex conversations as able to supervise', can);
+      } else note('supervisor: the Agent Plus installed has no supervise feature, so that check was skipped');
       const reply = path.join(plansDir, `${other.id}.reply.json`);
-      check(!!await until(() => fs.existsSync(reply), 30000, 1000), 'supervisor: Codex Plus has written the reply file of the conversation it looks after', reply);
+      check(!!await until(() => fs.existsSync(reply), 30000, 1000), 'supervisor: Codex Plus has written the reply file of the other conversation', reply);
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const notice = `Supervisor notice from Claude Code Plus, not a message from the user: "${other.title}" finished its turn.`;
@@ -2317,14 +2317,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         { call: 'supervise_peek', namespace: 'mcp__work_plan', args: { thread: sup.id, key: otherKey } }, { reply: '-' }]);
       try {
         const told = await call(`${AP} return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: sup.id, text: notice }, 90000).catch((e) => ({ outcome: String(e) }));
-        check(told && told.outcome === 'submitted', 'supervisor: a notice delivered through Agent Plus\'s deliver() is taken by the supervisor\'s tab', told);
+        check(told && told.outcome === 'submitted', 'supervisor: Agent Plus\'s deliver() hands the notice to the supervisor\'s tab', told);
         check(!!await until(() => model.sent(NOTICE) > before.notice, 60000, 500), 'supervisor: the notice reaches its model as input, starting a turn',
           { sent: model.sent(NOTICE) - before.notice });
         check(!!await until(() => model.sent(LISTED) > before.listed, 60000, 500),
-          'supervisor: the model\'s supervise_list call is answered with the conversation it looks after', { left: model.left() });
+          'supervisor: the model\'s supervise_list call is answered with a list naming that one Codex conversation', { left: model.left() });
         const body = model.bodyWith(PEEKED);
         check(!!await until(() => model.sent(PEEKED) > before.peeked, 60000, 500) && model.bodyWith(PEEKED).includes(otherKey),
-          'supervisor: and its supervise_peek call with the reply file Codex Plus wrote for that conversation', { left: model.left(), body: body.length });
+          'supervisor: the model\'s supervise_peek call is answered from the reply file Codex Plus wrote for that conversation', { left: model.left(), body: body.length });
         await until(() => model.left() === 0, 30000, 500);
       } finally {
         model.script(null);

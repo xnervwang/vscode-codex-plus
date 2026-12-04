@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * Looks up the supervisor a message's first line names, for the badge Codex's page draws on that message
- * (src/page/codex-extras-page.js markSupervisors): its title, and the agent whose conversation the badge's link opens.
- * The page names the supervisor by its key, <sourceId>:<sessionId>, and both parts have to match. The supervisor is
- * looked for among the ones Agent Plus lists for the conversation the message is in (stewardsOf, feature
- * 'stewardList'), and then among every agent's conversations (allConversations), which Agent Plus fills only while
- * something listens to it, as Codex Plus does while codexPlus.conversationLinks is on (src/convo-links.js).
+ * Finds, for the badge Codex's page draws on a supervisor's message (src/page/codex-extras-page.js markSupervisors),
+ * the supervisor's title and the agent whose conversation the badge's link opens. The page names the supervisor by its
+ * key, <sourceId>:<sessionId>, and both parts have to match. The supervisor is looked for among the ones Agent Plus
+ * lists for the conversation the message is in (stewardsOf, feature 'stewardList'), and then among every agent's
+ * conversations (allConversations), which Agent Plus fills only while something listens to it, as Codex Plus does while
+ * codexPlus.conversationLinks is on (src/convo-links.js).
  */
 const { coreHas } = require('./core-link');
 
@@ -19,8 +19,7 @@ const MAX_ID = 200;
 const MAX_TITLE = 200;
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-/* { sourceId, sessionId } of `key`, <sourceId>:<sessionId>, split at its first colon; null when either part is empty or
-   too long. */
+/* { sourceId, sessionId } of `key`, <sourceId>:<sessionId>, or null when it is not such a key. */
 function whoOf(key) {
   const s = typeof key === 'string' ? key : '';
   const at = s.indexOf(':');
@@ -29,8 +28,7 @@ function whoOf(key) {
 }
 
 function createSupervisors({ core = null, links = null, exec = async () => {}, log = () => {} } = {}) {
-  /* Supervisor `key` of conversation `thread` as { sourceId, sessionId, title, cwd }, or null. The session id is matched
-     in any case. */
+  /* Supervisor `key` of conversation `thread` as { sourceId, sessionId, title, cwd }, or null. */
   function named(thread, key) {
     const who = whoOf(key);
     if (!core || !who) return null;

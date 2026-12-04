@@ -19,12 +19,11 @@
  * output. The limits are peek's.
  *
  * The worker's snapshot (src/codex-worker.js) calls update() with the rollout states it has just read, so nothing is
- * polled for this. A conversation's file is rewritten once its latest turn has ended, if the file does not already
- * hold that turn. The rollout is then read from its end, in windows that grow fourfold up to TAIL_MAX, until MAX_SAID
- * of the user's messages are found. A rollout Codex has compressed belongs to a conversation untouched for a week, and
- * is not read. Every VS Code window runs a worker, so the file is written to a temporary file in the same folder and
- * renamed, and is left alone when it already holds the same text. It is deleted with the conversation's other side
- * files (SIDE_SUFFIXES in src/workplan.js).
+ * polled for this. A conversation's file is rewritten once its latest turn has ended. The rollout is then read from its
+ * end, in windows that grow fourfold up to TAIL_MAX, until MAX_SAID of the user's messages are found. A rollout Codex
+ * has compressed belongs to a conversation untouched for a week, and is not read. Every VS Code window runs a worker,
+ * so the file is written to a temporary file in the same folder and renamed, and is left alone when it already holds
+ * the same text. It is deleted with the conversation's other side files (SIDE_SUFFIXES in src/workplan.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +39,7 @@ const MAX_REPLY_CHARS = 6000;
 const TAIL_START = 64 * 1024;
 /* As far back as peek reads a Claude Code transcript (TAIL_BYTES in peeking.py). */
 const TAIL_MAX = 4 * 1024 * 1024;
-/* How many conversations' last handled turn ends update() remembers. */
+/* The most conversations `handled` holds; update() drops the oldest beyond that. */
 const KEEP = 1000;
 
 const cutSaid = (t) => (t.length <= MAX_SAID_CHARS ? t : `${t.slice(0, MAX_SAID_CHARS)}...`);
@@ -82,8 +81,8 @@ function replyOf(lines) {
   return { said, lastUserAt: said.length ? said[said.length - 1].at : 0, reply: cutReply(parts.reverse().join('\n\n')), full: said.length >= MAX_SAID };
 }
 
-/* The file's body for the conversation whose rollout is `rollout` and whose latest turn ended at `at`, or null when the
-   rollout is gone, compressed or cannot be read. */
+/* The file's body from `rollout`, for a latest turn that ended at `at`; null when the rollout is gone, compressed or
+   cannot be read. */
 function bodyOf(rollout, at) {
   const real = files.existingRollout(rollout);
   if (!real || real.endsWith('.zst')) return null;
@@ -102,7 +101,7 @@ function endOf(raw) {
   try { const d = JSON.parse(raw); return d && d.format === FORMAT && Number.isFinite(d.at) ? d.at : 0; } catch (_) { return 0; }
 }
 
-/* Writes `body` to `file` unless the file already holds the same text; true when it was written. */
+/* Writes `body` to `file` through a temporary file; true when the file changed. */
 function write(file, body) {
   const text = JSON.stringify(body);
   if (rawOf(file) === text) return false;
@@ -118,10 +117,11 @@ function write(file, body) {
 }
 
 /*
- * Writes the file, in `dir` if that folder exists, of each of `threads` whose rollout state in `states` (by thread id,
- * src/codex-files.js rolloutState) shows its latest turn ended and whose file does not yet hold that turn or a later
- * one. `handled` maps a thread id to the turn end its file was last found or written with, so a conversation is looked
- * at again only after another turn has ended. Returns how many files were written.
+ * Brings the files in `dir` up to date for `threads`, by their rollout states in `states` (by thread id,
+ * src/codex-files.js rolloutState): a conversation whose latest turn has ended gets its file written, unless the file
+ * already holds that turn or a later one. Nothing is written when `dir` does not exist. `handled` maps a thread id to
+ * the end of the last turn handled for it, so a conversation is looked at again only after another turn has ended.
+ * Returns how many files were written.
  */
 function update(dir, threads, states, handled) {
   if (!dir || !fs.existsSync(dir)) return 0;

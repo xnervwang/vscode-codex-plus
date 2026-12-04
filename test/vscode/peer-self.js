@@ -13,10 +13,10 @@
  * second, whose page must draw it as a message from another conversation. With Full access, the second conversation
  * must hold the next message whole in its message box while the first keeps the default permissions; back on the
  * default permissions, it must take a message as input again, also when the sender is the one with Full access. Each conversation's rollout must record the permissions its turns ran with.
- * Then the first conversation supervises the second: a notice delivered to it is the newest notice its page shows, it
- * peeks at the second conversation, and the request of a relay and a change of its list are confirmed by Codex Plus
- * from its rollout. Claude Code Plus is not installed, so its part is played here: the supervisors' table it writes,
- * and its window taking each request from the relay folder, asking Agent Plus's confirmRequest() in the window, and
+ * Then the first conversation supervises the second: a notice delivered to it must show as the newest on its page, it
+ * peeks at the second conversation, and Codex Plus confirms from its rollout the requests of a relay and of a change
+ * to its list. Claude Code Plus is not installed, so its part is played here: the supervisors' table it writes,
+ * and its window taking each request from the relay folder, asking Agent Plus's confirmRequest() there, and
  * passing a confirmed message on through deliver().
  * Screenshots and VS Code's logs go to --out, the module's own log to <out>/peers/codex.
  *
@@ -173,7 +173,7 @@ async function testStage() {
       await harness.say(page, handle, b, words);
       const st = rolloutState(fileB);
       check(!st.working && st.lastTurnByUser === true && fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(words).slice(1, -1)),
-        'say: the words typed into the second conversation run a turn of the user\'s, ended when say resolves', st);
+        'say: the words typed into the second conversation start a turn that counts as the user\'s, and that turn has ended when say resolves', st);
     });
     await step('supervise', async () => {
       const ida = a.slice('codex:'.length), idb = b.slice('codex:'.length);
@@ -183,8 +183,6 @@ async function testStage() {
       fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
         stewards: { [a]: { manages: [b], at: 1, title: A, names: { [b]: B }, paths: { [b]: path.join(handle.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${idb}.json`) } } },
         leads: { [b]: { lead: a, term: 1, at: 1, why: 'first' } }, tickets: {} }));
-      /* Claude Code Plus's window, played: each request is taken by renaming it, confirmed through Agent Plus in the
-         window, and a confirmed message is passed on with the supervisor's first line. */
       const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
       const taker = { on: true, seen: [] };
       const AP = "const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;";
@@ -230,7 +228,8 @@ async function testStage() {
         const words = 'Start the archive job now.';
         const sent = await harness.relay(page, handle, a, b, words);
         check(sent === 'Sent: it reached the conversation as the user\'s message.' && taker.seen.some((x) => x.action === 'send' && x.yes === true && x.caller === a),
-          'relay: supervise_relay\'s request is confirmed by Codex Plus from the supervisor\'s rollout, through confirmRequest() in the window, and passed on', { sent, seen: taker.seen });
+          'relay: Codex Plus confirms supervise_relay\'s request from the supervisor\'s rollout when the window asks through confirmRequest(), '
+          + 'and the window passes it on', { sent, seen: taker.seen });
         const fileB = handle.convs.get(b).file;
         const arrived = await until(() => fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(`${supervisorLine.firstLine({ title: A, key: a })}\n${words}`).slice(1, -1)), 60000, 500);
         check(!!arrived, 'relay: the message reaches the second conversation after the line naming the supervisor by its codex key');

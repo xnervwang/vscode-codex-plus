@@ -31,8 +31,7 @@
  *                                       would; resolves once that turn has ended
  *
  * For a Codex conversation `supKey` acting as a supervisor (Agent Plus's docs/protocol.md, "Supervisors in any agent"),
- * each of these has the made-up model call one of the work plan's supervise_* tools in it and resolves to the text the
- * tool answered:
+ * the first three of these have the made-up model call one of the work plan's supervise_* tools in it:
  *
  *   manage(page, handle, supKey, key, op)    supervise_manage: op 'take' or 'drop' with the conversation `key`, or
  *                                            'all' or 'new' with `key` 'on' or 'off'
@@ -423,8 +422,7 @@ async function say(page, handle, key, text) {
 
 /* The line Codex puts before an MCP tool's answer when it hands the answer to the model. */
 const WALL_TIME = /^Wall time: [^\n]*\nOutput:\n/;
-/* Has the made-up model call the work plan's `tool` with `args` in conversation `supKey`, in a turn of its own, and
-   resolves to the text the tool answered. */
+/* Has the made-up model call the work plan's `tool` with `args` in conversation `supKey`, in a turn of its own. */
 async function supervise(page, handle, supKey, tool, args) {
   const sup = known(handle, supKey);
   await idle(sup.file, 30000);

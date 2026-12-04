@@ -3256,7 +3256,7 @@
    *
    * A supervisor's message and a message from another conversation both start with a line naming who sent it, which
    * the page hides. Codex draws each line of a user message as a span with a <br> after it, but can split a line into
-   * spans and bare text, as it does after a colon followed by a letter ("(opencode-plus:ses_…)"), so the first line is
+   * spans and bare text, as it does at a colon followed by a letter ("(opencode-plus:ses_…)"), so the first line is
    * every node before the first <br>. Bare text cannot take a class, and moving Codex's own nodes would break its page:
    * a line with bare text is hidden by giving the paragraph no font size and its other children the size it had
    * (BARE_CSS), unless the rest of the message also has bare text.
@@ -3265,9 +3265,9 @@
   var BARE_CSS = '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}';
 
   /*
-   * The first line of `bubble` when `parse` accepts its text, else null: { got, root, hide, br, bare }. `got` is what
-   * `parse` returned, `root` the markdown root of the bubble, `hide` the elements to hide (null when the line is left
-   * showing), `br` the <br> after the line, and `bare` the paragraph to give no font size when the line has bare text.
+   * The first line of `bubble` when `parse` accepts its text, else null. `hide` holds the elements to hide (null when
+   * the line is left showing), `br` the <br> after the line, and `bare` the paragraph to give no font size when the
+   * line has bare text.
    */
   function firstLineOf(bubble, parse) {
     if (!bubble) return null;
@@ -3282,7 +3282,7 @@
     var got = parse(head);
     if (!got) return null;
     var out = { got: got, root: root, hide: null, br: null, bare: null };
-    /* The line is hidden only when it is all the text before the first <br>, or the whole message when there is no <br>. */
+    /* Hidden only when the nodes to hide hold that line and nothing else, so no word of the message itself is hidden. */
     if (text.trim() !== head) return out;
     if (cut <= 0) { out.hide = [block]; return out; }
     var bareText = function (n) { return n.nodeType === 3 && /\S/.test(n.nodeValue || ''); };
@@ -3307,7 +3307,8 @@
     }
     return true;
   }
-  /* The paragraphs markSupervisors gave no font size in this pass, which markMessages, run after it, leaves so. */
+  /* The paragraphs markSupervisors gave no font size in this pass. markMessages runs after it and gives every other such
+     paragraph its size back, so it skips these. */
   var supBares = [];
 
   /*
@@ -3316,22 +3317,22 @@
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
    * supervisor: Sent by the supervisor "<title>" (<key>) for the user:, the key being a Claude Code conversation's
    * session id or another agent's <sourceId>:<sessionId> (Agent Plus's src/supervisor-line.js, here
-   * codexExtrasSupervisorLine, reads it). The line stays in the message, which is what the model reads. On the page the line is hidden, and a
-   * badge at the top of the bubble, just below the message's time, says who sent it, with a link that opens the
-   * supervisor's conversation (the page posts kind 'openSupervisor' with the supervisor's sourceId and sessionId, and
-   * the host asks Agent Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and
-   * each sentence the supervisor marked as its own arrangement or finding, ending with a note such as "(what the
-   * supervisor found)", a stronger tint. The badge, and the message's row in the list of the user's
-   * messages, carry a compass drawn in the text's colour rather than the 🧭 character, which a machine without an
-   * emoji font shows as an empty box; OpenCode Agent Plus draws the same compass. A page no wider than SUP_NARROW_PX
-   * shows the badge as the compass and the supervisor's title alone.
+   * codexExtrasSupervisorLine, reads it). The line stays in the message, which is what the model reads. On the page the
+   * line is hidden, and a badge at the top of the bubble, just below the message's time, says who sent it, with a link
+   * that opens the supervisor's conversation (the page posts kind 'openSupervisor' and the host asks Agent Plus). The
+   * bubble gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the supervisor
+   * marked as its own arrangement or finding, ending with a note such as "(what the supervisor found)", a stronger
+   * tint. The badge, and the message's row in the list of the user's messages, carry a compass drawn in the text's
+   * colour rather than the 🧭 character, which a machine without an emoji font shows as an empty box; OpenCode Agent
+   * Plus draws the same compass. A page no wider than SUP_NARROW_PX shows the badge as the compass and the supervisor's
+   * title alone.
    *
    * The first line is read and hidden as in "The first line of a user message". The marked sentences are tinted with
    * the CSS Custom Highlight API, which colours a range of text without changing the nodes Codex owns; a page without it
    * tints the line that holds the sentence instead, by a class.
    *
    * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
-   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives for that supervisor (the
+   * display language. The supervisor's title is shown as it stands: the one Agent Plus gives it (the
    * host is asked with kind 'supervisorAsk' and the supervisors' keys, and answers with codex-extras-supervisors), or
    * else the line's.
    */
@@ -3479,7 +3480,7 @@
   }
 
   var supCounts = { messages: 0, lineHidden: 0, badges: 0, notes: 0, highlight: false, language: null };
-  /* The host's titles by supervisor key, as asked, and the keys last asked about. */
+  /* Titles from the host by supervisor key, spelled as the page asked. */
   var supTitles = {}, supAsked = '';
   function askSupervisors(found) {
     var keys = [];

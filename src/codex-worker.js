@@ -36,7 +36,8 @@ const owners = new Map();
 const states = new Map();
 /* When each plan last asked the user something, kept while its file is the same one, of the same size and time. */
 const asks = new Map();
-/* The turn end each conversation's latest reply file was last found or written with (src/reply-file.js update). */
+/* `handled` for src/reply-file.js update: thread id -> the end of the turn its reply file was last found holding or
+   written for. */
 const replied = new Map();
 
 let home = '';
@@ -101,8 +102,8 @@ const ops = {
   /*
    * What the extension shows of Codex: { stamp, same } when nothing moved since `previous`, otherwise every thread with
    * `present` (its rollout exists), the unread and section tables, the rollout state of the recent and the `extra`
-   * threads, and which threads have a plan file. With `replies`, the latest reply file of each of those conversations
-   * whose turn has ended since is written beside its plan, from the states just read (src/reply-file.js).
+   * threads, and which threads have a plan file. With `replies`, it also brings the latest reply files up to date
+   * from the states just read (src/reply-file.js).
    */
   snapshot({ home: h, previous = '', extra = [], replies = false }) {
     const dir = at(h);

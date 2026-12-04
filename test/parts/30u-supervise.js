@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Checks Codex Plus's part in supervisors of any agent (Agent Plus's docs/protocol.md, "Supervisors in any agent"): the
- * source's 'supervise' feature, confirming a supervisor's request from the rollout (src/messages.js madeRequest), what
- * reaches a supervisor and is not the user's (src/sent-by.js), the work plan server's six supervise_* tools, and the
- * hook that tells a conversation each turn what it is in the supervisors' table (tell-supervisor.py). A Claude Code
- * Plus window is played here where one is needed: it takes the requests from the relay folder and answers them.
+ * Checks what Codex Plus does for supervisors of any agent (Agent Plus's docs/protocol.md, "Supervisors in any
+ * agent"): the source's 'supervise' feature, how a supervisor's request is confirmed from the rollout (src/messages.js
+ * madeRequest), which messages reaching a supervisor are not the user's (src/sent-by.js), the work plan server's six
+ * supervise_* tools, and the hook that tells a conversation each turn where it stands in the supervisors' table
+ * (tell-supervisor.py).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -19,7 +19,7 @@ const fixture = require('../fixture');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const THREAD = '019a6a10-0000-7000-8000-0000000000f1', THREAD2 = '019a6a10-0000-7000-8000-0000000000f2', THREAD3 = '019a6a10-0000-7000-8000-0000000000f3';
 const SUP = `codex:${THREAD}`, CX2 = `codex:${THREAD2}`, OC = 'opencode-plus:ses_Docs01', CC = 'c1a0d000-1111-4222-8333-444455556666';
-/* A conversation another supervisor, a Claude Code one, leads and this one observes. */
+/* An OpenCode conversation a Claude Code supervisor leads and this one only observes. */
 const OC2 = 'opencode-plus:ses_Night02', NIGHT = 'c1a0d000-9999-4222-8333-444455556666';
 /* The kind of each action a request names (docs/protocol.md, "Confirming a request"). */
 const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
@@ -99,9 +99,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
         await asks([line(c.tool, c.args, now - 2000, 'mcp__other')], c.kind, c.text, d()),
       ];
       eq(got, [true, true, true, false, false, false, false, false, false, false, false, false],
-        `${c.kind}: confirmed by a ${c.tool} call of the work plan server in the rollout, made at or before the request and within five minutes of it, with the text and every other `
-        + 'parameter equal, defaults filled in; refused for details with a field the tool does not have or without one it has, a request not from the tool, '
-        + 'a call too old or after the request, text one character off, another parameter value, another tool, or another server\'s tool');
+        `${c.kind}: a ${c.tool} call of the work plan server that the rollout records at or before the request, within five minutes, with the same text `
+        + 'and parameters, defaults filled in, confirms it; it is refused when details has a field too many or one too few, when the request is not '
+        + 'from the tool, or when the call is too old, comes after the request, has its text one character off or another parameter value, is of '
+        + 'another tool or is another server\'s');
     }
     eq([await asks([line('supervise_relay', { thread: THREAD, to: OC, text: 'Go.', action: 'rename', asked: true })], 'relay', 'Go.', { to: OC, action: 'rename', asked: true, at: now, via: 'tool' }),
       await asks([line('supervise_relay', { thread: THREAD, to: OC, text: 'Go.', action: 'rename' })], 'relay', 'Go.', { to: OC, action: 'rename', asked: true, at: now, via: 'tool' }),
@@ -110,8 +111,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
       await asks([line('supervise_relay', { thread: THREAD, to: OC, text: 'Go.' })], 'relay', 'Go.', { to: OC, action: 'send', asked: 'false', at: now, via: 'tool' }),
       await asks([line('supervise_relay', { thread: THREAD, to: OC, text: 'Go.' })], 'rename', 'Go.', { to: OC, at: now, via: 'tool' })],
     [true, false, false, true, false, false],
-    'a rename the user asked for needs asked true in the call itself; a boolean given as text counts as false; ops all and new leave key empty; '
-      + 'a details value of another type than the tool\'s, or a kind that is no supervisor request, is refused');
+    'a rename the user asked for needs the call itself to set asked to true; a boolean given as text counts as false; ops all and new leave key empty; '
+      + 'details with a value of the wrong type, or a kind that is not a supervisor request, is refused');
   }
 
   /* ── what reaches a supervisor and is not the user's ── */
@@ -123,8 +124,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([NOTICES.map((t) => sentBy('', t)), NOTICES.map((t) => sentBy('', `A peer session sent a message while you were working: ${t}`)),
       byUserOf(NOTICES.map((t) => sentBy('', t))), sentBy('', RELAYED)],
     [['peer', 'peer', 'peer'], ['peer', 'peer', 'peer'], false, 'user'],
-    'a supervisor\'s notice, in the older wording too, and a hand-over are not the user\'s, wrapped or not, and a turn they open is not the user\'s; '
-      + 'a message a supervisor passed on for the user is the user\'s');
+    'a supervisor\'s notice, in the older wording too, and a hand-over are not the user\'s, wrapped or not, and neither is a turn they open; '
+      + 'a message a supervisor passes on for the user counts as the user\'s');
     let clock = Date.now() - 60e3;
     const at = () => new Date(clock += 1000).toISOString();
     const row = (type, payload) => ({ timestamp: at(), type, payload });
@@ -136,7 +137,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const userAt = read(first).lastUserMs;
     const after = NOTICES.map((n, i) => read(first, turn(`t${i + 2}`, n)));
     eq(after.map((st) => [st.lastTurnByUser, st.lastUserMs === userAt]), [[false, true], [false, true], [false, true]],
-      'in the rollout, a turn each of them opens is not the user\'s, and the user\'s last message stays the one they typed');
+      'in the rollout, a turn a notice or a hand-over opens is not the user\'s, and the user\'s last message stays the one they typed');
   }
 
   /* ── a notice to a supervisor with Full access ── */
@@ -173,7 +174,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* Claude Code Plus's data folder with its table: this Codex conversation supervises an OpenCode, a Claude Code and
      another Codex conversation and leads all three, and observes another OpenCode conversation a Claude Code supervisor
-     leads. */
+     leads, for supervise_take_lead. */
   const config = tmp('sup-config');
   const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
   const relayDir = path.join(data, 'relay');
@@ -229,8 +230,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     fs.writeFileSync(path.join(older, 'plugins', 'data', 'agent-work-plan-claude-code-extras', 'stewards.json'),
       JSON.stringify({ version: 4, stewards: { [CC]: { manages: [], all: true, at: 1, title: 'Night desk' } }, leads: {}, tickets: {} }));
     eq([run(THREAD3), run(THREAD3, older), run(THREAD3, tmp('sup-config-none')), run('not-a-thread'), run(THREAD, null, 'SessionStart')], ['', '', '', '', ''],
-      'nothing is said to a conversation the table does not name, nor under a table of an older version, whose All covers only the agents its writer knew, '
-        + 'nor without a table, nor for an event that names no conversation or is not a prompt');
+      'nothing is said to a conversation the table does not name, even when a version 4 table has All on, and nothing is said with no table '
+        + 'or for an event that names no conversation or is not a prompt');
     const probe = [
       'import builtins, importlib.util, json, sys',
       'sys.path.insert(0, sys.argv[1])',
@@ -253,7 +254,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
   /* ── the work plan server's supervise_* tools ── */
   {
-    /* Claude Code Plus's window, played here: it takes each request by renaming it and answers as the window would. */
+    /* Claude Code Plus's window: it takes each request by renaming it and answers as the window would. */
     const taken = [];
     let stop = false, refuseSend = false;
     const answerOf = (r) => {
@@ -307,9 +308,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([peek[0], peek[1].split('\n')[0], peek[1].includes('[doing] Proofread the guide'), peek[1].split('latest reply:\n')[1], said[0], /UTC:\n {2}Do the docs pass, please\.$/.test(said[1]),
       peekCc[0], peekCc[1].split('latest reply:\n')[1]],
     [false, 'source: OpenCode Agent Plus', true, 'The docs pass is done.', false, true, false, 'The build is green again.'],
-    'supervise_peek reads another agent\'s conversation from the reply file beside its recorded plan, and a Claude Code one from its transcript; with said, the user\'s messages there');
+    'supervise_peek reads another agent\'s conversation from the reply file beside its recorded plan, and a Claude Code one from its transcript; with said true it reads the user\'s messages there instead');
     eq([bad, badSaid], [[true, 'Not done: no key is neither a Claude Code session id nor a key "<source id>:<session id>".'], [true, 'said is true or false, not \'yes\'.']],
-      'a key that is not one, or said that is not a boolean, comes back as an error');
+      'a key that is neither a session id nor <source id>:<session id>, or a said that is not a boolean, comes back as an error');
 
     const t0 = Date.now();
     const CALLS = [
@@ -324,7 +325,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       [false, 'Ask the user this, word for word, and end your turn without acting on the conversation:\n\nShould "Release desk" take over "Night checks" from "Night desk"?\n\n'
         + 'Only a clear yes in the user\'s next message counts. Then call supervise_take_lead with key opencode-plus:ses_Night02 and ask false. Otherwise take nothing over, and say so in one line.'],
       [false, 'Handed over: the note was sent to "Docs pass", and "Night desk" (codex:019a6a10-0000-7000-8000-0000000000f9) leads it now; you observe it.']],
-    'each request tool gives the window\'s answer in the shared functions\' words, naming the supervise_* tools where they name what to run next');
+    'each request tool returns the window\'s answer as the shared functions word it; where it says what to call next, it names a supervise_* tool');
     const byAction = Object.fromEntries(taken.map((r) => [r.action, r]));
     eq(['send', 'rename', 'take', 'take-lead', 'hand-over'].map((a) => byAction[a] && [byAction[a].caller, byAction[a].steward, byAction[a].via, byAction[a].call]),
       [[SUP, SUP, 'tool', { tool: 'supervise_relay', text: 'Run the tests.', to: OC, action: 'send', asked: false }],
@@ -333,8 +334,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
         [SUP, SUP, 'tool', { tool: 'supervise_take_lead', text: '', key: OC2, ask: true }],
         [SUP, SUP, 'tool', { tool: 'supervise_hand_over', text: 'Over to the night desk.', key: OC }]],
       'each request names this conversation as codex:<thread>, says it came from a tool, and carries the call with its parameters as given and the defaults filled in');
-    /* What Claude Code Plus asks Codex Plus through confirmRequest(): call's text, and the rest of call with the request's
-       at and via, checked against the calls the rollout records. */
+    /* What Claude Code Plus asks Codex Plus through confirmRequest(): the text from the request's `call`, and its other
+       fields with the request's at and via, checked against the calls the rollout records. */
     const rollout = CALLS.map(([name, args]) => JSON.stringify({ timestamp: new Date(t0).toISOString(), type: 'response_item',
       payload: { type: 'function_call', name, namespace: 'mcp__work_plan', call_id: `c-${name}`, arguments: JSON.stringify(args) } })).reverse();
     const check = messages.createMessageCheck({ rolloutOf: () => '/rollout', tail: () => rollout });

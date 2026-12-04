@@ -5,14 +5,13 @@
 
 """UserPromptSubmit hook: tell a Codex conversation, at the start of each turn, what it is in the supervisors' table.
 
-A conversation the user picked as a supervisor gets the list of the conversations it looks after and how each stands;
-one a supervisor looks after gets a note naming its lead. Both come from steward.py, which Agent Plus shares with every
-agent (docs/protocol.md there, "Shared functions"), run here as Codex Plus's key for the conversation, codex:<thread>:
-the text it gives is added to the turn as it is.
+A conversation the user picked as a supervisor gets the list of the conversations it looks after and how each stands; a
+conversation with a supervisor gets a note naming its lead. Both come from steward.py, which Agent Plus shares with
+every agent (docs/protocol.md there, "Shared functions"), run here as Codex Plus's key for the conversation,
+codex:<thread>, and its output goes into the turn unchanged.
 
 The table is Claude Code Plus's stewards.json (steward_table.claude_data_dir()), which only its VS Code windows write.
-This hook reads it once and stops there when the table names this conversation nowhere, so a conversation that neither
-supervises nor is looked after costs that one read; with no table there is nothing to read at all. A table older than
+This hook reads it once and stops there when the table does not name this conversation. A table older than
 FIRST_VERSION is taken to name no Codex conversation.
 """
 import json
@@ -30,13 +29,13 @@ import steward_table  # noqa: E402
 
 
 def key_of(payload):
-    """This conversation's key in the supervisors' table, or "" when the event names no conversation."""
+    """This conversation's key in the supervisors' table, or "" when the event has no usable session id."""
     thread = str(payload.get("session_id") or "").strip()
     return steward_table.managed_id("%s:%s" % (plan_agent.SOURCE_ID, thread)) if SESSION_NAME.match(thread) else ""
 
 
-# The first version of the table whose writer knew Codex conversations. An older table names none, and its "all"
-# covers only the conversations of the agents that writer knew, so it has nothing to tell a Codex conversation.
+# The first version of the table whose writer knew Codex conversations. An older table's "all" covers only the
+# conversations of the agents its writer knew.
 FIRST_VERSION = 5
 
 
@@ -49,7 +48,6 @@ def named(table, key):
 
 
 def respond(payload, own=None, data=None):
-    """The text for this event, or "" when there is nothing to say."""
     if payload.get("hook_event_name", "UserPromptSubmit") != "UserPromptSubmit":
         return ""
     key = key_of(payload)

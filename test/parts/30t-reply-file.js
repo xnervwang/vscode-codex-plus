@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The latest reply file beside a Codex conversation's plan (src/reply-file.js): the user's latest messages and what the
- * conversation wrote after them, read from the rollout once a turn has ended, in the form a supervisor's peek reads.
+ * conversation wrote after them, written once a turn has ended in the format a supervisor's peek reads.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -36,7 +36,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
   const legacy = (text, clientId = UUID) => [row('event_msg', { type: 'user_message', message: text, client_id: clientId })];
   const wrote = (text) => [row('response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] })];
-  /* Reasoning and a tool call, whose output names the words a reply line is looked for by. */
+  /* Reasoning and a tool call whose output contains "assistant" and "user_message", the words replyOf looks for in a
+     line. */
   const tool = (output = 'the assistant said "assistant" and "user_message"') => [
     row('response_item', { type: 'reasoning', summary: [{ type: 'summary_text', text: 'Thinking it over.' }] }),
     row('response_item', { type: 'function_call', name: 'exec_command', call_id: 'c1', arguments: '{"cmd":"ls"}' }),
@@ -68,15 +69,16 @@ module.exports = async ({ eq, note, tmp, root }) => {
   ];
   const got = reply.replyOf(newestFirst(...rows));
   eq(got.said, [{ text: 'Find the retry delay.', at: atOf(typed) }, { text: FOR_USER, at: atOf(forUser) }],
-    'said holds the messages the user typed, oldest first, with when each was sent, and a supervisor\'s message for the user with its first line; '
-      + 'not the context Codex adds, a wake-up, a Stop hook\'s prompt, a message from another conversation, a supervisor\'s notice or this extension\'s notice');
+    'said holds the messages the user typed, oldest first, each with its time, and a supervisor\'s message for the user with its first line; '
+      + 'the context Codex adds, a wake-up, a Stop hook\'s prompt, and the notices and messages from a supervisor, another conversation or this '
+      + 'extension are left out');
   eq([got.lastUserAt, got.reply], [atOf(forUser), 'Running them again.\n\nAll pass.\n\nNoted the message.\n\nNoted the notice.\n\nThe command ended.'],
     'lastUserAt is the newest of them, and reply is every reply written after it, across turns, each trimmed and joined by a blank line, '
       + 'without reasoning or tool output');
   const old = reply.replyOf(newestFirst(start('t1'), legacy('Ship it.'), wrote('Shipped.'), end('t1')));
   eq([old.said.map((x) => x.text), old.reply], [['Ship it.'], 'Shipped.'], 'a user_message event counts as a UserMessage item does');
   eq(reply.replyOf(newestFirst(start('t1'), wrote('Started on my own.'), end('t1'))), { said: [], lastUserAt: 0, reply: 'Started on my own.', full: false },
-    'with no message of the user\'s in the lines read, said is empty and reply is everything written');
+    'with none of the user\'s messages among the lines, said is empty and reply is everything written');
 
   /* ── the limits ── */
   {
@@ -127,8 +129,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     [`${plan.slice(0, -'.json'.length)}.reply.json`, false,
       { format: 1, at: st1.endedMs, lastUserAt: atOf(first), said: [{ text: 'Find the retry delay.', at: atOf(first) }], reply: 'Looking.\n\nIt is 8 seconds.' },
       null],
-    'it is the plan\'s path with .reply.json for .json, written though no plan is there yet, with when the turn ended, what the user said and the reply '
-      + 'past a tool output larger than the first window read; a conversation whose turn still runs gets none');
+    'it is the plan\'s path with .reply.json for .json, written though no plan is there yet; it holds the end of the turn, what the user said and the '
+      + 'reply, read past a tool output larger than the first window; a conversation whose turn still runs gets none');
   eq(fs.readdirSync(dir).filter((n) => n.endsWith('.tmp')), [], 'no temporary file is left beside it');
   const stamp = fs.statSync(fileOf(done)).mtimeMs;
   eq([reply.update(dir, threads(), statesOf(), handled), reply.update(dir, threads(), statesOf(), new Map()), fs.statSync(fileOf(done)).mtimeMs === stamp],
