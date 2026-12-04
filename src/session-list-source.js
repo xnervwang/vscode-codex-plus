@@ -73,6 +73,7 @@ function sessionOf(t, conv, goal, holders = [], { here = false } = {}) {
     if (conv.lastReplyAt) s.lastReplyAt = conv.lastReplyAt;
     /* Codex Plus's own record of what was read, which a tab's Mark as Unread also sets. */
     if (conv.unseen) s.unseen = true;
+    if (conv.steward) s.steward = true;
     if (conv.lastTurnByUser === false) s.lastTurnByUser = false;
     const left = (Array.isArray(conv.left) ? conv.left : []).map((k) => LEFT_WORDS[k]).filter(Boolean);
     if (left.length) s.hover = left;

@@ -54,4 +54,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const base = { unread: new Set(), openHere: new Set() };
   eq(conversationOf(thread, { ...base, steward: true }).steward, true, 'the Codex source reports a supervisor as steward');
   eq('steward' in conversationOf(thread, base), false, 'and leaves steward out for any other conversation');
+  const { sessionOf } = require(path.join(root, 'src', 'session-list-source.js'));
+  const listed = { ...thread, kind: 'user', createdMs: 1 };
+  eq([sessionOf(listed, conversationOf(thread, { ...base, steward: true }), null).steward, 'steward' in sessionOf(listed, conversationOf(thread, base), null)],
+    [true, false], 'its entry in Agent Plus\'s session list carries steward too, and only for a supervisor');
 };

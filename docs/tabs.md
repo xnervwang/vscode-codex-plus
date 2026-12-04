@@ -22,7 +22,7 @@ If the last tab you closed was a Codex tab, Ctrl+Shift+T (Cmd+Shift+T on a Mac) 
 
 The dot on a Codex tab's logo matches Claude Code Plus's dots in colour and size. The tab shows a green dot while a turn runs, a green ring when only work started by the conversation is still running, and a red dot while the conversation waits for your permission or answer. If a turn adds a question for you to the conversation's work plan after your last message, both the tab and the conversation's row in Agent Plus's session list show the red dot once that turn ends. A stopped conversation keeps Codex's own logo with no dot.
 
-The tab title follows the conversation name in Codex, including when you start the conversation in a tab. While you have an unread reply, the title ends with an envelope (📩). In a light theme you see the plain envelope's text form (✉︎). The envelope appears only on screen and is not part of the conversation name.
+The tab title follows the conversation name in Codex, including when you start the conversation in a tab. While you have an unread reply, the title ends with an envelope (📩). In a light theme you see the plain envelope's text form (✉︎). A conversation that supervises others has a crown (👑) after its title, before any envelope. Both marks appear only on screen and are not part of the conversation name.
 
 Rename opens without the envelope and does not save one you type into the new name. When the tab bar cannot fit the whole title, VS Code cuts off the end, including the envelope. Agent Plus's session list draws the envelope separately, so it stays visible there.
 
