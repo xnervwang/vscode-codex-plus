@@ -49,6 +49,10 @@ Your Codex conversation can rename itself with `set_title` when you ask for a ne
 
 With Agent Plus, a Codex conversation can message another conversation in any VS Code window on the same machine. Claude Code conversations can take part through Claude Code Plus, and OpenCode conversations through OpenCode Agent Plus. See [messages between conversations](docs/work-plan.md#messages-between-conversations) and [how such a message looks](docs/conversation.md#messages-from-other-conversations).
 
+### Supervising other conversations
+
+With Codex Plus, you can use Claude Code Plus's Supervisor panel to pick a Codex conversation as your supervisor and tick the Claude Code, Codex or OpenCode Agent Plus conversations it looks after for you; a crown appears after the supervisor's title on its tab and in Agent Plus. At the start of each turn, the supervisor gets a list showing how each conversation it looks after stands; it can read a conversation's latest reply and pass your words on as your own message to a conversation it leads. You need Claude Code Plus installed on the machine where Codex runs, and your supervisor conversation must be open in a VS Code window running Claude Code Plus. See [supervising other conversations](docs/work-plan.md#supervising-other-conversations).
+
 ### Your time zone
 
 When Codex runs on another machine, the work plan plugin tells Codex [your time zone](docs/work-plan.md#your-time-zone), that machine's time zone and the current time. The plugin skips this message if Codex's own page has already told Codex your time zone since the last compaction. You can turn the time zone message off with `codexPlus.tellCodexYourTimeZone`.

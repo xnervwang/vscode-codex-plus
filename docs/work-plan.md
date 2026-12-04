@@ -91,7 +91,7 @@ Only a Claude Code supervisor can open a new conversation or one that no window 
 
 ### Requests through Claude Code Plus
 
-Claude Code Plus keeps the assignments. The other four tools need it installed on the machine Codex runs on and open in a VS Code window.
+Claude Code Plus keeps the assignments. The other four tools require Claude Code Plus on the machine where Codex runs, and only a VS Code window running Claude Code Plus and showing the supervisor conversation can carry out their requests. If no such window shows the supervisor, the request is refused with the reason.
 
 Before Claude Code Plus carries out a request from a Codex supervisor, Codex Plus checks the supervisor's rollout, Codex's record of the conversation. The rollout must show a call to the same tool with the same text and other arguments, made at or before the request and no more than five minutes earlier.
 
