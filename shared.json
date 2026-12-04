@@ -1,5 +1,5 @@
 {
-  "core": "423f1142a43059584f0c762bbc6b5ea5b7ef87c0",
+  "core": "84dcaf2e2cd7fdd56bca5ee26f0c3d557fc49b1f",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -196,23 +196,23 @@
     {
       "path": "src/message-line.js",
       "from": "src/message-line.js",
-      "sha256": "f449a2bcdb87d071ba12e9caef7fcc9131f10a7848ceeffef923d10f9e5db01e"
+      "sha256": "10cd446660edfeab7a385259f425e23b4ebd0624246380a633865afb2eba8d2b"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/messaging.py",
       "from": "shared/plugin/hooks/messaging.py",
-      "sha256": "833f5dd19ef57ed05c14258da28c0f23cd6cb271b15c839f4d422ca9a34a253a"
+      "sha256": "bbd2700a91bd6e5778ad22d8cf241a0c3e28121a22320ee73b9f5e0bf51419ae"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/tell-message-from.py",
       "from": "shared/plugin/hooks/tell-message-from.py",
-      "sha256": "a9894c64f1d34cdfe689e5cb06a034992fc38164320ade6a265eb5334deaf9cd"
+      "sha256": "df55b890649bd90afe3e4f43fa757ee9818bc8ce56a61abc2fb6277af1c3fcd1"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/messages/SKILL.md",
       "from": "shared/plugin/skills/messages/SKILL.md",
       "fill": "shared/plugin/codex/messages-skill.txt",
-      "sha256": "04dd3e0a14a87eba3c3be3682cffa3290ad184d9f4be4da7d3a3022891b5ce0e"
+      "sha256": "0be5f7883371ba5b3c5ed4419ec2aad36ef8a78a886b0dfd268402dfab2b77fa"
     }
   ]
 }
