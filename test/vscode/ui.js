@@ -2298,15 +2298,17 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const notice = `Supervisor notice from Claude Code Plus, not a message from the user: "${other.title}" finished its turn.`;
-      const LISTED = 'You are the supervisor of 1 Codex Plus conversation', PEEKED = 'source: Codex Plus';
-      const before = { notice: model.sent(notice), listed: model.sent(LISTED), peeked: model.sent(PEEKED) };
+      /* As each request body carries them, in JSON. */
+      const NOTICE = JSON.stringify(notice).slice(1, -1);
+      const LISTED = 'You are the supervisor of 1 conversation the user picked for you in the Supervisor panel (1 Codex Plus)', PEEKED = 'source: Codex Plus';
+      const before = { notice: model.sent(NOTICE), listed: model.sent(LISTED), peeked: model.sent(PEEKED) };
       model.script(sup.id, [{ call: 'supervise_list', namespace: 'mcp__work_plan', args: { thread: sup.id } },
         { call: 'supervise_peek', namespace: 'mcp__work_plan', args: { thread: sup.id, key: otherKey } }, { reply: '-' }]);
       try {
         const told = await call(`${AP} return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: sup.id, text: notice }, 90000).catch((e) => ({ outcome: String(e) }));
         check(told && told.outcome === 'submitted', 'supervisor: a notice delivered through Agent Plus\'s deliver() is taken by the supervisor\'s tab', told);
-        check(!!await until(() => model.sent(notice) > before.notice, 60000, 500), 'supervisor: the notice reaches its model as input, starting a turn',
-          { sent: model.sent(notice) - before.notice });
+        check(!!await until(() => model.sent(NOTICE) > before.notice, 60000, 500), 'supervisor: the notice reaches its model as input, starting a turn',
+          { sent: model.sent(NOTICE) - before.notice });
         check(!!await until(() => model.sent(LISTED) > before.listed, 60000, 500),
           'supervisor: the model\'s supervise_list call is answered with the conversation it looks after', { left: model.left() });
         const body = model.bodyWith(PEEKED);

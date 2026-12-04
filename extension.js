@@ -435,10 +435,12 @@ async function activate(context) {
       await ends.deliver({ sub: bgEnds.ENDS_DIR, text: bgEnds.noticeText });
     })().catch((e) => say(`claude --bg session notices: ${e.message}`)).finally(() => { delivering = false; });
   };
-  /* Whether Codex holds the work plan plugin and loads it, read again at most every PLUGIN_SEEN_MS: Agent Plus reads the
-     source's features often. A change tells Agent Plus to read them again. */
+  /* Whether Codex holds the work plan plugin and loads it, read again at most every PLUGIN_SEEN_MS, since Agent Plus
+     reads the source's features often, and at once after this window installs the plugin or changes whether Codex
+     loads it (pluginChanged). A change tells Agent Plus to read them again. */
   const PLUGIN_SEEN_MS = 30000;
   let pluginSeen = { at: -Infinity, on: false };
+  pluginChanged = () => { pluginSeen = { at: -Infinity, on: pluginSeen.on }; pluginLoaded(); };
   const pluginLoaded = () => {
     const now = Date.now();
     if (now - pluginSeen.at < PLUGIN_SEEN_MS) return pluginSeen.on;
@@ -891,6 +893,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     if (!binary) { noticeTime.error(vscode, 'The codex program of the Codex extension was not found.'); return; }
     try {
       await install.setPluginEnabled({ binary, home: files.codexHome(), enabled: false });
+      pluginChanged();
       say(`Codex is now set to skip the work plan plugin in ${files.codexHome()}`);
       noticeTime.info(vscode, 'Codex Plus: Codex will not load the work plan plugin. It stays installed, with its '
         + 'hooks still trusted; run "Codex Plus: Install the Work Plan Plugin into Codex" to load it again.');
@@ -1400,6 +1403,8 @@ const downloadPython = pythonOffer.single(async (context, say) => {
  * the check that finds it. When several apply, the first in that order is shown, since it has to be fixed first.
  */
 let planSource = null;
+/* Set by activate: reads again whether Codex holds the work plan plugin and loads it, for the source's features. */
+let pluginChanged = () => {};
 const problems = { install: null, python: null, trust: null };
 function problem(kind, notice) {
   problems[kind] = notice || null;
@@ -1457,6 +1462,7 @@ async function installPlugin(context, say, { interactive, load }) {
         + ' the plugin goes in without its hooks, MCP server and skill');
     const r = await install.install({ binary, home: files.codexHome(), stage, python, load: load !== undefined ? load : interactive ? true : 'keep' });
     say(`installed work plan plugin ${r.version} into ${files.codexHome()}${r.loaded === false ? '; Codex is still set not to load it' : ''}`);
+    pluginChanged();
     writeHookSettings(context);
     problem('install', null);
     notePython(context, say, python);
@@ -1484,6 +1490,7 @@ function followTokenMode(context, say) {
     const home = files.codexHome();
     const r = await install.followTokenMode({ binary, home, unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
       load: () => installPlugin(context, say, { interactive: false, load: true }) });
+    if (r === 'unloaded' || r === 'loaded') pluginChanged();
     if (r === 'unloaded') say(`the token mode is Interface features, so Codex is set to skip the work plan plugin in ${home}`);
     if (r === 'loaded') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}, so Codex loads the work plan plugin in ${home} again`);
     return r;

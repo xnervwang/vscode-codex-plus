@@ -394,6 +394,8 @@ async function send(page, handle, fromKey, toKey, text) {
 
 /* ── a supervisor's tools ── */
 
+/* The line Codex puts before an MCP tool's answer when it hands the answer to the model. */
+const WALL_TIME = /^Wall time: [^\n]*\nOutput:\n/;
 /* Has the made-up model call the work plan's `tool` with `args` in conversation `supKey`, in a turn of its own, and
    resolves to the text the tool answered. */
 async function supervise(page, handle, supKey, tool, args) {
@@ -419,7 +421,7 @@ async function supervise(page, handle, supKey, tool, args) {
   }
   if (!answer) throw new Error(`${tool}: ${supKey}'s call got no answer in 120 s; the made-up model was asked ${model.turns()} times`);
   await turnsDone(sup.file, turns + 1, 10000);
-  return answer.text;
+  return answer.text.replace(WALL_TIME, '');
 }
 
 const SWITCHES = ['all', 'new'];
