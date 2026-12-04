@@ -8,12 +8,11 @@
  *
  * Checks peer-harness.js without the other extensions of the joint window test: Codex, Agent Plus and the .vsix go into a
  * profile of their own in the newest stable VS Code (unless --vscode names one), as run.js installs them, and the test
- * stage runs as a child, offline the way run.js's is. The window starts as the joint runner starts it: no CODEX_HOME,
- * Codex patched by the module's start(), and no reload. Two Codex conversations are opened; the first messages the
- * second, whose page must draw the message from another conversation; the second is given Codex's Full access, and a
- * second message must be held, whole, in its message box while the first keeps the default permissions; given the
- * default permissions again, it takes a third message as input; and with the first given Full access, a fourth still
- * goes in as input of the second. Each conversation's rollout must record the permissions its turns ran with.
+ * stage runs as a child, offline, as run.js runs it. As in the joint runner, the window has no CODEX_HOME, Codex is
+ * patched by the module's start(), and nothing reloads. Two Codex conversations are opened; the first messages the
+ * second, whose page must draw it as a message from another conversation. With Full access, the second conversation
+ * must hold the next message whole in its message box while the first keeps the default permissions; back on the
+ * default permissions, it must take a message as input again, also when the sender is the one with Full access. Each conversation's rollout must record the permissions its turns ran with.
  * Screenshots and VS Code's logs go to --out, the module's own log to <out>/peers/codex.
  *
  * Needs @vscode/test-electron and playwright-core, and on Linux a display (xvfb-run).
@@ -64,7 +63,6 @@ async function fetchStage() {
   const off = run.offlineWrapper(argv);
   let prog = process.execPath, rest = argv.slice(1);
   if (off.prog) { prog = off.prog; rest = off.args; } else console.log(`note  the test stage runs with the network on, behind a proxy that does not exist only: ${off.why}`);
-  /* Without CODEX_HOME, as the joint runner is run, so that the window's Codex takes <HOME>/.codex. */
   const childEnv = { ...process.env };
   delete childEnv.CODEX_HOME;
   const child = cp.spawnSync(prog, rest, { stdio: 'inherit', env: childEnv });
@@ -154,12 +152,12 @@ async function testStage() {
       await harness.setInbound(handle, a, { mode: 'bypass' });
       check(true, 'setInbound: the first conversation\'s newest turn ran with Full access');
       const r = await harness.send(page, handle, a, b, fourth);
-      check(r.outcome === 'submitted', 'send: Agent Plus answers that the second conversation, with the default permissions, has the message', r);
+      check(r.outcome === 'submitted', 'send: with the second conversation on the default permissions, Agent Plus answers that it has the message', r);
       const fileB = handle.convs.get(b).file;
       const st = await until(() => { const s = rolloutState(fileB); return !s.working && fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(fourth).slice(1, -1)) && s; }, 60000, 500);
-      check(!!st && st.fullAccess === false, 'setInbound: the turn the message started in the second conversation ran without Full access', st);
+      check(!!st && st.fullAccess === false, 'setInbound: the second conversation\'s turn started by the message ran without Full access', st);
       const sa = rolloutState(handle.convs.get(a).file);
-      check(sa.fullAccess === true, 'setInbound: and the first conversation\'s turn that sent it ran with Full access', sa);
+      check(sa.fullAccess === true, 'setInbound: the first conversation\'s sending turn ran with Full access', sa);
       const got = await harness.lastReceived(page, handle, b);
       check(!!got && got.text === fourth, 'lastReceived: the second conversation\'s page draws that message', got);
     });

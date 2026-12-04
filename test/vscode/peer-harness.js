@@ -6,9 +6,9 @@
 /*
  * Codex Plus's module for the joint window test Agent Plus runs (its test/vscode/peers.js, described in its
  * test/vscode/peers/README.md): one VS Code with Agent Plus and a module for each of Claude Code, Codex and OpenCode,
- * one HOME and one workspace folder for all of them, and conversations of each agent messaging each other. This module
- * installs Codex and Codex Plus, starts the made-up model Codex talks to (lib/fake-model.js) with a Codex home that
- * sends every turn there, and drives Codex conversations in the window.
+ * one HOME and one workspace folder for all of them, and every pair of agents sending messages between their
+ * conversations. This module installs Codex and Codex Plus, starts the made-up model Codex talks to (lib/fake-model.js)
+ * with a Codex home that sends every turn there, and drives Codex conversations in the window.
  *
  * It works through the window's page (Playwright) and the files under HOME only: the runner's window does not load this
  * repository's helper extension, and the runner starts VS Code with its own environment, so Codex finds its home at
@@ -26,7 +26,7 @@
  *   send(page, handle, from, to, text)   `from` sends `text` to `to` with the work plan's message_conversation
  *   draft(page, handle, key)     the text in the conversation's message box
  *   setInbound(handle, key, { mode })   'bypass' (Codex's Full access) or 'default' for the conversation's turns
- *   lastReceived(page, handle, key)     the newest message from another conversation its page drew, or null
+ *   lastReceived(page, handle, key)     the newest message from another conversation drawn on its page, or null
  */
 const fs = require('fs');
 const path = require('path');
@@ -50,10 +50,10 @@ const ENVELOPES = /(?:\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g;
 const bare = (text) => String(text || '').replace(ENVELOPES, ' ').replace(/\s+/g, ' ').trim();
 
 /*
- * The outcome and reason a message_conversation answer gives, by the start messaging.describe() gives it (Agent Plus's
- * shared/plugin/hooks/messaging.py). "Not sent:" covers both a request Agent Plus or this plugin turned down and a
- * message that did not get there; REFUSED lists the reasons Agent Plus's src/messages.js and the plugin give for the
- * first, and any other reason, such as one a receiving extension gives or no window taking the request, is the second.
+ * Reads the outcome and reason from a message_conversation answer, by how messaging.describe() starts it (Agent
+ * Plus's shared/plugin/hooks/messaging.py). "Not sent:" means either that Agent Plus or this plugin turned the request
+ * down, for one of the reasons in REFUSED (Agent Plus's src/messages.js and the plugin give them), or that the message
+ * did not get there, for any other reason.
  */
 const REFUSED = [/say which conversation to send to/, /cannot send a message to itself/, /the message is empty/, /characters long; at most/,
   /cannot confirm that this conversation asked/, /found no record that this conversation asked/, /does not send messages to other conversations/,
@@ -87,9 +87,8 @@ function note(handle, line) {
 }
 
 /*
- * Applies the patch Codex Plus applies on its first start, with the code of the Codex Plus the window runs (the folder
- * `plus`, or the one installed in `exts`), to the installed Codex in `exts`, so that the window starts with it in
- * effect. Codex Plus finds Codex patched when it starts and asks for no reload.
+ * Patches the installed Codex in `exts` the way Codex Plus does on its first start, using the Codex Plus code the window
+ * runs (the folder `plus`, or the one installed in `exts`), so that the window starts with it in effect.
  */
 function patchCodex(exts, plus) {
   const newest = (re) => { try { return fs.readdirSync(exts).filter((n) => re.test(n)).sort().pop() || ''; } catch (_) { return ''; } };
@@ -218,7 +217,7 @@ const activeTabLabel = (page) => page.evaluate(() => {
 }).then(bare, () => '');
 
 /* Brings the conversation's tab to the front and resolves to its page. The page found when the conversation was
-   opened is kept; when Codex Plus has built it again since, the page in front is taken. */
+   opened is kept; if Codex Plus has rebuilt the page since, the one in front is used. */
 async function pageOf(page, conv) {
   await cancelTrust(page);
   const tab = await until(() => tabTitled(page, conv.label), 10000, 500);
@@ -276,9 +275,9 @@ function count(file, re) {
 }
 const ENDS = /"type":"(task_complete|turn_aborted)"/g, STARTS = /"type":"turn_context"/g;
 const ended = (file) => count(file, ENDS);
-/* Waits for the conversation's turns to have ended `n` times in all and for none to run. */
+/* Waits until the conversation has finished `n` turns in all and none is running. */
 const turnsDone = (file, n, ms) => until(() => ended(file) >= n && !rolloutState(file).working, ms, 500);
-/* Waits for a turn still running, such as one a message started, to end, so that what is typed next starts a turn
+/* Waits until no turn is running (one a message started, say), so that what is typed next starts a turn
    of its own. */
 const idle = (file, ms) => until(() => !rolloutState(file).working, ms, 500);
 
@@ -299,7 +298,7 @@ async function open(page, handle, title) {
   const ids = new Set(rollouts(handle).map((r) => r.id));
   await hideToasts(page);
   await command(page, NEW_TAB);
-  /* A new page has a message box and no turns; Codex's sidebar page, also without turns, is there from before. */
+  /* The new page is the one with a message box and no turns, other than Codex's sidebar page, which was already open. */
   const f = await until(async () => {
     for (const x of page.frames()) {
       if (before.has(x)) continue;
@@ -325,7 +324,7 @@ async function open(page, handle, title) {
   return key;
 }
 
-/* The items of a request body's input that answer a call of TOOL, as { args, text }, oldest first. */
+/* Tool answers in a request body's input for calls of TOOL, oldest first, each as { args, text }. */
 function toolAnswers(body) {
   let input;
   try { input = JSON.parse(body).input; } catch (_) { return []; }
@@ -337,7 +336,7 @@ function toolAnswers(body) {
   return input.filter((it) => it && /_output$/.test(String(it.type)) && calls.has(it.call_id))
     .map((it) => ({ args: calls.get(it.call_id), text: textIn(it.output) }));
 }
-/* The words of a tool's output, which Codex gives as text, as content items, or as a tool result in JSON. */
+/* A tool's output as text: Codex gives it as text, as content items, or as a tool result in JSON. */
 function textIn(v) {
   if (typeof v === 'string') {
     try { const j = JSON.parse(v); if (j && typeof j === 'object') return textIn(j); } catch (_) { /* plain text */ }
@@ -349,7 +348,7 @@ function textIn(v) {
 }
 const newestBody = (model, thread) => model.lastBodies(1000).reverse().find((b) => fakeModel.threadOf(b) === thread) || '';
 
-/* A send of Codex's goes on Agent Plus's channel: Codex has no channel of its own. */
+/* Codex has no channel of its own, so its messages go on Agent Plus's. */
 async function send(page, handle, fromKey, toKey, text) {
   const from = known(handle, fromKey);
   await idle(from.file, 30000);
@@ -383,7 +382,7 @@ async function send(page, handle, fromKey, toKey, text) {
   return reason ? { outcome, via: 'generic', reason } : { outcome, via: 'generic' };
 }
 
-/* The box's text as Codex sends it: a line for each paragraph, and a line break inside one as a new line. */
+/* The box's text as Codex sends it: each paragraph, and each line break within one, starts a new line. */
 async function draft(page, handle, key) {
   const f = await pageOf(page, known(handle, key));
   return f.locator(COMPOSER).first().evaluate((box) => {
@@ -395,14 +394,14 @@ async function draft(page, handle, key) {
 }
 
 /*
- * Codex's permissions menu sets the permissions of every conversation of the window at once (Codex keeps one choice per
- * host), and a turn runs with the ones picked when it starts, which its turn_context in the rollout records. Codex Plus
- * goes by the newest turn_context (src/codex-files.js rolloutState fullAccess), and holds a message in the box of a
+ * Codex's permissions menu applies to every conversation of the window at once (Codex keeps one choice per host), and a
+ * turn runs with the permissions picked when it starts, which its turn_context in the rollout records. Codex Plus goes
+ * by the newest turn_context (src/codex-files.js rolloutState fullAccess), and holds a message in the box of a
  * conversation whose newest turn ran with Full access. So the mode of each conversation is kept here: a turn this
- * module starts in a conversation set to 'bypass' starts with Full access picked in the menu of its own page, put back
- * to Ask for approval once the turn has started, while the made-up model is held. Every other turn, one a delivered
- * message starts among them, runs with Ask for approval. Codex's config.toml holds one default for every conversation
- * as well.
+ * module starts in a conversation set to 'bypass' runs with Full access: the module picks it in that conversation's
+ * page menu, and puts back Ask for approval once the turn has started, while the made-up model holds back its reply.
+ * Every other turn, including one a delivered message starts, runs with Ask for approval. Codex's config.toml holds one
+ * default for every conversation as well.
  */
 async function pick(page, f, mode) {
   const item = MODES[mode];
@@ -429,7 +428,7 @@ async function pick(page, f, mode) {
   if (!await until(async () => (await says()).includes(item), 5000, 300)) throw new Error(`Codex's permissions button reads "${await says()}" after "${item}" was picked`);
 }
 
-/* Starts a turn in `conv` with `text`, with the permissions of its mode. */
+/* Starts a turn in `conv` by sending `text`, under the permissions of its mode. */
 async function turnIn(page, handle, conv, f, text) {
   if (conv.mode !== 'bypass') { await sendFrom(page, f, text); return; }
   const started = count(conv.file, STARTS);
@@ -443,7 +442,7 @@ async function turnIn(page, handle, conv, f, text) {
   }
 }
 
-/* The page is the window's that open() was given. */
+/* `page` is the window page passed to open(). */
 async function setInbound(handle, key, { mode } = {}) {
   if (!MODES[mode]) throw new Error(`setInbound: mode is 'bypass' or 'default', not ${JSON.stringify(mode)}`);
   const conv = known(handle, key);
@@ -503,7 +502,7 @@ async function lastReceived(page, handle, key) {
   return shown;
 }
 
-/* Each call says in the log what it was given and gave, and leaves a screenshot of the window when it fails. */
+/* Each call logs its arguments and its result, and leaves a screenshot of the window when it fails. */
 function logged(name, fn, { pageAt = 0, handleAt = 1 } = {}) {
   return async (...args) => {
     const handle = args[handleAt], page = pageAt < 0 ? handle && handle.page : args[pageAt];
