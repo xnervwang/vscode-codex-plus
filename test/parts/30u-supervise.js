@@ -370,7 +370,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     ].join('\n'), hooks, THREAD], { encoding: 'utf8', env });
     let u = null;
     try { u = JSON.parse(untaken.stdout); } catch (_) { u = untaken.stdout + untaken.stderr; }
-    eq(u, [true, 'Not done: no VS Code window took the request within 15 seconds. A supervisor outside Claude Code acts through Claude Code Plus, so it needs Claude Code Plus '
+    eq(u, [true, 'Not done: no VS Code window took the request within 15 seconds. A supervisor outside Claude Code acts through Claude Code Plus, so it needs that extension '
       + 'installed on this machine and open in a VS Code window.'], 'a request no window took is an error saying a VS Code window with Claude Code Plus is needed');
     stop = true;
     await window;
