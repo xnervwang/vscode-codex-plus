@@ -26,7 +26,8 @@
  *   send(page, handle, from, to, text)   `from` sends `text` to `to` with the work plan's message_conversation
  *   draft(page, handle, key)     the text in the conversation's message box
  *   setInbound(handle, key, { mode })   'bypass' (Codex's Full access) or 'default' for the conversation's turns
- *   lastReceived(page, handle, key)     the newest message from another conversation drawn on its page, or null
+ *   lastReceived(page, handle, key)     the newest message from another conversation, or passed on by a supervisor,
+ *                                       drawn on its page, or null
  *   say(page, handle, key, text)        types `text` into the conversation's message box and sends it, as its user
  *                                       would; resolves once that turn has ended
  *
@@ -557,11 +558,15 @@ async function setInbound(handle, key, { mode } = {}) {
 /* `text` is the message without the line naming its sender, which the page hides behind the label. */
 async function lastReceived(page, handle, key) {
   const f = await pageOf(page, known(handle, key));
+  /* A message from another conversation carries a label naming the sender; one a supervisor passed on for the user
+     carries the supervisor's badge instead, whose "full" part names the supervisor. */
   const read = () => f.evaluate(() => {
-    const all = [...document.querySelectorAll('.codex-extras-msg')].filter((b) => b.querySelector('[data-codex-extras="msg-label"]'));
+    const LABELS = '[data-codex-extras="msg-label"], [data-codex-extras="sup-badge"]';
+    const all = [...document.querySelectorAll('.codex-extras-msg, .codex-extras-sup')].filter((b) => b.querySelector(LABELS));
     const b = all[all.length - 1];
     if (!b) return null;
-    const label = b.querySelector('[data-codex-extras="msg-label"]'), said = label.innerText;
+    const label = b.querySelector(LABELS), badge = label.getAttribute('data-codex-extras') === 'sup-badge';
+    const said = badge ? (label.querySelector('[data-codex-extras-sup="full"]') || label).textContent : label.innerText;
     /* The words the page shows under the label. innerText would also count the bare text of a first line Codex split,
        which the page hides by giving its paragraph no font size (codex-extras-msg-bare) rather than by moving it. */
     const shown = (el) => {
@@ -576,7 +581,7 @@ async function lastReceived(page, handle, key) {
       return out;
     };
     const css = getComputedStyle(b);
-    return { text: shown(b).trim(), kind: label.getAttribute('data-codex-extras-kind') || '',
+    return { text: shown(b).trim(), kind: badge ? 'supervisor' : label.getAttribute('data-codex-extras-kind') || '',
       label: said.trim(), barColor: css.borderInlineStartColor || css.borderLeftColor, n: all.length };
   }).catch(() => null);
   /* A message delivered a moment ago may still be on its way into the page; the label's name can change once the host
@@ -585,7 +590,7 @@ async function lastReceived(page, handle, key) {
   /* For the log: the newest message bubble, when the page did not draw it as one from another conversation. */
   const newest = await f.evaluate(() => {
     const all = document.querySelectorAll('[data-user-message-bubble]'), b = all[all.length - 1];
-    return b && !b.classList.contains('codex-extras-msg') ? b.outerHTML.slice(0, 3000) : '';
+    return b && !b.classList.contains('codex-extras-msg') && !b.classList.contains('codex-extras-sup') ? b.outerHTML.slice(0, 3000) : '';
   }).catch(() => '');
   if (newest) note(handle, `lastReceived: the newest message bubble of ${key} is not drawn as one from another conversation: ${newest}`);
   if (!last) return null;

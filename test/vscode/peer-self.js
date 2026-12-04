@@ -234,6 +234,9 @@ async function testStage() {
         const fileB = handle.convs.get(b).file;
         const arrived = await until(() => fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(`${supervisorLine.firstLine({ title: A, key: a })}\n${words}`).slice(1, -1)), 60000, 500);
         check(!!arrived, 'relay: the message reaches the second conversation after the line naming the supervisor by its codex key');
+        const drawn = await harness.lastReceived(page, handle, b);
+        check(!!drawn && drawn.kind === 'supervisor' && drawn.text === words && drawn.label.includes(A) && drawn.barColor === 'rgb(192, 132, 252)',
+          'lastReceived: the second conversation\'s page draws it with the supervisor\'s badge naming the supervisor, on a purple bar', drawn);
         const changed = await harness.manage(page, handle, a, b, 'take');
         check(changed === 'Done: Ticked.' && taker.seen.some((x) => x.action === 'take' && x.yes === true), 'manage: supervise_manage\'s request is confirmed and taken', { changed, seen: taker.seen });
         const forged = taker.seen.length;
