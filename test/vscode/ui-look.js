@@ -1432,7 +1432,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await sleep(1500);
 
     /* ═══ a message from another conversation (src/page/codex-extras-page.js markMessages) ═══ */
-    const MSG_LINE = 'Message from "Release notes" (claude-code:8c2b4f9e-1d3a-4b5c-9e7f-0a1b2c3d4e5f), not from the user:';
+    const MSG_LINE = 'Message from "Release notes" (claude-code:c8b2f49e-1d3a-4b5c-9e7f-0a1b2c3d4e5f), not from the user:';
     const msgBubble = (want, f = codex) => f.evaluate((w) => {
       const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="msg-label"]') && x.textContent.includes(w));
       if (!b) return null;
