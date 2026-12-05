@@ -73,7 +73,7 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
   if (ui) {
     const on = ui.split(/^jobs:/m)[0];
     eq([/^\s+push:/m.test(on), /^\s+pull_request:/m.test(on), /^\s+workflow_call:/m.test(on), /^\s+workflow_dispatch:/m.test(on)], [false, false, true, true],
-      'it runs on no push and no pull request, which check.yml covers, but when release.yml calls it and by hand');
+      'it runs on no push and no pull request, which check.yml covers, but when another workflow calls it and by hand');
     const cron = (text) => ((/cron:\s*'([^']+)'/.exec(text) || [])[1] || '').trim().split(/\s+/);
     const [minute, hour, ...days] = cron(ui);
     const others = [check, latest].map((t) => cron(t).slice(0, 2).join(' '));

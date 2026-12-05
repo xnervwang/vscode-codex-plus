@@ -1411,8 +1411,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(fine(at), `${what}: the conversation is at its end, with the row of buttons under its last reply in view above the message box, and Codex shows no arrow back to the latest message`, at);
     };
     /* Clicks the rail's "Bottom of the conversation" button in `f`, after a scroll up with the mouse wheel when `wheel`
-       is set. Codex stops following the end at that scroll up and does not treat the
-       rail's jump as a scroll of the user's, so it is the page script that keeps the end in view afterwards. The click
+       is set. Codex stops following the end at that scroll up. The rail presses Codex's own arrow when Codex shows
+       it, which makes Codex follow again; otherwise it sets the scroll position itself, which Codex does not take as a
+       scroll of the user's, and the page script keeps the end in view afterwards. The click
        is dispatched to the button: in a page too short for the whole rail to fit above the plan bar, the bar is still
        drawn over the rail's lower buttons. */
     const railToEnd = async (f, wheel, what) => {

@@ -2476,8 +2476,8 @@
    * The room taken by the plan bar and by the row below the message box makes Codex's scroller shorter, and the stamps
    * and the rail's padding make the turns taller. Codex scrolls back to the end after such a change only while it is
    * following the end: it stops following when the user scrolls up, and starts again only when the user scrolls back
-   * down or clicks its arrow. When this script's rail brings the conversation back to the end after a scroll up, Codex
-   * is still not following the end: the room the plan bar takes leaves the end under the message box, and when the
+   * down or clicks its arrow. When this script's rail sets the scroll position to the end itself after a scroll up,
+   * which it does while Codex shows no arrow to press, Codex is still not following the end: the room the plan bar takes leaves the end under the message box, and when the
    * turns grow, Codex, which measures them on its next frame, keeps the passage at the top of the view where it was and
    * moves the end down by what they grew.
    *
@@ -2794,9 +2794,9 @@
     try { sc.scrollTop = top; } catch (e) { /* gone */ }
   }
 
-  /* Once the user has scrolled up, Codex 26.1201 follows new turns again only after its own scroll-to-bottom button
-     brings the view back. Setting the scroll position to the end from this script leaves the next turns below the view,
-     where Codex does not draw them. */
+  /* Once the user has scrolled up, Codex 26.1201 follows new turns again after its own scroll-to-bottom button brings
+     the view back, but not after this script sets the scroll position to the end: the next turns then land below the
+     view, where Codex does not draw them. */
   var CODEX_END = 'button[class*="group/scroll-to-bottom"]';
   function pressCodexEnd() {
     var b = document.querySelector(CODEX_END);
