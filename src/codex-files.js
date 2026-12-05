@@ -470,6 +470,11 @@ function rolloutState(file, lines = null) {
       if ((st.startedMs && st.model && st.context && st.lastUserMs) || limit >= size || limit >= TAIL_MAX) return st;
     }
   }
+  return walk(lines).st;
+}
+
+/* rolloutState() of `lines`, with what the walk saw on the way: an end of a turn, and a message of the user's. */
+function walk(lines) {
   const st = { working: false, turnId: '', startedMs: 0, endedMs: 0, durationMs: 0, context: null, tokens: null, model: '', effort: '', fullAccess: null, autoReview: false,
     lastTool: null, error: '', lastActivityMs: 0, aborted: false, askedMs: 0, lastEndedMs: 0, lastUserMs: 0, lastTurnByUser: true };
   let sawEnd = false, pastStart = false, replied = false;
@@ -562,7 +567,65 @@ function rolloutState(file, lines = null) {
   st.openCommandIds = openCommands(lines);
   st.openCommands = st.openCommandIds.length;
   st.lastTurnByUser = !(sawEnd && !st.working) || byUserOf(sentIn);
-  return st;
+  return { st, sawEnd, replied };
+}
+
+/*
+ * The state of a rollout that has grown by less than GROWN_MAX since `base.state` was read from it at `base.size`
+ * bytes, which ended with a complete line: the last TAIL_START bytes walked again, with what they do not say carried
+ * over from `base.state`. A rollout is only appended to, so a value in those lines is newer than the one carried over.
+ * Null when the end alone cannot tell, which is when it holds the end of a turn and not its start.
+ */
+function grownState(file, base) {
+  const lines = tailLines(file, TAIL_START);
+  const { st: t, sawEnd, replied } = walk(lines);
+  const b = base.state;
+  const sawStart = !!t.startedMs;
+  if (sawEnd && !sawStart) return null;
+  const out = { ...t };
+  if (!sawStart) {
+    /* No turn started or ended in these lines: the latest turn is the one the base state knows. */
+    for (const k of ['working', 'turnId', 'startedMs', 'endedMs', 'durationMs', 'aborted', 'error', 'lastTurnByUser']) out[k] = b[k];
+    if (!t.lastTool && b.lastTool) {
+      out.lastTool = { ...b.lastTool };
+      if (!out.lastTool.endedMs && out.lastTool.callId) out.lastTool.endedMs = outputAt(lines, out.lastTool.callId);
+    }
+  }
+  if (!t.model) Object.assign(out, { model: b.model, effort: b.effort, fullAccess: b.fullAccess, autoReview: b.autoReview });
+  if (!t.context) out.context = b.context;
+  if (!t.tokens) out.tokens = b.tokens;
+  if (!t.lastUserMs) out.lastUserMs = b.lastUserMs;
+  if (!t.lastEndedMs) out.lastEndedMs = b.lastEndedMs;
+  if (!t.lastActivityMs) out.lastActivityMs = b.lastActivityMs;
+  /* A question is answered by any message of the user's after it, so one in these lines clears an older question. */
+  if (!t.askedMs && !replied) out.askedMs = b.askedMs;
+  const { ended } = commandsIn(lines);
+  out.openCommandIds = [...new Set([...t.openCommandIds, ...(b.openCommandIds || []).filter((id) => !ended.has(id))])];
+  out.openCommands = out.openCommandIds.length;
+  return out;
+}
+
+/* When the output of tool call `callId` was written, from `lines`; 0 if it is not in them. */
+function outputAt(lines, callId) {
+  for (const line of lines) {
+    if (!line.includes(callId) || !line.includes('_output')) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.payload && row.payload.call_id === callId && /_output$/.test(row.payload.type || '')) return Date.parse(row.timestamp) || 0;
+    } catch (_) { /* skip */ }
+  }
+  return 0;
+}
+
+/* Whether the first `size` bytes of `file` end with a complete line. */
+function endsLine(file, size) {
+  if (!size) return true;
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(1);
+    return fs.readSync(fd, b, 0, 1, size - 1) === 1 && b[0] === 0x0a;
+  } catch (_) { return false; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (_) { /* closed */ } }
 }
 
 /*
@@ -576,6 +639,9 @@ function rolloutState(file, lines = null) {
  */
 const SETTLED_MS = 2000;
 const STATES_KEPT = 500;
+/* How much a rollout may have grown since its last state for that state to be carried over (grownState). Half the
+   window read, so the line the growth starts with is whole in it. */
+const GROWN_MAX = TAIL_START / 2;
 function cachedRolloutState(file, cache, now = Date.now()) {
   const real = existingRollout(file);
   let s;
@@ -587,12 +653,19 @@ function cachedRolloutState(file, cache, now = Date.now()) {
     cache.set(file, kept);
     return structuredClone(kept.state);
   }
-  const state = rolloutState(file);
-  cache.delete(file);
-  if (now - Math.max(s.mtimeMs, s.ctimeMs) >= SETTLED_MS) {
-    cache.set(file, { key, state: structuredClone(state) });
-    while (cache.size > STATES_KEPT) cache.delete(cache.keys().next().value);
+  /* A rollout being written changes on every look; the last state of the same file is carried over while it grows. */
+  const b = kept && kept.base;
+  let state = null;
+  if (b && real && !real.endsWith('.zst') && b.real === real && b.ino === s.ino && s.size >= b.size && s.size - b.size < GROWN_MAX
+    && endsLine(real, b.size)) {
+    try { state = grownState(real, b); } catch (_) { state = null; }
   }
+  if (!state) state = rolloutState(file);
+  cache.delete(file);
+  const settled = now - Math.max(s.mtimeMs, s.ctimeMs) >= SETTLED_MS;
+  cache.set(file, { key: settled ? key : '', state: settled ? structuredClone(state) : null,
+    base: real && !real.endsWith('.zst') ? { real, ino: s.ino, size: s.size, state: structuredClone(state) } : null });
+  while (cache.size > STATES_KEPT) cache.delete(cache.keys().next().value);
   return state;
 }
 
@@ -605,7 +678,9 @@ function cachedRolloutState(file, cache, now = Date.now()) {
  * not available, and leaves out the commands this window's app-server has reported on.
  */
 const STILL_RUNNING = 'Process running with session ID';
-function openCommands(lines) {
+function openCommands(lines) { return commandsIn(lines).open; }
+/* openCommands() of `lines`, and the ids of the commands whose end they record. */
+function commandsIn(lines) {
   const ended = new Set();
   const open = [];
   for (const line of lines) {
@@ -621,7 +696,7 @@ function openCommands(lines) {
       if (text.includes(STILL_RUNNING)) open.push(String(p.call_id || ''));
     }
   }
-  return open;
+  return { open, ended };
 }
 
 /** The rollout of one thread: from the database when it knows, else by searching sessions/ for the id. */
@@ -679,4 +754,4 @@ function rolloutExists(id, home = codexHome()) {
 module.exports = {
   existingRollout, THREAD_ID, THREAD_COLUMNS, COMPRESSED_MAX, DECOMPRESSED_MAX, codexHome, setCodexHome, stateDbPath, goalsDbPath, query, listThreads, sourceKind, sections, goals, backfillDone, unreadThreads, tailLines,
   sessionMeta, rolloutState, cachedRolloutState, rolloutOf, rolloutExists, closeAll, ASYNC_QUESTION, SETTLED_MS, STATES_KEPT, sentOf,
-};
+  GROWN_MAX, openCommandsOf: openCommands };
