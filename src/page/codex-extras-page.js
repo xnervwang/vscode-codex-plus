@@ -1660,19 +1660,29 @@
   /*
    * Whether Codex's page shows the tool call itself, in view: its row carries the call's id among
    * data-local-conversation-item-target-ids. Then the strip leaves it to Codex, whose own "Working for" line and row say
-   * the same; scrolled out of view, or with no id from the host, the strip says it.
+   * the same; scrolled out of view, or with no id from the host, the strip says it. From 26.1201 Codex puts no ids on
+   * its rows: a page with none of that attribute counts the call as shown while the running turn's activity rows are in
+   * view, which is where Codex draws a running command.
    */
+  function inView(el, vh) {
+    var b = null;
+    try { b = el.getBoundingClientRect(); } catch (e) { b = null; }
+    var bottom = b ? (typeof b.bottom === 'number' ? b.bottom : (b.top || 0) + (b.height || 0)) : 0;
+    return !!b && b.height > 0 && (!vh || (bottom > 0 && (b.top || 0) < vh));
+  }
   function codexShowsCall(id) {
     if (!id) return false;
-    var rows = all(document, '[data-local-conversation-item-target-ids*="' + String(id).replace(/["\\]/g, '\\$&') + '"]');
     var vh = +globalThis.innerHeight || 0;
+    if (!one(document, '[data-local-conversation-item-target-ids]')) {
+      var live = all(document, '[data-turn-transcript="live"] [data-transcript-key^="activity-"]');
+      for (var j = 0; j < live.length; j++) if (inView(live[j], vh)) return true;
+      return false;
+    }
+    var rows = all(document, '[data-local-conversation-item-target-ids*="' + String(id).replace(/["\\]/g, '\\$&') + '"]');
     for (var i = 0; i < rows.length; i++) {
       var ids = String(rows[i].getAttribute('data-local-conversation-item-target-ids') || '').split(/[\s,]+/);
       if (ids.indexOf(String(id)) === -1) continue;
-      var b = null;
-      try { b = rows[i].getBoundingClientRect(); } catch (e) { b = null; }
-      var bottom = b ? (typeof b.bottom === 'number' ? b.bottom : (b.top || 0) + (b.height || 0)) : 0;
-      if (b && b.height > 0 && (!vh || (bottom > 0 && (b.top || 0) < vh))) return true;
+      if (inView(rows[i], vh)) return true;
     }
     return false;
   }
@@ -2519,6 +2529,8 @@
     var css = '.codex-extras-stamp{font-family:var(--vscode-editor-font-family,monospace);font-size:.8em;font-weight:normal;'
       + 'font-style:normal;opacity:.6;line-height:1.4;white-space:normal;overflow-wrap:anywhere;user-select:none;pointer-events:none;}'
       + '.codex-extras-stamp-user{text-align:end;}'
+      /* A reply's line is only as wide as its text, so it does not reach into the buttons under the message above. */
+      + '.codex-extras-stamp-assistant{width:fit-content;max-width:100%;}'
       + '.codex-extras-stamp[' + FIG_ATTR + ']::after{content:attr(' + FIG_ATTR + ');}';
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';

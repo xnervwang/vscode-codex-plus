@@ -691,7 +691,9 @@
         "data-request-input-activity-root",
         "data-response-annotation-target",
         "data-thread-find-composer",
+        "data-transcript-key",
         "data-turn-key",
+        "data-turn-transcript",
         "data-user-message-bubble"
       ]
     }

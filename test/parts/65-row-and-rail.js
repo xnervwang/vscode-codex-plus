@@ -46,7 +46,11 @@ function conversation(dom, { steered = false, toolRow = null } = {}) {
     kids: [user(i, true), ...extra, el('div', { attrs: { 'data-local-conversation-final-assistant': '' }, kids: [reply(i)] })] })] });
   const extra = [];
   if (steered) extra.push(user(9, false));
-  if (toolRow) extra.push(el('div', { attrs: { 'data-local-conversation-item-target-ids': toolRow.id }, rect: toolRow.rect, texts: ['Running npm run watch'] }));
+  /* Codex 26.1201 puts no ids on its rows: the running command is a row of the live turn's activity. */
+  if (toolRow && toolRow.live) {
+    extra.push(el('div', { attrs: { 'data-turn-transcript': 'live' }, kids: [el('div', { attrs: { 'data-transcript-key': 'activity-commands:initial' },
+      rect: toolRow.rect, texts: ['npm run watch'] })] }));
+  } else if (toolRow) extra.push(el('div', { attrs: { 'data-local-conversation-item-target-ids': toolRow.id }, rect: toolRow.rect, texts: ['Running npm run watch'] }));
   const turns = [turnOf(1), turnOf(2, extra)];
   const scroller = el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 600, left: 0, width: 1100 }, kids: turns });
   const composer = el('div', { attrs: { 'data-codex-composer-root': '' }, rect: { top: 602, left: 8, width: 1084, height: 138 } });
@@ -164,16 +168,18 @@ module.exports = async ({ eq, root }) => {
   }
 
   /* ── the tool call running, left to Codex while its row is in view ── */
-  for (const [where, rect, says] of [['in view', { top: 300, height: 20 }, false], ['scrolled out of view', { top: -400, height: 20 }, true]]) {
+  for (const [where, rect, says, live] of [['in view', { top: 300, height: 20 }, false, false], ['scrolled out of view', { top: -400, height: 20 }, true, false],
+    ['in view, 26.1201', { top: 300, height: 20 }, false, true], ['scrolled out of view, 26.1201', { top: -400, height: 20 }, true, true]]) {
     const dom = createDom();
-    conversation(dom, { toolRow: { id: 'call_watch_1', rect } });
+    conversation(dom, { toolRow: { id: 'call_watch_1', rect, live } });
     const p = pageUnder(root, dom);
     p.view();
     p.send({ type: 'codex-extras-figures', text: '1 command running', tool: 'exec_command', toolSince: Date.now() - 5000, toolCall: 'call_watch_1' });
     const strip = dom.document.root.querySelectorAll('[data-codex-extras="figures"]')[0];
+    const by = live ? ', and from 26.1201, whose rows carry no call ids, by the running turn\'s activity rows' : '';
     eq(/running for/.test(strip.textContent), says, says
-      ? 'with Codex\'s row for that call scrolled out of view the strip says it'
-      : 'with Codex\'s own row for the running call in view the strip leaves it out and keeps the count of commands');
+      ? `with Codex's row for that call scrolled out of view the strip says it${by}`
+      : `with Codex's own row for the running call in view the strip leaves it out and keeps the count of commands${by}`);
     if (!says) eq(/1 command running/.test(strip.textContent), true, 'the commands still running are still counted there');
   }
 };
