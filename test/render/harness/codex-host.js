@@ -9,7 +9,8 @@
  *
  * Codex's own capnweb classes are taken from the asset run.js found, and told apart by shape, since minified export
  * names change with every Codex build: RpcSession is the class whose prototype has getRemoteMain, RpcTarget the empty
- * class. 26.1106 bundles them into an app chunk that exports thousands of names, so nothing in the module is called.
+ * class. 26.1106 bundles them into an app chunk that exports thousands of names, so nothing in the module is called;
+ * 26.1201 puts them in an rspack chunk that exports module factories, and the capnweb one is run (fromChunk).
  * The module is imported on the page's first capnweb message. By then the page's start-up has defined both classes,
  * and the module's exports are live bindings, so they can be read there. Capnweb messages wait in the queue until then.
  */
@@ -88,8 +89,31 @@ function classesIn(ns) {
   return [session, target];
 }
 
+/*
+ * The exports of the capnweb module in an rspack chunk (Codex 26.1201): the chunk exports its module factories, and the
+ * one whose source defines getRemoteMain and encodingLevel is run with the little of rspack's require it uses, d() for
+ * the exports, given as getters or as values. It requires no other module. Null when no factory looks like it.
+ */
+function fromChunk(modules) {
+  const id = Object.keys(modules).find((k) => { const s = Function.prototype.toString.call(modules[k]); return s.includes('getRemoteMain(){') && s.includes('encodingLevel'); });
+  if (!id) return null;
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const req = () => { throw new Error('the capnweb module asked for another module'); };
+  req.d = (e, getters, values) => {
+    for (const k of Object.keys(getters || {})) if (!own(e, k)) Object.defineProperty(e, k, { enumerable: true, get: getters[k] });
+    for (const k of Object.keys(values || {})) if (!own(e, k)) Object.defineProperty(e, k, { enumerable: true, value: values[k] });
+  };
+  req.r = (e) => { Object.defineProperty(e, '__esModule', { value: true }); };
+  req.o = own;
+  req.g = globalThis;
+  const m = { exports: {} };
+  modules[id](m, m.exports, req);
+  return m.exports;
+}
+
 async function load() {
-  const ns = await import(config.capnweb);
+  let ns = await import(config.capnweb);
+  if (ns.__webpack_modules__) ns = fromChunk(ns.__webpack_modules__) || {};
   for (let i = 0; i < 100 && !(RpcSession && RpcTarget); i++) {
     if (i) await new Promise((r) => setTimeout(r, 50));
     [RpcSession, RpcTarget] = classesIn(ns);
