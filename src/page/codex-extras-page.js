@@ -1428,8 +1428,7 @@
   var CONFLICT_TITLE = 'localConversation.writerConflict.title', HISTORY_FAILED = 'localConversation.historyLoadFailed', ALERT_UP = 30;
   var CONFLICT_FIRST_MS = 3000, CONFLICT_EVERY_MS = 5000, CONFLICT_FAST_TRIES = 24, CONFLICT_SLOW_MS = 15000, CONFLICT_TRIES = 48;
   /* Codex disables Retry while it resumes the conversation. From 26.1201 the button stays disabled after a resume that
-     failed, so once it has been disabled for this many steps in a row it is clicked at every step for as long as that
-     notice stays. */
+     failed. */
   var CONFLICT_DISABLED_STEPS = 3;
   var conflictDisabled = 0, conflictStuck = false;
   var CONFLICT_DEBOUNCE_MS = 300, HISTORY_TRIES = 3;

@@ -108,9 +108,9 @@ module.exports = async ({ eq, root, tmp }) => {
   dom.runTimers();
   const held = clicks - from;
   dom.runTimers();
-  eq([held, clicks - from], [0, 1], 'a Retry still disabled at the third step in a row is clicked anyway, as Codex 26.1201 leaves it disabled after a resume that failed');
+  eq([held, clicks - from], [0, 1], 'the page clicks Retry anyway once it has been disabled for three steps in a row');
   dom.runTimers();
-  eq(clicks - from, 2, 'and from then on at every step while that notice stays, disabled or not');
+  eq(clicks - from, 2, 'and again at the next step, still disabled');
   disabled = false;
   show(null);
   step(2);
