@@ -87,9 +87,13 @@ module.exports = async ({ eq, note, tmp, root }) => {
       model_context_window: 258400 } } }) + '\n');
   const run = () => cp.spawnSync(py, [path.join(hooks, 'refresh-work-plan.py'), data], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
     input: JSON.stringify({ hook_event_name: 'PostToolUse', session_id: session, transcript_path: transcript, tool_name: 'exec_command' }) }).stdout.trim();
-  eq(run(), '', 'at 110k of a 258k window, 45% of Codex\'s own line, nothing is said');
-  fs.unlinkSync(path.join(data, `${session}.watermark`));
+  eq([run(), fs.existsSync(path.join(data, `${session}.watermark`))], ['', false],
+    'at 110k of a 258k window, 45% of Codex\'s own line, nothing is said, and with no mark passed nothing is written');
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ compactTokenLimit: 150000 }));
   eq(/73% of the point where Codex compacts it on its own \(110000 of about 150000 tokens\)/.test(run()), true,
     'with the user\'s limit at 150k the same context is 73% of the line, and the first mark speaks');
+  const marks = path.join(data, `${session}.watermark`), back = Math.floor(Date.now() / 1000) - 60;
+  fs.utimesSync(marks, back, back);
+  eq([run(), Math.round(fs.statSync(marks).mtimeMs / 1000)], ['', back],
+    'at the same context again nothing is said and the marks file is not written');
 };

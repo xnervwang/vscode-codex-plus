@@ -130,6 +130,7 @@ function createWakeups({ dir, ask, now = Date.now, log = () => {}, enabled = () 
 
   /** An app-server notification: a stopped turn pauses its conversation's wake-up, a started one ends the pause. */
   async function heard(method, params) {
+    if (method !== 'turn/completed' && method !== 'turn/started') return;
     if (!enabled()) return;
     const thread = params && typeof params.threadId === 'string' ? params.threadId : '';
     if (!THREAD.test(thread) || !fs.existsSync(path.join(dir(), `${thread}${SUFFIX}`))) return;
