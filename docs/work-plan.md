@@ -103,7 +103,7 @@ Claude Code Plus notices about supervised conversations start with `Supervisor n
 
 When you view the supervisor conversation in the Codex sidebar or in a tab, Codex Plus folds each notice to one dim line the same way it folds a Stop hook's prompt (see [In a conversation](conversation.md#your-messages-and-hook-prompts)); click anywhere on the folded notice to show the whole notice, or anywhere on the expanded notice to fold it again. The folded line names the sender and joins the lines after the notice's opening (after `Conversations you manage changed:` for a notice about several conversations), leaving out any conversation IDs that appear in brackets after conversation titles.
 
-When nothing in a notice needs your attention, Codex replies in the supervisor conversation with only `-`; Codex Plus shows that reply as a dim dash, while Codex alone would show an empty bullet.
+When nothing in a notice needs your attention, Codex can reply in the supervisor conversation with only `-`; Codex Plus shows that reply as a dim dash, while Codex alone would show an empty bullet.
 
 ## Your time zone
 
