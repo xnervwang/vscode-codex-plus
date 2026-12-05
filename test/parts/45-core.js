@@ -38,6 +38,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   }
   const fake = require(path.join(core, 'test', 'fake-vscode.js'));
   const { vscode, control } = fake.create();
+  vscode.workspace.registerTextDocumentContentProvider = () => ({ dispose() {} });
   vscode.window.registerTreeDataProvider = (id, provider) => { control.state.views[id] = { id, provider }; return { dispose() {} }; };
   /* The session list is a webview view of this extension's own. */
   const plainWebview = vscode.window.registerWebviewViewProvider;

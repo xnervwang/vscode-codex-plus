@@ -59,6 +59,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const install = require(path.join(root, 'src', 'plugin-install.js'));
   const fake = require(path.join(core, 'test', 'fake-vscode.js'));
   const { vscode, control } = fake.create();
+  vscode.workspace.registerTextDocumentContentProvider = () => ({ dispose() {} });
   vscode.window.registerTreeDataProvider = (id, provider) => { control.state.views[id] = { id, provider }; return { dispose() {} }; };
   const plainWebview = vscode.window.registerWebviewViewProvider;
   vscode.window.registerWebviewViewProvider = (id, provider, ...rest) => {

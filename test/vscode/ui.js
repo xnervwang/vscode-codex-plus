@@ -6960,7 +6960,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           if (!e || e.document.uri.scheme !== ${JSON.stringify(HOOKS)}) return null;
           const t = vscode.window.tabGroups.activeTabGroup.activeTab;
           return { text: e.document.getText(), tab: t ? t.label : '' };`), 30000, 300);
-        const rows = doc ? doc.text.split('\n').filter((l) => /^\w+ \((changed since you last trusted it|not trusted yet)\): python/.test(l)) : [];
+        const rows = doc ? doc.text.split('\n').filter((l) => /^\w+ \((changed since you last trusted it|not trusted yet)\): .*\.py\b/.test(l)) : [];
         check(!!doc && doc.tab === 'Work plan hooks' && rows.length >= 1 && rows.some((l) => /run-event\.py/.test(l))
           && /calls run-event\.py, which runs/.test(doc.text) && /Settings > Hooks/.test(doc.text),
         'Show the hooks opens "Work plan hooks", which lists each hook with its event, whether it changed and its command, and says what '
