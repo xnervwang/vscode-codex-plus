@@ -513,8 +513,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await page.keyboard.press('Enter');
   };
   const inCodex = (sel, f = codex) => boxIn(f, sel);
+  /* Codex's own scroll-to-bottom button first, while it shows: after a scroll up, Codex 26.1201 follows new turns again
+     once that button brings the view back, and not after the scroll position is set from outside. */
   const toBottom = async (f = codex) => {
-    await f.evaluate(() => { const s = document.querySelector('[data-app-action-timeline-scroll]'); if (s) s.scrollTop = s.scrollHeight; }).catch(() => {});
+    await f.evaluate(() => {
+      const own = document.querySelector('button[class*="group/scroll-to-bottom"]');
+      if (own && own.getAttribute('aria-hidden') !== 'true') { own.click(); return; }
+      const s = document.querySelector('[data-app-action-timeline-scroll]'); if (s) s.scrollTop = s.scrollHeight;
+    }).catch(() => {});
     await sleep(800);
   };
   const toTop = async (f = codex) => {
