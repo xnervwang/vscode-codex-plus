@@ -13,7 +13,7 @@
  *                put in its place in one step, as Claude Code Plus stages its plugin
  *   installing   a second install waits for the first to finish with Codex before it stages anything
  *   lock holder  a lock left by an extension host that has exited, as one does when its window reloads during the
- *                install, is taken over at once; one whose holder runs is waited for
+ *                install, is taken over at once; while the holder runs, another install waits
  *
  * The stand-in codex program is the one test/parts/22-plugin-update.js describes, made slow at plugin/install and
  * writing its own process id beside each request, so two installs can be told apart in its log.
@@ -101,7 +101,7 @@ module.exports = async ({ eq, note, tmp }) => {
   eq([pids.length, runs], [2, 2], 'two installs at once talk to Codex one after the other, not interleaved');
   eq(listing(shared), whole, 'and leave the staged marketplace whole');
 
-  /* ── a lock left by a window that reloaded during its install, and one whose holder still runs ── */
+  /* ── who holds the lock ── */
   const cp = require('child_process');
   const lock = `${shared}.lock`;
   const holdBy = (pid) => { fs.mkdirSync(lock); fs.writeFileSync(path.join(lock, 'pid'), String(pid)); };
@@ -109,7 +109,7 @@ module.exports = async ({ eq, note, tmp }) => {
   const t0 = Date.now();
   await install.install({ binary: codex, home, stage: shared, python: install.SHIPPED_PYTHON });
   eq([Date.now() - t0 < 30000, fs.existsSync(lock)], [true, false],
-    'a lock whose extension host has exited is taken over at once, and released once the install is done');
+    'a lock whose extension host has exited is taken over without waiting out STAGE_LOCK_STALE_MS, and released once the install is done');
   const holder = cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   holdBy(holder.pid);
   let done = false;
@@ -118,5 +118,5 @@ module.exports = async ({ eq, note, tmp }) => {
   const waited = !done;
   await new Promise((r) => { holder.once('exit', r); holder.kill(); });
   await later;
-  eq([waited, done], [true, true], 'a lock whose holder still runs is waited for, and the install goes ahead once the holder has exited');
+  eq([waited, done], [true, true], 'an install waits while the lock\'s holder runs, and goes ahead once the holder has exited');
 };

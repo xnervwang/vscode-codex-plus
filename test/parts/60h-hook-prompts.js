@@ -63,9 +63,9 @@ module.exports = async ({ eq, root }) => {
   const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-extras-hook-line');
   eq(line(listNotice.bubble), 'Supervisor notice from OpenCode Agent Plus: "Port the parser" finished its turn. · Now: idle · '
     + '"Docs pass" is waiting for the user. · Reply with exactly [[quiet]] or a single dash.',
-  'a folded supervisor notice reads its sender and then the news under its heading on one line, the conversation keys left out');
+  'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys');
   eq([line(notice.bubble), line(supNotice.bubble)], ['Codex Plus notice: a command this conversation left running detached is no longer running.',
-    'Supervisor notice from Claude Code Plus: "Release checks" finished its turn.'], 'a one-line notice keeps its news, with the opening shortened');
+    'Supervisor notice from Claude Code Plus: "Release checks" finished its turn.'], 'a one-line notice keeps its news after a shortened opening');
   eq(line(longHook.bubble), 'This turn did work, and the status was last written before the turn began. · Write the status with plan-row.py.',
     "a hook's prompt is joined onto one line as it is");
   eq(line(asked.bubble), null, "the user's own message gets no folded line");

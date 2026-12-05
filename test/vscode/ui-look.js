@@ -1182,9 +1182,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     });
     model.script(null);
     await look('detached-end-notice-off', {
-      expect: 'In the Custom token mode with codexPlus.detachedEndNotices off, a second detached command, "setsid sleep 8", approved and left running, ends with no notice: '
-        + 'no Codex Plus notice comes after Codex\'s reply that it started the short job. The work plan hook may follow that reply with its folded prompt '
-        + 'asking for the status, since the turn ran a command, and Codex\'s answer to it.',
+      expect: 'In the Custom token mode with codexPlus.detachedEndNotices off, a second detached command, "setsid sleep 8", approved and left running, ends with no Codex Plus '
+        + 'notice after Codex\'s reply that it started the short job. The work plan hook may follow that reply with its folded prompt '
+        + 'asking Codex to write the status in the conversation\'s brief, since the turn ran a command, and Codex\'s answer to it.',
     }, async () => {
       await setting('tokenMode', 'custom', 'agentPlus');
       await setting('detachedEndNotices', false);

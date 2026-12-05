@@ -29,12 +29,12 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const install = require('../../src/plugin-install');
   eq([market.name, market.plugins[0].name, market.plugins[0].version], [install.MARKETPLACE, install.PLUGIN, manifest.version],
     'marketplace, plugin manifest and installer name the same plugin and version');
-  /* Codex draws a plugin's logo beside each of its tool calls, and a coloured placeholder for a plugin without one. It
-     takes the logo only from the plugin's assets/ folder. */
+  /* Codex draws a plugin's logo beside each call to that plugin's tools, and a coloured placeholder for a plugin without
+     one. It takes the logo only from the plugin's assets/ folder. */
   const logo = String((manifest.interface || {}).logo || '');
   const logoFile = path.join(plugin, ...logo.split('/'));
   eq([/^\.\/assets\/[^/]+\.png$/.test(logo), fs.existsSync(logoFile) && fs.readFileSync(logoFile).subarray(1, 4).toString('latin1')], [true, 'PNG'],
-    "the plugin names a logo, a PNG in its assets folder, for Codex to draw beside the plugin's tool calls");
+    'the plugin names a PNG logo in its assets folder');
   eq(install.DATA_DIR, 'agent-work-plan-codex-extras', 'the data directory is <plugin>-<marketplace>, as Codex names it');
 
   // Before an uninstall the plans are copied out; when that fails, nothing is removed.

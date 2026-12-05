@@ -3209,7 +3209,6 @@
   var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexExtrasHookWired';
   var HOOK_LINE = MARK + '-hook-line';
   var OWN_NOTICE = /^(?:Codex Plus notice, not a message from the user:|Supervisor notice from |Steward notice from )/;
-  /* The text of the hook's prompt or the notice in `el`, or null for any other user message. */
   function hookText(el) {
     var f = fiberOf(el);
     for (var i = 0; f && i < HOOK_UP; i++, f = f.return) {
@@ -3222,9 +3221,8 @@
     return null;
   }
   /*
-   * The folded line. A supervisor notice puts its news on the lines after "Conversations you manage changed:", which a
-   * one-line clamp of the message as Codex draws it never reaches, so the line is built from the text instead: the
-   * notice's fixed opening shortened to who sent it, the conversation keys in brackets left out, and the lines joined.
+   * A supervisor notice puts its news on the lines after "Conversations you manage changed:", which a one-line clamp of
+   * the message as Codex draws it never reaches, so the folded line is built from the text.
    */
   var NOTICE_LEAD = /^(?:(Codex Plus) notice, not a message from the user:|(?:Supervisor|Steward) notice from ([^,.:]+?)(?:, not a message from the user)?[.:](?:\s*Conversations you manage changed:)?)/;
   var NOTICE_KEY = /\s\((?:codex:|opencode-plus:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
@@ -3256,8 +3254,7 @@
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']>*{display:none !important;}'
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']::before{content:attr(' + HOOK_LINE + ');display:block;'
         + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-        /* A reply that is a lone "-", as a supervisor answers a notice that needs nothing, which Codex draws as an
-           empty list item: its bullet becomes a dim dash. */
+        /* A supervisor answers a notice that needs nothing with a lone "-", which Codex draws as an empty list item. */
         + SEL.assistant + ' [data-markdown-text-style]>ul:only-child:has(>li:only-child:empty){list-style:none !important;'
         + 'padding-inline-start:0 !important;}'
         + SEL.assistant + ' [data-markdown-text-style]>ul:only-child>li:only-child:empty::before{content:"-";'

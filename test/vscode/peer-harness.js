@@ -60,8 +60,8 @@ const NEW_TAB = 'Codex Plus: New Codex Conversation in a Tab';
 const MODES = { bypass: 'Full access', default: 'Ask for approval' };
 /* A Unix socket's path holds at most 104 bytes on macOS, and Codex listens on <CODEX_HOME>/ipc/ipc.sock. */
 const SOCKET_MAX = 103;
-/* A tab's title without the marks Codex Plus draws with it: the hourglass of a temporary conversation, the crown of a
-   supervisor and the envelope of an unread reply. */
+/* Codex Plus draws marks with a tab's title: the hourglass of a temporary conversation, the crown of a supervisor and
+   the envelope of an unread reply. */
 const bare = (text) => withoutMarks(String(text || '')).replace(/\s+/g, ' ').trim();
 
 /*
@@ -467,8 +467,8 @@ const peek = (page, handle, supKey, key) => supervise(page, handle, supKey, 'sup
 const NOTICE = /^(?:Supervisor notice from |Steward notice from |Handoff from )/;
 async function lastNotice(page, handle, supKey) {
   const f = await pageOf(page, known(handle, supKey));
-  /* Read from the nodes, not innerText: Codex Plus folds a notice to one line drawn from its own copy of the text and
-     hides Codex's drawing of it, so innerText of a folded notice is empty. */
+  /* Read from the nodes, not innerText: a folded notice shows only a line Codex Plus draws from its own copy of the
+     text, with Codex's nodes hidden, so innerText of a folded notice is empty. */
   const read = () => f.evaluate((source) => {
     const re = new RegExp(source);
     const BLOCK = /^(?:P|LI|UL|OL|DIV|PRE|BLOCKQUOTE|H[1-6])$/;

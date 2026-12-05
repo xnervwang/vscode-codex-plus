@@ -28,8 +28,7 @@ const FOUR = [
     reply: ['Make the inventory sync backoff cap configurable through SYNC_MAX_BACKOFF_MS.'] },
 ];
 
-/* A conversation that supervises others: a supervisor notice as Claude Code Plus words it, answered with a lone dash,
-   the answer the notice asks for when none of it needs the user. */
+/* A supervisor notice as Claude Code Plus words it. */
 const NOTICES = [
   { user: 'Supervisor notice from Claude Code Plus, not a message from the user. Conversations you manage changed:\n'
       + '- "Release checks" (0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d07) finished its turn.\n'

@@ -215,11 +215,10 @@ function stageMarketplace(stage, source = SOURCE, python = SHIPPED_PYTHON) {
 
 /*
  * One install at a time per staging folder, across the windows of the editor: a second window's staging would replace
- * the folder Codex is copying from. The lock is a directory beside the folder, since mkdir is atomic, holding the
- * process id of the extension host that took it. A lock whose holder has exited, as one does when the window reloads
- * during the install that runs at its first start, is taken over at once. One older than STAGE_LOCK_STALE_MS is taken
- * over too, as an install is bounded by the app-server's timeout and the holder's id may since belong to another
- * process.
+ * the folder Codex is copying from. The lock is a directory beside the folder, since mkdir is atomic, with the process
+ * id of the extension host that took it. A window reloaded during an install leaves its lock behind, so a lock whose
+ * holder has exited is taken over at once. A lock older than STAGE_LOCK_STALE_MS is taken over whatever id it holds,
+ * as an install is bounded by the app-server's timeout and the id may since belong to another process.
  */
 const STAGE_LOCK_STALE_MS = 120000;
 const STAGE_LOCK_WAIT_MS = 130000;

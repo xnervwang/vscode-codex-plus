@@ -2358,7 +2358,6 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         model.script(null);
       }
       check(!!await until(async () => (await byUser()) === false, 60000, 1000), 'supervisor: the turn the notice started is not the user\'s', await byUser());
-      /* What the supervisor's page draws for that turn. */
       const drawn = await until(async () => {
         for (const f of page.frames()) {
           const d = await f.evaluate((name) => {
@@ -2375,9 +2374,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return null;
       }, 30000, 500);
       check(!!drawn && drawn.line.startsWith(`Supervisor notice from Claude Code Plus: "${other.title}" finished its turn.`),
-        'supervisor: the notice is folded to one line that starts with who sent it and the conversation it is about', drawn);
-      check(!!drawn && drawn.dash === '"-"', 'supervisor: the model\'s lone "-" reply is drawn as a dash, not as an empty bullet', drawn);
-      check(!!drawn && drawn.imgs.some((i) => /work plan/i.test(i.alt)), 'supervisor: Codex draws the work plan plugin\'s logo beside its tool calls', drawn);
+        'supervisor: the notice is folded to one line that starts with its sender and the conversation it is about', drawn);
+      check(!!drawn && drawn.dash === '"-"', 'supervisor: the model\'s lone "-" reply is drawn as a dash', drawn);
+      check(!!drawn && drawn.imgs.some((i) => /work plan/i.test(i.alt)), 'supervisor: the supervisor\'s page draws the work plan plugin\'s logo', drawn);
       /* The later steps use threads[0] again, not as a supervisor. */
       fs.rmSync(path.join(data, 'stewards.json'), { force: true });
       const plain = await until(async () => { const l = await tabLabel(); return l && !l.includes(CROWN) && l; }, 30000, 1000);

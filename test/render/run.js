@@ -889,8 +889,6 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
   if (want('notices')) try {
     await scrollTo(s, 'bottom');
     await sleep(800);
-    /* The notice's bubble and the lone-dash reply as drawn: the folded line's text and height against the line height,
-       whether Codex's own list is hidden, and the reply's list marker. */
     const read = () => s.b.evaluate(`(() => {
       const bubbles = [...document.querySelectorAll('[data-user-message-bubble]')];
       const notice = bubbles.find((b) => /Supervisor notice/.test(b.textContent)), other = bubbles.find((b) => /waiting for me/.test(b.textContent));
@@ -912,8 +910,8 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     await shot(s, 'notices');
     console.log(`  note  notices: the folded line reads ${folded.line}`);
     check(folded.fold === 'fold' && /^"Supervisor notice from Claude Code Plus: \\"Release checks\\" finished its turn\. · Now: idle; doing: Run the release checks · /.test(folded.line || ''),
-      'notices: a folded supervisor notice shows who sent it and then the news from the lines under its heading, joined, without the conversation key', folded);
-    check(folded.lines !== null && folded.lines <= 1.5 && !folded.listShown, 'notices: and it takes one line, Codex\'s own drawing of the notice hidden', folded);
+      'notices: the folded line of a supervisor notice has who sent it and then the news after the notice\'s opening, without the conversation key', folded);
+    check(folded.lines !== null && folded.lines <= 1.5 && !folded.listShown, 'notices: and it takes one line, with Codex\'s own nodes for the notice hidden', folded);
     check(!folded.otherFolded, 'notices: the user\'s own message is not folded', folded);
     check(folded.marker === 'none' && folded.dash === '"-"' && folded.replyLines <= 1.5,
       'notices: a reply that is a lone "-" shows a dash on one line, not an empty bullet', folded);
