@@ -1180,8 +1180,19 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
   /* The test for a thread of `folders`: in one of them, below one, or in a linked git worktree of their repositories;
      with no folders, every thread passes. treeOf names the worktree a thread is in, or gives '' for one in the folders
      themselves. */
+  /* The list asks for the same folders each time, and resolving their paths and git worktrees again every time costs
+     a read per folder; a folder renamed or a worktree added shows within FOLDERS_KEPT_MS. */
+  const FOLDERS_KEPT_MS = 60e3;
+  let foldersKept = { key: '', at: 0, keep: null };
   const inFolders = (folders) => {
     if (!Array.isArray(folders) || !folders.length) return Object.assign(() => true, { treeOf: () => '' });
+    const key = JSON.stringify(folders);
+    if (foldersKept.key === key && Date.now() - foldersKept.at < FOLDERS_KEPT_MS) return foldersKept.keep;
+    const keep = foldersIn(folders);
+    foldersKept = { key, at: Date.now(), keep };
+    return keep;
+  };
+  const foldersIn = (folders) => {
     const memo = new Map();
     const test = folderTest(folders, memo);
     const trees = worktreesOf(folders).map((w) => ({ name: w.name, test: folderTest([w.path], memo) }));
@@ -1258,7 +1269,9 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       await snapshotIn();
       const keep = inFolders(folders);
       const here = openNow() || new Set();
-      const all = (reader.threads() || []).filter(keep).map((t) => {
+      /* Only the rows of the page asked for are built; the cursor depends on how many there are, not on what they say. */
+      const page = sessionList.pageOf((reader.threads() || []).filter(keep), cursor, limit);
+      page.sessions = page.sessions.map((t) => {
         const s = sessionList.sessionOf(t, source.threadState(t.id), reader.goal(t.id), source.holdersOf(t.id), { here: here.has(t.id) });
         const tree = keep.treeOf(t);
         if (tree) s.worktree = tree.slice(0, 100);
@@ -1266,7 +1279,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         if (viewed > 0) s.viewedAt = viewed;
         return s;
       });
-      return sessionList.pageOf(all, cursor, limit);
+      return page;
     },
     onDidChangeSessions: sessionsChanged.event,
     sessionActions: Object.freeze({ open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, own: sessionList.OWN }),

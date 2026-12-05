@@ -86,6 +86,12 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(seenTimes.every((v) => Number.isFinite(v) && v > 0), true, 'each conversation says when the user last saw it, for the list\'s read marks');
     const two = await src.listSessions({ folders: [home], cursor: null, limit: 2 });
     eq([two.sessions.length, two.cursor], [2, '2'], 'a page at a time');
+    let built = 0;
+    const holders = src.holdersOf;
+    src.holdersOf = (id) => { built++; return holders(id); };
+    const rest = await src.listSessions({ folders: [home], cursor: two.cursor, limit: 2 });
+    src.holdersOf = holders;
+    eq([rest.sessions.length, rest.cursor, built], [2, null, 2], 'and only the rows of the page asked for are built');
     /* Codex records its pass over the rollouts in backfill_state; until it is complete the archived marks may be missing. */
     const { DatabaseSync } = require('node:sqlite');
     const state = new DatabaseSync(path.join(home, 'state_5.sqlite'));

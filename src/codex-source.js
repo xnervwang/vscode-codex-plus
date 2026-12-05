@@ -643,13 +643,18 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     for (let i = 0; i < out.length && out.length < 200; i++) for (const k of kids.get(out[i]) || []) if (!out.includes(k)) out.push(k);
     return out;
   }
+  /* Built once per snapshot: the reader hands out a new thread list with each one. */
+  let childrenKept = { threads: null, kids: null };
   function childIndex() {
+    const threads = reader.threads();
+    if (threads && childrenKept.threads === threads) return childrenKept.kids;
     const kids = new Map();
-    for (const t of reader.threads() || []) {
+    for (const t of threads || []) {
       if (t.kind !== 'subagent' || !t.parent) continue;
       if (!kids.has(t.parent)) kids.set(t.parent, []);
       kids.get(t.parent).push(t.id);
     }
+    childrenKept = { threads, kids };
     return kids;
   }
   function leftOf(id, kids = childIndex(), now = Date.now()) {
