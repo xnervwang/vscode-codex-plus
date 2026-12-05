@@ -48,6 +48,7 @@ const fakeModel = require('./lib/fake-model');
 const fakeHome = require('./lib/fake-home');
 const { codexToInstall } = require('./run');
 const { rolloutState } = require('../../src/codex-files');
+const { withoutMarks } = require('../../src/title-marks');
 
 const COMPOSER = '[data-codex-composer-root] [contenteditable="true"]';
 /* Codex's permissions button in the message box's toolbar, as src/page/codex-extras-page.js finds it. */
@@ -59,8 +60,9 @@ const NEW_TAB = 'Codex Plus: New Codex Conversation in a Tab';
 const MODES = { bypass: 'Full access', default: 'Ask for approval' };
 /* A Unix socket's path holds at most 104 bytes on macOS, and Codex listens on <CODEX_HOME>/ipc/ipc.sock. */
 const SOCKET_MAX = 103;
-const ENVELOPES = /(?:\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g;
-const bare = (text) => String(text || '').replace(ENVELOPES, ' ').replace(/\s+/g, ' ').trim();
+/* A tab's title without the marks Codex Plus draws with it: the hourglass of a temporary conversation, the crown of a
+   supervisor and the envelope of an unread reply. */
+const bare = (text) => withoutMarks(String(text || '')).replace(/\s+/g, ' ').trim();
 
 /*
  * Reads the outcome and reason from a message_conversation answer, by how messaging.describe() starts it (Agent
@@ -465,9 +467,16 @@ const peek = (page, handle, supKey, key) => supervise(page, handle, supKey, 'sup
 const NOTICE = /^(?:Supervisor notice from |Steward notice from |Handoff from )/;
 async function lastNotice(page, handle, supKey) {
   const f = await pageOf(page, known(handle, supKey));
+  /* Read from the nodes, not innerText: Codex Plus folds a notice to one line drawn from its own copy of the text and
+     hides Codex's drawing of it, so innerText of a folded notice is empty. */
   const read = () => f.evaluate((source) => {
     const re = new RegExp(source);
-    const texts = [...document.querySelectorAll('[data-user-message-bubble]')].map((b) => b.innerText.trim()).filter((t) => re.test(t));
+    const BLOCK = /^(?:P|LI|UL|OL|DIV|PRE|BLOCKQUOTE|H[1-6])$/;
+    const textOf = (n) => [...n.childNodes].map((c) => (c.nodeType === 3 ? c.nodeValue : c.nodeName === 'BR' ? '\n'
+      : c.nodeType === 1 ? (BLOCK.test(c.nodeName) ? `\n${textOf(c)}\n` : textOf(c)) : '')).join('');
+    const lines = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+    const texts = [...document.querySelectorAll('[data-user-message-bubble]')]
+      .map((b) => lines(textOf(b.querySelector('[data-markdown-text-tone]') || b))).filter((t) => re.test(t));
     return texts.length ? texts[texts.length - 1] : null;
   }, NOTICE.source).catch(() => null);
   return (await until(read, 8000, 500)) || null;

@@ -215,6 +215,10 @@ async function testStage() {
         }
       })();
       try {
+        /* Codex Plus puts a crown after a supervisor's title on its tab, and the calls below find the tab by its title. */
+        const crowned = await until(async () => (await page.locator('.tabs-container .tab .label-name').allTextContents().catch(() => []))
+          .find((t) => t.startsWith(A) && t.includes('\u{1F451}')), 60000, 1000);
+        check(!!crowned, 'supervise: the supervisor\'s tab shows its crown before the calls that find the tab by its title', crowned);
         const notice = `Supervisor notice from Claude Code Plus, not a message from the user: "${B}" finished its turn.`;
         const told = await w.call("const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus; return await ap.deliver(arg);",
           { sourceId: 'codex', sessionId: ida, text: notice }, 90000);
