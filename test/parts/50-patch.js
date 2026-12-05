@@ -47,7 +47,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const pbackup = html + page.BACKUP_SUFFIX;
     const p = page.patchSource(fs.readFileSync(fs.existsSync(pbackup) ? pbackup : html, 'utf8'));
     if (p.error) bad(`${name}: page: ${p.error}`);
-    else if (p.out.indexOf(`src="./${page.PAGE_FILE}"`) < p.out.search(/src="\.\/assets\/index-/)) ok(`${name}: the page script goes in ahead of Codex's entry script`);
+    else if (p.out.indexOf(`src="./${page.PAGE_FILE}"`) < p.out.search(/<script type="module"[^>]*src="\.\/assets\//)) ok(`${name}: the page script goes in ahead of Codex's entry script`);
     else bad(`${name}: the page script is not ahead of Codex's entry script`);
   }
 

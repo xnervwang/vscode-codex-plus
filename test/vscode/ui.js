@@ -2376,7 +2376,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       check(!!drawn && drawn.line.startsWith(`Supervisor notice from Claude Code Plus: "${other.title}" finished its turn.`),
         'supervisor: the notice is folded to one line that starts with its sender and the conversation it is about', drawn);
       check(!!drawn && drawn.dash === '"-"', 'supervisor: the model\'s lone "-" reply is drawn as a dash', drawn);
-      check(!!drawn && drawn.imgs.some((i) => /work plan/i.test(i.alt)), 'supervisor: the supervisor\'s page draws the work plan plugin\'s logo', drawn);
+      /* Codex 26.1201 draws an icon of its own beside the work plan plugin's tool calls, not the plugin's logo. */
+      if (drawn && !drawn.imgs.length) note('supervisor: this Codex draws no image beside the work plan plugin\'s tool calls, so its logo was not looked for');
+      else check(!!drawn && drawn.imgs.some((i) => /work plan/i.test(i.alt)), 'supervisor: the supervisor\'s page draws the work plan plugin\'s logo', drawn);
       /* The later steps use threads[0] again, not as a supervisor. */
       fs.rmSync(path.join(data, 'stewards.json'), { force: true });
       const plain = await until(async () => { const l = await tabLabel(); return l && !l.includes(CROWN) && l; }, 30000, 1000);

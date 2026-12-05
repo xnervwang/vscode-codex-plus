@@ -42,7 +42,9 @@ const mark = () => `${ANY_MARK}${VERSION}-${crypto.createHash('sha256').update(p
 
 const EDITS = [{
   name: 'page script',
-  re: /(<script type="module" crossorigin src="\.\/assets\/index-[\w-]+\.js"><\/script>)/g,
+  /* Codex's entry scripts: one index-<hash>.js up to 26.1123, a run of <number>.<hash>.js at the end of the body from
+     26.1201. The run is one match, and the page script goes ahead of all of it. */
+  re: /((?:<script type="module" (?:crossorigin )?src="\.\/assets\/(?:index-[\w-]+|\d+\.[0-9a-f]+)\.js"><\/script>)+)/g,
   to: (m, entry) => `${mark()}<script type="module" src="./${PAGE_FILE}"></script>\n    ${entry}`,
 }];
 

@@ -102,6 +102,18 @@ module.exports = async ({ eq, root, tmp }) => {
   show(notice());
   step(1);
   eq(page.conflicts().slice(-2), [['cleared', '01a3-other', 1], ['retrying', '01a2-thread', 0]], 'the count also starts again for a notice that appears once the last one has gone');
+  const from = clicks;
+  disabled = true;
+  dom.runTimers();
+  dom.runTimers();
+  const held = clicks - from;
+  dom.runTimers();
+  eq([held, clicks - from], [0, 1], 'a Retry still disabled at the third step in a row is clicked anyway, as Codex 26.1201 leaves it disabled after a resume that failed');
+  dom.runTimers();
+  eq(clicks - from, 2, 'and from then on at every step while that notice stays, disabled or not');
+  disabled = false;
+  show(null);
+  step(2);
 
   /* "Couldn't load messages", which the conflict also leaves behind. */
   {

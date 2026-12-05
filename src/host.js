@@ -73,7 +73,7 @@ const EDITS = [
   },
   {
     name: 'conversation panels',
-    re: /(let\{conversationId:([\w$]+)\}=([\w$]+)[,;][\s\S]{0,1500}?)(this\.editorPanels\.set\(([\w$]+),\{ready:!1,pendingMessages:\[\],initialRoute:)/g,
+    re: /(let\{conversationId:([\w$]+)\}=([\w$]+)[,;][\s\S]{0,1500}?)(this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:)/g,
     to: (m, before, conv, route, set, panel) => `${before}${call('__codexExtrasPanel', `${panel},${conv},this,${route}.path`)},${set}`,
   },
   /*
@@ -87,7 +87,7 @@ const EDITS = [
   },
   {
     name: 'other panels',
-    re: /this\.editorPanels\.set\(([\w$]+),\{ready:!1,pendingMessages:\[\],initialRoute:([\w$]+)\?\.initialRoute\}\)/g,
+    re: /this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:([\w$]+)\?\.initialRoute\}\)/g,
     to: (m, panel, opts) => `${m},${call('__codexExtrasPanel', `${panel},null,this,${opts}?.initialRoute`)}`,
   },
   /*

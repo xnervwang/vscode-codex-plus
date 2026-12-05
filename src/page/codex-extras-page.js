@@ -1427,6 +1427,11 @@
    */
   var CONFLICT_TITLE = 'localConversation.writerConflict.title', HISTORY_FAILED = 'localConversation.historyLoadFailed', ALERT_UP = 30;
   var CONFLICT_FIRST_MS = 3000, CONFLICT_EVERY_MS = 5000, CONFLICT_FAST_TRIES = 24, CONFLICT_SLOW_MS = 15000, CONFLICT_TRIES = 48;
+  /* Codex disables Retry while it resumes the conversation. From 26.1201 the button stays disabled after a resume that
+     failed, so once it has been disabled for this many steps in a row it is clicked at every step for as long as that
+     notice stays. */
+  var CONFLICT_DISABLED_STEPS = 3;
+  var conflictDisabled = 0, conflictStuck = false;
   var CONFLICT_DEBOUNCE_MS = 300, HISTORY_TRIES = 3;
   var conflictObserver = null, conflictDue = 0, conflictTimer = 0, conflictWaiting = false;
   var conflictFor = null, conflictTries = 0, conflictMissed = 0, historyTimer = 0, historyTries = 0;
@@ -1478,13 +1483,15 @@
         tellConflict('cleared', conflictFor, conflictTries);
         if (!historyTimer) { historyTries = 0; retryHistory(); }
       }
-      conflictFor = null; conflictTries = 0; conflictMissed = 0;
+      conflictFor = null; conflictTries = 0; conflictMissed = 0; conflictDisabled = 0; conflictStuck = false;
       return;
     }
     conflictMissed = 0;
-    if (n.thread !== conflictFor) { conflictFor = n.thread; conflictTries = 0; }
+    if (n.thread !== conflictFor) { conflictFor = n.thread; conflictTries = 0; conflictDisabled = 0; conflictStuck = false; }
     if (conflictTries >= CONFLICT_TRIES) return;
-    if (!n.disabled) {
+    conflictDisabled = n.disabled ? conflictDisabled + 1 : 0;
+    if (conflictDisabled >= CONFLICT_DISABLED_STEPS) conflictStuck = true;
+    if (!n.disabled || conflictStuck) {
       if (!conflictTries) tellConflict('retrying', n.thread, 0);
       conflictTries++;
       try { n.retry(); } catch (e) { /* Codex's own to handle */ }
@@ -1498,10 +1505,10 @@
     var n = conflictNotice();
     if (!n) {
       /* Gone after the retries stopped: whatever happened to it, a later notice starts afresh. */
-      if (conflictTries >= CONFLICT_TRIES) { conflictFor = null; conflictTries = 0; conflictMissed = 0; }
+      if (conflictTries >= CONFLICT_TRIES) { conflictFor = null; conflictTries = 0; conflictMissed = 0; conflictDisabled = 0; conflictStuck = false; }
       return;
     }
-    if (n.thread !== conflictFor) { conflictFor = n.thread; conflictTries = 0; conflictMissed = 0; }
+    if (n.thread !== conflictFor) { conflictFor = n.thread; conflictTries = 0; conflictMissed = 0; conflictDisabled = 0; conflictStuck = false; }
     if (conflictTries >= CONFLICT_TRIES) return;
     conflictTimer = setTimeout(conflictStep, !conflictTries ? CONFLICT_FIRST_MS : conflictTries < CONFLICT_FAST_TRIES ? CONFLICT_EVERY_MS : CONFLICT_SLOW_MS);
   }
