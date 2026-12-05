@@ -200,13 +200,18 @@ function indexNames(home) {
  * it. While the database's data_version on that connection and the index are unchanged, the list read last is returned
  * again. Each thread in it is a fresh copy, because callers add fields to the threads.
  */
-function listThreads(home = codexHome()) {
+/* The list read last while the database and the index are unchanged, else null; with what it was checked against. */
+function keptList(home) {
   const file = stateDbPath(home);
   const version = dataVersion(file);
   const index = indexNames(home);
-  if (version && listed && listed.file === file && listed.db === version.db && listed.value === version.value && listed.index === index.key) {
-    return listed.threads.map((t) => ({ ...t }));
-  }
+  const fresh = version && listed && listed.file === file && listed.db === version.db && listed.value === version.value && listed.index === index.key;
+  return { kept: fresh ? listed : null, file, version, index };
+}
+
+function listThreads(home = codexHome()) {
+  const { kept, file, version, index } = keptList(home);
+  if (kept) return kept.threads.map((t) => ({ ...t }));
   listed = null;
   const info = query("select name from pragma_table_info('threads')", home);
   if (info && info.length) {
@@ -218,7 +223,8 @@ function listThreads(home = codexHome()) {
       const threads = rows.map((r) => ({ ...normalizeThread(named(r)), namedMs: index.times.get(String(r.id || '')) || 0 }))
         .sort((a, b) => b.updatedMs - a.updatedMs);
       if (version && open.get(file) === version.db) {
-        listed = { file, db: version.db, value: version.value, index: index.key, threads: threads.map((t) => ({ ...t })) };
+        listed = { file, db: version.db, value: version.value, index: index.key, threads: threads.map((t) => ({ ...t })),
+          rollouts: new Map(threads.map((t) => [t.id, t.rollout])) };
       }
       return threads;
     }
@@ -621,9 +627,15 @@ function openCommands(lines) {
 /** The rollout of one thread: from the database when it knows, else by searching sessions/ for the id. */
 function rolloutOf(id, home = codexHome(), threads = null) {
   if (!THREAD_ID.test(String(id || ''))) return '';
-  const list = threads || listThreads(home) || [];
-  const t = list.find((x) => x.id === id);
-  if (t && t.rollout && existingRollout(t.rollout)) return t.rollout;
+  let known = '';
+  /* The kept list is looked up by id rather than copied whole, as listThreads() would. */
+  const kept = threads ? null : keptList(home).kept;
+  if (kept) known = kept.rollouts.get(id) || '';
+  else {
+    const t = (threads || listThreads(home) || []).find((x) => x.id === id);
+    known = (t && t.rollout) || '';
+  }
+  if (known && existingRollout(known)) return known;
   return findRollout(id, home);
 }
 

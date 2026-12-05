@@ -40,6 +40,19 @@ module.exports = ({ ok, bad, eq, tmp }) => {
     const unread = files.unreadThreads();
     eq([...unread.keys()], [made[2].id], 'an unread receipt marks only that thread');
     eq(files.rolloutOf(made[0].id), made[0].rollout, 'finds a rollout through the database');
+    {
+      const { DatabaseSync } = require('node:sqlite');
+      const moved = made[0].rollout.replace(/\.jsonl$/, '-moved.jsonl');
+      fs.copyFileSync(made[0].rollout, moved);
+      const db = new DatabaseSync(files.stateDbPath());
+      db.prepare('update threads set rollout_path = ? where id = ?').run(moved, made[0].id);
+      db.close();
+      eq(files.rolloutOf(made[0].id), moved, 'and the one the database names once that changes, not the one it named when the list was last read');
+      const back = new DatabaseSync(files.stateDbPath());
+      back.prepare('update threads set rollout_path = ? where id = ?').run(made[0].rollout, made[0].id);
+      back.close();
+      fs.unlinkSync(moved);
+    }
     eq(files.sessionMeta(made[0].rollout).id, made[0].id, 'reads session_meta from the first line');
 
     // A huge last line must not hide the turn start behind the first window.
