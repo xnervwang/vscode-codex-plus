@@ -45,14 +45,25 @@ function cleanHtml(dir) {
 /*
  * The asset of Codex's page that holds its capnweb module: the one module that defines the session's getRemoteMain and
  * has the transport's encodingLevel. 26.1021 ships it as a module of its own (dist-*.js), 26.1106 inside an app-initial
- * chunk. File names change with each Codex build, so it is found by what it contains.
+ * chunk, and 26.1201 as one of the module factories of an rspack chunk under assets/async, which exports the factories
+ * rather than the classes (harness/codex-host.js runs that factory). File names change with each Codex build, so it is
+ * found by what it contains. The path is relative to assets/.
  */
 function capnwebAsset(dir) {
   const assets = path.join(dir, 'webview', 'assets');
+  const has = (text) => text.includes('getRemoteMain(){') && text.includes('encodingLevel');
   for (const n of fs.readdirSync(assets).sort()) {
     if (!n.endsWith('.js')) continue;
     const text = fs.readFileSync(path.join(assets, n), 'utf8');
-    if (text.includes('getRemoteMain(){') && text.includes('encodingLevel') && /export\s*\{/.test(text)) return n;
+    if (has(text) && /export\s*\{/.test(text)) return n;
+  }
+  const chunks = path.join(assets, 'async');
+  let names = [];
+  try { names = fs.readdirSync(chunks).sort(); } catch (_) { names = []; }
+  for (const n of names) {
+    if (!n.endsWith('.js')) continue;
+    const text = fs.readFileSync(path.join(chunks, n), 'utf8');
+    if (has(text) && text.includes('__webpack_modules__')) return `async/${n}`;
   }
   return '';
 }
