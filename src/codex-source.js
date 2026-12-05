@@ -300,7 +300,12 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     }
     return patching.deliver(sessionId, text);
   });
-  const checks = messages.createMessageCheck({ rolloutOf: (id) => files.rolloutOf(id), tail: (file, bytes) => files.tailLines(file, bytes), trusted, log });
+  /* The rollout the snapshot names, when it is still there, so a check does not query Codex's database on this thread. */
+  const rolloutNow = (id) => {
+    const t = reader.thread(id);
+    return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id);
+  };
+  const checks = messages.createMessageCheck({ rolloutOf: rolloutNow, tail: (file, bytes) => files.tailLines(file, bytes), trusted, log });
   const subs = [];
   /*
    * Whether the user has gone somewhere else since Codex's sidebar last came to the front. The sidebar has no signal

@@ -605,7 +605,8 @@ async function activate(context) {
      app-server as the session list's Rename does. */
   const titles = retitle.createRetitle({ dir: () => install.planDir(files.codexHome()), log: say,
     shownHere: () => [...memory.openThreads(), patching.sidebarShowing()].filter(Boolean),
-    rolloutOf: (id) => files.rolloutOf(id), tail: (file, bytes) => files.tailLines(file, bytes),
+    rolloutOf: (id) => { const t = reader.thread(id); return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id); },
+    tail: (file, bytes) => files.tailLines(file, bytes),
     trusted: () => trusted() && keepsShared(),
     refuse: (id, name, { asked }) => titleRecord.refusal(titleRecord.read(install.planDir(files.codexHome()), id), { title: name, asked }),
     rename: async (id, name, { by }) => {
