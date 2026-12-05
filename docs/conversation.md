@@ -58,6 +58,10 @@ When another conversation sends a message, the first line of the input reads `Me
 
 For a message the supervisor sends under its own name, the label reads "Message from supervisor <title> · not from you" and the bar is purple. Like the supervisor badge, these labels appear in English or Chinese according to `codexPlus.supervisorBadgeLanguage`.
 
+## Messages a wake-up sent
+
+A [wake-up](work-plan.md#wake-ups) sends its prompt as a message whose first line says the wake-up's timer sent it. On Codex's page that line is hidden and a grey badge at the top of the message reads "Scheduled wake-up", or 定时唤醒 when VS Code's display language is Chinese. The message keeps the look of your own messages. Claude Code Plus shows the same badge.
+
 ## Links to your other conversations
 
 When a reply names another of your conversations, Codex Plus shows the name as a link in the theme's link colour. Agent Plus supplies conversations from every agent it knows, including Claude Code. Codex Plus leaves the reply unchanged while Codex writes it and adds links about half a second after the reply is complete, once Codex has drawn it again.
