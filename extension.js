@@ -1558,14 +1558,13 @@ const RUN_EVENT_NOTE = [
     + 'that tell other VS Code windows this conversation is waiting for your approval.',
   'After compaction, they repeat the time-zone and reply-image notes that compaction dropped.',
 ].join('\n');
-/* The hooks a trust dialog asks about, in full, opened from its Show the Hooks button as a read-only document. */
 const HOOKS_SCHEME = 'codex-plus-hooks';
 const HOOKS_TITLE = 'Work plan hooks';
 let hooksText = '';
 let hooksChanged = null;
 async function showHooks(home, review) {
   const state = (h) => (h.trustStatus === 'modified' ? 'changed since you last trusted it' : 'not trusted yet');
-  hooksText = [`The work plan hooks Codex asks you to trust, from the plugin in ${home}:`, '',
+  hooksText = [`Codex is asking you to trust these hooks from the work plan plugin installed in ${home}:`, '',
     ...review.map((h) => `${h.eventName} (${state(h)}): ${h.command}`),
     ...(review.some((h) => /run-event\.py/.test(String(h.command || ''))) ? ['', RUN_EVENT_NOTE] : []),
     '', 'You can also trust them in Codex: Settings > Hooks.', ''].join('\n');
@@ -1600,17 +1599,19 @@ async function trustPlugin(say, { interactive, command = false, installed = fals
       return;
     }
     const go = 'Trust them', show = 'Show the hooks';
-    /* Only the count goes in the dialog: with the commands in it, a dialog grows taller than a laptop's screen and its
-       buttons end up out of reach. */
+    /* Only the counts go in the dialog: with the commands listed, it grows taller than a laptop's screen and its buttons
+       end up out of reach. */
     const n = st.review.length, changed = st.review.filter((h) => h.trustStatus === 'modified').length;
-    const since = !changed ? '' : changed === n ? `: ${n === 1 ? 'it' : 'they'} changed since you last trusted ${n === 1 ? 'it' : 'them'}`
-      : `: ${changed} changed since you last trusted them, and ${n - changed} ${n - changed === 1 ? 'is' : 'are'} not trusted yet`;
-    const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs hooks outside its `
-      + 'sandbox. Show the hooks lists their commands and what they do.';
+    const since = !changed ? '' : n === 1 ? ': it has changed since you last trusted it'
+      : changed === n ? `: all ${n} have changed since you last trusted them`
+      : `: ${changed} ${changed === 1 ? 'has' : 'have'} changed since you last trusted ${changed === 1 ? 'it' : 'them'}, and ${n - changed} `
+        + `${n - changed === 1 ? 'is' : 'are'} not trusted yet`;
+    const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
+      + `its sandbox. Choose "Show the hooks" to review ${n === 1 ? 'the hook\'s command' : 'the hooks\' commands'}.`;
     let pick = await noticeTime.warning(vscode, 'Trust the work plan hooks in Codex?', { modal: interactive || round > 0, detail }, go, show, 'Open Codex settings');
     if (pick === show) {
       await showHooks(home, st.review).catch((e) => say(`showing the work plan hooks: ${e.message}`));
-      pick = await noticeTime.warning(vscode, `Trust the ${n === 1 ? 'work plan hook' : `${n} work plan hooks`} listed in "${HOOKS_TITLE}"?`, go, 'Open Codex settings');
+      pick = await noticeTime.warning(vscode, `Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, go, 'Open Codex settings');
     }
     if (pick !== go) problem('trust', NOT_TRUSTED);
     if (pick === 'Open Codex settings') { try { await vscode.commands.executeCommand('chatgpt.openSidebar'); } catch (_) { /* gone */ } return; }

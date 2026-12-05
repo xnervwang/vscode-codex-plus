@@ -604,7 +604,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     if (!patched) note(`Codex was not patched in 120 s: ${JSON.stringify(await patchState())}`);
     await look('trust-hooks-prompt', {
       expect: 'Codex Plus asks, in a modal dialog in the middle of the dimmed window or in a notification at the bottom right, "Trust the work plan hooks in Codex?". '
-        + 'A dialog says in a sentence or two how many work plan hooks need trust and that Codex runs them outside its sandbox, lists no command, '
+        + 'A dialog gives the number of work plan hooks that need trust and says Codex runs them outside its sandbox. It lists no command, '
         + 'is well under the window\'s height, and has Trust them, Show the hooks, Open Codex settings and Cancel all in view. ' + NOTICE_TIME,
     }, async () => {
       const box = await until(trustShown, 60000, 500);

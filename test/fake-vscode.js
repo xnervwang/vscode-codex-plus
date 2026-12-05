@@ -108,7 +108,6 @@ function create() {
       showWarningMessage: answer,
       showErrorMessage: answer,
       setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return { dispose() {} }; },
-      /* A document shown, with the text its provider gave, is recorded in state.documents. */
       showTextDocument: async (doc, opts) => { state.documents.push({ uri: String(doc.uri), text: doc.getText(), opts }); return {}; },
       /* Answered by state.pickAnswer(items) when a test sets one, else dismissed; likewise state.inputAnswer. */
       showQuickPick: async (items) => { const list = await items; state.picks.push(list); return state.pickAnswer ? state.pickAnswer(list) : undefined; },
