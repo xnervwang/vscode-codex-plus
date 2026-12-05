@@ -462,6 +462,31 @@ const NO_FIGURES = { type: 'codex-extras-figures', text: '' };
 const NO_USAGE = { type: 'codex-extras-usage', usage: null };
 
 /*
+ * The settings, figures, usage and times of a page's conversation go out on every refresh, and each one makes the page
+ * redo its marks, while they change far less often. So each type goes to a page again only when it differs from the
+ * last one sent there, or once the page has loaded afresh (its time zone message).
+ */
+const lastSent = new WeakMap();
+let sidebarLastSent = new Map();
+function postChanged(panel, msg) {
+  let webview = null;
+  try { webview = panel.webview; } catch (_) { return; }
+  if (!webview) return;
+  let sent = lastSent.get(webview);
+  if (!sent) { sent = new Map(); lastSent.set(webview, sent); }
+  const json = JSON.stringify(msg);
+  if (sent.get(msg.type) === json) return;
+  sent.set(msg.type, json);
+  postTo(panel, msg);
+}
+function postChangedToSidebar(msg) {
+  const json = JSON.stringify(msg);
+  if (sidebarLastSent.get(msg.type) === json) return;
+  sidebarLastSent.set(msg.type, json);
+  postToSidebar(msg);
+}
+
+/*
  * Each page gets the Agent map of its conversation (src/agent-map.js) only when it differs from the last one sent to
  * that page. A freshly loaded page reports its time zone first, and that message triggers a resend.
  */
@@ -1371,7 +1396,7 @@ async function refreshPanels() {
   if (meterOn && typeof deps.compactLimit === 'function') { try { limit = deps.compactLimit() || 0; } catch (_) { limit = 0; } }
   /* The sidebar's page draws from the same settings; the times and figures of its conversation are worth reading only
      while it is showing. */
-  postToSidebar(view);
+  postChangedToSidebar(view);
   const convos = convosNow();
   if (side) postConvosToSidebar(side, convos);
   if (side || sidebarPlanBarSent) postPlanBarToSidebar(side);
@@ -1379,7 +1404,7 @@ async function refreshPanels() {
   /* The settings reach a page whose conversation is not known yet as well: it draws from them as soon as one starts. */
   for (const [panel, rec] of registry) {
     if (!isConversationPanel(rec)) continue;
-    if (!rec.thread) postTo(panel, view);
+    if (!rec.thread) postChanged(panel, view);
     postConvos(panel, rec.thread, convos);
     postPlanBar(panel, rec.thread);
   }
@@ -1427,10 +1452,10 @@ async function refreshPanels() {
       /* Against the rollout's own answer, not against `state`: a turn that stopped on an approval has not finished, and
          `state` reads `prompt` for it, which would otherwise ring the finished-turn chime. */
       if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) postTo(panel, { type: 'codex-extras-chime', kind: turnEndChime(c) });
-      postTo(panel, (figuresOn && figuresOf(c, runningCommands(thread).length)) || NO_FIGURES);
-      postTo(panel, meterOn ? usageOf(c, limit, windowFromOf(c)) : NO_USAGE);
-      postTo(panel, view);
-      if (whens.has(thread)) postTo(panel, { type: 'codex-extras-user-times', ...whens.get(thread) });
+      postChanged(panel, (figuresOn && figuresOf(c, runningCommands(thread).length)) || NO_FIGURES);
+      postChanged(panel, meterOn ? usageOf(c, limit, windowFromOf(c)) : NO_USAGE);
+      postChanged(panel, view);
+      if (whens.has(thread)) postChanged(panel, { type: 'codex-extras-user-times', ...whens.get(thread) });
       postMap(panel, thread);
     }
     if (c) last.set(thread, { state: c.state, working: !!c.working });
@@ -1441,9 +1466,9 @@ async function refreshPanels() {
       if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) ring(side, turnEndChime(c));
       if (c) last.set(side, { state: c.state, working: !!c.working });
     }
-    postToSidebar((figuresOn && figuresOf(c, runningCommands(side).length)) || NO_FIGURES);
-    postToSidebar(meterOn ? usageOf(now.get(side), limit, windowFromOf(now.get(side))) : NO_USAGE);
-    if (whens.has(side)) postToSidebar({ type: 'codex-extras-user-times', ...whens.get(side) });
+    postChangedToSidebar((figuresOn && figuresOf(c, runningCommands(side).length)) || NO_FIGURES);
+    postChangedToSidebar(meterOn ? usageOf(now.get(side), limit, windowFromOf(now.get(side))) : NO_USAGE);
+    if (whens.has(side)) postChangedToSidebar({ type: 'codex-extras-user-times', ...whens.get(side) });
     postMapToSidebar(side);
   }
 }
@@ -1641,7 +1666,9 @@ function installHooks() {
         if (isConversationPanel(rec)) postConvos({ webview }, rec.thread);
         planBarSent.delete(webview);
         if (isConversationPanel(rec)) postPlanBar({ webview }, rec.thread, true);
+        lastSent.delete(webview);
       } else {
+        sidebarLastSent = new Map();
         sidebarMapSent = '';
         if (sidebar) postMapToSidebar(sidebar);
         sidebarConvosSent = '';
@@ -1958,7 +1985,7 @@ function removePatch(vscode) {
   const noLinks = convosFor('', NO_CONVERSATIONS).msg;
   for (const panel of registry.keys()) {
     postTo(panel, off); postTo(panel, NO_FIGURES); postTo(panel, noMap); postTo(panel, noLinks); postTo(panel, NO_PLAN_BAR);
-    try { mapSent.delete(panel.webview); convosSent.delete(panel.webview); planBarSent.delete(panel.webview); } catch (_) { /* disposed */ }
+    try { mapSent.delete(panel.webview); convosSent.delete(panel.webview); planBarSent.delete(panel.webview); lastSent.delete(panel.webview); } catch (_) { /* disposed */ }
   }
   postToSidebar(off);
   postToSidebar(NO_FIGURES);
@@ -1968,6 +1995,7 @@ function removePatch(vscode) {
   sidebarMapSent = '';
   sidebarConvosSent = '';
   sidebarPlanBarSent = '';
+  sidebarLastSent = new Map();
   return [...targets].reverse().map((t) => { try { return `${t.name}: ${t.restore(dir).message}`; } catch (e) { return `${t.name}: ${e.message}`; } });
 }
 
