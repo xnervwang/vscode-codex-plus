@@ -676,7 +676,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       const before = model.turns();
       await type('Draft the release notes for 1.2.', fresh);
       await until(() => model.turns() > before, 20000, 300);
-      /* The tab can carry the unread envelope for a moment after the reply, before the page reports it read. */
+      /* The tab's title can carry the envelope that marks an unread reply until the page reports it read. */
       const named = await until(async () => { const t = await frontTab(); return t && bare(t.label) !== 'Codex' && bare(t.label); }, 40000, 500);
       freshTitle = named || bare(((await frontTab()) || {}).label);
       if (!named) {

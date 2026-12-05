@@ -2794,9 +2794,9 @@
     try { sc.scrollTop = top; } catch (e) { /* gone */ }
   }
 
-  /* Codex's own scroll-to-bottom button, pressed while Codex shows it. Once the user has scrolled up, Codex 26.1201
-     follows new turns again only after its own button brings the view back: a jump to the end made from outside leaves
-     the next turns below the view, where Codex does not draw them. */
+  /* Once the user has scrolled up, Codex 26.1201 follows new turns again only after its own scroll-to-bottom button
+     brings the view back. Setting the scroll position to the end from this script leaves the next turns below the view,
+     where Codex does not draw them. */
   var CODEX_END = 'button[class*="group/scroll-to-bottom"]';
   function pressCodexEnd() {
     var b = document.querySelector(CODEX_END);

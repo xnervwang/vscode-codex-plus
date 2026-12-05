@@ -232,7 +232,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   rail[3].dispatch('click', { stopPropagation() {} });
   eq(one.user.scrolledIntoView + two.user.scrolledIntoView + three.user.scrolledIntoView, 2,
     'and the down arrow steps to a message rather than to an edge');
-  /* Codex's own scroll-to-bottom button, which Codex draws while the view is away from the end. */
+  /* Codex draws its own scroll-to-bottom button while the view is away from the end. */
   const codexEnd = dom.el('button', { attrs: { class: 'group/scroll-to-bottom absolute z-30', 'aria-hidden': 'false' } });
   let pressed = 0;
   codexEnd.click = () => { pressed++; };
@@ -243,7 +243,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     'with Codex showing its scroll-to-bottom button, the rail\'s bottom control presses it instead of scrolling the conversation itself');
   codexEnd.setAttribute('aria-hidden', 'true');
   rail[4].dispatch('click', { stopPropagation() {} });
-  eq([pressed, made.scroller.scrolledTo.length - scrolls], [1, 1], 'and with the button hidden, it scrolls the conversation to its end');
+  eq([pressed, made.scroller.scrolledTo.length - scrolls], [1, 1], 'and once Codex hides the button, the control scrolls the conversation to its end');
   dom.document.root.removeChild(codexEnd);
 
   /*

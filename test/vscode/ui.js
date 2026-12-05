@@ -1842,8 +1842,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       await codex.locator(COMPOSER).first().pressSequentially('Run the tests again.');
       await codex.locator(COMPOSER).first().press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), 'a message sent from the tab reaches the made-up model', model.seen.slice(-3));
-      /* The steps before this one scroll up with the wheel and come back with the rail's bottom control. Codex draws only
-         the turns near the view, so a page that stopped following has no element for the message just sent. */
+      /* By now the view has been scrolled up with the wheel and brought back with the rail's bottom control. Codex draws
+         only the turns near the view, so a page that stopped following has no element for the message just sent. */
       const followed = await until(() => codex.evaluate((said) => {
         const sc = document.querySelector('[data-app-action-timeline-scroll]');
         const mine = [...document.querySelectorAll('[data-local-conversation-user-anchor]')].find((e) => e.innerText.includes(said));
@@ -1851,7 +1851,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const s = sc.getBoundingClientRect(), r = mine.getBoundingClientRect();
         return r.bottom > s.top && r.top < s.bottom;
       }, 'Run the tests again.').catch(() => false), 10000, 300);
-      check(!!followed, 'and the page follows the conversation to the message just sent', await endOf(codex));
+      check(!!followed, 'the page follows the conversation to the message just sent', await endOf(codex));
       const working = await until(async () => { const d = await dotsOn(title); return d && d.working >= 6 && !d.ring && d; }, 20000, 500);
       check(!!working, 'while the turn runs the tab\'s logo carries the green dot', await dotsOn(title));
       const green = await slRowSays(id, (r) => r.dot === 'green');
@@ -5016,12 +5016,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       model.hold();
       try {
         await intoComposer(f);
-        /* The new page's message box can come with the first message of the New page the step before sent and closed
-           at once. It is emptied first, and the late select-all (the step of a supervisor's message) waited out. */
+        /* The step before sends a first message from a New page and closes the page at once; that message can turn up
+           in this new page's message box. The pause after emptying the box lets the late select-all arrive before this
+           step's message is typed (the step 'a message a supervisor sent for the user' explains it). */
         const boxText = () => f.locator(COMPOSER).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
         const left = await boxText();
         if (left) {
-          note(`the New tab's message box held ${JSON.stringify(left.slice(0, 80))} as it opened; emptied before the message`);
+          note(`the New tab's message box held ${JSON.stringify(left.slice(0, 80))} when the tab opened; emptying the box before this step's message`);
           await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
           await page.keyboard.press('Backspace');
           await until(async () => (await boxText()) === '', 5000, 100);
