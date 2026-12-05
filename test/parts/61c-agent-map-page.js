@@ -119,7 +119,14 @@ module.exports = async ({ eq, root }) => {
   const label = p.q('[data-codex-extras="map-label"]')[0];
   eq([label ? label.textContent : null, label && Number((/z-index:\s*(\d+)/.exec(label.style.cssText) || [])[1]) > overlayZ],
     [wake[3], true], 'a card\'s hover text ends with its second line, which a narrow side bar cuts short, and is drawn above the map\'s overlay');
-  p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0].dispatch('mouseleave', {});
+  const wakeCard = p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0];
+  p.send({ type: 'codex-extras-usage', usage: { used: 2000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
+  eq([card('map-me')[3], p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0] === wakeCard,
+    (p.q('[data-codex-extras="map-label"]')[0] || { textContent: null }).textContent],
+  ['m · 2.0k tokens in context', true, wake[3]],
+  'a usage report while the map is open rewrites only the figures on the conversation\'s own card: the other cards stay, and so does an open hover label');
+  p.send({ type: 'codex-extras-usage', usage: { used: 1000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
+  wakeCard.dispatch('mouseleave', {});
   eq(/idle/.test(hover(p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-head]')[0]) || ''), true, 'and a heading\'s says what the section lists');
   eq(p.q('[data-codex-extras="map-agent"]').map((b) => [b.getAttribute('data-codex-extras-id'), b.textContent.slice(0, 12)]),
     [[ID(4), 'Fix the test'], [ID(3), 'scoutactive ']], 'each sub-agent is a row with its name and when it was last active');

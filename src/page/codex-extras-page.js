@@ -950,16 +950,18 @@
     c.setAttribute(MARK + '-kind', k);
     return c;
   }
+  function ownMeta(me) {
+    var parts = [];
+    if (usage && usage.model) parts.push(usage.model.replace(/^openai\./, ''));
+    if (usage && usage.used > 0) parts.push(kit.kfmt(usage.used) + ' tokens in context');
+    return parts.join(' · ') || ME_STATE[(me || {}).dot] || '';
+  }
   function mapSections(m, open) {
     var out = [];
     /* The conversation's own row: its title, the dot its tab has, and the model and the context in use as the meter has
        them, with the model's name in the form the reply stamps use (src/user-times.js). */
     var me = m.me && typeof m.me === 'object' ? m.me : {};
-    var ownMeta = [];
-    if (usage && usage.model) ownMeta.push(usage.model.replace(/^openai\./, ''));
-    if (usage && usage.used > 0) ownMeta.push(kit.kfmt(usage.used) + ' tokens in context');
-    var own = mapCard({ kind: 'me', dot: me.dot || 'stopped', title: me.title || 'This conversation',
-      meta: ownMeta.join(' · ') || ME_STATE[me.dot] || '' }, open);
+    var own = mapCard({ kind: 'me', dot: me.dot || 'stopped', title: me.title || 'This conversation', meta: ownMeta(me) }, open);
     out.push(mapSection('map-me', mapHead('This conversation', null, ''), [own]));
     if (m.agents.length) {
       out.push(mapSection('map-agents', mapHead('Sub-agents', m.agents.length, AGENTS_NOTE), m.agents.map(function (a) {
@@ -1016,6 +1018,18 @@
     mapTips.hide();
     body.replaceChildren.apply(body, mapSections(agentMap, open));
     snapMap();
+  }
+  /* Usage reports come on every refresh, and only the figures on the conversation's own card come from them, so only
+     that line is written: the rest of the dialog, and a hover label open on it, stay as they are. */
+  function drawOwnUsage() {
+    if (!mapOpen() || !agentMap) return;
+    var card = one(mapBox, '[' + MARK + '-card="me"]');
+    var meta = card && one(card, '[' + MARK + '-meta]');
+    if (!meta) { drawMap(); return; }
+    var text = ownMeta(agentMap.me && typeof agentMap.me === 'object' ? agentMap.me : {});
+    if (meta.textContent === text) return;
+    meta.textContent = text;
+    mapLabelled(card, text);
   }
   /* The overlay's flex box centres the dialog, which leaves it a fraction of a pixel off the grid whenever the room
      around it is odd, and its lines of text then land a pixel up or down depending on that fraction. Shifting the
@@ -3924,7 +3938,7 @@
     else if (m.type === 'codex-extras-prefill' && typeof m.text === 'string' && m.id) takePrefill(m);
     else if (m.type === 'codex-extras-info') showInfo(m);
     else if (m.type === 'codex-extras-plan') tookPlan(m);
-    else if (m.type === 'codex-extras-usage') { usage = usageFrom(m.usage); if (document.body) placeBar(); drawMap(); }
+    else if (m.type === 'codex-extras-usage') { usage = usageFrom(m.usage); if (document.body) placeBar(); drawOwnUsage(); }
     else if (m.type === 'codex-extras-agent-map') {
       agentMap = m.shown === true && Array.isArray(m.wakeups) && Array.isArray(m.agents) ? m : null;
       if (agentMap) drawMap(); else closeMap();
