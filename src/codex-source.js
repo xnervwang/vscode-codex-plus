@@ -707,16 +707,31 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
   }
 
   /* The conversations a person started, filtered by `keep`, from the reader's latest snapshot and in the protocol's shape. */
+  /*
+   * The rows of every user conversation, kept for the views that ask right after the same change: each asks with a
+   * filter of its own, and a row does not depend on the filter. They are built again once the snapshot is a new one,
+   * anything was announced on `changed` or markFront() cleared an unread mark, and at least every ROWS_KEPT_MS, since a
+   * row's running and working states depend on the time as well.
+   */
+  const ROWS_KEPT_MS = 1000;
+  let rowsKept = { snap: null, change: -1, at: 0, rows: null };
+  let changes = 0;
+  changed.event(() => { changes++; });
   async function listed(keep) {
     const snap = await reader.ready(files.codexHome());
-    const threads = ((snap && snap.threads) || []).filter((t) => t.kind === 'user' && keep(t));
-    markFront();
-    const unread = new Set(threads.filter((t) => seen.unread(t.id, endedOf(t.id))).map((t) => t.id));
-    const openHere = new Set(openThreads());
-    const kids = childIndex(), now = Date.now();
-    const out = threads.map((t) => conversationOf(t, { unread, openHere, state: reader.state(t.id),
-      hasPlan: enabled() && reader.hasPlan(t.id), waiting: waitingOn(t.id), heard: heardOf(t.id), left: leftOf(t.id, kids, now),
-      planAsked: planAskedOf(t.id), steward: !!(supervisors && supervisors.has(t.id)) }));
+    if (markFront()) rowsKept = { snap: null, change: -1, at: 0, rows: null };
+    const now = Date.now();
+    if (!(snap && rowsKept.snap === snap && rowsKept.change === changes && now - rowsKept.at < ROWS_KEPT_MS)) {
+      const threads = ((snap && snap.threads) || []).filter((t) => t.kind === 'user');
+      const unread = new Set(threads.filter((t) => seen.unread(t.id, endedOf(t.id))).map((t) => t.id));
+      const openHere = new Set(openThreads());
+      const kids = childIndex();
+      const rows = threads.map((t) => [t, conversationOf(t, { unread, openHere, state: reader.state(t.id),
+        hasPlan: enabled() && reader.hasPlan(t.id), waiting: waitingOn(t.id), heard: heardOf(t.id), left: leftOf(t.id, kids, now),
+        planAsked: planAskedOf(t.id), steward: !!(supervisors && supervisors.has(t.id)) })]);
+      rowsKept = { snap, change: changes, at: now, rows };
+    }
+    const out = rowsKept.rows.filter(([t]) => keep(t)).map(([, c]) => ({ ...c }));
     if (snap && !snap.readable) out.problem = 'Codex\'s list of conversations could not be read from ' + files.codexHome();
     return out;
   }

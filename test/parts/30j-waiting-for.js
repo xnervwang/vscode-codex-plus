@@ -142,6 +142,18 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(said(P), ['waiting', { kind: 'planQuestion' }], 'one whose work plan asks the user reports a question in its plan');
     eq(said(W), ['working', undefined], 'one that is working reports none');
     eq((source.threadState(E) || {}).waitingFor, { kind: 'permission', tool: 'Bash' }, 'and threadState says the same');
+    {
+      let snap = { threads: rows, readable: true }, asked = 0;
+      const kept = createCodexSource(vscode, { reader: { ...reader, ready: async () => snap, state: (id) => { asked++; return states[id] || null; } }, patching: stand });
+      const first = await kept.listConversations(), built = asked;
+      const second = await kept.listAllConversations(), again = asked - built;
+      snap = { threads: rows, readable: true };
+      await kept.listConversations();
+      const fresh = asked - built - again;
+      eq([first.length, second.length, built > 0, again, fresh > 0], [rows.length, rows.length, true, 0, true],
+        'two views asking about the same snapshot get rows built once, and a new snapshot builds them again');
+      kept.dispose && kept.dispose();
+    }
 
     /* ── shows ── */
     eq((source.features || []).includes('shows'), true, '`features` lists shows, so Agent Plus asks it');
