@@ -24,7 +24,7 @@ import json
 import os
 import sys
 
-sys.dont_write_bytecode = True
+sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (MCP_TOOLS, WATERMARK_SUFFIX, children, context_window, current_context, latest_reply_matches,

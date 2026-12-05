@@ -1527,6 +1527,10 @@ function tokenModeLine() {
  * while the dialog was open, nothing is written and the new list is shown instead.
  */
 const TRUST_ROUNDS = 3;
+/* What the trust dialog says of run-event.py, the one command that runs several of the plugin's scripts on an event. */
+const RUN_EVENT_NOTE = 'run-event.py runs several of the plugin\'s scripts for one event in one Python process: on a message, the time zone, '
+  + 'image and message-sender notes and the wait marks; after a tool call, the plan reminder, the compaction watch and the wait marks; at the '
+  + 'end of a turn, the plan check, the compaction watch and the wait marks; after a compaction, the time zone and image notes.';
 async function trustPlugin(say, { interactive, command = false, installed = false }) {
   if (!trusted()) return;
   const binary = codexProgram();
@@ -1556,6 +1560,7 @@ async function trustPlugin(say, { interactive, command = false, installed = fals
     const go = 'Trust them';
     const detail = `Codex runs hooks outside its sandbox and only after you trust them. These ${st.review.length} come from the work plan plugin`
       + ` in ${home}:\n\n` + st.review.map((h) => `${h.eventName}: ${h.command}`).join('\n')
+      + (st.review.some((h) => /run-event\.py/.test(String(h.command || ''))) ? `\n\n${RUN_EVENT_NOTE}` : '')
       + '\n\nYou can also trust them in Codex: Settings > Hooks.';
     const pick = await noticeTime.warning(vscode, 'Trust the work plan hooks in Codex?', { modal: interactive || round > 0, detail }, go, 'Open Codex settings');
     if (pick !== go) problem('trust', NOT_TRUSTED);

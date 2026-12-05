@@ -37,6 +37,8 @@ const SOURCE = path.join(__dirname, '..', 'codex-plugin');
 const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 
 const planDir = (home) => path.join(home, 'plugins', 'data', DATA_DIR);
+/* Where run-event.py has the scripts' bytecode written (hook_runner.py use_bytecode_cache). */
+const PYCACHE = 'pycache';
 const cacheDir = (home) => path.join(home, 'plugins', 'cache', MARKETPLACE, PLUGIN);
 const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(source, PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8')).version;
 /* In the plugin's own directory, which is what Codex copies into its cache; a dot file at that level (.mcp.json) is
@@ -377,6 +379,10 @@ async function installLocked({ binary, home, stage, source = SOURCE, python = SH
       await server.request('marketplace/add', { source: stage });
     }
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
+    /* run-event.py has Python 3.8 and later write the scripts' bytecode under the data directory, in a folder named by
+       each script's path, and every install is a new path. Dropping the folder keeps those of earlier installs from
+       piling up. */
+    try { fs.rmSync(path.join(planDir(home), PYCACHE), { recursive: true, force: true }); } catch (_) { /* written again on the next turn */ }
     if (load === true || keepOff) {
       const r = await server.request('config/batchWrite', { edits: pluginEnabledEdits(!keepOff), filePath: null,
         expectedVersion: null, reloadUserConfig: true });
@@ -403,7 +409,8 @@ async function uninstall({ binary, home }) {
     await ask(server, 'plugin/uninstall', { pluginId: PLUGIN_ID });
     await ask(server, 'marketplace/remove', { marketplaceName: MARKETPLACE });
     // The trust the user gave the hooks is kept by Codex under each hook's key; a null removes it.
-    const edits = hookKeys().map((key) => ({ keyPath: `hooks.state.${JSON.stringify(key)}`, value: null, mergeStrategy: 'replace' }));
+    const edits = [...new Set([...hookKeys(), ...pastHookKeys()])]
+      .map((key) => ({ keyPath: `hooks.state.${JSON.stringify(key)}`, value: null, mergeStrategy: 'replace' }));
     await ask(server, 'config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
   });
   /* A request refused because there was nothing of its to remove is no failure, so what counts is what is left. */
@@ -472,6 +479,19 @@ function hookKeys(source = SOURCE) {
   return out;
 }
 
+/*
+ * The keys of the hooks earlier builds registered, one command for each script, before run-event.py ran several of them
+ * in one process: the number of commands in each event's one group. Uninstalling removes the trust kept under these as
+ * well, so none is left behind for a hook that no longer exists.
+ */
+const PAST_HOOKS = { user_prompt_submit: 6, pre_tool_use: 1, permission_request: 1, post_tool_use: 3, stop: 3, subagent_stop: 1,
+  interrupt: 1, session_start: 3 };
+function pastHookKeys() {
+  const out = [];
+  for (const [event, n] of Object.entries(PAST_HOOKS)) for (let i = 0; i < n; i++) out.push(`${PLUGIN_ID}:hooks/hooks.json:${event}:0:${i}`);
+  return out;
+}
+
 /* Our plugin's hooks as Codex lists them for `cwds`. */
 async function listOurHooks(server, cwds) {
   const r = await server.request('hooks/list', { cwds });
@@ -523,5 +543,5 @@ module.exports = {
   MARKETPLACE, PLUGIN, PLUGIN_ID, DATA_DIR, DIGEST_FILE, SOURCE, SHIPPED, SHIPPED_PYTHON, planDir, cacheDir, installedVersions,
   pluginVersion, sourceDigest, installedDigest, installedFit, fitOf, installState, stageMarketplace, fitHooks, pluginLoadState, setPluginEnabled, pluginEnabledEdits,
   followTokenMode, UNLOADED_MARKER,
-  writeHookSettings, writeClientZone, install, uninstall, leftAfterRemoval, savePlans, hookStatus, trustHooks, sameHooks, hookKeys,
+  writeHookSettings, writeClientZone, install, uninstall, leftAfterRemoval, savePlans, hookStatus, trustHooks, sameHooks, hookKeys, pastHookKeys, PYCACHE,
 };

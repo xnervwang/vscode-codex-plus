@@ -47,7 +47,7 @@ import threading
 import time
 import types
 
-sys.dont_write_bytecode = True
+sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from plan_path import (BRIEF_WIDTH, PLAN_NAME, PLUGIN_DIR_NAME, SESSION_NAME, STATES, STATUS_PARTS, WAITING_ON,  # noqa: E402

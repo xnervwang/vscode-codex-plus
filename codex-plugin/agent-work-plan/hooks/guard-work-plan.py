@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-sys.dont_write_bytecode = True
+sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from changes import shell_command
