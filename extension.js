@@ -1542,10 +1542,22 @@ function tokenModeLine() {
  * while the dialog was open, nothing is written and the new list is shown instead.
  */
 const TRUST_ROUNDS = 3;
-/* What the trust dialog says of run-event.py, the one command that runs several of the plugin's scripts on an event. */
-const RUN_EVENT_NOTE = 'run-event.py runs several of the plugin\'s scripts for one event in one Python process: on a message, the time zone, '
-  + 'image and message-sender notes and the wait marks; after a tool call, the plan reminder, the compaction watch and the wait marks; at the '
-  + 'end of a turn, the plan check, the compaction watch and the wait marks; after a compaction, the time zone and image notes.';
+const RUN_EVENT_NOTE = [
+  "For each of the four events below, the listed command calls run-event.py, which runs the plugin's other scripts for that event one "
+    + 'after another and sends their combined output to Codex.',
+  'At the start of a turn, they tell the model which time zone you read the Codex panel in if that time zone differs from the one on the '
+    + 'machine running Codex. If the Codex Plus option for images in replies is on, they tell the model that the Codex panel shows images '
+    + 'and how to link one. If the turn starts with a message from another conversation, they tell the model where the message '
+    + 'came from.',
+  'After each tool call, they check the work plan. Once per turn, if work is underway and no row is marked in progress, they remind the '
+    + 'model to mark one.',
+  'At the end of a turn, if the turn changed something but left the work plan untouched, they remind the model to bring the work plan up '
+    + 'to date.',
+  'Both after each tool call and at turn end, they check how full the conversation context is and ask the model to update rows in '
+    + 'progress before Codex automatically compacts the conversation. On those two events and at the start of a turn, they clear the marks '
+    + 'that tell other VS Code windows this conversation is waiting for your approval.',
+  'After compaction, they repeat the time-zone and reply-image notes that compaction dropped.',
+].join('\n');
 async function trustPlugin(say, { interactive, command = false, installed = false }) {
   if (!trusted()) return;
   const binary = codexProgram();

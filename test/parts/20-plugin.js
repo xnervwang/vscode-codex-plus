@@ -77,7 +77,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   eq(install.hookKeys().sort(), listed.sort(), 'the hook trust keys computed for uninstalling are the ones Codex lists');
   const before = ['post_tool_use:0:2', 'session_start:0:2', 'user_prompt_submit:0:5', 'stop:0:2'].map((k) => `${install.PLUGIN_ID}:hooks/hooks.json:${k}`);
   eq([listed.every((k) => install.pastHookKeys().includes(k)), before.every((k) => install.pastHookKeys().includes(k))], [true, true],
-    'and uninstalling also clears the keys of the one command for each script that earlier builds registered');
+    'and uninstalling also clears the keys of earlier builds, which registered one command for each script');
   const hooks = JSON.parse(fs.readFileSync(path.join(hooksDir, 'hooks.json'), 'utf8')).hooks;
   const KNOWN = ['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'PreCompact', 'PostCompact',
     'SessionStart', 'SessionEnd', 'SubagentStart', 'SubagentStop', 'Stop', 'Interrupt'];
@@ -331,14 +331,14 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   try { offer = JSON.parse(run(lonePayload)); } catch (_) { /* empty */ }
   eq([offer.decision, /You have spoken at least 3 times and this turn used 25 tools/.test(offer.reason || '')], ['block', true],
     'with no plan, three user messages and a turn of 25 tool calls get the offer of one');
-  /* The same turn's end through run-event.py, the command hooks.json registers for Stop: the scripts it runs answer as
-     one, and the offer comes back as the block's reason. A second session id, so the offer is not taken as made. */
+  /* The same turn's end through run-event.py, the command hooks.json registers for Stop. A second session id, since the
+     offer is made only once in a conversation. */
   const viaEvent = cp.spawnSync(py, [path.join(hooksDir, 'run-event.py'), data],
     { input: JSON.stringify({ ...lonePayload, session_id: lone.replace(/2$/, '3') }), encoding: 'utf8' });
   let merged = {};
   try { merged = JSON.parse(viaEvent.stdout.trim()); } catch (_) { /* empty */ }
   eq([merged.decision, /You have spoken at least 3 times and this turn used 25 tools/.test(merged.reason || ''), viaEvent.status, /Traceback/.test(viaEvent.stderr)],
-    ['block', true, 0, false], 'run-event.py runs the Stop scripts in one process and answers with their block, the offer among its reasons');
+    ['block', true, 0, false], 'run-event.py answers for the Stop scripts with one block whose reason has the offer');
   eq(run(lonePayload), '', 'and the offer is made only once');
 
   // The row command does not write while another writer holds the plan's lock: it waits out a dead holder's lock

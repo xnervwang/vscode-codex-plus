@@ -37,7 +37,7 @@ const SOURCE = path.join(__dirname, '..', 'codex-plugin');
 const MANIFEST = path.join('.agents', 'plugins', 'marketplace.json');
 
 const planDir = (home) => path.join(home, 'plugins', 'data', DATA_DIR);
-/* Where run-event.py has the scripts' bytecode written (hook_runner.py use_bytecode_cache). */
+/* Must match CACHE_DIR in hook_runner.py. */
 const PYCACHE = 'pycache';
 const cacheDir = (home) => path.join(home, 'plugins', 'cache', MARKETPLACE, PLUGIN);
 const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(source, PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8')).version;
@@ -379,10 +379,10 @@ async function installLocked({ binary, home, stage, source = SOURCE, python = SH
       await server.request('marketplace/add', { source: stage });
     }
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
-    /* run-event.py has Python 3.8 and later write the scripts' bytecode under the data directory, in a folder named by
-       each script's path, and every install is a new path. Dropping the folder keeps those of earlier installs from
-       piling up. */
-    try { fs.rmSync(path.join(planDir(home), PYCACHE), { recursive: true, force: true }); } catch (_) { /* written again on the next turn */ }
+    /* On Python 3.8 and later the bytecode goes under the data directory, in a folder named by each script's path, and
+       each install puts the scripts at a new path. Dropping the pycache folder keeps the folders of earlier installs
+       from piling up; the bytecode is written again when the scripts next run. */
+    try { fs.rmSync(path.join(planDir(home), PYCACHE), { recursive: true, force: true }); } catch (_) { /* tried again on the next install */ }
     if (load === true || keepOff) {
       const r = await server.request('config/batchWrite', { edits: pluginEnabledEdits(!keepOff), filePath: null,
         expectedVersion: null, reloadUserConfig: true });
@@ -480,9 +480,8 @@ function hookKeys(source = SOURCE) {
 }
 
 /*
- * The keys of the hooks earlier builds registered, one command for each script, before run-event.py ran several of them
- * in one process: the number of commands in each event's one group. Uninstalling removes the trust kept under these as
- * well, so none is left behind for a hook that no longer exists.
+ * For each event, the number of hook commands it had in earlier builds, which registered each script as a command of its
+ * own. Uninstalling also removes the trust Codex keeps under those commands' keys.
  */
 const PAST_HOOKS = { user_prompt_submit: 6, pre_tool_use: 1, permission_request: 1, post_tool_use: 3, stop: 3, subagent_stop: 1,
   interrupt: 1, session_start: 3 };

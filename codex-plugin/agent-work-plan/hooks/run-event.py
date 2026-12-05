@@ -3,26 +3,26 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-"""One command for each event that runs several of this plugin's scripts: hook_runner.py runs the scripts TABLE lists
-for the event on standard input in one process, and prints one answer for them all.
+"""One hook command for each event on which this plugin runs several scripts. hook_runner.py reads the event from
+standard input, runs the scripts TABLE lists for it in one process and prints one answer.
 
     python3 run-event.py "<plugin data directory>" < hook input
 
-The hooks that inject the work plan, tell a supervisor and resume after a compaction, the guard and the hooks that
-only mark a wait run as commands of their own (hooks.json).
+inject-work-plan.py, tell-supervisor.py, resume-work-plan.py and guard-work-plan.py, and mark-waiting.py on the events
+where it is the only script, run as commands of their own (hooks.json).
 """
 import os
 import sys
 
-# Set before the imports below: hook_runner.py points the cache at the data directory only once it has read the
-# argument, so nothing of this file or hook_runner.py is cached, and Codex's copy of the plugin gets no __pycache__.
+# Set before hook_runner.py is imported: it points the cache at the data directory only once it has read the argument,
+# and until then its own bytecode would go to a __pycache__ in Codex's copy of the plugin.
 sys.dont_write_bytecode = not getattr(sys, "pycache_prefix", None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import hook_runner  # noqa: E402
 
-# Event name -> the scripts to run, in order, each with the seconds it may take, the timeout it had as a command of its
-# own. The command's timeout in hooks.json is their sum for that event.
+# Event name -> the scripts to run, in order, each with its time limit in seconds. The command's timeout in hooks.json
+# is their sum for that event.
 TABLE = {
     "UserPromptSubmit": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30), ("tell-message-from.py", 10), ("mark-waiting.py", 10)],
     "PostToolUse": [("remind-work-plan.py", 30), ("refresh-work-plan.py", 30), ("mark-waiting.py", 10)],
