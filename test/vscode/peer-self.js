@@ -183,7 +183,7 @@ async function testStage() {
       await harness.endPermission(page, handle, b);
       const st = rolloutState(fileB);
       const cleared = await until(() => !harness.listedWaiting(handle, b.slice('codex:'.length)), 30000, 500);
-      check(!st.working && !!cleared, 'endPermission: denying the card ends the turn, and Agent Plus no longer writes the conversation as waiting', st);
+      check(!st.working && !!cleared, 'endPermission: denying the card ends the turn, and Agent Plus stops writing the conversation as waiting', st);
     });
     await step('supervise', async () => {
       const ida = a.slice('codex:'.length), idb = b.slice('codex:'.length);

@@ -1529,8 +1529,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await setting('lowContextOutline', undefined);
     await until(() => codex.evaluate(() => !!document.querySelector('.codex-extras-ctx-low')), 10000, 300);
     await look('compact-on-click', {
-      expect: 'A click on the meter starts a compaction, and the meter reads much less afterwards, with no outline. Codex marks the compaction '
-        + 'after the last reply: up to 26.1123 with a line "Context automatically compacted"; 26.1201 draws a folded "Worked for" row there instead.',
+      expect: 'A click on the meter starts a compaction, after which it reads much less, with no outline. Codex marks the compaction '
+        + 'after the last reply: up to Codex 26.1123 with a line "Context automatically compacted"; Codex 26.1201 draws a folded "Worked for" row there instead.',
     }, async () => {
       const before = model.turns();
       await codex.locator('[data-codex-extras="meter"]').first().click();

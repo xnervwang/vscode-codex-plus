@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp }) => {
     await patching.refreshPanels();
     set = { ...set, userMessageColor: 'lightgreen' };
     eq([unchanged, toSidebar.map((m) => m.type)], [[], ['codex-extras-view']],
-      'a hidden sidebar is sent the settings alone, and only when they changed since the last ones it was sent');
+      'a hidden sidebar is sent the settings alone, and only after they change');
     await patching.refreshPanels();
     sidebarView.visible = true;
 
@@ -74,7 +74,7 @@ module.exports = async ({ eq, tmp }) => {
     globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);
     await patching.refreshPanels();
     eq([quiet, sentAgain()], [[], ['codex-extras-figures', 'codex-extras-usage', 'codex-extras-user-times', 'codex-extras-view']],
-      'a tab\'s page is not sent its settings, figures, usage or times again while they are what it was last sent, and is once it has loaded afresh');
+      'a tab\'s page is not sent the same settings, figures, usage and times twice, until it has loaded afresh');
 
     set = { ...set, figures: false };
     toPanels.length = 0; toSidebar.length = 0;

@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The state of a rollout that is being written (src/codex-files.js cachedRolloutState): while the file grows a little
- * between looks, the last state is carried over and only the end is walked again. A rollout is written here a line at a
- * time, with long tool outputs, turns a wake-up opens, a question answered later, commands left running and ended, and
- * an interrupted turn, and after every line the carried state has to equal the one read from the whole file.
+ * between reads, the last state is carried over and only the end is read again. A rollout is written here a line at a
+ * time, with long tool outputs, turns opened by a wake-up, a question answered later, commands left running and ended,
+ * and an interrupted turn.
  */
 const fs = require('fs');
 const path = require('path');
@@ -64,21 +64,23 @@ module.exports = async ({ eq, tmp, root }) => {
     const got = files.cachedRolloutState(file, cache, Date.now());
     if (before && before.base && size - before.base.size < files.GROWN_MAX) carried++;
     const want = files.rolloutState(file);
-    /* Codex writes a turn's task_started and then its turn_context. Read between the two, the whole file gives the start
-       of the turn before, as the walk goes on back for a model; the carried state gives the new turn's own start. */
+    /* Codex writes a turn's task_started and then its turn_context, which names the model. Read between the two, the
+       whole file gives the start of the turn before, because the walk reads on back to find a model; the carried state
+       gives the new turn's own start. */
     if (/"task_started"/.test(rows[i])) continue;
     for (const k of Object.keys(want)) {
       if (k === 'openCommandIds' || k === 'openCommands') continue;
       if (JSON.stringify(got[k]) !== JSON.stringify(want[k])) differ.push(`line ${i + 1} ${k}: ${JSON.stringify(got[k])} vs ${JSON.stringify(want[k])}`);
     }
-    /* A read from the whole file stops as soon as it has what it looks for, so how far back it sees commands left running
-       varies; the carried list keeps those an earlier, longer read saw. Each one it holds has to be still running. */
+    /* A read from the whole file stops as soon as it has a turn's start, a model, the tokens in context and the user's
+       last message, so it can miss commands left running further back that the carried list still holds from an
+       earlier, longer read. Each command the list holds has to be still running. */
     const running = new Set(files.openCommandsOf(rows.slice(0, i + 1).reverse()));
     const held = new Set(got.openCommandIds);
     if (!want.openCommandIds.every((c) => held.has(c)) || ![...held].every((c) => running.has(c)) || got.openCommands !== held.size) {
       differ.push(`line ${i + 1} openCommandIds: ${JSON.stringify(got.openCommandIds)} vs ${JSON.stringify(want.openCommandIds)}`);
     }
   }
-  eq([size > 1024 * 1024, carried > rows.length / 2], [true, true], 'the rollout written grows past 1 MB, and most looks carry the last state over');
-  eq(differ.slice(0, 5), [], 'after every line, the state carried over equals the one read from the whole file, and the commands it holds as running are');
+  eq([size > 1024 * 1024, carried > rows.length / 2], [true, true], 'the test rollout grows past 1 MB, and most reads carry the last state over');
+  eq(differ.slice(0, 5), [], 'after every line but a task_started, the state carried over equals the one read from the whole file but for the commands left running');
 };

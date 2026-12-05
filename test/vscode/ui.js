@@ -2212,7 +2212,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         return el && { text: el.textContent, first: bubble.firstElementChild === el, line: bubble.innerText.includes('Wake-up set in this conversation') };
       }), 10000, 300);
       check(!!badge && badge.first && !badge.line && /^(Scheduled wake-up|\u5b9a\u65f6\u5524\u9192)$/.test(badge.text),
-        'the message the wake-up sent shows the Scheduled wake-up badge at the top of its bubble in place of its first line', badge);
+        'the wake-up\'s message shows the Scheduled wake-up badge at the top of its bubble in place of its first line', badge);
       await sleep(2000);
       const woke = await chimesHeard(codex);
       check(Array.isArray(woke) && !woke.includes('done'), 'the conversation\'s page is not asked to play the finished-turn chime for the wake-up\'s turn', woke);

@@ -1181,8 +1181,9 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
   /* The test for a thread of `folders`: in one of them, below one, or in a linked git worktree of their repositories;
      with no folders, every thread passes. treeOf names the worktree a thread is in, or gives '' for one in the folders
      themselves. */
-  /* The list asks for the same folders each time, and resolving their paths and git worktrees again every time costs
-     a read per folder; a folder renamed or a worktree added shows within FOLDERS_KEPT_MS. */
+  /* The session list asks for the same folders each time, and resolving them, their git worktrees and each
+     conversation's folder again every time takes file system calls; a folder renamed or a worktree added shows within
+     FOLDERS_KEPT_MS. */
   const FOLDERS_KEPT_MS = 60e3;
   let foldersKept = { key: '', at: 0, keep: null };
   const inFolders = (folders) => {
@@ -1270,7 +1271,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       await snapshotIn();
       const keep = inFolders(folders);
       const here = openNow() || new Set();
-      /* Only the rows of the page asked for are built; the cursor depends on how many there are, not on what they say. */
+      /* Only the requested page's rows are built: the next page's cursor needs only the number of threads that pass
+         `keep`. */
       const page = sessionList.pageOf((reader.threads() || []).filter(keep), cursor, limit);
       page.sessions = page.sessions.map((t) => {
         const s = sessionList.sessionOf(t, source.threadState(t.id), reader.goal(t.id), source.holdersOf(t.id), { here: here.has(t.id) });

@@ -1019,8 +1019,8 @@
     body.replaceChildren.apply(body, mapSections(agentMap, open));
     snapMap();
   }
-  /* Usage reports come on every refresh, and only the figures on the conversation's own card come from them, so only
-     that line is written: the rest of the dialog, and a hover label open on it, stay as they are. */
+  /* A usage report changes only the line of figures on the conversation's own card: the rest of the dialog, and a hover
+     label open on that card, stay as they are. */
   function drawOwnUsage() {
     if (!mapOpen() || !agentMap) return;
     var card = one(mapBox, '[' + MARK + '-card="me"]');
@@ -3594,7 +3594,7 @@
     var hides = all(document, '.' + SUP_HIDE);
     for (var h = 0; h < hides.length; h++) {
       var owner = hides[h].closest ? hides[h].closest(SEL.bubble) : null;
-      /* A wake-up's first line stays hidden: markWakeups hides it, after this. */
+      /* A first line in a bubble with a wake-up badge is left to markWakeups, which runs after this. */
       if (keep.indexOf(owner) < 0 && !(owner && one(owner, WAKE_SEL))) flag(hides[h], SUP_HIDE, false);
     }
     var tinted = all(document, '.' + SUP_NOTE_LINE);
@@ -3753,9 +3753,8 @@
    * ── A message a wake-up sent ──
    *
    * A wake-up's timer (src/wakeup.js) sends its prompt as a user message whose first line says so, and Codex draws it
-   * as a message of the user's. The script hides that line and puts a grey badge at the top of the bubble in its place:
-   * "Scheduled wake-up", or the Chinese for it when VS Code's display language starts with zh. The bubble keeps the
-   * look of the user's own messages. Claude Code Plus draws the same badge.
+   * like one the user typed. The page script hides that line and puts a grey badge at the top of the bubble in its
+   * place. Claude Code Plus draws the same badge.
    */
   var WAKE_LINE = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]';
   var WAKE_BADGE = 'wake-badge', WAKE_SHEET = 'wake-style';
@@ -3805,8 +3804,6 @@
       wakeBadgeOn(found[f].bubble, lang);
     }
     var keep = found.map(function (x) { return x.bubble; });
-    /* A bubble that no longer gets the badge shows its first line again; markSupervisors leaves it hidden while the
-       badge is there. */
     var badges = all(document, WAKE_SEL);
     for (var g = 0; g < badges.length; g++) {
       var was = badges[g].parentNode;
@@ -3979,7 +3976,6 @@
       supervisor: supCounts,
       /* Messages from other conversations drawn with their label. */
       messages: msgCounts,
-      /* Messages a wake-up sent, drawn with their badge. */
       wakeups: wakeCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },

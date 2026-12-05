@@ -194,13 +194,6 @@ function indexNames(home) {
   return indexRead;
 }
 
-/*
- * Every thread, newest first, each with `kind` added (see sourceKind) and times in milliseconds. Null when neither the
- * database nor the index could be read. Columns a given Codex build lacks are left out of the query rather than failing
- * it. While the database's data_version on that connection and the index are unchanged, the list read last is returned
- * again. Each thread in it is a fresh copy, because callers add fields to the threads.
- */
-/* The list read last while the database and the index are unchanged, else null; with what it was checked against. */
 function keptList(home) {
   const file = stateDbPath(home);
   const version = dataVersion(file);
@@ -209,6 +202,12 @@ function keptList(home) {
   return { kept: fresh ? listed : null, file, version, index };
 }
 
+/*
+ * Every thread, newest first, each with `kind` added (see sourceKind) and times in milliseconds. Null when neither the
+ * database nor the index could be read. Columns a given Codex build lacks are left out of the query rather than failing
+ * it. While the database's data_version on that connection and the index are unchanged, the list read last is returned
+ * again. Each thread in it is a fresh copy, because callers add fields to the threads.
+ */
 function listThreads(home = codexHome()) {
   const { kept, file, version, index } = keptList(home);
   if (kept) return kept.threads.map((t) => ({ ...t }));
@@ -473,7 +472,8 @@ function rolloutState(file, lines = null) {
   return walk(lines).st;
 }
 
-/* rolloutState() of `lines`, with what the walk saw on the way: an end of a turn, and a message of the user's. */
+/* rolloutState() of `lines`, and whether those lines hold the end of a turn (sawEnd) and a message from the user
+   (replied). */
 function walk(lines) {
   const st = { working: false, turnId: '', startedMs: 0, endedMs: 0, durationMs: 0, context: null, tokens: null, model: '', effort: '', fullAccess: null, autoReview: false,
     lastTool: null, error: '', lastActivityMs: 0, aborted: false, askedMs: 0, lastEndedMs: 0, lastUserMs: 0, lastTurnByUser: true };
@@ -571,10 +571,10 @@ function walk(lines) {
 }
 
 /*
- * The state of a rollout that has grown by less than GROWN_MAX since `base.state` was read from it at `base.size`
- * bytes, which ended with a complete line: the last TAIL_START bytes walked again, with what they do not say carried
- * over from `base.state`. A rollout is only appended to, so a value in those lines is newer than the one carried over.
- * Null when the end alone cannot tell, which is when it holds the end of a turn and not its start.
+ * The state of a rollout that has grown by less than GROWN_MAX since `base.state` was read from it, when it was
+ * `base.size` bytes long and ended with a complete line: the last TAIL_START bytes walked again, with what they do not
+ * say carried over from `base.state`. A rollout is only appended to, so a value in those lines is newer than the one
+ * carried over. Null when those bytes hold the end of a turn but not its start.
  */
 function grownState(file, base) {
   const lines = tailLines(file, TAIL_START);
@@ -597,7 +597,7 @@ function grownState(file, base) {
   if (!t.lastUserMs) out.lastUserMs = b.lastUserMs;
   if (!t.lastEndedMs) out.lastEndedMs = b.lastEndedMs;
   if (!t.lastActivityMs) out.lastActivityMs = b.lastActivityMs;
-  /* A question is answered by any message of the user's after it, so one in these lines clears an older question. */
+  /* Any message from the user answers a question asked before it. */
   if (!t.askedMs && !replied) out.askedMs = b.askedMs;
   const { ended } = commandsIn(lines);
   out.openCommandIds = [...new Set([...t.openCommandIds, ...(b.openCommandIds || []).filter((id) => !ended.has(id))])];
@@ -605,7 +605,6 @@ function grownState(file, base) {
   return out;
 }
 
-/* When the output of tool call `callId` was written, from `lines`; 0 if it is not in them. */
 function outputAt(lines, callId) {
   for (const line of lines) {
     if (!line.includes(callId) || !line.includes('_output')) continue;
@@ -617,7 +616,6 @@ function outputAt(lines, callId) {
   return 0;
 }
 
-/* Whether the first `size` bytes of `file` end with a complete line. */
 function endsLine(file, size) {
   if (!size) return true;
   let fd;
@@ -639,8 +637,8 @@ function endsLine(file, size) {
  */
 const SETTLED_MS = 2000;
 const STATES_KEPT = 500;
-/* How much a rollout may have grown since its last state for that state to be carried over (grownState). Half the
-   window read, so the line the growth starts with is whole in it. */
+/* A state is carried over (grownState) only while the rollout has grown by less than this since it was read: half of
+   the TAIL_START bytes grownState reads, so the first line added since is whole in them. */
 const GROWN_MAX = TAIL_START / 2;
 function cachedRolloutState(file, cache, now = Date.now()) {
   const real = existingRollout(file);
@@ -679,7 +677,6 @@ function cachedRolloutState(file, cache, now = Date.now()) {
  */
 const STILL_RUNNING = 'Process running with session ID';
 function openCommands(lines) { return commandsIn(lines).open; }
-/* openCommands() of `lines`, and the ids of the commands whose end they record. */
 function commandsIn(lines) {
   const ended = new Set();
   const open = [];
@@ -703,7 +700,7 @@ function commandsIn(lines) {
 function rolloutOf(id, home = codexHome(), threads = null) {
   if (!THREAD_ID.test(String(id || ''))) return '';
   let known = '';
-  /* The kept list is looked up by id rather than copied whole, as listThreads() would. */
+  /* The list keptList() gives back is looked up by id rather than copied whole, as listThreads() would. */
   const kept = threads ? null : keptList(home).kept;
   if (kept) known = kept.rollouts.get(id) || '';
   else {

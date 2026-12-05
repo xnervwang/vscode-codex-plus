@@ -97,11 +97,11 @@ module.exports = async ({ eq, tmp, root }) => {
     tr.observe(d3, [t({ id: ID(6) })], { seenAt: now, memo });
     fs.writeFileSync(file, 'not read again');
     eq([tr.observe(d3, [t({ id: ID(6) })], { seenAt: now, memo }), fs.readFileSync(file, 'utf8')], [0, 'not read again'],
-      'with a memo, a record that matched its title is not read again while the title is the same');
+      'with a memo, a record that matched the conversation\'s title is not read again until that title changes');
     tr.write(d3, ID(7), { title: 'Renamed by itself', by: 'self', at: now - 10e3 });
     const late = t({ id: ID(7), title: 'Old title', named: true, namedMs: now - 60e3 });
     eq([tr.observe(d3, [late], { seenAt: now, memo }), tr.observe(d3, [late], { seenAt: now + 60e3, memo }), tr.read(d3, ID(7)).title],
-      [0, 1, 'Old title'], 'but a change the record had to wait for is not kept, and is written once the wait is over');
+      [0, 1, 'Old title'], 'but a record that has to wait before taking the title is looked at again, and written once the wait is over');
   }
 
   /* The worker, as it lists the conversations. */

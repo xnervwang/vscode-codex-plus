@@ -60,7 +60,7 @@ For a message the supervisor sends under its own name, the label reads "Message 
 
 ## Messages a wake-up sent
 
-A [wake-up](work-plan.md#wake-ups) sends its prompt as a message whose first line says the wake-up's timer sent it. On Codex's page that line is hidden and a grey badge at the top of the message reads "Scheduled wake-up", or 定时唤醒 when VS Code's display language is Chinese. The message keeps the look of your own messages. Claude Code Plus shows the same badge.
+A [wake-up](work-plan.md#wake-ups) sends its prompt as a message whose first line says the wake-up's timer sent it. On Codex's page that line is hidden and a grey badge at the top of the message reads "Scheduled wake-up", or 定时唤醒 when VS Code's display language is Chinese. Apart from the badge, the message is drawn like one of yours. Claude Code Plus shows the same badge when Claude Code's `claudeCode.newLook` setting is on.
 
 ## Links to your other conversations
 

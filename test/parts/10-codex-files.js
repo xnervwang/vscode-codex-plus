@@ -47,7 +47,7 @@ module.exports = ({ ok, bad, eq, tmp }) => {
       const db = new DatabaseSync(files.stateDbPath());
       db.prepare('update threads set rollout_path = ? where id = ?').run(moved, made[0].id);
       db.close();
-      eq(files.rolloutOf(made[0].id), moved, 'and the one the database names once that changes, not the one it named when the list was last read');
+      eq(files.rolloutOf(made[0].id), moved, 'and, once the database names another rollout, that one');
       const back = new DatabaseSync(files.stateDbPath());
       back.prepare('update threads set rollout_path = ? where id = ?').run(made[0].rollout, made[0].id);
       back.close();

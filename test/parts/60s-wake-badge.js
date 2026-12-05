@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A message a wake-up sent, on Codex's page (src/page/codex-extras-page.js markWakeups): the bubble is built as Codex
- * draws a user message, each line a span with a <br> after it inside one paragraph, the first line the one the
- * wake-up's timer puts before its prompt (src/wakeup.js PREFIX).
+ * How Codex's page draws a message a wake-up sent (src/page/codex-extras-page.js markWakeups). The bubble is built as
+ * Codex draws a user message, one paragraph with each line in a span and a <br> between lines. Its first line is the
+ * one the wake-up's timer puts before its prompt (src/wakeup.js PREFIX).
  */
 const path = require('path');
 const vm = require('vm');
@@ -52,21 +52,21 @@ module.exports = async ({ eq, root }) => {
   const badge = badgeOf(woke.bubble);
   eq([badge && badge.textContent, woke.bubble.firstChild === badge, !!badgeOf(own.bubble), !!badgeOf(quoted.bubble)],
     ['Scheduled wake-up', true, false, false],
-    'a bubble whose whole first line is the wake-up\'s gets a badge at its top; the user\'s own, and one only quoting the line, do not');
+    'only a bubble whose whole first line is the timer\'s line (PREFIX) gets the badge at its top');
   eq([hidden(woke.spans[0]), hidden(woke.brs[0]), hidden(woke.spans[1]), woke.p.textContent.startsWith(line)], [true, true, false, true],
-    'its first line is hidden, the prompt is not, and the line stays in the message the model reads');
+    'only its first line is hidden, and that line stays in the message the model reads');
   eq([woke.bubble.classList.contains('codex-extras-user-edge'), own.bubble.classList.contains('codex-extras-user-edge')], [true, true],
     'and the bubble keeps the bar of the user\'s own messages');
   const css = sheet() ? sheet().textContent : '';
   eq([/border:1px solid #6b7280;border-radius:9999px;background:#2d2f33;color:#d4d4d8;font-size:\.85em;line-height:1\.6;font-weight:normal/.test(css),
     /body\.vscode-light \[data-codex-extras="wake-badge"\]\{border-color:#9ca3af;background:#eef0f3;color:#374151;\}/.test(css),
     /body\.vscode-high-contrast-light \[data-codex-extras="wake-badge"\]\{border-color:var\(--vscode-contrastBorder\);background:transparent;/.test(css)],
-  [true, true, true], 'the badge is a grey pill with a border, the size of the supervisor\'s, with its own colours in a light theme and no fill in high contrast');
+  [true, true, true], 'the badge is a grey bordered pill the size of the supervisor\'s, with its own colours in a light theme and no fill in high contrast');
 
   page.view({ displayLanguage: 'zh-cn' });
   eq([badgeOf(woke.bubble) === badge, badge.textContent], [true, '定时唤醒'], 'with a Chinese display language the same badge reads 定时唤醒');
   page.view({ displayLanguage: 'zh-tw' });
-  eq(badge.textContent, '定时唤醒', 'in either script');
+  eq(badge.textContent, '定时唤醒', 'and the same with zh-tw');
 
   page.view({ displayLanguage: 'en', buttons: false });
   eq([!!badgeOf(woke.bubble), hidden(woke.spans[0]), !!sheet()], [false, false, false],

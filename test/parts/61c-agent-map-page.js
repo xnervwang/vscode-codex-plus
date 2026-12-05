@@ -124,7 +124,7 @@ module.exports = async ({ eq, root }) => {
   eq([card('map-me')[3], p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-card]')[0] === wakeCard,
     (p.q('[data-codex-extras="map-label"]')[0] || { textContent: null }).textContent],
   ['m · 2.0k tokens in context', true, wake[3]],
-  'a usage report while the map is open rewrites only the figures on the conversation\'s own card: the other cards stay, and so does an open hover label');
+  'a usage report while the map is open rewrites only the figures on the conversation\'s own card, leaving the other cards and an open hover label as they were');
   p.send({ type: 'codex-extras-usage', usage: { used: 1000, window: 400000, line: 378947, lineFrom: 'default', model: 'm', effort: 'low', total: null } });
   wakeCard.dispatch('mouseleave', {});
   eq(/idle/.test(hover(p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-head]')[0]) || ''), true, 'and a heading\'s says what the section lists');

@@ -113,9 +113,9 @@ def main():
     line = compaction_line(window, limits["compactTokenLimit"])
     state = read_state(path)
     mark, keep = due_mark(state, context, line)
-    # The marks passed are written whether or not anything is said, so a mark passed while no row was `doing` is not
-    # raised later about rows that started after it; and if they cannot be written, nothing is said, so this never
-    # repeats. Nothing is due when they are unchanged, and the file is left as it is.
+    # The state is written whether or not anything is said, so a mark passed while no row was `doing` is not raised
+    # later about rows that started after it; and if it cannot be written, nothing is said, so this never repeats.
+    # With the marks passed unchanged nothing is due, and the file is not written again.
     if keep["spoken"] == state.get("spoken", []):
         return 0
     if not write_quietly(side_file(path, WATERMARK_SUFFIX), json.dumps(keep)):

@@ -462,9 +462,10 @@ const NO_FIGURES = { type: 'codex-extras-figures', text: '' };
 const NO_USAGE = { type: 'codex-extras-usage', usage: null };
 
 /*
- * The settings, figures, usage and times of a page's conversation go out on every refresh, and each one makes the page
- * redo its marks, while they change far less often. So each type goes to a page again only when it differs from the
- * last one sent there, or once the page has loaded afresh (its time zone message).
+ * The settings, figures, usage and times of a page's conversation are worked out on every refresh, and each one sent
+ * makes the page redo its marks, though the values change far less often. So each type goes to a page again only when
+ * its message differs from the last one of its type sent there, or once the page has loaded afresh, which it reports
+ * with its time zone message.
  */
 const lastSent = new WeakMap();
 let sidebarLastSent = new Map();

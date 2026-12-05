@@ -151,7 +151,7 @@ module.exports = async ({ eq, tmp, root }) => {
       await kept.listConversations();
       const fresh = asked - built - again;
       eq([first.length, second.length, built > 0, again, fresh > 0], [rows.length, rows.length, true, 0, true],
-        'two views asking about the same snapshot get rows built once, and a new snapshot builds them again');
+        'rows are built once for two views asking about the same snapshot, and again for a new snapshot');
       kept.dispose && kept.dispose();
     }
 

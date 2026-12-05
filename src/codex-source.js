@@ -300,7 +300,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     }
     return patching.deliver(sessionId, text);
   });
-  /* The rollout the snapshot names, when it is still there, so a check does not query Codex's database on this thread. */
+  /* The rollout the snapshot names, when that file is still there, so the message check does not query Codex's
+     database on the extension host's thread. */
   const rolloutNow = (id) => {
     const t = reader.thread(id);
     return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id);
@@ -648,7 +649,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     for (let i = 0; i < out.length && out.length < 200; i++) for (const k of kids.get(out[i]) || []) if (!out.includes(k)) out.push(k);
     return out;
   }
-  /* Built once per snapshot: the reader hands out a new thread list with each one. */
+  /* The index is built once per snapshot: the reader hands out a new thread list with each one. */
   let childrenKept = { threads: null, kids: null };
   function childIndex() {
     const threads = reader.threads();
@@ -711,17 +712,16 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     return reader.busy ? Promise.resolve(reader.busy).then(go, go) : go();
   }
 
-  /* The conversations a person started, filtered by `keep`, from the reader's latest snapshot and in the protocol's shape. */
   /*
-   * The rows of every user conversation, kept for the views that ask right after the same change: each asks with a
-   * filter of its own, and a row does not depend on the filter. They are built again once the snapshot is a new one,
-   * anything was announced on `changed` or markFront() cleared an unread mark, and at least every ROWS_KEPT_MS, since a
-   * row's running and working states depend on the time as well.
+   * The rows of every user conversation, kept for the views that ask right after the same `changed` event: each asks
+   * with a filter of its own, and a row does not depend on the filter. A row's running and working states depend on the
+   * time as well, so rows older than ROWS_KEPT_MS are built again.
    */
   const ROWS_KEPT_MS = 1000;
   let rowsKept = { snap: null, change: -1, at: 0, rows: null };
   let changes = 0;
   changed.event(() => { changes++; });
+  /* The conversations a person started, filtered by `keep`, from the reader's latest snapshot and in the protocol's shape. */
   async function listed(keep) {
     const snap = await reader.ready(files.codexHome());
     if (markFront()) rowsKept = { snap: null, change: -1, at: 0, rows: null };

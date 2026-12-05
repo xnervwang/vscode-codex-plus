@@ -41,7 +41,7 @@
  *   lastNotice(page, handle, supKey)         the newest notice or hand-over to the supervisor drawn on its page, as
  *                                            text, or null
  *
- * And for the permission prompt step of a cell whose supervisor is of another agent:
+ * And for the permission prompt step, in a cell where the supervisor is another agent's conversation:
  *
  *   waitOnPermission(page, handle, key)   leaves `key` waiting on Codex's approval card, until Agent Plus lists it so
  *   endPermission(page, handle, key)      denies that card and waits for the turn to end
@@ -623,8 +623,9 @@ async function lastReceived(page, handle, key) {
 const OUTSIDE = { cmd: process.platform === 'win32' ? 'Write-Output approved' : 'echo approved', yield_time_ms: 1000,
   sandbox_permissions: 'require_escalated', justification: 'Run it outside the sandbox.' };
 const CARD = '[data-codex-approval-surface]';
-/* Whether a window's Agent Plus wrote that `id` waits on a permission, in the files its windows share under the HOME
-   (Agent Plus's src/attention.js): the module reaches no extension host, so this is where it reads Agent Plus's list. */
+/* Whether a window's Agent Plus has written conversation `id` as waiting on a permission into the files its windows
+   share under the HOME (Agent Plus's src/attention.js): this module reaches no extension host, so it reads Agent Plus's
+   list there. */
 function listedWaiting(handle, id) {
   const dir = path.join(path.dirname(handle.codexHome), '.agent-work-plan', 'attention');
   let names = [];
@@ -658,7 +659,7 @@ async function waitOnPermission(page, handle, key) {
   return listed.waitingFor;
 }
 
-/* Answers the card waitOnPermission() left with Deny, and resolves once the turn is over. */
+/* Denies the card waitOnPermission() left, and waits until the turn is over. */
 async function endPermission(page, handle, key) {
   const conv = known(handle, key);
   const f = await pageOf(page, conv);

@@ -136,10 +136,10 @@ function observed(rec, thread, { seenAt = Date.now() } = {}) {
 
 /*
  * Brings the records in `dir` up to date with `threads`, from a list read at `seenAt`, and returns how many were
- * written. Only top-level conversations are kept: sub-agents and reviews are not renamed. `memo` (a Map the caller
- * keeps for `dir`) holds, for each conversation whose record matched its title, what that title was seen with; while
- * that is unchanged the record is not read again. A change the record has to wait for (SETTLE_MS) is not kept, so it
- * is looked at again on the next list.
+ * written. Only top-level conversations are kept: sub-agents and reviews are not renamed. For each conversation whose
+ * record matched its title, `memo` (a Map the caller keeps for `dir`) holds that title with the conversation's naming
+ * and creation times; while the title and those times stay the same the record is not read again. A change the record
+ * has to wait for (SETTLE_MS) gets no entry in `memo`, so its record is read again on the next list.
  */
 function observe(dir, threads, { seenAt = Date.now(), memo = null } = {}) {
   if (!dir || !fs.existsSync(dir)) return 0;

@@ -40,7 +40,7 @@ const asks = new Map();
 const replied = new Map();
 
 let home = '';
-/* What src/title-record.js observe() keeps for the plans folder of `dir`. */
+/* The `memo` this worker keeps for src/title-record.js observe(), for the plans folder of `dir`. */
 let titlesSeen = { dir: null, memo: null };
 function at(h) {
   if (h && h !== home) { home = h; files.setCodexHome(h); }
