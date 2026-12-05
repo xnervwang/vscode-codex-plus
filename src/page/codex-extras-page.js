@@ -2788,9 +2788,20 @@
     var sc = scrollerEl();
     stepIdx = -1; stepAt = 0;
     if (!sc) return;
+    if (toEnd && pressCodexEnd()) return;
     var top = toEnd ? (sc.scrollHeight || 0) : 0;
     try { sc.scrollTo({ top: top, behavior: 'auto' }); return; } catch (e) { /* older signature */ }
     try { sc.scrollTop = top; } catch (e) { /* gone */ }
+  }
+
+  /* Codex's own scroll-to-bottom button, pressed while Codex shows it. Once the user has scrolled up, Codex 26.1201
+     follows new turns again only after its own button brings the view back: a jump to the end made from outside leaves
+     the next turns below the view, where Codex does not draw them. */
+  var CODEX_END = 'button[class*="group/scroll-to-bottom"]';
+  function pressCodexEnd() {
+    var b = document.querySelector(CODEX_END);
+    if (!b || b.getAttribute('aria-hidden') === 'true' || typeof b.click !== 'function') return false;
+    try { b.click(); return true; } catch (e) { return false; }
   }
 
   function railButton(label, cls, onClick) {

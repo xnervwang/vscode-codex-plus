@@ -676,8 +676,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       const before = model.turns();
       await type('Draft the release notes for 1.2.', fresh);
       await until(() => model.turns() > before, 20000, 300);
-      const named = await until(async () => { const t = await frontTab(); return t && t.label !== 'Codex' && t.label; }, 40000, 500);
-      freshTitle = named || ((await frontTab()) || {}).label || '';
+      /* The tab can carry the unread envelope for a moment after the reply, before the page reports it read. */
+      const named = await until(async () => { const t = await frontTab(); return t && bare(t.label) !== 'Codex' && bare(t.label); }, 40000, 500);
+      freshTitle = named || bare(((await frontTab()) || {}).label);
       if (!named) {
         const sessions = path.join(profile.codexHome, 'sessions');
         const newest = fs.readdirSync(sessions, { recursive: true }).map((r) => path.join(sessions, r)).filter((f) => f.endsWith('.jsonl') && !threads.some((t) => f.includes(t.id)))
@@ -1613,7 +1614,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await sleep(500);
       const at = Date.now();
       await page.keyboard.press('Control+Shift+T');
-      if (!await until(async () => { const t = await frontTab(); return t && t.label === freshTitle; }, 20000, 500)) throw new Error(`the tab in front is ${JSON.stringify(await frontTab())}`);
+      if (!await until(async () => { const t = await frontTab(); return t && bare(t.label) === freshTitle; }, 20000, 500)) throw new Error(`the tab in front is ${JSON.stringify(await frontTab())}`);
       /* A reopened tab is a new page, which Codex 26.1117 takes some seconds to draw the conversation in. */
       const drawn = await frameWhere((want) => document.querySelectorAll('[data-turn-key]').length > 0 && innerWidth > 600
         && document.body.innerText.includes(want.message) && document.body.innerText.includes(want.reply), 60000, { message: 'Draft the release notes for 1.2.', reply: 'Done. The cap is configurable.' });

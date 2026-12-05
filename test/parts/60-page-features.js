@@ -232,6 +232,19 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   rail[3].dispatch('click', { stopPropagation() {} });
   eq(one.user.scrolledIntoView + two.user.scrolledIntoView + three.user.scrolledIntoView, 2,
     'and the down arrow steps to a message rather than to an edge');
+  /* Codex's own scroll-to-bottom button, which Codex draws while the view is away from the end. */
+  const codexEnd = dom.el('button', { attrs: { class: 'group/scroll-to-bottom absolute z-30', 'aria-hidden': 'false' } });
+  let pressed = 0;
+  codexEnd.click = () => { pressed++; };
+  dom.document.root.appendChild(codexEnd);
+  const scrolls = made.scroller.scrolledTo.length;
+  rail[4].dispatch('click', { stopPropagation() {} });
+  eq([pressed, made.scroller.scrolledTo.length - scrolls], [1, 0],
+    'with Codex showing its scroll-to-bottom button, the rail\'s bottom control presses it instead of scrolling the conversation itself');
+  codexEnd.setAttribute('aria-hidden', 'true');
+  rail[4].dispatch('click', { stopPropagation() {} });
+  eq([pressed, made.scroller.scrolledTo.length - scrolls], [1, 1], 'and with the button hidden, it scrolls the conversation to its end');
+  dom.document.root.removeChild(codexEnd);
 
   /*
    * Compaction points from the rollout, as rules across the list. They are placed by the count of the user's messages
