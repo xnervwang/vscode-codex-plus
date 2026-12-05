@@ -40,6 +40,8 @@ const asks = new Map();
 const replied = new Map();
 
 let home = '';
+/* What src/title-record.js observe() keeps for the plans folder of `dir`. */
+let titlesSeen = { dir: null, memo: null };
 function at(h) {
   if (h && h !== home) { home = h; files.setCodexHome(h); }
   return files.codexHome();
@@ -131,12 +133,14 @@ const ops = {
     }
     /* Bring the title records (src/title-record.js) up to date with the titles this list shows. A conversation whose
        rollout has gone is being deleted, and gets no record. */
-    try { titleRecord.observe(install.planDir(dir), (threads || []).filter((t) => t.present), { seenAt }); } catch (_) { /* tried again on the next change */ }
-    let plans = [];
-    try { plans = fs.readdirSync(install.planDir(dir)).filter((n) => /\.json$/.test(n) && files.THREAD_ID.test(n.slice(0, -5))).map((n) => n.slice(0, -5)); } catch (_) { plans = []; }
+    if (titlesSeen.dir !== dir) titlesSeen = { dir, memo: new Map() };
+    try { titleRecord.observe(install.planDir(dir), (threads || []).filter((t) => t.present), { seenAt, memo: titlesSeen.memo }); } catch (_) { /* tried again on the next change */ }
+    let names = null, plans = [];
+    try { names = fs.readdirSync(install.planDir(dir)); } catch (_) { names = null; }
+    if (names) plans = names.filter((n) => /\.json$/.test(n) && files.THREAD_ID.test(n.slice(0, -5))).map((n) => n.slice(0, -5));
     /* The wake-ups are in the plans' folder, whose time is in the stamp, so they are read only when it moved. */
     let wakeups = [];
-    try { wakeups = require('./wakeup').planned(install.planDir(dir)); } catch (_) { wakeups = []; }
+    try { wakeups = names ? require('./wakeup').planned(install.planDir(dir), Date.now(), names) : []; } catch (_) { wakeups = []; }
     return {
       stamp, same: false, readable: !!threads, threads: threads || [], backfilled,
       unread: [...files.unreadThreads(dir)], sections: [...files.sections(dir)], goals: [...files.goals(dir)], states: found, plans, wakeups,

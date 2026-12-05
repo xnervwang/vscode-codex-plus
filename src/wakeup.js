@@ -44,10 +44,11 @@ function writeJson(file, value) {
   try { fs.writeFileSync(tmp, JSON.stringify(value)); fs.renameSync(tmp, file); } catch (_) { try { fs.unlinkSync(tmp); } catch (e) { /* gone */ } }
 }
 
-/** The wake-ups set in `dir` and not expired, as { thread, everyMinutes, prompt, setMs, expiresMs }. */
-function listed(dir, now = Date.now()) {
+/** The wake-ups set in `dir` and not expired, as { thread, everyMinutes, prompt, setMs, expiresMs }. `all` is the
+    folder's names when the caller has just read them. */
+function listed(dir, now = Date.now(), all = null) {
   let names;
-  try { names = fs.readdirSync(dir).filter((n) => n.endsWith(SUFFIX)); } catch (_) { return []; }
+  try { names = (all || fs.readdirSync(dir)).filter((n) => n.endsWith(SUFFIX)); } catch (_) { return []; }
   const out = [];
   for (const n of names.sort()) {
     const thread = n.slice(0, -SUFFIX.length);
@@ -62,8 +63,8 @@ function listed(dir, now = Date.now()) {
 }
 
 /** The wake-ups in `dir` not expired, each with when its timer last queued it (`firedMs`) and whether it is paused. */
-function planned(dir, now = Date.now()) {
-  return listed(dir, now).filter((w) => !w.expired).map((w) => {
+function planned(dir, now = Date.now(), all = null) {
+  return listed(dir, now, all).filter((w) => !w.expired).map((w) => {
     const st = readJson(path.join(dir, `${w.thread}${STATE}`)) || {};
     return { ...w, firedMs: +st.firedAt || 0, paused: !!st.pausedAt };
   });
