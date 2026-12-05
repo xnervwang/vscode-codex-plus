@@ -380,8 +380,8 @@ async function installLocked({ binary, home, stage, source = SOURCE, python = SH
     }
     await server.request('plugin/install', { marketplacePath: manifest, pluginName: PLUGIN });
     /* On Python 3.8 and later the bytecode goes under the data directory, in a folder named by each script's path, and
-       each install puts the scripts at a new path. Dropping the pycache folder keeps the folders of earlier installs
-       from piling up; the bytecode is written again when the scripts next run. */
+       each version of the plugin is installed at a path of its own. Dropping the pycache folder keeps the bytecode of
+       earlier versions from piling up; it is written again when the scripts next run. */
     try { fs.rmSync(path.join(planDir(home), PYCACHE), { recursive: true, force: true }); } catch (_) { /* tried again on the next install */ }
     if (load === true || keepOff) {
       const r = await server.request('config/batchWrite', { edits: pluginEnabledEdits(!keepOff), filePath: null,
