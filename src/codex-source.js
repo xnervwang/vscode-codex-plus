@@ -290,9 +290,15 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
      first is still running (src/core-link.js). */
   const deliverOnce = oncePerDelivery(async (sessionId, text) => {
     if (!trusted() || !patching) return { outcome: 'notReceived', reason: 'this window cannot type into Codex' };
-    if (messageLine.isMessage(text)) {
-      const c = source.threadState(sessionId);
-      if (c && c.activity === 'waiting') return { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' };
+    /* Stopped on a request of Codex's (an approval, a choice, a question asked with request_user_input), a conversation
+       is waiting for its user, and nothing is delivered to it, whoever sends it. A message from another conversation is
+       also refused while the conversation waits on a question its work plan put to the user. */
+    const message = messageLine.isMessage(text);
+    const c = source.threadState(sessionId);
+    if (c && (c.state === 'prompt' || (message && c.activity === 'waiting'))) {
+      return { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' };
+    }
+    if (message) {
       if (messages.heldFor(reader.state(sessionId))) {
         if (typeof patching.prefill !== 'function') return { outcome: 'notReceived', reason: 'Codex Plus cannot put it in the message box here' };
         return patching.prefill(sessionId, text, { quiet: true });

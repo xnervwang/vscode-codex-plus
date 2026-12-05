@@ -122,6 +122,15 @@ module.exports = async ({ eq, tmp, root }) => {
       source.threadState = held;
       eq([waiting.outcome, /waiting for its user/.test(waiting.reason), typed.length], ['notReceived', true, 3],
         'a message to a conversation waiting for its user is refused with that reason, and nothing is typed');
+      /* A supervisor's notice or relay has no message line. */
+      const NOTICE = 'Supervisor notice from Claude Code Plus: "Fix the export" finished its turn.';
+      source.threadState = () => ({ activity: 'waiting', state: 'prompt' });
+      const onPrompt = await source.deliverAnswer(asks.id, NOTICE, { deliveryId: 'n-prompt' });
+      source.threadState = () => ({ activity: 'waiting', state: 'idle' });
+      const onPlan = await source.deliverAnswer(asks.id, NOTICE, { deliveryId: 'n-plan' });
+      source.threadState = held;
+      eq([onPrompt.outcome, /waiting for its user/.test(onPrompt.reason || ''), onPlan.outcome, typed.length], ['notReceived', true, 'submitted', 4],
+        'a supervisor\'s notice to a conversation stopped on an approval or a question of Codex\'s is refused too; one waiting only on a question in its plan takes it');
     } finally {
       source.dispose();
       reader.dispose();
