@@ -45,9 +45,9 @@ function cleanHtml(dir) {
 /*
  * The asset of Codex's page that holds its capnweb module: the one module that defines the session's getRemoteMain and
  * has the transport's encodingLevel. 26.1021 ships it as a module of its own (dist-*.js), 26.1106 inside an app-initial
- * chunk, and 26.1201 as one of the module factories of an rspack chunk under assets/async, which exports the factories
- * rather than the classes (harness/codex-host.js runs that factory). File names change with each Codex build, so it is
- * found by what it contains. The path is relative to assets/.
+ * chunk, and 26.1201 as one of the module factories of an rspack chunk under assets/async; harness/codex-host.js runs
+ * that factory. File names change with each Codex build, so it is found by what it contains. The returned path is
+ * relative to assets/.
  */
 function capnwebAsset(dir) {
   const assets = path.join(dir, 'webview', 'assets');

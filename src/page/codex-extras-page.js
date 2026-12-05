@@ -1675,8 +1675,8 @@
    * Whether Codex's page shows the tool call itself, in view: its row carries the call's id among
    * data-local-conversation-item-target-ids. Then the strip leaves it to Codex, whose own "Working for" line and row say
    * the same; scrolled out of view, or with no id from the host, the strip says it. From 26.1201 Codex puts no ids on
-   * its rows: a page with none of that attribute counts the call as shown while the running turn's activity rows are in
-   * view, which is where Codex draws a running command.
+   * its rows. When no row on the page has the attribute, the call counts as shown while any of the running turn's
+   * activity rows is in view, which is where Codex draws a running command.
    */
   function inView(el, vh) {
     var b = null;
@@ -2543,7 +2543,7 @@
     var css = '.codex-extras-stamp{font-family:var(--vscode-editor-font-family,monospace);font-size:.8em;font-weight:normal;'
       + 'font-style:normal;opacity:.6;line-height:1.4;white-space:normal;overflow-wrap:anywhere;user-select:none;pointer-events:none;}'
       + '.codex-extras-stamp-user{text-align:end;}'
-      /* A reply's line is only as wide as its text, so it does not reach into the buttons under the message above. */
+      /* Keeps a reply's time line from reaching into the buttons under the message above. */
       + '.codex-extras-stamp-assistant{width:fit-content;max-width:100%;}'
       + '.codex-extras-stamp[' + FIG_ATTR + ']::after{content:attr(' + FIG_ATTR + ');}';
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {

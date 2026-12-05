@@ -90,9 +90,9 @@ function classesIn(ns) {
 }
 
 /*
- * The exports of the capnweb module in an rspack chunk (Codex 26.1201): the chunk exports its module factories, and the
- * one whose source defines getRemoteMain and encodingLevel is run with the little of rspack's require it uses, d() for
- * the exports, given as getters or as values. It requires no other module. Null when no factory looks like it.
+ * Runs the one factory of the chunk's __webpack_modules__ (`modules`) whose source defines getRemoteMain and
+ * encodingLevel, with a stand-in for rspack's require that has only the helpers the factory uses, as the factory loads
+ * no other module. The factory's exports are returned; null when no factory looks like it.
  */
 function fromChunk(modules) {
   const id = Object.keys(modules).find((k) => { const s = Function.prototype.toString.call(modules[k]); return s.includes('getRemoteMain(){') && s.includes('encodingLevel'); });
