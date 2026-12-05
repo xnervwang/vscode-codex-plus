@@ -65,6 +65,7 @@ const { withoutEnvelope } = require('./src/title-marks');
 const temporary = require('./src/temporary');
 const { withoutTemporary } = temporary;
 const { envelope } = require('./src/envelope');
+const updateNotice = require('./src/update-notice');
 
 const CONFIG = 'codexPlus';
 /* This copy's id and folder, kept for deactivate, which runs after the editor's API is gone. */
@@ -112,11 +113,14 @@ function standsDown() {
   return s;
 }
 
-async function offerReloadForStale() {
+/* A notification saying `text`, with a Reload Window button that reloads the window. */
+async function offerReload(text) {
   const reload = 'Reload Window';
-  const pick = await noticeTime.info(vscode, 'This window is running an earlier build of Codex Plus than the one now installed. '
-    + 'Reload the window to run it.', reload);
-  if (pick === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  if (await noticeTime.info(vscode, text, reload) === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
+}
+
+function offerReloadForStale() {
+  return offerReload('This window is running an earlier build of Codex Plus than the one now installed. Reload the window to run it.');
 }
 
 /*
@@ -392,6 +396,17 @@ async function activate(context) {
   const say = (m) => log.appendLine(`${new Date().toISOString()} ${m}`);
   /* Said once, in the log only: an unrecorded Codex is a thing to know, not a thing to interrupt anyone about. */
   { const line = supported.noticeLine(codexVersion()); if (line) say(line); }
+  /* A later version of this extension installed while this window runs this one: the editor says nothing, and the
+     window goes on running this build until it is reloaded (src/update-notice.js). */
+  if (context.globalStorageUri) {
+    const running = String(require('./package.json').version);
+    context.subscriptions.push(updateNotice.create({
+      file: updateNotice.listFile(context.extensionPath, context.globalStorageUri.fsPath), id: ID, running,
+      offer: (version) => offerReload(`Codex Plus ${version} is installed. Reload the window once to start it; until then this window runs ${running}.`)
+        .catch((e) => say(`reloading for ${version}: ${e.message}`)),
+      log: say,
+    }));
+  }
 
   reader = new CodexReader({ log: say, replies: () => runs('workPlan') });
   context.subscriptions.push(reader);

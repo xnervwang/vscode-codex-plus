@@ -84,6 +84,9 @@
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
  *   broken page  a page that could not load one of Codex's modules, which Codex replaces with its recovery page: a new
  *                page is built in the same tab and draws the conversation the locked step used
+ *   update       a later version of this extension installed while the window runs this one, from the window and then
+ *                from the command line: a notice names each with a Reload Window button; the earlier version installed
+ *                back says nothing, and the button reloads the window
  *   token mode   what reaches the made-up model in each of Agent Plus's token modes, with the plugin's hooks trusted
  *
  * Every step saves a screenshot to <out>/shots, and crops of the parts this extension draws are compared with the
@@ -147,7 +150,7 @@ function stepsToRun(env = process.env) {
     shard: env.CODEX_PLUS_UI_SHARD || '', starts: SHARD_STARTS, needs: STEP_NEEDS, base: STEP_BASE });
 }
 
-async function run({ exe, profile, env, playwright, model, threads, out, check: report, note }) {
+async function run({ exe, vsix, profile, env, playwright, model, threads, out, check: report, note }) {
   let failedChecks = 0;
   const check = (cond, what, detail) => { const ok = report(cond, what, detail); if (!ok) failedChecks++; return ok; };
   const shotsDir = path.join(out, 'shots');
@@ -6922,6 +6925,145 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
       if (!said) return;
       await onNotice(start, 'Delete Now');
       check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
+    });
+
+    /* A later version of this extension is installed while the window runs this one, first from the window, as the
+       Extensions view and Install from VSIX do, then from the command line of the VS Code that runs it. The editor neither
+       restarts the extension nor tells it, so the window says itself that it runs the earlier version until it reloads
+       (src/update-notice.js). The package the run started with goes back in last, an earlier version, which says nothing,
+       and the notice's Reload Window button then starts the window again on it. */
+    await step('an update asks for a reload', async () => {
+      const ID = 'xnervwang.codex-plus';
+      const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
+      const listed = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).filter((e) => e.identifier && e.identifier.id === ID).map((e) => e.version); } catch (_) { return []; } };
+      /* A machine with no inotify instance or watch left for this user refuses the watch itself, which the extension logs
+         (src/update-notice.js); then nothing here can be told, however the code behaves. The log is the one of the newest
+         extension host, the one this window runs. */
+      const refused = () => {
+        const at = (f) => path.basename(path.dirname(f));
+        const newest = walk(path.join(profile.user, 'logs')).filter((f) => /[\\/]output_logging_[^\\/]+[\\/]\d+-Codex Plus\.log$/.test(f))
+          .sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0)).pop();
+        let text = '';
+        try { text = newest ? fs.readFileSync(newest, 'utf8') : ''; } catch (_) { /* gone */ }
+        const m = /extensions\.json: (EMFILE|ENOSPC)\b/.exec(text);
+        return m ? m[1] : '';
+      };
+      const verdict = (cond, msg, detail) => {
+        const code = cond ? '' : refused();
+        if (code) note(`${msg}: not checked, since this machine refused to watch another file (${code})`);
+        else check(cond, msg, detail);
+      };
+      const was = await running();
+      check(!!was && was.active && listed().includes(was.version), 'the window runs the version of this extension that is installed', { running: was, listed: listed() });
+      if (!was || !was.active) return;
+      if (!vsix || !fs.existsSync(vsix)) { check(false, 'the package the run installed is there to make later versions of', vsix); return; }
+      if (refused()) { note(`a later version installed while the window runs is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
+      const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
+      const later = [bump(1), bump(2)];
+
+      /* The package of the run with another version in its manifest and its package.json. */
+      const py = process.platform === 'win32' ? 'python' : 'python3';
+      const repack = (version) => {
+        const dst = path.join(out, `update-${version}.vsix`);
+        const r = require('child_process').spawnSync(py, ['-I', '-c', [
+          'import json, re, sys, zipfile',
+          'src, dst, version = sys.argv[1:4]',
+          'with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as b:',
+          '    for i in a.infolist():',
+          '        data = a.read(i.filename)',
+          '        if i.filename == "extension/package.json":',
+          '            p = json.loads(data)',
+          '            p["version"] = version',
+          '            data = json.dumps(p, indent=2).encode()',
+          '        elif i.filename == "extension.vsixmanifest":',
+          '            data = re.sub(rb\'(<Identity [^>]*Version=")[^"]*\', lambda m: m.group(1) + version.encode(), data, count=1)',
+          '        b.writestr(i, data)',
+        ].join('\n'), vsix, dst, version], { encoding: 'utf8' });
+        return r.status === 0 ? { file: dst } : { error: `${r.status} ${(r.stderr || '').slice(0, 300)}` };
+      };
+      const packed = later.map(repack);
+      check(packed.every((p) => p.file), `the package is made again as ${later.join(' and ')}`, packed);
+      if (!packed.every((p) => p.file)) return;
+
+      const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+      const cliEnv = Object.assign({}, env);
+      delete cliEnv.VSCODE_IPC_HOOK_CLI;
+      const shell = process.platform === 'win32';
+      const cli = (file, force) => {
+        const argv = ['--install-extension', file, ...(force ? ['--force'] : []), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+        const r = require('child_process').spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((a) => `"${a}"`) : argv,
+          { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        return { ok: r.status === 0, said: `${r.status} ${(r.stdout || '').trim()} ${(r.stderr || '').trim()}`.slice(0, 600) };
+      };
+      const said = (version) => `Codex Plus ${version} is installed. Reload the window once to start it; until then this window runs ${was.version}.`;
+      /* The notifications drawn in the window, toasts and the list, each without the time this extension puts before it. */
+      const shown = () => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent).map((n) => {
+        const m = n.querySelector('.notification-list-item-message');
+        return { text: m ? m.innerText.replace(/\s+/g, ' ').trim().replace(/^\[[^\]]+\] /, '') : '', buttons: [...n.querySelectorAll('.monaco-button')].map((b) => b.innerText.trim()).filter(Boolean) };
+      })).catch(() => []).then((all) => all.filter((n) => / is installed\. Reload the window once to start it; until then this window runs /.test(n.text)));
+      const noticeOf = (version) => until(async () => (await shown()).find((n) => n.text === said(version)), 30000, 300);
+
+      await exec('notifications.clearAll');
+      let reloaded = false;
+      try {
+        /* 1: from the window. */
+        const fromWindow = await call(`await vscode.commands.executeCommand('workbench.extensions.installExtension', vscode.Uri.file(arg)); return true;`, packed[0].file, 300000)
+          .then(() => '', (e) => String(e.message || e));
+        const listed1 = await until(() => listed().includes(later[0]), 30000, 300);
+        const n1 = listed1 && await noticeOf(later[0]);
+        const r1 = await running();
+        verdict(!fromWindow && !!listed1 && !!n1 && n1.buttons.includes('Reload Window') && !!r1 && r1.version === was.version && r1.pid === was.pid,
+          `installed from the window, ${later[0]} is told with a Reload Window button, while the window goes on running ${was.version} in the same extension host`,
+          { install: fromWindow, listed: listed(), notices: await shown(), running: r1 });
+        await shot('update-notice-window');
+
+        /* 2: from the command line. */
+        const fromCli = cli(packed[1].file, false);
+        const listed2 = fromCli.ok && await until(() => listed().includes(later[1]), 30000, 300);
+        const n2 = listed2 && await noticeOf(later[1]);
+        const r2 = await running();
+        verdict(fromCli.ok && !!listed2 && !!n2 && n2.buttons.includes('Reload Window') && !!r2 && r2.pid === was.pid
+          && (await shown()).filter((n) => n.text === said(later[0])).length <= 1,
+          `installed from the command line, ${later[1]} is told the same way, and ${later[0]} is not told again`,
+          { install: fromCli.said, listed: listed(), notices: await shown(), running: r2 });
+        await shot('update-notice-cli');
+
+        /* 3: the run's own package back, an earlier version than the one installed: nothing more is said. */
+        const back = cli(vsix, true);
+        const listed3 = back.ok && await until(() => { const l = listed(); return l.includes(was.version) && !l.includes(later[1]); }, 30000, 300);
+        await sleep(3000);
+        await exec('notifications.showList');
+        await sleep(800);
+        const all3 = await shown();
+        verdict(!!listed3 && all3.filter((n) => n.text === said(later[0])).length <= 1 && all3.filter((n) => n.text === said(later[1])).length === 1
+          && !all3.some((n) => n.text.startsWith(`Codex Plus ${was.version} is installed.`)),
+          `with ${was.version} installed back over ${later[1]}, nothing more is said`, { install: back.said, listed: listed(), notices: all3 });
+
+        /* 4: Reload Window on the notice of the last version told. */
+        const before = Date.now();
+        const clicked = await page.evaluate((text) => {
+          const n = [...document.querySelectorAll('.notification-list-item')].find((e) => e.offsetParent && e.innerText.includes(text));
+          const b = n && [...n.querySelectorAll('.monaco-button')].find((x) => x.innerText.trim() === 'Reload Window');
+          if (b) b.click();
+          return !!b;
+        }, said(later[1]));
+        let host = null;
+        if (clicked) {
+          await sleep(1500);
+          await page.waitForSelector('.monaco-workbench', { timeout: 90000 }).catch(() => {});
+          host = await w.hostUp(before).catch(() => null);
+          reloaded = !!host;
+        }
+        const r4 = reloaded && await until(async () => { const r = await running().catch(() => null); return r && r.active && r; }, 60000, 1000);
+        verdict(clicked && !!r4 && r4.version === was.version && r4.pid !== was.pid,
+          `its Reload Window button reloads the window, which runs ${was.version} again`, { clicked, host: !!host, running: r4 || null });
+      } finally {
+        if (!listed().every((v) => v === was.version)) cli(vsix, true);
+        if (!reloaded) await w.reload().catch(() => {});
+        await until(async () => { const r = await running().catch(() => null); return r && r.active; }, 60000, 1000);
+        await exec('notifications.clearAll').catch(() => {});
+        await exec('notifications.hideList').catch(() => {});
+      }
     });
 
     /*

@@ -16,6 +16,8 @@ code --install-extension build/xnervwang.codex-plus-<version>.vsix
 
 ### After an update of this extension
 
+After an update, the window says which version is installed and offers to reload; until you reload, it runs the earlier version.
+
 A new build of Codex Plus usually changes what the patch writes into Codex, leaving an older copy in Codex's files. Codex reads `out/extension.js` and `webview/index.html` when its extension starts and when it builds a page. VS Code reads Codex's `package.json` when a window loads. A reload helps only after the new copy is written. A few seconds after Codex Plus starts, it writes the new copy over the old one and offers a reload. You only need to click that reload.
 
 The patch is written once, into the Codex that every window on this machine loads. Only the window that wrote it offers a reload. If Codex was already running in another window, that window offers a reload once, the next time it gets focus. Until then, it runs Codex's own code without this extension's additions.

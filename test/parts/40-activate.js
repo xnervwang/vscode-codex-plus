@@ -365,6 +365,35 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       'with the patch connected, Resume in Sidebar and New in Sidebar navigate this window\'s sidebar and open no link');
   }
 
+  /* A later version written into the list of installed extensions while this one runs (src/update-notice.js), and the
+     same version written again: the editor replaces the file, so it is replaced here too. */
+  {
+    const here = pkg.version;
+    const next = here.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + 1) : x)).join('.');
+    const said = `Codex Plus ${next} is installed. Reload the window once to start it; until then this window runs ${here}.`;
+    const entry = (v) => ({ identifier: { id: `${pkg.publisher}.${pkg.name}` }, version: v, relativeLocation: `${pkg.publisher}.${pkg.name}-${v}` });
+    const updated = async (version) => {
+      const exts = tmp('update-exts'), self = path.join(exts, `${pkg.publisher}.${pkg.name}-${here}`), list = path.join(exts, 'extensions.json');
+      fs.mkdirSync(self, { recursive: true });
+      fs.writeFileSync(list, JSON.stringify([entry(here)]));
+      const w = await run(root, tmp, { extensionPath: self, probe: async ({ control }) => {
+        control.answer('is installed. Reload the window once to start it', 'Reload Window');
+        const mark = [control.state.said.length, control.state.commands.length];
+        fs.writeFileSync(`${list}.vsctmp`, JSON.stringify([entry(version)]));
+        fs.renameSync(`${list}.vsctmp`, list);
+        await new Promise((r) => setTimeout(r, 1500));
+        return { said: control.state.said.slice(mark[0]).filter((m) => /is installed\. Reload the window once/.test(m.message)).map((m) => [m.message, ...m.buttons]),
+          reloads: control.state.commands.slice(mark[1]).filter((c) => c[0] === 'workbench.action.reloadWindow').length,
+          refused: control.state.log.join('\n').match(/watching .*extensions\.json: (EMFILE|ENOSPC)\b/) };
+      } });
+      return w.probed;
+    };
+    const later = await updated(next), same = await updated(here);
+    if (later.refused) note(`the update notice was not checked in a stand-in editor: this machine refused the watch (${later.refused[1]})`);
+    else eq([later.said, later.reloads, same.said, same.reloads], [[[said, 'Reload Window']], 1, [], 0],
+      `with ${next} written into the list while ${here} runs, the window says so once with Reload Window, which reloads it; with ${here} written again it says nothing`);
+  }
+
   /* The Codex commands this extension runs, against the Codex installed here: New in sidebar needs no patch, since
      Codex contributes both commands it uses. */
   const ours = fs.readFileSync(path.join(root, 'extension.js'), 'utf8');

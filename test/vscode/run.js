@@ -146,7 +146,7 @@ async function fetchStage() {
   const listed = code(['--list-extensions', '--show-versions', ...profile], env);
   console.log('installed:\n' + listed.out);
 
-  const argv = [process.execPath, __filename, '--stage', 'test', '--root', root, '--exe', exe, '--out', out, ...(LOOK ? ['--look'] : [])];
+  const argv = [process.execPath, __filename, '--stage', 'test', '--root', root, '--exe', exe, '--out', out, '--vsix', vsix, ...(LOOK ? ['--look'] : [])];
   const off = offlineWrapper(argv);
   let prog = process.execPath, rest = argv.slice(1), offline = 'namespace';
   if (off.prog) { prog = off.prog; rest = off.args; } else {
@@ -166,7 +166,7 @@ async function fetchStage() {
 
 /* ── the test stage, in the child ── */
 async function testStage() {
-  const root = flag('--root'), exe = flag('--exe'), out = OUT;
+  const root = flag('--root'), exe = flag('--exe'), vsix = flag('--vsix'), out = OUT;
   const p = profileOf(root);
   const te = require('@vscode/test-electron');
   const playwright = require('playwright-core');
@@ -202,7 +202,7 @@ async function testStage() {
   }, null, 2));
 
   try {
-    await ui.run({ exe, profile: p, env, playwright, model, threads: made.threads, out, check, note });
+    await ui.run({ exe, vsix, profile: p, env, playwright, model, threads: made.threads, out, check, note });
   } catch (e) {
     check(false, 'the window stage ran to its end', (e && e.stack) || String(e));
   }
