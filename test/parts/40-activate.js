@@ -366,7 +366,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   }
 
   /* A later version written into the list of installed extensions while this one runs (src/update-notice.js), and the
-     same version written again: the editor replaces the file, so it is replaced here too. */
+     running version written again: the editor replaces the file, so it is replaced here too. */
   {
     const here = pkg.version;
     const next = here.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + 1) : x)).join('.');
@@ -391,7 +391,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const later = await updated(next), same = await updated(here);
     if (later.refused) note(`the update notice was not checked in a stand-in editor: this machine refused the watch (${later.refused[1]})`);
     else eq([later.said, later.reloads, same.said, same.reloads], [[[said, 'Reload Window']], 1, [], 0],
-      `with ${next} written into the list while ${here} runs, the window says so once with Reload Window, which reloads it; with ${here} written again it says nothing`);
+      `with ${next} written into the list while ${here} runs, the window says so once, and its Reload Window button reloads it; with ${here} written again it says nothing`);
   }
 
   /* The Codex commands this extension runs, against the Codex installed here: New in sidebar needs no patch, since

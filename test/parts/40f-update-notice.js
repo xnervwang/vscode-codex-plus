@@ -8,8 +8,9 @@
  *
  * The editor neither restarts this extension nor fires vscode.extensions.onDidChange in that window, for an update from
  * the Extensions view or from the command line. What changes is its list of installed extensions, extensions.json,
- * which it replaces rather than writes in place; the module watches that one file and offers a reload once for each
- * later version it lists. The whole extension doing it in a stand-in editor is in 40-activate.js.
+ * which it replaces rather than writes in place; the module watches that one file and, when the highest version of this
+ * extension it lists is later than the one running, offers a reload once for that version. The whole extension doing it
+ * in a stand-in editor is in 40-activate.js.
  */
 const fs = require('fs');
 const os = require('os');
@@ -33,12 +34,12 @@ module.exports = async ({ note, eq, root }) => {
     ['a later version told already', [entry('1.23.5')], ''],
     ['two entries of it, and another extension of a higher version', [entry('1.23.1'), entry('1.24.0'), entry('9.0.0', 'other.thing')], '1.24.0'],
     ['its id in other letter cases', [{ identifier: { id: 'XnervWang.Codex-Plus' }, version: '1.23.2' }], '1.23.2'],
-    ['a list that is not one', { version: '9.0.0' }, ''],
+    ['a list that is not an array', { version: '9.0.0' }, ''],
   ];
   eq(cases.map(([, list]) => un.toTell(list, ID, '1.23.0', toldBefore)), cases.map(([, , want]) => want),
     'a window running 1.23.0 is told of ' + cases.map(([what, , want]) => `${what}: ${want || 'nothing'}`).join('; '));
 
-  /* The list of the profile the window runs: a profile other than the default keeps its own beside its global storage. */
+  /* The list of the profile the window runs. */
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cxp-update-list-'));
     const user = path.join(dir, 'User'), exts = path.join(dir, 'exts'), mine = path.join(exts, `${ID}-1.23.0`);
@@ -51,7 +52,7 @@ module.exports = async ({ note, eq, root }) => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  /* The watch and its reads, with the file system and the clock stood in for. */
+  /* The watch and its reads, with stand-ins for the file system and the clock. */
   const stand = () => {
     const s = { armed: [], closed: 0, reads: 0, offered: [], logs: [], timers: [], text: '[]', refuse: '' };
     s.watch = (file, opts, fn) => {
@@ -62,7 +63,7 @@ module.exports = async ({ note, eq, root }) => {
     };
     s.later = (fn) => { s.timers.push(fn); return fn; };
     s.cancel = (t) => { s.timers = s.timers.filter((x) => x !== t); };
-    /* A file the watch finds missing is missing for a read too. */
+    /* A missing file fails a read as well as the watch. */
     s.read = () => {
       s.reads++;
       if (s.refuse === 'ENOENT') { const e = new Error('ENOENT: no such file'); e.code = 'ENOENT'; throw e; }
@@ -106,8 +107,8 @@ module.exports = async ({ note, eq, root }) => {
       closedAtEnd, n.watching(), n.told()],
     [[1, 0], 0, 1, 1, [2, 1], ['1.23.1', '1.23.2', '1.24.0'], ['/x/exts/extensions.json'], false, 3, false, ['1.23.1', '1.23.2', '1.24.0']],
     'the one file watched is extensions.json itself, read once at the start and once for a burst of changes after it settles; a later version is '
-      + 'offered once, a write that replaced the file sets the watch again on the new one, which hears the next change; an earlier version, '
-      + 'an uninstall, the same version again, a file read halfway through a write and a version told already offer nothing; nothing is heard once disposed');
+      + 'offered once, after a write that replaced the file the new file is watched and its next change is read; an earlier version, '
+      + 'an uninstall, the same version again, a half-written file and a version told already offer nothing');
   }
 
   /* A machine that refuses the watch, and a replaced file that is not back yet when the watch is set again. */
@@ -168,7 +169,6 @@ module.exports = async ({ note, eq, root }) => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  /* In extension.js: the list of the window's profile, this build's version, and a reload offered with the version. */
   const extText = fs.readFileSync(path.join(root, 'extension.js'), 'utf8');
   eq([/context\.subscriptions\.push\(updateNotice\.create\(\{\s*file: updateNotice\.listFile\(context\.extensionPath, context\.globalStorageUri\.fsPath\), id: ID, running,\s*offer: \(version\) => offerReload\(`Codex Plus \$\{version\} is installed\. Reload the window once to start it; until then this window runs \$\{running\}\.`\)/.test(extText),
     /onDidChange\([^)]*update/i.test(extText)],

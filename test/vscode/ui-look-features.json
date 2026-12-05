@@ -4,7 +4,7 @@
     { "id": "patch", "what": "Patching Codex's installed files at start-up, the prompt to reload, and Remove the Patch putting Codex's own files back until Turn On reapplies it",
       "steps": ["patched-reload-prompt", "tab-bar-before-reload", "remove-patch-prompt", "after-remove-reload", "turn-on-after-remove"],
       "settings": [], "commands": ["codexPlus.removePatch"] },
-    { "id": "update-notice", "what": "A window that runs an earlier version of Codex Plus than the one now installed says so, once for each later version, with a Reload Window button",
+    { "id": "update-notice", "what": "The notice in a window that runs an earlier version of Codex Plus than the one now installed, once for each later version, with a Reload Window button",
       "steps": [], "checks": ["an update asks for a reload"],
       "settings": [], "commands": [] },
     { "id": "work-plan-plugin", "what": "The work plan plugin installed into Codex, trust for its hooks, and the commands that install it again, download Python, trust the hooks and stop Codex loading it",

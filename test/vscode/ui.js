@@ -84,9 +84,9 @@
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
  *   broken page  a page that could not load one of Codex's modules, which Codex replaces with its recovery page: a new
  *                page is built in the same tab and draws the conversation the locked step used
- *   update       a later version of this extension installed while the window runs this one, from the window and then
- *                from the command line: a notice names each with a Reload Window button; the earlier version installed
- *                back says nothing, and the button reloads the window
+ *   update       two later versions of this extension installed, the first from the window, as Install from VSIX does,
+ *                and the second from the command line: a separate notice names each with a Reload Window button; the
+ *                running version installed back adds no notice, and the button on the second notice reloads the window
  *   token mode   what reaches the made-up model in each of Agent Plus's token modes, with the plugin's hooks trusted
  *
  * Every step saves a screenshot to <out>/shots, and crops of the parts this extension draws are compared with the
@@ -6927,11 +6927,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
     });
 
-    /* A later version of this extension is installed while the window runs this one, first from the window, as the
-       Extensions view and Install from VSIX do, then from the command line of the VS Code that runs it. The editor neither
-       restarts the extension nor tells it, so the window says itself that it runs the earlier version until it reloads
-       (src/update-notice.js). The package the run started with goes back in last, an earlier version, which says nothing,
-       and the notice's Reload Window button then starts the window again on it. */
+    /* Two later versions of this extension are installed while the window runs this one, the first from the window, as
+       the Extensions view and Install from VSIX do, the second from the command line of the VS Code that runs it. The
+       editor neither restarts the extension nor tells it, so the window itself says that it runs the earlier version
+       until it reloads (src/update-notice.js). The package the run started with goes back in last, an earlier version,
+       which adds no notice, and the Reload Window button on the second notice then starts the window again on that package. */
     await step('an update asks for a reload', async () => {
       const ID = 'xnervwang.codex-plus';
       const running = () => call(`const e = vscode.extensions.getExtension('${ID}'); return e ? { version: e.packageJSON.version, active: e.isActive, pid: process.pid } : null;`);
@@ -6956,12 +6956,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const was = await running();
       check(!!was && was.active && listed().includes(was.version), 'the window runs the version of this extension that is installed', { running: was, listed: listed() });
       if (!was || !was.active) return;
-      if (!vsix || !fs.existsSync(vsix)) { check(false, 'the package the run installed is there to make later versions of', vsix); return; }
+      if (!vsix || !fs.existsSync(vsix)) { check(false, 'the package the run installed is there to repack with later versions', vsix); return; }
       if (refused()) { note(`a later version installed while the window runs is not checked: this machine refused to watch extensions.json (${refused()})`); return; }
       const bump = (n) => was.version.split('.').map((x, i, a) => (i === a.length - 1 ? String(Number(x) + n) : x)).join('.');
       const later = [bump(1), bump(2)];
 
-      /* The package of the run with another version in its manifest and its package.json. */
+      /* The package of the run with another version in its extension.vsixmanifest and its package.json. */
       const py = process.platform === 'win32' ? 'python' : 'python3';
       const repack = (version) => {
         const dst = path.join(out, `update-${version}.vsix`);
@@ -7013,7 +7013,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const n1 = listed1 && await noticeOf(later[0]);
         const r1 = await running();
         verdict(!fromWindow && !!listed1 && !!n1 && n1.buttons.includes('Reload Window') && !!r1 && r1.version === was.version && r1.pid === was.pid,
-          `installed from the window, ${later[0]} is told with a Reload Window button, while the window goes on running ${was.version} in the same extension host`,
+          `installed from the window, ${later[0]} is named in a notice with a Reload Window button, while the window goes on running ${was.version} in the same extension host`,
           { install: fromWindow, listed: listed(), notices: await shown(), running: r1 });
         await shot('update-notice-window');
 
@@ -7024,7 +7024,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const r2 = await running();
         verdict(fromCli.ok && !!listed2 && !!n2 && n2.buttons.includes('Reload Window') && !!r2 && r2.pid === was.pid
           && (await shown()).filter((n) => n.text === said(later[0])).length <= 1,
-          `installed from the command line, ${later[1]} is told the same way, and ${later[0]} is not told again`,
+          `installed from the command line, ${later[1]} is named the same way, and the notice for ${later[0]} does not come again`,
           { install: fromCli.said, listed: listed(), notices: await shown(), running: r2 });
         await shot('update-notice-cli');
 
@@ -7039,7 +7039,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           && !all3.some((n) => n.text.startsWith(`Codex Plus ${was.version} is installed.`)),
           `with ${was.version} installed back over ${later[1]}, nothing more is said`, { install: back.said, listed: listed(), notices: all3 });
 
-        /* 4: Reload Window on the notice of the last version told. */
+        /* 4: Reload Window on the second notice. */
         const before = Date.now();
         const clicked = await page.evaluate((text) => {
           const n = [...document.querySelectorAll('.notification-list-item')].find((e) => e.offsetParent && e.innerText.includes(text));

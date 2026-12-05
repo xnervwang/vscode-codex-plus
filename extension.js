@@ -113,7 +113,6 @@ function standsDown() {
   return s;
 }
 
-/* A notification saying `text`, with a Reload Window button that reloads the window. */
 async function offerReload(text) {
   const reload = 'Reload Window';
   if (await noticeTime.info(vscode, text, reload) === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
@@ -396,8 +395,6 @@ async function activate(context) {
   const say = (m) => log.appendLine(`${new Date().toISOString()} ${m}`);
   /* Said once, in the log only: an unrecorded Codex is a thing to know, not a thing to interrupt anyone about. */
   { const line = supported.noticeLine(codexVersion()); if (line) say(line); }
-  /* A later version of this extension installed while this window runs this one: the editor says nothing, and the
-     window goes on running this build until it is reloaded (src/update-notice.js). */
   if (context.globalStorageUri) {
     const running = String(require('./package.json').version);
     context.subscriptions.push(updateNotice.create({
