@@ -84,6 +84,8 @@
  *                Plus clicks its Retry for the user, and once the lock is let go it opens without a click
  *   broken page  a page that could not load one of Codex's modules, which Codex replaces with its recovery page: a new
  *                page is built in the same tab and draws the conversation the locked step used
+ *   trusting     Trust the Work Plan Hooks: a dialog under half the window high that lists no command, with Show the hooks,
+ *                which opens a read-only document of the hooks, after which a notification asks again
  *   update       two later versions of this extension installed, the first from the window, as Install from VSIX does,
  *                and the second from the command line: a separate notice names each with a Reload Window button; the
  *                running version installed back adds no notice, and the button on the second notice reloads the window
@@ -951,15 +953,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
   };
 
   /* Installing the work plan plugin at start-up asks for trust in its hooks with a modal dialog, which takes every click
-     and hover in the window until answered. No step here needs the hooks, so the dialog is cancelled whenever it shows. */
-  let watchingTrust = true, trustCancelled = 0;
+     and hover in the window until answered. No step here needs the hooks, so the dialog is cancelled whenever it shows,
+     except while trustHeld is set by the step that looks at the dialog itself. */
+  let watchingTrust = true, trustCancelled = 0, trustHeld = false;
   const trustDialog = () => page.locator('.monaco-dialog-box').filter({ hasText: 'Trust the work plan hooks in Codex?' }).first();
   const trustShown = () => trustDialog().isVisible().catch(() => false);
   const trustWatch = (async () => {
     while (watchingTrust) {
       try {
         const box = trustDialog();
-        if (await box.isVisible()) {
+        if (!trustHeld && await box.isVisible()) {
           await box.locator('.dialog-buttons .monaco-button').filter({ hasText: 'Cancel' }).first().dispatchEvent('click');
           trustCancelled++;
         }
@@ -6925,6 +6928,55 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (!said) return;
       await onNotice(start, 'Delete Now');
       check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
+    });
+
+    /* Trust the Work Plan Hooks asks in a dialog small enough for any screen: the hooks' commands are in a read-only
+       document that its Show the hooks button opens, after which a notification asks again. Nothing is trusted here. */
+    await step('the trust dialog and the hooks it lists', async () => {
+      await until(async () => !await trustShown(), 15000, 300);
+      trustHeld = true;
+      const HOOKS = 'codex-plus-hooks';
+      try {
+        await start('codexPlus.trustWorkPlanHooks');
+        const asked = await until(trustShown, 60000, 300);
+        check(!!asked, 'Trust the Work Plan Hooks asks in a dialog');
+        if (!asked) return;
+        const dialog = trustDialog();
+        const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+        const box = await dialog.boundingBox();
+        const buttons = await dialog.locator('.dialog-buttons .monaco-button').evaluateAll((bs) => bs.map((b) => {
+          const r = b.getBoundingClientRect();
+          return { text: b.innerText.trim(), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+        }));
+        const text = (await dialog.innerText()).replace(/\s+/g, ' ');
+        check(!!box && box.height < view.height / 2 && buttons.length >= 4 && buttons.every((b) => b.top >= 0 && b.bottom <= view.height)
+          && ['Trust them', 'Show the hooks', 'Open Codex settings', 'Cancel'].every((t) => buttons.some((b) => b.text === t))
+          && /work plan hooks? needs? your trust/.test(text) && /outside its sandbox/.test(text) && !/\.py\b/.test(text),
+        'the dialog is under half the window high, says how many hooks need trust and that Codex runs them outside its sandbox, lists no '
+          + 'command, and has Trust them, Show the hooks, Open Codex settings and Cancel in view', { view, box, buttons, text: text.slice(0, 500) });
+        await shot('trust-dialog');
+        await dialog.locator('.dialog-buttons .monaco-button').filter({ hasText: 'Show the hooks' }).first().dispatchEvent('click');
+        const doc = await until(() => call(`const e = vscode.window.activeTextEditor;
+          if (!e || e.document.uri.scheme !== ${JSON.stringify(HOOKS)}) return null;
+          const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+          return { text: e.document.getText(), tab: t ? t.label : '' };`), 30000, 300);
+        const rows = doc ? doc.text.split('\n').filter((l) => /^\w+ \((changed since you last trusted it|not trusted yet)\): python/.test(l)) : [];
+        check(!!doc && doc.tab === 'Work plan hooks' && rows.length >= 1 && rows.some((l) => /run-event\.py/.test(l))
+          && /calls run-event\.py, which runs/.test(doc.text) && /Settings > Hooks/.test(doc.text),
+        'Show the hooks opens "Work plan hooks", which lists each hook with its event, whether it changed and its command, and says what '
+          + 'run-event.py does', doc ? { tab: doc.tab, rows: rows.length, text: doc.text.slice(0, 600) } : null);
+        const again = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
+          .map((n) => n.innerText.replace(/\s+/g, ' ')).find((t) => /listed in "Work plan hooks"/.test(t)) || ''), 30000, 300);
+        check(/Trust them/.test(again || '') && /Open Codex settings/.test(again || '') && !await trustShown(),
+          'then a notification, not a dialog, asks again whether to trust the hooks listed, with Trust them', again);
+        await shot('trust-hooks-document');
+      } finally {
+        await exec('notifications.clearAll').catch(() => {});
+        await call(`for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) {
+          if (t.input && t.input.uri && t.input.uri.scheme === ${JSON.stringify(HOOKS)}) await vscode.window.tabGroups.close(t);
+        } return true;`).catch(() => {});
+        trustHeld = false;
+      }
     });
 
     /* Two later versions of this extension are installed while the window runs this one, the first from the window, as

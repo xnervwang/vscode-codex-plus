@@ -57,7 +57,7 @@ function create() {
   const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
   const state = { commands: [], context: {}, extensions: new Map(), clipboard: '', views: [], status: [], log: [], registered: [],
     said: [], answers: [], handlers: {}, external: [], externalAnswer: true, picks: [], quickPicks: [], treeViews: {}, inputs: [], statusMessages: [],
-    webviewViews: {} };
+    webviewViews: {}, providers: {}, documents: [] };
   /* A notification is answered with the button the test set for text it contains (control.answer), else dismissed. Its
      text is recorded without its timestamp, which is kept as `stamp`; one shown without a timestamp is also listed in
      `unstamped`, which test/parts/99-notice-times.js reads once every other part has run. A modal dialog is not a
@@ -108,6 +108,8 @@ function create() {
       showWarningMessage: answer,
       showErrorMessage: answer,
       setStatusBarMessage: (text, ms) => { state.statusMessages.push([text, ms]); return { dispose() {} }; },
+      /* A document shown, with the text its provider gave, is recorded in state.documents. */
+      showTextDocument: async (doc, opts) => { state.documents.push({ uri: String(doc.uri), text: doc.getText(), opts }); return {}; },
       /* Answered by state.pickAnswer(items) when a test sets one, else dismissed; likewise state.inputAnswer. */
       showQuickPick: async (items) => { const list = await items; state.picks.push(list); return state.pickAnswer ? state.pickAnswer(list) : undefined; },
       showInputBox: async (opts) => { state.inputs.push(opts); return typeof state.inputAnswer === 'function' ? state.inputAnswer(opts) : state.inputAnswer; },
@@ -143,7 +145,12 @@ function create() {
         (state.configWrites = state.configWrites || []).push([section ? `${section}.${k}` : k, v]);
       },
       inspect: (k) => ({ key: section ? `${section}.${k}` : k }) }),
-      onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }) },
+      onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
+      registerTextDocumentContentProvider: (scheme, p) => { state.providers[scheme] = p; return { dispose() { delete state.providers[scheme]; } }; },
+      openTextDocument: async (u) => {
+        const p = u && state.providers[u.scheme];
+        return { uri: u, getText: () => (p ? String(p.provideTextDocumentContent(u)) : '') };
+      } },
   };
   /* Test controls: put tabs in place and announce the change as VS Code would. */
   const control = {

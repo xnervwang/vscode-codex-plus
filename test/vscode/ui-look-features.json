@@ -9,6 +9,7 @@
       "settings": [], "commands": [] },
     { "id": "work-plan-plugin", "what": "The work plan plugin installed into Codex, trust for its hooks, and the commands that install it again, download Python, trust the hooks and stop Codex loading it",
       "steps": ["trust-hooks-prompt", "stop-loading-plugin", "install-plugin-again", "trust-hooks-command", "download-python"],
+      "checks": ["the trust dialog and the hooks it lists"],
       "settings": [], "commands": ["codexPlus.installWorkPlanPlugin", "codexPlus.downloadPython", "codexPlus.trustWorkPlanHooks", "codexPlus.stopLoadingWorkPlanPlugin"] },
     { "id": "notice-time", "what": "The time in brackets at the start of every Codex Plus notification: in the time zone of the machine VS Code runs on once a Codex page has reported that zone, and until then in this machine's zone, with the zone's name",
       "steps": ["trust-hooks-prompt", "patched-reload-prompt"], "checks": ["the patch"],

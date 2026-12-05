@@ -14,8 +14,8 @@ const path = require('path');
 const fake = require('../fake-vscode');
 const fixture = require('../fixture');
 
-/* A codex program answering what the installer asks; its hooks/list says the plugin's one hook needs review while the
-   file `untrusted` is in its CODEX_HOME. */
+/* A codex program answering what the installer asks; its hooks/list gives the hooks in the file `hooks.json` in its
+   CODEX_HOME, or else says the plugin's one hook needs review while the file `untrusted` is there. */
 const FAKE_APP_SERVER = `'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -43,7 +43,8 @@ process.stdin.on('data', (d) => {
       fs.cpSync(plugin, into, { recursive: true });
       answer(msg.id, {});
     } else if (msg.method === 'hooks/list') {
-      const hooks = fs.existsSync(path.join(home, 'untrusted'))
+      const listed = path.join(home, 'hooks.json');
+      const hooks = fs.existsSync(listed) ? JSON.parse(fs.readFileSync(listed, 'utf8')) : fs.existsSync(path.join(home, 'untrusted'))
         ? [{ key: 'k1', pluginId: 'agent-work-plan@codex-extras', eventName: 'UserPromptSubmit', command: 'python3 x', trustStatus: 'untrusted', currentHash: 'h' }] : [];
       answer(msg.id, { data: [{ hooks }] });
     } else answer(msg.id, {});
@@ -138,6 +139,39 @@ module.exports = async ({ eq, note, tmp, root }) => {
     await ext._ensurePlugin(context, () => {});
     eq(shown(), ['Codex does not run the work plan hooks yet', 'codexPlus.trustWorkPlanHooks'],
       'with the hooks not trusted and the question dismissed, the row says so, and clicking it asks again');
+
+    /* The question itself stays short enough for any screen: the commands are in a read-only document that its Show the
+       hooks button opens, and a notification then asks again. */
+    const hook = (key, eventName, script, trustStatus) => ({ key, pluginId: 'agent-work-plan@codex-extras', eventName,
+      command: `python3 "/p/hooks/${script}" "/d"`, trustStatus, currentHash: `h-${key}` });
+    fs.writeFileSync(path.join(codexHome, 'hooks.json'), JSON.stringify([hook('k1', 'UserPromptSubmit', 'run-event.py', 'modified'),
+      hook('k2', 'PreToolUse', 'guard-work-plan.py', 'modified'), hook('k3', 'SessionStart', 'resume-work-plan.py', 'untrusted')]));
+    control.state.answers.length = 0;
+    control.answer('Trust the work plan hooks in Codex?', 'Show the hooks');
+    control.answer('listed in "Work plan hooks"', 'Trust them');
+    control.state.said.length = 0;
+    control.state.documents.length = 0;
+    const mark = control.state.log.length;
+    await vscode.commands.executeCommand('codexPlus.trustWorkPlanHooks');
+    const [ask, again] = control.state.said;
+    const doc = control.state.documents[0] || { text: '' };
+    eq([ask && ask.message, ask && ask.buttons, ask && ask.options && ask.options.modal, ask && ask.options && ask.options.detail],
+      ['Trust the work plan hooks in Codex?', ['Trust them', 'Show the hooks', 'Open Codex settings'], true,
+        '3 work plan hooks need your trust: 2 changed since you last trusted them, and 1 is not trusted yet. Codex runs hooks outside its '
+          + 'sandbox. Show the hooks lists their commands and what they do.'],
+      'asked by hand, the dialog says how many hooks need trust and how many of them changed, and that Codex runs them outside its sandbox; '
+        + 'it lists no command');
+    eq([doc.uri, doc.text.split('\n').filter((l) => /^\w+ \(/.test(l)), /calls run-event\.py, which runs/.test(doc.text), /Settings > Hooks/.test(doc.text)],
+      ['codex-plus-hooks:///Work plan hooks', ['UserPromptSubmit (changed since you last trusted it): python3 "/p/hooks/run-event.py" "/d"',
+        'PreToolUse (changed since you last trusted it): python3 "/p/hooks/guard-work-plan.py" "/d"',
+        'SessionStart (not trusted yet): python3 "/p/hooks/resume-work-plan.py" "/d"'], true, true],
+      'Show the hooks opens a document that lists each hook\'s event, whether it changed, and its command, says what run-event.py does, '
+        + 'and names Codex\'s own Settings > Hooks');
+    eq([again && again.message, again && again.buttons, control.state.log.slice(mark).some((l) => /trusted 3 work plan hook\(s\)/.test(l))],
+      ['Trust the 3 work plan hooks listed in "Work plan hooks"?', ['Trust them', 'Open Codex settings'], true],
+      'then a notification asks again, and Trust them there trusts the three hooks listed');
+    fs.unlinkSync(path.join(codexHome, 'hooks.json'));
+    control.state.answers.length = 0;
     fs.unlinkSync(path.join(codexHome, 'untrusted'));
     control.state.said.length = 0;
     await ext._ensurePlugin(context, () => {});
