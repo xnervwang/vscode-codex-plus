@@ -4915,6 +4915,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check: 
         const label = await newChatButton(f);
         check(!!label, 'Codex\'s page in the tab has its New chat button');
         if (!label) return null;
+        /* A hover left up by an earlier action, such as the tab bar button's, would take the click meant for the button. */
+        await page.mouse.move(5, 5);
+        await until(() => page.evaluate(() => ![...document.querySelectorAll('.workbench-hover, .monaco-hover')]
+          .some((h) => h.getBoundingClientRect().width > 0 && getComputedStyle(h).visibility !== 'hidden')).catch(() => true), 3000, 100);
         return newTab(() => f.locator('[data-cxp-test="new-chat"]').first().click());
       };
       const shows = (f, text) => f.evaluate((t) => document.body.innerText.includes(t), text).catch(() => false);
