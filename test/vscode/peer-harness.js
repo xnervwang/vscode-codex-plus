@@ -664,8 +664,10 @@ async function endPermission(page, handle, key) {
   const conv = known(handle, key);
   const f = await pageOf(page, conv);
   try {
-    const deny = f.locator(`${CARD} button`).filter({ hasText: /^(Deny|Decline|No)\b/ }).first();
+    /* The button's text runs on into its shortcut ("DenyEsc"), so it is matched by how it begins. */
+    const deny = f.locator(`${CARD} button`).filter({ hasText: /^(Deny|Decline)/ }).first();
     if (await deny.count()) await deny.click();
+    else if (await f.locator(CARD).count()) throw new Error(`endPermission: ${key}'s approval card has no button to deny it`);
     else throw new Error(`endPermission: ${key}'s page has no approval card to deny`);
     if (!await turnsDone(conv.file, (conv.waitFrom || 0) + 1, 60000)) throw new Error(`endPermission: ${key}'s turn did not end within 60 s of the denial`);
   } finally {
