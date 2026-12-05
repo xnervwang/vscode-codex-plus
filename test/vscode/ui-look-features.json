@@ -132,7 +132,7 @@
     { "id": "codex-skill-list", "what": "Codex's own list of skills: its budget and the skills it leaves out, written into Codex's config.toml",
       "steps": [], "settings": ["codexPlus.skillsListBudget", "codexPlus.disabledSkills"], "commands": [],
       "notInWindow": "Both only write config.toml entries that change what Codex sends the model; nothing Codex Plus draws changes." },
-    { "id": "wake-ups", "what": "A wake-up the model set being sent into the idle conversation when it is due, as a message with its own first line",
+    { "id": "wake-ups", "what": "A wake-up the model set being sent into the idle conversation when it is due, as a message with its own first line, which the page hides behind a grey Scheduled wake-up badge",
       "steps": ["wake-up-sent", "agent-map", "wake-ups-off"],
       "settings": ["codexPlus.wakeUps"], "commands": [] },
     { "id": "left-running", "what": "A conversation keeping a green ring after its turn while a background command, a sub-agent or a detached command it started is still running",

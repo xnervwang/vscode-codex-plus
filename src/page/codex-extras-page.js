@@ -3594,7 +3594,8 @@
     var hides = all(document, '.' + SUP_HIDE);
     for (var h = 0; h < hides.length; h++) {
       var owner = hides[h].closest ? hides[h].closest(SEL.bubble) : null;
-      if (keep.indexOf(owner) < 0) flag(hides[h], SUP_HIDE, false);
+      /* A wake-up's first line stays hidden: markWakeups hides it, after this. */
+      if (keep.indexOf(owner) < 0 && !(owner && one(owner, WAKE_SEL))) flag(hides[h], SUP_HIDE, false);
     }
     var tinted = all(document, '.' + SUP_NOTE_LINE);
     for (var l = 0; l < tinted.length; l++) if (lines.indexOf(tinted[l]) < 0) flag(tinted[l], SUP_NOTE_LINE, false);
@@ -3704,7 +3705,7 @@
   function markMessages(users) {
     var on = view.buttons !== false, found = [], hidden = 0, fromSup = 0;
     for (var i = 0; i < users.length; i++) {
-      var bubble = on && !users[i].sup ? one(users[i].node, SEL.bubble) : null;
+      var bubble = on && !users[i].sup && !users[i].wake ? one(users[i].node, SEL.bubble) : null;
       var m = bubble ? messageOf(bubble) : null;
       users[i].msg = m;
       if (m) found.push({ bubble: bubble, m: m });
@@ -3742,10 +3743,80 @@
     }
     var labels = all(document, '[' + MARK + '="' + MSG_LABEL + '"]');
     for (var g = 0; g < labels.length; g++) if (keep.indexOf(labels[g].parentNode) < 0) labels[g].remove();
-    var bares = all(document, '.' + MSG_BARE), still = found.map(function (x) { return x.m.bare; }).concat(supBares);
+    var bares = all(document, '.' + MSG_BARE), still = found.map(function (x) { return x.m.bare; }).concat(supBares, wakeBares);
     for (var q = 0; q < bares.length; q++) if (still.indexOf(bares[q]) < 0) flag(bares[q], MSG_BARE, false);
     if (!found.length && sheetEl) sheetEl.remove();
     msgCounts = { messages: found.length, fromSupervisors: fromSup, lineHidden: hidden };
+  }
+
+  /*
+   * ── A message a wake-up sent ──
+   *
+   * A wake-up's timer (src/wakeup.js) sends its prompt as a user message whose first line says so, and Codex draws it
+   * as a message of the user's. The script hides that line and puts a grey badge at the top of the bubble in its place:
+   * "Scheduled wake-up", or the Chinese for it when VS Code's display language starts with zh. The bubble keeps the
+   * look of the user's own messages. Claude Code Plus draws the same badge.
+   */
+  var WAKE_LINE = '[Wake-up set in this conversation: sent by its timer, not by the user, and not an answer to anything waiting for one.]';
+  var WAKE_BADGE = 'wake-badge', WAKE_SHEET = 'wake-style';
+  /* The escapes spell the Chinese for "scheduled wake-up". */
+  var WAKE_WORDS = { en: 'Scheduled wake-up', zh: '\u5b9a\u65f6\u5524\u9192' };
+  var WAKE_SEL = '[' + MARK + '="' + WAKE_BADGE + '"]';
+  var WAKE_CSS = '.' + SUP_HIDE + '{display:none !important;}' + BARE_CSS
+    + WAKE_SEL + '{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 0 6px;padding:0 9px;'
+    + 'border:1px solid #6b7280;border-radius:9999px;background:#2d2f33;color:#d4d4d8;font-size:.85em;line-height:1.6;'
+    + 'font-weight:normal;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start;user-select:none;}'
+    + 'body.vscode-light ' + WAKE_SEL + '{border-color:#9ca3af;background:#eef0f3;color:#374151;}'
+    + 'body.vscode-high-contrast ' + WAKE_SEL + ',body.vscode-high-contrast-light ' + WAKE_SEL
+    + '{border-color:var(--vscode-contrastBorder);background:transparent;color:var(--vscode-foreground);}';
+  var wakeCounts = { messages: 0, lineHidden: 0, language: null };
+  var wakeBares = [];
+  function wakeBadgeOn(bubble, lang) {
+    var el = null, kids = bubble.children || [];
+    for (var i = 0; i < kids.length && !el; i++) if (kids[i].getAttribute && kids[i].getAttribute(MARK) === WAKE_BADGE) el = kids[i];
+    if (!el) {
+      el = document.createElement('div');
+      el.setAttribute(MARK, WAKE_BADGE);
+    }
+    var text = WAKE_WORDS[lang] || WAKE_WORDS.en;
+    if (el.textContent !== text) el.textContent = text;
+    if (bubble.firstChild !== el) bubble.insertBefore(el, bubble.firstChild);
+  }
+  function markWakeups(users) {
+    var on = view.buttons !== false, found = [], hidden = 0;
+    for (var i = 0; i < users.length; i++) {
+      var bubble = on && !users[i].sup ? one(users[i].node, SEL.bubble) : null;
+      var line = bubble ? firstLineOf(bubble, function (head) { return head === WAKE_LINE || null; }) : null;
+      users[i].wake = !!line;
+      if (line) found.push({ bubble: bubble, line: line });
+    }
+    var sheetEl = one(document, 'style[' + MARK + '="' + WAKE_SHEET + '"]');
+    if (found.length && document.head && !sheetEl) {
+      sheetEl = document.createElement('style');
+      sheetEl.setAttribute(MARK, WAKE_SHEET);
+      sheetEl.textContent = WAKE_CSS;
+      document.head.appendChild(sheetEl);
+    }
+    var lang = /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
+    wakeBares = [];
+    for (var f = 0; f < found.length; f++) {
+      if (hideFirstLine(found[f].line)) hidden++;
+      if (found[f].line.bare && found[f].line.bare.classList.contains(MSG_BARE)) wakeBares.push(found[f].line.bare);
+      wakeBadgeOn(found[f].bubble, lang);
+    }
+    var keep = found.map(function (x) { return x.bubble; });
+    /* A bubble that no longer gets the badge shows its first line again; markSupervisors leaves it hidden while the
+       badge is there. */
+    var badges = all(document, WAKE_SEL);
+    for (var g = 0; g < badges.length; g++) {
+      var was = badges[g].parentNode;
+      if (keep.indexOf(was) >= 0) continue;
+      var shut = was ? all(was, '.' + SUP_HIDE) : [];
+      for (var x = 0; x < shut.length; x++) flag(shut[x], SUP_HIDE, false);
+      badges[g].remove();
+    }
+    if (!found.length && sheetEl) sheetEl.remove();
+    wakeCounts = { messages: found.length, lineHidden: hidden, language: found.length ? lang : null };
   }
 
   /*
@@ -3780,6 +3851,7 @@
     noteShownTurn(list);
     var users = stampAll(list);
     markSupervisors(users);
+    markWakeups(users);
     markMessages(users);
     colourAll(users);
     try { linkAll(list); } catch (e) { /* the links wait for the next pass */ }
@@ -3907,6 +3979,8 @@
       supervisor: supCounts,
       /* Messages from other conversations drawn with their label. */
       messages: msgCounts,
+      /* Messages a wake-up sent, drawn with their badge. */
+      wakeups: wakeCounts,
       conversationLinks: { on: convos.on, known: convos.ix ? convos.ix.size : 0, drawn: all(document, LINK_SEL).length },
       page: { hidden: !!document.hidden, marksObserving: !!observer },
     };

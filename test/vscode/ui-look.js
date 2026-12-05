@@ -1493,8 +1493,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await setting('wakeUps', undefined);
     await setting('tokenMode', undefined, 'agentPlus');
     await look('wake-up-sent', {
-      expect: 'A wake-up due on the idle conversation is sent into it as a message whose first line reads "[Wake-up set in this conversation: sent by its timer, not by the user, ...]" followed by the prompt '
-        + '"Check whether the nightly export has finished.", and Codex answers it.',
+      expect: 'A wake-up due on the idle conversation is sent into it as a message with the prompt "Check whether the nightly export has finished.", and Codex answers it. '
+        + 'The message is drawn as the user\'s own, with a grey rounded badge "Scheduled wake-up" (or 定时唤醒 with a Chinese display language) at the top of its bubble, '
+        + 'and its first line "[Wake-up set in this conversation: ...]" is not shown.',
     }, async () => {
       const before = model.sent(WAKEUP_LINE);
       setWakeup(1, 120);

@@ -40,6 +40,11 @@
  *   peek(page, handle, supKey, key)          supervise_peek: the state, plan and latest reply of `key`
  *   lastNotice(page, handle, supKey)         the newest notice or hand-over to the supervisor drawn on its page, as
  *                                            text, or null
+ *
+ * And for the permission prompt step of a cell whose supervisor is of another agent:
+ *
+ *   waitOnPermission(page, handle, key)   leaves `key` waiting on Codex's approval card, until Agent Plus lists it so
+ *   endPermission(page, handle, key)      denies that card and waits for the turn to end
  */
 const fs = require('fs');
 const path = require('path');
@@ -612,6 +617,61 @@ async function lastReceived(page, handle, key) {
   return shown;
 }
 
+/* ── a permission prompt ── */
+
+/* A command run outside Codex's sandbox, which a turn under Ask for approval stops on until the user answers. */
+const OUTSIDE = { cmd: process.platform === 'win32' ? 'Write-Output approved' : 'echo approved', yield_time_ms: 1000,
+  sandbox_permissions: 'require_escalated', justification: 'Run it outside the sandbox.' };
+const CARD = '[data-codex-approval-surface]';
+/* Whether a window's Agent Plus wrote that `id` waits on a permission, in the files its windows share under the HOME
+   (Agent Plus's src/attention.js): the module reaches no extension host, so this is where it reads Agent Plus's list. */
+function listedWaiting(handle, id) {
+  const dir = path.join(path.dirname(handle.codexHome), '.agent-work-plan', 'attention');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => n.endsWith('.json')); } catch (_) { return null; }
+  for (const n of names) {
+    let f = null;
+    try { f = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); } catch (_) { continue; }
+    const hit = (f && Array.isArray(f.items) ? f.items : []).find((it) => it && it.sourceId === 'codex' && it.sessionId === id
+      && it.waitingFor && it.waitingFor.kind === 'permission');
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/* Starts a turn whose made-up model asks to run a command outside the sandbox, and resolves once Codex's approval card
+   is on the conversation's page and Agent Plus lists the conversation as waiting on a permission. */
+async function waitOnPermission(page, handle, key) {
+  const conv = known(handle, key);
+  if (conv.mode === 'bypass') throw new Error(`waitOnPermission: ${key} runs its turns with Full access, which asks for no approval`);
+  await idle(conv.file, 30000);
+  const f = await pageOf(page, conv);
+  conv.waitFrom = ended(conv.file);
+  handle.model.script(conv.id, [{ call: 'exec_command', args: OUTSIDE }, { reply: 'Done.' }]);
+  await sendFrom(page, f, 'Run the command.');
+  if (!await until(() => f.evaluate((sel) => !!document.querySelector(sel), CARD).catch(() => false), 60000, 500)) {
+    handle.model.script(null);
+    throw new Error(`waitOnPermission: no approval card on ${key}'s page within 60 s; the made-up model was asked ${handle.model.turns()} times`);
+  }
+  const listed = await until(() => listedWaiting(handle, conv.id), 60000, 500);
+  if (!listed) throw new Error(`waitOnPermission: the approval card is up, but no Agent Plus window wrote ${key} as waiting on a permission within 60 s`);
+  return listed.waitingFor;
+}
+
+/* Answers the card waitOnPermission() left with Deny, and resolves once the turn is over. */
+async function endPermission(page, handle, key) {
+  const conv = known(handle, key);
+  const f = await pageOf(page, conv);
+  try {
+    const deny = f.locator(`${CARD} button`).filter({ hasText: /^(Deny|Decline|No)\b/ }).first();
+    if (await deny.count()) await deny.click();
+    else throw new Error(`endPermission: ${key}'s page has no approval card to deny`);
+    if (!await turnsDone(conv.file, (conv.waitFrom || 0) + 1, 60000)) throw new Error(`endPermission: ${key}'s turn did not end within 60 s of the denial`);
+  } finally {
+    handle.model.script(null);
+  }
+}
+
 /* Each call logs its arguments and its result, and leaves a screenshot of the window when it fails. */
 function logged(name, fn, { pageAt = 0, handleAt = 1 } = {}) {
   return async (...args) => {
@@ -640,7 +700,8 @@ async function ready(page, handle) {
   await until(() => handle.trustWatch.cancelled === true, READY_MS, 250);
 }
 
-module.exports = { extensions, start, settings, stop, outcomeOf, ready: logged('ready', ready, { pageAt: 0, handleAt: 1 }),
+module.exports = { extensions, start, settings, stop, outcomeOf, listedWaiting, ready: logged('ready', ready, { pageAt: 0, handleAt: 1 }),
   open: logged('open', open), send: logged('send', send), draft: logged('draft', draft),
   setInbound: logged('setInbound', setInbound, { pageAt: -1, handleAt: 0 }), lastReceived: logged('lastReceived', lastReceived), say: logged('say', say),
-  manage: logged('manage', manage), relay: logged('relay', relay), peek: logged('peek', peek), lastNotice: logged('lastNotice', lastNotice) };
+  manage: logged('manage', manage), relay: logged('relay', relay), peek: logged('peek', peek), lastNotice: logged('lastNotice', lastNotice),
+  waitOnPermission: logged('waitOnPermission', waitOnPermission), endPermission: logged('endPermission', endPermission) };

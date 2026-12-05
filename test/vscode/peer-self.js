@@ -175,6 +175,16 @@ async function testStage() {
       check(!st.working && st.lastTurnByUser === true && fs.readFileSync(fileB, 'utf8').includes(JSON.stringify(words).slice(1, -1)),
         'say: the words typed into the second conversation start a turn that counts as the user\'s', st);
     });
+    await step('a permission prompt', async () => {
+      const fileB = handle.convs.get(b).file;
+      const waiting = await harness.waitOnPermission(page, handle, b);
+      check(!!waiting && waiting.kind === 'permission' && rolloutState(fileB).working,
+        'waitOnPermission: the second conversation\'s turn stops on Codex\'s approval card, and Agent Plus writes it as waiting on a permission', waiting);
+      await harness.endPermission(page, handle, b);
+      const st = rolloutState(fileB);
+      const cleared = await until(() => !harness.listedWaiting(handle, b.slice('codex:'.length)), 30000, 500);
+      check(!st.working && !!cleared, 'endPermission: denying the card ends the turn, and Agent Plus no longer writes the conversation as waiting', st);
+    });
     await step('supervise', async () => {
       const ida = a.slice('codex:'.length), idb = b.slice('codex:'.length);
       const data = path.join(p.home, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras');
