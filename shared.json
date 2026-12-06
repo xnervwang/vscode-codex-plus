@@ -1,5 +1,5 @@
 {
-  "core": "2a51030dd5c9370bf107066509a3435395bd9827",
+  "core": "e950233fcb945e14f2453aac61a81949519529f0",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -9,7 +9,7 @@
     {
       "path": "build/pack-vsix.js",
       "from": "shared/build/pack-vsix.js",
-      "sha256": "f0434674152bfbd64d254b3cc3507bf2bfdabcff4fa0b72149367cd4df84e8d5"
+      "sha256": "5fa5aaa48950a9af0a10cf02389b1da933751ca26ab35991e187940f6d1047e0"
     },
     {
       "path": "build/make-manifest.js",
@@ -104,7 +104,7 @@
     {
       "path": "src/page/plan-bar.js",
       "from": "shared/page/plan-bar.js",
-      "sha256": "5688855c1de2624eea508730c1ee80a016b5805e16b893dc351991a6a5e74f59"
+      "sha256": "3cc3cc01bc90222461fdd40b15386fd74a9a08540a1017930187a85c94fef141"
     },
     {
       "path": "src/python-runtime.js",
@@ -263,7 +263,7 @@
       "path": "codex-plugin/agent-work-plan/skills/supervisor/SKILL.md",
       "from": "shared/plugin/skills/supervisor/SKILL.md",
       "fill": "shared/plugin/codex/supervisor-skill.txt",
-      "sha256": "c18b90399c9790cd56b43883eff80fd10f629716ddda473096109185511e3880"
+      "sha256": "5f10f0d17767b7c5a9079a8a9ccabb57a25a3169d1d40b149010e2f1fb7fabb0"
     }
   ]
 }
