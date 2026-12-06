@@ -123,8 +123,8 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(host.targetFile(copy), origHost);
     fs.writeFileSync(page.targetFile(copy), origPage);
     fs.writeFileSync(manifest.targetFile(copy), origMan);
-    /* The page code targets have no fixed file to copy, and have their own checks (50e-page-code.js, 50f-page-send.js). */
-    const targets = require('../../src/adapters').filter((t) => !t.name.startsWith('Codex page code'));
+    /* The page code target has no fixed file to copy, and has its own checks (50e-page-code.js). */
+    const targets = require('../../src/adapters').filter((t) => t.name !== 'Codex page code');
     eq(targets.map((t) => t.apply(copy).current), [true, true, true], 'the three targets apply to a copy');
     eq(targets.map((t) => t.status(copy)), ['patched', 'patched', 'patched'], 'and report themselves patched');
     eq(targets.map((t) => t.apply(copy).changed), [false, false, false], 'a second apply changes nothing');
@@ -300,7 +300,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     eq([other, patched, kept, t.status(dir)], ['patched', true, true, 'patched'],
       `${label}: a patch landing just after a restore keeps its backup, and the target reads as patched`);
   };
-  for (const t of require('../../src/adapters').filter((t) => !t.name.startsWith('Codex page code'))) {
+  for (const t of require('../../src/adapters').filter((t) => t.name !== 'Codex page code')) {
     const dir = tmp(`race-${t.name.replace(/\W+/g, '-')}`);
     const file = t.targetFile(dir);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -320,7 +320,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   if (installs.length) {
     const src = installs[0];
     const pristine = (t) => fs.readFileSync(fs.existsSync(t.targetFile(src) + t.BACKUP_SUFFIX) ? t.targetFile(src) + t.BACKUP_SUFFIX : t.targetFile(src));
-    for (const t of require('../../src/adapters').filter((t) => !t.name.startsWith('Codex page code'))) {
+    for (const t of require('../../src/adapters').filter((t) => t.name !== 'Codex page code')) {
       const dir = tmp(`race-real-${t.name.replace(/\W+/g, '-')}`);
       fs.mkdirSync(path.dirname(t.targetFile(dir)), { recursive: true });
       fs.writeFileSync(t.targetFile(dir), pristine(t));

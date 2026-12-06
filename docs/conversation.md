@@ -30,10 +30,6 @@ A Stop hook can prompt Codex to continue a turn. Its bubble appears on your side
 
 When a command your conversation started detached (with `nohup` or `setsid`) stops, Codex Plus queues a notice in that conversation. If your conversation started a background Claude Code session (`claude --bg`), Codex Plus queues a notice in that conversation when the session finishes, fails, waits for an answer or is stopped. In both cases, Codex receives the notice as a user message. The notice starts with "Codex Plus notice, not a message from the user" and folds and expands like a Stop hook's prompt. For more on detached commands and `claude --bg` sessions, see [Status dots and unread replies](session-list.md#status-dots-and-unread-replies).
 
-### Messages you send
-
-With `codexPlus.showSentMessageAtOnce` on (the default), a message you send from the message box appears in the conversation at once, as Codex's own pending message, instead of after Codex's extension host has answered, which over Remote-SSH takes several round trips on the connection. Codex still waits for the host when you edit a queued message, send while a reply is running, send a slash command or attach files that need preparing, and for every message when the setting is off.
-
 ### Long messages
 
 `codexPlus.foldedMessageLines` sets how many wrapped lines a message on your side of the conversation can show before Codex folds it. This applies to your own messages, [messages from a supervisor](#messages-from-a-supervisor), [messages a wake-up sent](#messages-a-wake-up-sent) and [messages from other conversations](#messages-from-other-conversations).

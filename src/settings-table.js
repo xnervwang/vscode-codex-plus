@@ -54,8 +54,6 @@ const ROWS = [
   /* The lines at which Codex folds a user message (src/page-code.js); 0, Codex's own count, while the main switch is
      off. */
   { key: 'foldedMessageLines', default: FOLD_LINES, off: 0, page: 'foldLines', toView: foldLines },
-  /* Whether Codex's page draws a message the moment it is sent (src/page-send.js). */
-  { key: 'showSentMessageAtOnce', default: true, page: 'sentAtOnce' },
   /* The language of the badge on a supervisor's message; 'auto' follows VS Code's display language. */
   { key: 'supervisorBadgeLanguage', default: 'auto', switched: false, page: 'supervisorLanguage', values: ['auto', 'chinese', 'english'] },
   { key: 'lowContextOutline', default: true, page: 'lowContext' },
