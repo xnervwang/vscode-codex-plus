@@ -1947,9 +1947,9 @@
     return 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ' + share + '%,var(--vscode-input-background))';
   };
   /*
-   * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time, which Codex 26.1111 and
-   * earlier draw, in a reply whose stamp carries it, so the reply shows one time. It is on the stamp rather than on
-   * Codex's element because Codex's render rewrites the class of its own elements, which no observer here sees.
+   * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time in a reply whose stamp
+   * carries it, so the reply shows one time. It is on the stamp rather than on Codex's element because Codex's render
+   * rewrites the class of its own elements, which no observer here sees.
    */
   var TIMED_ATTR = MARK + '-timed';
   var DEBOUNCE_MS = 200, STEP_HOLD_MS = 600;
@@ -2044,7 +2044,7 @@
   /*
    * Codex's own sent time for a reply, which only Codex 26.1111 and earlier draw; from 26.1117 a reply's time comes
    * from the rollout alone (stampAll). The attribute marks the element that shows it and carries no time, its value
-   * always "true", so the time is read from the element's text, the clock Codex rendered.
+   * always "true", so the time is read from the element's text.
    */
   function assistantWhen(block, dayMs) {
     var el = one(block, SEL.sent);

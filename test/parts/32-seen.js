@@ -94,16 +94,16 @@ module.exports = async ({ eq }) => {
   host.back();
   for (const r of earlier) r();
   eq(d.unread('A', 0), true,
-    'a conversation marked unread stays unread when the record sent back for an earlier write replaces the copy before the mark is written');
+    'a conversation marked unread stays unread when the record sent back for an earlier write lands before the mark is written');
   await roundTrip(host);
   eq([host.stored(UNREAD_KEY), host.updates], [undefined, [['A'], ['A']]],
-    'the copy written next lacks the mark, so once that write has completed the mark is written again');
+    'the next write lacks the mark, so the mark is written again once that write is done');
   await roundTrip(host);
   eq(host.stored(UNREAD_KEY), { A: true }, 'and the stored record then has it');
   await roundTrip(host);
   eq(host.updates.length, 2, 'once the stored record has it, it is not written again');
   host.take({ [SINCE_KEY]: 6000, [UNREAD_KEY]: {} });
-  eq(d.unread('A', 0), false, 'and from then on the stored record decides: another window that has shown it clears it here too');
+  eq(d.unread('A', 0), false, 'and from then on the stored record decides: another window that has shown A clears A\'s mark here too');
 
   const e = createSeen(fake.memento(), { now, setTimer, clearTimer: () => {} });
   e.markUnread('B', false);
@@ -111,5 +111,5 @@ module.exports = async ({ eq }) => {
   const marked = e.unread('B', 0);
   e.markRead('B');
   await settle();
-  eq([marked, e.unread('B', 0)], [true, false], 'with each record sent back as it was written, marked unread and then read, it ends read');
+  eq([marked, e.unread('B', 0)], [true, false], 'a conversation marked unread and then read ends read when each record comes back as it was written');
 };

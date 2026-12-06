@@ -187,13 +187,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     if (!focused) note(`${stepNow}: the message box did not have the focus 5 s after the click into it`);
   };
   /*
-   * Puts `text` in place of what the box with the focus holds; read() gives what the box holds, its white space
-   * collapsed. In a webview the select-all key selects twice: the page selects everything as the key comes, and VS Code,
-   * which the webview passes every key on to, sends a Select All command back to the focused webview a moment later.
-   * Keys typed before that second one arrives are selected by it and replaced by the next key, and on a slow machine it
-   * has arrived several keys in. So the box is emptied with the select-all key and Backspace, read back empty, and given
-   * `text` as one insertion, which the late select-all can at most select. Resolves to whether the box read back empty
-   * and then `text`, and what it holds.
+   * read() gives the text of the box with the focus, its white space collapsed. In a webview the select-all key selects
+   * twice: the page selects everything as the key comes, and VS Code, which the webview passes every key on to, sends a
+   * Select All command back to the focused webview a moment later. Keys typed before that second one arrives are
+   * selected by it and replaced by the next key, and on a slow machine it has arrived several keys in. So the box is
+   * emptied with the select-all key and Backspace, read back empty, and given `text` as one insertion, which the late
+   * select-all can at most select.
    */
   const putText = async (read, text) => {
     await page.keyboard.press(SELECT_ALL);
@@ -204,10 +203,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     return { emptied, put, holds: await read() };
   };
   /*
-   * Puts `text` into the message box of Codex's page `f` with putText. Codex keeps one draft for every new conversation
-   * page (emptyBox) and can put it into a page's box after the box has been read empty, around what is in it by then. A
-   * box that holds anything but `text` afterwards is emptied and given `text` once more; one that still does fails a
-   * check. Resolves to whether the box held `text` in the end, and what each pass found.
+   * Codex keeps one draft shared by every new conversation page (see emptyBox) and can insert it into the message box of
+   * page `f` after the box has read back empty, so it ends up mixed with what was typed by then. A box that holds
+   * anything but `text` afterwards is emptied and given `text` once more; one that still does fails a check.
    */
   const intoBox = async (f, text) => {
     const box = f.locator(COMPOSER).first();
@@ -218,7 +216,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       passes.push(await putText(read, text));
     } while (passes.length < 2 && !passes[passes.length - 1].put);
     const r = { put: passes[passes.length - 1].put, passes };
-    if (r.put && passes.length > 1) note(`${stepNow}: the message box held ${JSON.stringify(String(passes[0].holds).slice(0, 120))} after the message was put in, so it was emptied and given the message again`);
+    if (r.put && passes.length > 1) note(`${stepNow}: the message box held ${JSON.stringify(String(passes[0].holds).slice(0, 120))} instead of the message, so the message was put in again`);
     if (!r.put) check(false, 'the message is in the message box before it is sent', r);
     return r;
   };
@@ -1134,7 +1132,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     /* A row's data-key, as Agent Plus's keyOf makes it from the source id and the thread id. */
     const slKey = (id) => JSON.stringify(['codex', id]);
     const slRowOf = (t, section = '') => sl.locator(`${section ? `.sl-section[data-key="${section}"]` : '.sl-section:not([data-key="closed"])'} .sl-row[data-key='${slKey(t.id)}']`).first();
-    /* The text of the title the pencil is editing in place, its white space collapsed, or null when none is being edited. */
+    /* The text of the title the pencil is editing in place. */
     const slEditing = () => sl.evaluate(() => { const e = document.querySelector('.sl-title.sl-editing'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; })
       .catch(() => null);
     /* Shows the session list's container and finds its page again, since VS Code builds the page anew each time its
@@ -2344,7 +2342,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!linesFor(/message box instead/).length, 'messages: the message went to the other conversation\'s app-server, not through its message box',
         linesFor(/message box instead|turn\/start for conversation/));
       if (!await until(() => linesFor(/turn\/start for conversation .* was sent \d+ times/).length, 5000, 500)) {
-        note(`messages: the app-server had the conversation to message loaded when the message came (loaded before its tab opened: ${loadedBefore}), so the wait for its page to load it was not exercised`);
+        note(`messages: the app-server already had the conversation to message when the message came (before its tab opened: ${loadedBefore}), so turn/start was not sent again`);
       }
       model.script(null);
       await until(async () => (await byUser(to.id)) === false, 60000, 1000);
@@ -5235,9 +5233,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (left) note(`the New tab's message box held ${JSON.stringify(left.slice(0, 80))} when the tab opened; emptying the box before this step's message`);
         if (!(await intoBox(f, text)).put) return;
         await f.locator(COMPOSER).first().press('Enter');
-        /* The conversation Codex Plus has for the New tab in front, from the record followAfterReload in
-           src/patching.js goes by: the newest one its page began, or else the one it shows, once this window's
-           app-server has started its turn. The rollout holding the message is read when that record names none. */
+        /* The conversation Codex Plus has for the New tab in front, from the same record followAfterReload in
+           src/patching.js uses: the newest conversation its page began, or else the one it shows, once this window's
+           app-server has started its turn. */
         const recorded = () => call(`${OWN} const p = own('patching');
           const panel = [...p._registry.keys()].find((x) => { try { return x.active; } catch (_) { return false; } });
           const r = panel && p._registry.get(panel);
@@ -5248,7 +5246,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (id && from === 'rollout') note(`Codex Plus named no conversation for the New tab in front, so the step took ${id} from its rollout`);
         const begun = id && await until(() => call(`${OWN} return own('patching').turnHeard(arg).startedMs > 0;`, id).catch(() => false), 15000, 300);
         const reached = id && await until(() => model.seen.some((x) => x.thread === id && x.context && x.context.said.includes(text)), 15000, 300);
-        check(!!id && !!begun && !!reached, 'its first message, as it was put in the box, begins a conversation whose turn this window\'s app-server has started',
+        check(!!id && !!begun && !!reached, 'its first message begins a conversation whose turn this window\'s app-server has started, and the model gets the message as it was put in the box',
           { thread: id, from, reached: !!reached, seen: model.seen.slice(-3) });
         if (!id || !begun || !reached) return;
         const before = new Set(page.frames());
@@ -6404,14 +6402,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * Unread marks through codexPlus.loadRestoredTabs. The loader brings each background Codex tab to the front for a
      * moment, and a conversation in front of the user counts as read. Whether a moment is long enough to clear a mark
      * depends on how quickly the window reports the change, so the test makes the new extension host's loader keep each
-     * tab in front until the envelope has gone from its title, or for a set time (holdInFront): 15 s, or, with an Agent
-     * Plus whose session list takes a conversation as seen once it has stayed in front SEEN_AFTER_MS (its
-     * src/session-list.js), long enough past that for the list to say so even on a busy machine; this extension does
-     * not take that from the list while the loader has the tab in front (extension.js noteSeen). The conversation
-     * behind is marked unread from its row in Agent Plus's session list, which also has this extension put the envelope
-     * on its tab; the one in front with its tab's Mark as Unread, since the list takes the conversation in front as
-     * seen. Once the tabs are loaded, and still a while later, each tab keeps its envelope, and the row of the one
-     * behind keeps its unread mark.
+     * tab in front until the envelope has gone from its title, or for the time holdInFront sets. That is 15 s, unless
+     * Agent Plus's session list takes a conversation as seen once it has stayed in front SEEN_AFTER_MS (its
+     * src/session-list.js); then holdInFront's time is long enough past SEEN_AFTER_MS for the list to say so even on a
+     * busy machine. Codex Plus does not take the list marking such a conversation read while the loader has the tab in
+     * front (extension.js noteSeen). The conversation behind is marked unread from its row in Agent Plus's session
+     * list, which also has this extension put the envelope on its tab; the one in front with its tab's Mark as Unread,
+     * since the list takes the conversation in front as seen. Once the tabs are loaded, and still a while later, each
+     * tab keeps its envelope, and the row of the one behind keeps its unread mark.
      * Like the step above, it runs before the extension host restarts for the last step.
      */
     await step('restored tabs keep their envelopes', async () => {
@@ -6507,11 +6505,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const lost = kept ? await until(async () => { const e = await Promise.all(behind.map(envelopesOf)); return e.some((x) => !everywhere(x)) && e; }, 15000, 500) : null;
       check(!!kept && !lost, 'once the tabs are loaded, each conversation behind has the envelope on its tab and the unread mark on its row in the session list, and keeps it',
         lost || kept || await Promise.all(behind.map(envelopesOf)));
-      /* The line extension.js noteSeen logs for a seen it does not take. */
+      /* What extension.js noteSeen logs when it turns down the session list marking a conversation read. */
       const refused = (t) => ownLog().split('\n').some((l) => l.includes(`marked ${t.id} read while its tab was in front only to load it`)
         && Date.parse(l.slice(0, 24)) >= reloadAt);
       const untold = ran && holdMs < 15000 ? behind.filter((t) => !refused(t)) : [];
-      if (untold.length) note(`the session list did not say ${untold.length} conversation(s) behind were seen while the loader held them in front for ${holdMs} ms on ${process.platform}, so a seen from the list during loading was not tried`);
+      if (untold.length) note(`the session list did not say ${untold.length} conversation(s) behind were seen while the loader held them in front for ${holdMs} ms on ${process.platform}`);
       await shot('restored-tabs-envelopes');
       /* Read again for the steps after this one: each brought to the front after another editor. */
       for (const t of pair) {
@@ -6918,8 +6916,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const rec = id ? tempRecord(id) : null;
       check(!!taken && openRecord(rec) && rec.value.by === 'source', 'and Agent Plus has taken it from Codex Plus as an open temporary conversation started by its source',
         { thread: id, record: rec });
-      /* Codex Plus loads a tab's page again when it could not load Codex's code or Codex gave up on it
-         (src/broken-pages.js), and the reply is then drawn in the new page. */
+      /* Codex Plus loads a tab's page again when the page could not load Codex's code or Codex put its "Codex could
+         not start" in it (src/broken-pages.js). */
       const ended = await until(async () => {
         for (const f of page.frames()) {
           if (before.has(f)) continue;
@@ -6928,7 +6926,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         return null;
       }, 30000, 500);
       check(!!ended, 'and its reply arrives', { thread: id });
-      if (ended && ended !== fresh) note(`${stepNow}: the tab's page was loaded again before the reply came, and the reply is in the new page`);
+      if (ended && ended !== fresh) note(`${stepNow}: the tab's page was loaded again before the reply came; the reply is in the new one`);
       return id ? { id, start } : null;
     };
     /* Asks this window's app-server whether it has `id` loaded; null when it does not answer. */
@@ -7096,10 +7094,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /* Once text is in the message box of a new conversation page, Codex makes a thread for it ahead of the first
-       message, and gives that thread to the next new conversation begun in that folder, in whichever page. Text typed
-       into a New tab and not sent leaves such a thread, so the temporary conversation asked for after it begins on a
-       thread Codex made before the request. Codex's thread/started for it reaches this extension's hook on the
-       app-server's messages (src/host.js, app-server requests) before Codex holds it back from the pages. */
+       message, and gives that thread to the next new conversation begun in the same folder, in whichever page. Text
+       typed into a New tab and not sent leaves such a thread, so a temporary conversation asked for afterwards should
+       begin on a thread Codex made before the request. Codex's thread/started for that thread reaches this extension's
+       hook on the app-server's messages (src/host.js, app-server requests) before Codex holds that notification back from the
+       pages. */
     await step('a temporary conversation begun on a thread Codex made before it was asked for', async () => {
       if (!await tempKept()) return;
       await call(`if (!globalThis.__cxpThreadsStarted) {
@@ -7116,7 +7115,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           };
         }
         return true;`);
-      /* From before the New tab opens: a draft another page left is in its message box as it opens. */
+      /* A draft another page left can be in the New tab's message box from the moment it opens, so `since` is taken
+         before it opens. */
       const since = Date.now();
       await openNotes();
       const before = new Set(page.frames());
@@ -7141,16 +7141,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       } finally {
         const closed = heldUri ? await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri) === arg);
           if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, heldUri) : 0;
-        if (!closed) note(`${stepNow}: the New tab opened first could not be found by its URI to close it`);
+        if (!closed) note(`${stepNow}: the New tab opened first was not found by its URI, so it was left open`);
       }
       if (!t) return;
       const { id, start } = t;
       const made = await call(`${OWN} return own('patching')._deps().createdAt(arg);`, id).catch(() => 0);
       const asked = Date.parse((ownLog().split('\n').filter((l) => l.includes('a temporary conversation is asked for in a New tab')).pop() || '').slice(0, 24)) || 0;
-      const which = id === ahead ? 'the one Codex made for the New tab' : ahead ? `not the one Codex made for the New tab (${ahead})` : 'Codex reported making none for the New tab';
+      const which = id === ahead ? 'the one Codex made for the New tab' : ahead ? `not the one Codex made for the New tab (${ahead})` : 'no thread/started was seen for the New tab';
       note(made > 0 && asked > 0 && made < asked
         ? `${stepNow}: its conversation began on a thread Codex made ${((asked - made) / 1000).toFixed(1)} s before the request; ${which}`
-        : `${stepNow}: Codex made its conversation's thread after the request, so a thread made before it was not covered here; ${which}`);
+        : `${stepNow}: the step could not show that its conversation's thread was made before the request; ${which}`);
       const mark = await toastMark();
       await closeTabWith(start);
       const said = await closedNotice(start, mark);
@@ -7180,7 +7180,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const ASKED = 'a temporary conversation is asked for in Codex\'s sidebar';
       const askedBefore = ownLog().split(ASKED).length;
       /* Codex puts its "Codex could not start" in a page that has not started within 30 s, and Codex Plus then loads it
-         again (src/patching.js watchGaveUp), so a sidebar page that needed that is up well within SIDEBAR_UP_MS. */
+         again (src/patching.js watchGaveUp); SIDEBAR_UP_MS leaves room for both. */
       const SIDEBAR_UP_MS = 90000;
       const GAVE_UP_SIDE = 'Codex gave up on the page in Codex\'s sidebar';
       const gaveUpBefore = ownLog().split(GAVE_UP_SIDE).length;
@@ -7197,8 +7197,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         }
       };
       /* Any page that starts showing a conversation reports it the way the sidebar does (src/patching.js, window
-         broadcasts), so the patch takes a conversation a tab shows for that tab's, never the sidebar's, and says nothing
-         of it. An earlier step can leave this one open in a tab. */
+         broadcasts), so the patch counts a conversation a tab shows as that tab's, not the sidebar's, and does not log
+         that it was begun before the request. An earlier step can leave the existing conversation used here open in a
+         tab. */
       const closedTabs = await call(`${OWN} const p = own('patching'); let n = 0;
         for (const [x, r] of [...p._registry]) if (r.thread === arg) { try { x.dispose(); n++; } catch (_) { /* gone */ } }
         return n;`, t.id);
@@ -7210,7 +7211,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         'with a temporary conversation asked for in Codex\'s sidebar, sending the sidebar to an existing conversation does not hand that one to Agent Plus, and Codex Plus logs why',
         { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id) || l.includes('Codex\'s sidebar')).slice(-6) });
       await exec('codexPlus.newInSidebar');
-      /* A New tab behind another, as the tab bar step leaves one, has a message box and no turns too. */
+      /* A New tab behind another, as the tab bar button's step leaves one, has a message box and no turns, as a new
+         conversation page in the sidebar does. */
       const side = await shownFrameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
       if (!side) { check(false, 'New in Sidebar shows a new conversation page in Codex\'s sidebar', await tabs()); return; }
       const text = 'Note the flags the sidebar run needs.', start = text.slice(0, 20);

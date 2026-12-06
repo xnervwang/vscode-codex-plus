@@ -39,12 +39,13 @@ module.exports = async ({ eq, tmp, root }) => {
   const context = { subscriptions: [], globalState: fake.memento(), globalStorageUri: vscode.Uri.file(tmp('gs')) };
   const temporary = new Set();
   const handed = [];
-  /* When Codex made each conversation's thread: the two existing ones an hour ago, RECENT two minutes ago, the two made
-     ahead of their first message 40 seconds ago; the others are not listed yet when they are handed over. */
+  /* When Codex made each conversation's thread: OLD and OLD_IN_TAB an hour ago, RECENT two minutes ago, MADE_AHEAD,
+     MADE_AHEAD_SIDE and NO_LIST 40 seconds ago; a conversation not in the map is not listed yet when it is handed
+     over. */
   const begun = new Map([[OLD, Date.now() - 3600e3], [OLD_IN_TAB, Date.now() - 3600e3], [RECENT, Date.now() - 120e3],
     [MADE_AHEAD, Date.now() - 40e3], [MADE_AHEAD_SIDE, Date.now() - 40e3], [NO_LIST, Date.now() - 40e3]]);
-  /* The threads Codex lists, as the reader's snapshot has them: the conversations so far and RECENT. The two existing
-     ones are left out, so Codex's time for them decides. Null while `lists` is off, as when no snapshot was read. */
+  /* The threads Codex lists, as deps.listedIds gives them: the `conversations` fixture and RECENT. OLD and OLD_IN_TAB
+     are left out, so Codex's time for them decides. Null while `lists` is off, as when no snapshot was read. */
   let lists = true;
   const listedIds = () => (lists ? new Set([RECENT, ...conversations.map((c) => c.sessionId)]) : null);
   const said = [];
@@ -140,12 +141,12 @@ module.exports = async ({ eq, tmp, root }) => {
   await begin(recent, RECENT, 'Begun two minutes ago');
   eq([handed, recent.title, said.some((l) => l.includes(`conversation ${RECENT} was begun before`))], [[], 'Begun two minutes ago', true],
     'a conversation Codex listed when the request was made is not handed over, though its thread was made only two minutes before');
-  /* A conversation a tab shows is never the sidebar's new one, so its tab goes first. */
+  /* A conversation a tab shows is never the sidebar's new one, so its tab is closed first. */
   recent.dispose();
   patching.expectTemporary('sidebar');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: RECENT, following: true });
   await tick();
-  eq(handed, [], 'nor is it when the sidebar goes to it after a temporary conversation was asked for there');
+  eq(handed, [], 'with a temporary conversation asked for in the sidebar, sending the sidebar to a conversation Codex listed at the request does not hand it over');
   conversations = conversations.concat({ sessionId: MADE_AHEAD_SIDE, title: 'Made ahead in the sidebar', state: 'working', working: true });
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: MADE_AHEAD_SIDE, following: true });
   await tick();

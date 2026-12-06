@@ -68,8 +68,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([await ext._loadRestored(() => {}), moves()], [0, []], 'with Codex Plus turned off, nothing is brought forward');
     delete control.state.config.enabled;
 
-    /* Agent Plus's session list takes a conversation that has stayed in front a while as seen, and tells the source
-       (noteSeen). Here it says so for A just as the loader brings A's tab to the front. */
+    /* Agent Plus's session list takes a conversation that has stayed in front a while as seen, and tells Codex Plus's
+       source (noteSeen). Here it says so for A just as the loader brings A's tab to the front. */
     const src = control.state.source;
     if (!src) throw new Error('Codex Plus did not register its source with the stand-in Agent Plus');
     const tabsNow = [control.codexTab(A), control.fileTab(notes), control.codexTab(B)];
@@ -85,7 +85,7 @@ module.exports = async ({ eq, tmp, root }) => {
     };
     try { await ext._loadRestored(() => {}); } finally { delete control.state.handlers['workbench.action.openEditorAtIndex']; }
     eq([before, inFront, await unseen()], [true, [true], true],
-      'a conversation marked unread stays unread when the list takes it as seen while its tab is in front only for the loader');
+      'the list taking a conversation as seen while the loader holds its tab in front leaves its unread mark');
     src.noteSeen([A], true);
     eq(await unseen(), false, 'and once the tabs are loaded, the list taking it as seen marks it read');
   } finally {

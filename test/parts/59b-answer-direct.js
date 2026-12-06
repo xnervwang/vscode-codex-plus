@@ -94,8 +94,8 @@ module.exports = async ({ eq, tmp }) => {
   const late = await send({ waitMs: 30 });
   eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and the message box is left alone');
 
-  /* The app-server has not loaded the conversation yet: the tab was handed over a moment ago, so its page may still be
-     loading it. `refusals` turn/start answers are "thread not found", the rest are accepted. */
+  /* The app-server has not loaded the conversation yet: the tab was handed to src/patching.js a moment ago, so its
+     page may still be loading it. */
   const notLoadedFor = (refusals) => {
     let left = refusals;
     return (r) => (r.method === 'turn/start' && left-- > 0 ? { id: r.id, error: { code: -32600, message: `thread not found: ${THREAD}` } } : { id: r.id, result: {} });
@@ -111,19 +111,19 @@ module.exports = async ({ eq, tmp }) => {
   const neverLoaded = await send({ loadTries: 4, loadAgainMs: 0 });
   eq([neverLoaded.outcome, neverLoaded.sent.length, neverLoaded.page], ['submitted', 4, ['codex-extras-answer', 'navigate-to-route']],
     'refused on every try up to the limit, the message goes through the message box instead');
-  eq([logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), logged.some((l) => /still had not/.test(l))], [true, true],
+  eq([logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), logged.some((l) => /still not loaded/.test(l))], [true, true],
     'and the log says that it did, and why', logged);
 
-  /* A tab handed over long ago that has not been in front since and whose page never started, as a tab restored behind
-     another: no page here is loading the conversation until the tab is shown. */
+  /* A tab handed to src/patching.js long ago that has not been in front since and whose page never started, as a
+     tab restored behind another: no page here is loading the conversation until the tab is shown. */
   const rec = patching._registry.get(panel);
   rec.at = 0;
   answer = notLoadedFor(2);
   const woken = await send({ loadAgainMs: 0 });
   eq([woken.outcome, woken.sent.length, woken.page, reveals], ['submitted', 3, [], [true]],
-    'for a tab whose page has not started, a refusal brings the tab to the front without the focus, so its page starts, '
-      + 'and turn/start is sent again until the app-server takes it; nothing goes to the message box');
-  eq(logged.some((l) => l.includes(THREAD) && /sent 3 times .*brought to the front without the focus/.test(l)), true,
+    'for a tab whose page has not started, a refusal brings the tab to the front without taking the focus, which starts '
+      + 'its page, and a later turn/start delivers the message directly');
+  eq(logged.some((l) => l.includes(THREAD) && /sent 3 times .*brought to the front without taking the focus/.test(l)), true,
     'and the log says the tab was brought to the front', logged);
   answer = notLoadedFor(Infinity);
   const stillNot = await send({ loadTries: 3, loadAgainMs: 0 });
@@ -138,7 +138,7 @@ module.exports = async ({ eq, tmp }) => {
   answer = notLoadedFor(1);
   const spoke = await send({ loadAgainMs: 0 });
   eq([spoke.sent.length, spoke.page, reveals], [2, [], []],
-    'and so has a tab behind another once its page has started, which keeps running while hidden; it stays behind');
+    'and so has a tab behind another once its page has started, since a hidden page keeps running; it is not revealed');
 
   /* A steer refused for another reason does not start a second turn. */
   notify('turn/started', 'turn-3');

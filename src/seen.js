@@ -26,7 +26,8 @@ const UNREAD_KEY = 'codexPlus.markedUnread';
    never bring back as unread one the user had already looked at. */
 const KEEP = 400;
 const WRITE_MS = 5000;
-/* Writes of one unread mark before it is left to the stored record (setFlag). */
+/* At most this many writes of one unread mark, the first included, before setFlag leaves it to VS Code's stored
+   global state. */
 const FLAG_TRIES = 3;
 
 function memoryState() {
@@ -68,9 +69,9 @@ function createSeen(state = memoryState(), { now = () => Date.now(), setTimer = 
    *
    * VS Code keeps all of an extension's global state as one record, and after each write sends the stored record back
    * to the extension host, where it replaces the host's copy. The record sent back for an earlier write can arrive
-   * after a mark made here and before that mark is written, and the mark is then gone from the copy and from what is
-   * written next. So a mark made here counts over the stored record until its own write has completed, and is written
-   * again, up to FLAG_TRIES times, if the record then lacks it.
+   * after a mark is made here but before it is written, and replacing the copy then drops the mark from it and from
+   * what is written next. So a mark made here overrides the stored record until its own write has completed, and is
+   * written again if the record then lacks it.
    */
   const storedFlags = () => { const v = state.get(UNREAD_KEY, null); return v && typeof v === 'object' ? v : {}; };
   const flagsHere = new Map();

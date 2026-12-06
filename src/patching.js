@@ -109,17 +109,17 @@ const sidebarBefore = new Map();
  * When a temporary conversation was last asked for in a New tab or in the sidebar (expectTemporary), or 0.
  * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary. In the sidebar, the next conversation it moves
  * to within TEMPORARY_SIDEBAR_MS that was begun after the request is the temporary one. A conversation begun before
- * the request is an existing one, never handed over (begunBefore).
+ * the request is an existing one, never handed to Agent Plus (begunBefore).
  */
 let temporaryTab = 0, temporarySidebar = 0;
 const TEMPORARY_WAIT_MS = 15000;
 const TEMPORARY_SIDEBAR_MS = 30 * 60e3;
 const TEMPORARY_SLACK_MS = 1000;
-/* The ids of every thread Codex listed when a temporary conversation was asked for, by the time of the request, for
-   the newest ASKED_KEPT requests (deps.listedIds). */
+/* The ids of every thread Codex listed when a temporary conversation was asked for (deps.listedIds), one set per
+   request, keyed by its time, up to ASKED_KEPT sets. */
 const listedWhenAsked = new Map();
 const ASKED_KEPT = 8;
-/* Longer than Codex keeps a thread it made ahead of a first message: 4.75 minutes in 26.1201. */
+/* begunBefore's cutoff: longer than Codex keeps a thread it made ahead of a first message, 4.75 minutes in 26.1201. */
 const PREWARM_KEPT_MS = 10 * 60e3;
 const approvals = createApprovals();
 /* How many answers the user owed at the last redraw, per conversation, so a chime rings on a new one rather than on
@@ -235,9 +235,10 @@ function sidebarThread() { return sidebar; }
  * otherwise. Visibility is Codex's own WebviewView's, whose changes are listened to once per view, so the session list
  * redraws on the event rather than on a poll. Codex keeps its views in a Set (26.1201) or an array.
  *
- * The first time a view is seen here its page is also watched for Codex's "Codex could not start" (watchGaveUp). The
- * Codex source asks sidebarShowing() on every poll, so that happens within POLL_MS of Codex making the view, well
- * inside the 30 seconds Codex gives its page.
+ * The first time hearSidebar() finds a view, it also watches the view's page for Codex's "Codex could not start"
+ * (watchGaveUp). The Codex source (src/codex-source.js) asks sidebarShowing(), which calls hearSidebar(), on every
+ * poll, so the watch starts within its POLL_MS of Codex making the view, well inside the 30 seconds Codex gives a page
+ * to report itself ready.
  */
 const onSidebar = new Set();
 const heardViews = new WeakSet();
@@ -657,13 +658,14 @@ function refreshPlanBars(thread) {
  * methods).
  *
  * The app-server has a conversation only once a page has loaded it, and refuses turn/start for any other with "thread
- * not found". Codex loads it for a tab when the tab's page starts, which VS Code does the first time the tab is shown,
- * and keeps a hidden page running. So while a page here may be loading it (pageMayLoad), turn/start is tried again
- * every LOAD_AGAIN_MS for up to LOAD_WAIT_MS. Agent Plus counts an answer still unsettled 20 s after it was taken as
- * uncertain, so LOAD_WAIT_MS leaves room for the message box's wait (ANSWER_WAIT_MS) after it. A tab that VS Code
- * restored behind another and has not shown since has no page, so nothing would load the conversation: it is brought to
- * the front of its group without the focus (wakeTab), which starts its page, and turn/start is tried again the same
- * way. The message box route would bring it forward as well, and take the focus.
+ * not found". Codex loads it for a tab when the tab's page starts, which VS Code does the first time the tab is shown;
+ * VS Code then keeps the page running while the tab is hidden. So while a page here may be loading it (pageMayLoad),
+ * turn/start is tried again every LOAD_AGAIN_MS for up to LOAD_WAIT_MS. Agent Plus waits 20 s for the outcome of an
+ * answer before it counts it as uncertain, so LOAD_WAIT_MS leaves room after it for ANSWER_WAIT_MS, the wait of the
+ * message box route below. A tab that VS Code restored behind another and has not shown since has no page, so nothing
+ * would load the conversation: the tab is brought to the front of its group without taking the focus (wakeTab), which
+ * starts its page, and turn/start is tried again the same way. The message box route would bring it forward as well,
+ * and take the focus.
  *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.
@@ -684,10 +686,10 @@ async function deliver(thread, text, { waitMs = ANSWER_WAIT_MS, loadTries = LOAD
   return deliverByBox(thread, text, { waitMs, panel });
 }
 /*
- * Whether a page in this window may still load `thread`: the sidebar shows it, or a tab showing it is in front, has a
- * page that has started (its script's first message, `spoke`), or was handed over less than LOAD_WAIT_MS ago. A tab
- * restored behind another and never shown has no page, which none of these finds once that time has passed.
- * VS Code reports a panel visible until the window says otherwise, which is why `visible` is not read at hand-over.
+ * Whether a page in this window may still load `thread`. A tab's `spoke` is set by its page script's first message, so
+ * its page has started. A tab restored behind another and never shown counts here only for LOAD_WAIT_MS after it was
+ * handed over (adoptPanel). VS Code reports a panel visible until the window says otherwise, which is why `visible` is
+ * not read at hand-over.
  */
 function pageMayLoad(thread) {
   if (sidebarShowing() === thread) return true;
@@ -700,7 +702,6 @@ function pageMayLoad(thread) {
   }
   return false;
 }
-/* Brings the first tab showing `thread` to the front of its group without the focus, so that VS Code builds its page. */
 function wakeTab(thread) {
   const panel = panelsOf(thread)[0];
   if (!panel) return false;
@@ -736,9 +737,9 @@ async function deliverDirect(thread, text, waitMs, { loadTries = LOAD_TRIES, loa
     tries++;
   }
   if (tries > 1 && deps && deps.log) {
-    deps.log(`turn/start for conversation ${thread} was sent ${tries} times over ${Date.now() - begun} ms while this window's Codex loaded the conversation`
-      + (woken ? ', after its tab, whose page had not started, was brought to the front without the focus' : '')
-      + (notLoaded(r) ? ', and it still had not' : ''));
+    deps.log(`turn/start for conversation ${thread} was sent ${tries} times over ${Date.now() - begun} ms waiting for this window's Codex to load the conversation`
+      + (woken ? ', after its tab was brought to the front without taking the focus' : '')
+      + (notLoaded(r) ? ', and the conversation was still not loaded' : ''));
   }
   return settled(r) || { why: `turn/start: ${r.reason || r.outcome}` };
 }
@@ -1577,13 +1578,13 @@ function expectTemporary(where) {
 }
 const temporaryNow = (thread) => { try { return !!(thread && deps && deps.isTemporary && deps.isTemporary(thread)); } catch (_) { return false; } };
 /*
- * Whether conversation `id` was begun before a temporary conversation was asked for at `asked`. Codex lists a thread
- * only once its first message has been sent, so a thread in Codex's list at the request had been begun by then, and
- * one missing from it had not, give or take the age of that list, one poll of the reader's snapshot at most. When Codex
- * made the thread (deps.createdAt, 0 for one it does not list yet) does not say so by itself: once text is in the
- * message box of a new conversation page, Codex makes a thread ahead of its first message, and gives it to the next new
- * conversation begun in that folder, in whichever page, up to minutes later. That time decides only for a thread
- * made more than PREWARM_KEPT_MS before the request, and when no list was taken at the request, allowing
+ * Whether conversation `id` was begun before the request for a temporary conversation made at `asked`. Codex lists a
+ * thread only once its first message has been sent, so the list taken at the request tells which threads had been
+ * begun by then, to within one poll of the thread snapshot deps.listedIds reads. When Codex made the thread
+ * (deps.createdAt, 0 for one it does not list yet) does not say so by itself: once text is in the message box of a new
+ * conversation page, Codex makes a thread ahead of its first message, and gives it to the next new conversation begun
+ * in the same folder, in whichever page, up to minutes later. The time Codex made it decides only in two cases: for a
+ * thread made more than PREWARM_KEPT_MS before the request, and when no list from the request is kept, allowing
  * TEMPORARY_SLACK_MS for the times Codex keeps to the second.
  */
 function begunBefore(id, asked) {
@@ -1628,7 +1629,7 @@ function loadAgain(webview, opts) {
  * its html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
  * another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a slow machine.
  * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. A page of Codex's sidebar
- * has the same 30 seconds and is watched the same way (hearSidebar). VS Code's webview takes its html through an
+ * has the same 30 seconds, and hearSidebar watches it the same way. VS Code's webview takes its html through an
  * accessor on its class, so an accessor of the same name on the webview itself sees Codex set that page, and the html
  * before it, and passes every value on.
  */

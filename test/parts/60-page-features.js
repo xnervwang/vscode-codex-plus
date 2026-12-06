@@ -169,8 +169,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const NOW = new Date();
   const at = (h, m, s) => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate(), h, m, s);
   const DAY = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, '0')}-${String(NOW.getDate()).padStart(2, '0')}`;
-  /* A reply's sent-time element as Codex 26.1021 and 26.1111 draw it: the attribute's value is always "true" and the
-     time is the clock in its text. */
+  /* A reply's sent-time element as Codex 26.1021 and 26.1111 draw it: its data-assistant-message-sent-time attribute
+     is always "true" and the time is the clock in its text. */
   const made = conversation(dom, [
     { key: 't1', day: DAY, top: 100, ask: SECRETS['a message of the user\'s'], askedAt: '10:35 PM',
       reply: SECRETS['a reply'], sent: 'true', sentShown: '10:36 PM' },
@@ -187,9 +187,9 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   [true, 'stamp', true], 'a stamp is this script\'s own element, first inside the message it belongs to');
   eq(stampText(one.user), '22:35', 'the time Codex itself shows on the user\'s message is read and rewritten in their own zone');
   eq(stampText(one.reply), '22:36',
-    'a reply\'s time is the clock Codex draws in the element its attribute marks, rewritten in their own zone');
+    'a reply\'s time is read from the clock Codex draws in its sent-time element, and rewritten in the user\'s own zone');
   eq(stampText(two.reply), null, 'an empty sent-time element leaves the reply unstamped');
-  eq(stampText(three.reply), null, 'and so does a sent time in no form the parser knows');
+  eq(stampText(three.reply), null, 'and so does a sent time the parser cannot read');
   eq(stampText(two.user), null, 'and the user\'s message carries none while nothing says when it was sent');
   const shapes = page.posted.filter((m) => m.kind === 'stampShape');
   eq([shapes.length, shapes[0] && shapes[0].len, shapes[0] && shapes[0].first, shapes[0] && shapes[0].digits],
