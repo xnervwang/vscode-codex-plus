@@ -2261,20 +2261,21 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const from = threads[0], to = threads[1];
       const byUser = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); return r ? f.rolloutState(r).lastTurnByUser : 'no rollout';`, id)
         .catch((e) => String(e));
+      /* The message goes to the app-server with turn/start, which refuses a thread it has not loaded yet ("thread not
+         found"). The tab opened here loads it once its page has started, and the message is sent without waiting for
+         that, so it can arrive while the page is still loading the conversation (src/patching.js deliverDirect).
+         A message to a conversation with Full access only goes into its message box (src/messages.js heldFor); the
+         sample rollouts' turn_context asks for approval. */
+      const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
+        return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
+      const loadedBefore = await loadedHere(to.id);
       await call('await vscode.commands.executeCommand("codexPlus.openThreadInTab", arg); return true;', to.id);
       const opened = await until(() => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => t.input && t.input.uri && String(t.input.uri).includes(arg));', to.id), 30000, 500);
       check(!!opened, 'messages: the conversation to message is open in a tab of this window', opened);
-      /* The message goes to the app-server with turn/start, which refuses a thread it has not loaded yet ("thread not
-         found"); the tab just opened loads it once its page has started. A message to a conversation with Full access
-         only goes into its message box (src/messages.js heldFor); the sample rollouts' turn_context asks for approval. */
       const stateOf = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); if (!r) return 'no rollout'; `
         + 'const s = f.rolloutState(r); return { fullAccess: s.fullAccess, working: !!s.working };', id).catch((e) => String(e));
-      const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
-        return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
-      const loaded = await until(() => loadedHere(to.id), 30000, 500);
       const access = await stateOf(to.id);
-      check(!!loaded && access.fullAccess === false && !access.working,
-        'messages: this window\'s app-server has the conversation to message loaded, idle and without Full access', { loaded, access });
+      check(access.fullAccess === false && !access.working, 'messages: the conversation to message is idle and without Full access', access);
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const text = 'The nightly export finished; the release checks can start.';
@@ -2289,6 +2290,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!arrived, 'messages: message_conversation in one conversation reaches the other\'s model as input after the line naming the sender', { sent: model.sent(marker) - before });
       const answered = await until(() => model.sent('has the message. That is ') > told, 30000, 500);
       check(!!answered, 'messages: and the sender\'s tool call gets the answer that the other conversation has the message', { told: model.sent('has the message. That is ') - told });
+      const linesFor = (re) => ownLog().split('\n').filter((l) => l.includes(to.id) && re.test(l));
+      check(!linesFor(/message box instead/).length, 'messages: the message went to the other conversation\'s app-server, not through its message box',
+        linesFor(/message box instead|turn\/start for conversation/));
+      if (!await until(() => linesFor(/turn\/start for conversation .* was sent \d+ times/).length, 5000, 500)) {
+        note(`messages: the app-server had the conversation to message loaded when the message came (loaded before its tab opened: ${loadedBefore}), so the wait for its page to load it was not exercised`);
+      }
       model.script(null);
       await until(async () => (await byUser(to.id)) === false, 60000, 1000);
       check((await byUser(to.id)) === false, 'messages: the turn it started there is not the user\'s', await byUser(to.id));
