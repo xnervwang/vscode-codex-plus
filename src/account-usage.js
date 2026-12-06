@@ -20,8 +20,8 @@ const RELOAD_MS = 60e3;
 const ACCOUNT_KINDS = { apiKey: 'API key', amazonBedrock: 'Amazon Bedrock', gcp: 'Google Cloud Vertex AI', chatgpt: 'ChatGPT' };
 /* account/updated names the sign-in by its auth mode, not by account type. */
 const MODE_KINDS = { apikey: 'apiKey', chatgpt: 'chatgpt', chatgptAuthTokens: 'chatgpt', bedrockApiKey: 'amazonBedrock', bedrockAccessKeys: 'amazonBedrock' };
-/* The names Codex's own page gives the plan types it knows (Codex 26.1201.41126). Any other type it names by its parts,
-   each capitalised ("edu_plus" is "Edu Plus"); `unknown` gets no Plan line here. */
+/* Plan names as Codex's own page shows them (Codex 26.1201.41126). Codex names any type not in this table by its
+   parts, each capitalised ("edu_plus" is "Edu Plus"); `unknown` gets no Plan line in Account & usage. */
 const PLAN_NAMES = { business: 'Enterprise', enterprise: 'Enterprise', enterprise_cbp_automation: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise',
   ent26: 'Enterprise', free: 'Free', free_workspace: 'Free', go: 'Go', guest: 'Free', plus: 'Plus', pro: 'Pro', promax: 'Pro', prolite: 'Pro',
   self_serve_business_prolite: 'Business', self_serve_business_usage_based: 'Business', team: 'Business' };
@@ -31,8 +31,7 @@ function planName(type) {
   return PLAN_NAMES[t.toLowerCase()] || t.split(/[_-]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
 }
 
-/* A window's name from its length. Codex's own page names a window within 5% or a minute of five hours, a week or
-   30 days by that length; any other length is named here by what it divides into. */
+/* As on Codex's own page, a window within 5% or a minute of five hours, a week or 30 days is named for that length. */
 const NAMED = [[300, '5h'], [10080, 'Weekly'], [43200, 'Monthly']];
 function windowName(mins) {
   const m = Number(mins);
@@ -127,9 +126,8 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now, log = ()
     /* A notification from the app-server; only the two account ones are looked at. */
     heard(method, params) {
       if (method === 'account/rateLimits/updated' && params && params.rateLimits) {
-        /* Codex sends these sparse: a value left out is one it does not have, so it is merged in. A window the last
-           answer had and this update leaves out may also be one the account no longer has, which only a fresh
-           account/rateLimits/read tells, so the three are asked again at once. */
+        /* Codex sends these sparse. A window it leaves out may also be gone from the account, which only a fresh
+           account/rateLimits/read tells. */
         const gone = ['primary', 'secondary'].some((k) => hasWindow(st.limits && st.limits[k]) && !hasWindow(params.rateLimits[k]));
         st.limits = mergeLimits(st.limits, params.rateLimits);
         changed();
