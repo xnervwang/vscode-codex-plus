@@ -3770,6 +3770,68 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    /* The plan bar ends with a label naming the conversation's lead supervisor, from supervisors in the summary Agent
+       Plus gives the bar (the stand-in source above answers stewardsOf). It is marked not open, since the stand-in
+       writes no window entries. The label follows codexPlus.supervisorBadgeLanguage as the badge on a supervisor's
+       message does, and a click on it opens the lead's conversation through agentPlus.openConversation, which reaches
+       the stand-in's reveal. */
+    await step('the lead supervisor on the plan bar', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const id = threads[0].id;
+      const { barIn, barSays } = planBarTools;
+      /* The label as drawn: its words, the grey mark after them, whether it is a button of its own, the part after it on
+         the bar, and whether all of it is within the bar. */
+      const labelIn = (f) => (f ? f.evaluate(() => {
+        const b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const s = b && b.style.display !== 'none' ? b.querySelector('.apb-sup') : null;
+        if (!s || !s.getClientRects().length) return null;
+        const r = s.getBoundingClientRect(), br = b.getBoundingClientRect();
+        const t = s.querySelector('.apb-text'), d = s.querySelector('.apb-sup-dim');
+        return { text: t ? t.textContent : '', dim: d ? d.textContent : '', button: s.getAttribute('role') === 'button',
+          next: s.nextElementSibling ? s.nextElementSibling.className : '', compact: b.getAttribute('data-compact') === '1',
+          inside: r.width > 0 && r.left >= br.left && r.right <= br.right + 1, at: [r.left, r.width, br.left, br.width].map(Math.round) };
+      }).catch(() => null) : null);
+      const labelSays = (test, ms = 20000) => until(async () => { const l = await labelIn(codex); return l && test(l) && l; }, ms, 400);
+      /* A label without room for the word before the title shows the title alone (src/page/plan-bar.js fitLabel). */
+      const names = (l, word) => l.text === `${word}${LEAD}` || (!l.compact && l.text === LEAD);
+      planFor(id, planTitle(id));
+      await exec('agentPlus.refreshWorkPlan');
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      check(!!await barSays(codex, (b) => b.bubbles === 'doing 1'), 'the conversation\'s one-row plan draws the plan bar', await barIn(codex));
+      check(!await labelIn(codex), 'with no supervisor, the plan bar has no supervisor label', await labelIn(codex));
+      const reg = await registerSupervisor();
+      check(!!reg && reg.accepted, 'a source standing for the supervisor\'s agent registers with Agent Plus from the test helper', reg);
+      try {
+        const en = await labelSays((l) => l.text.endsWith(LEAD)) || await labelIn(codex);
+        check(!!en && names(en, 'Supervisor: ') && en.dim === 'not open' && en.button && (en.compact || en.next === 'apb-chev') && en.inside,
+          'with a lead supervisor the bar ends with a label naming it, Supervisor: and its title (the title alone where there is no room '
+          + 'for the word), then not open while no window shows it, just before the arrow', en);
+        await shot('plan-bar-supervisor');
+        await setting('supervisorBadgeLanguage', 'chinese');
+        const zh = await labelSays((l) => l.dim === '未打开') || await labelIn(codex);
+        check(!!zh && names(zh, '主管：'), 'with codexPlus.supervisorBadgeLanguage set to Chinese the label is in Chinese, as the badge on a '
+          + 'supervisor\'s message is, the title as it stands', zh);
+        await setting('supervisorBadgeLanguage', undefined);
+        const back = await labelSays((l) => l.dim === 'not open') || await labelIn(codex);
+        check(!!back && names(back, 'Supervisor: '), 'and in English again with the setting back at its default', back);
+        /* The label is at the bar's right end, where a notification left by an earlier step would cover it. */
+        await clearToasts();
+        const before = (await supRevealed()).length;
+        await codex.locator('[data-codex-extras="plan-bar"] .apb-sup').first().click({ timeout: 10000 });
+        const revealed = await until(async () => { const r = await supRevealed(); return r && r.length > before && r; }, 15000, 300);
+        const last = revealed && revealed[revealed.length - 1];
+        check(!!last && last.sessionId === SUPERVISOR.sessionId && last.title === LEAD,
+          'a click on the label opens the lead supervisor\'s conversation, in the agent Agent Plus names it under, through '
+          + 'agentPlus.openConversation with the title the label shows', revealed || await supRevealed());
+      } finally {
+        await unregisterSupervisor();
+        await setting('supervisorBadgeLanguage', undefined).catch(() => {});
+      }
+      const gone = await until(async () => !(await labelIn(codex)) && await barIn(codex), 30000, 500);
+      check(!!gone, 'with the supervisor\'s source gone the label goes and the bar stays', { label: await labelIn(codex), bar: await barIn(codex) });
+    });
+
     /* A supervisor's message while a turn runs goes into that turn, as a message the user typed then would with
        chatgpt.followUpQueueMode "steer": the model reads it at its next request, and the turn is not stopped. */
     await step('a message a supervisor sent while the turn runs', async () => {
