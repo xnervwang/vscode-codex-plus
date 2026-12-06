@@ -91,12 +91,42 @@ module.exports = async ({ eq, tmp }) => {
   const late = await send({ waitMs: 30 });
   eq([late.outcome, late.page], ['uncertain', []], 'with no answer in time the outcome is uncertain, and the message box is left alone');
 
-  answer = (r) => ({ id: r.id, error: { code: -32600, message: 'thread not found: 019a6a10' } });
-  const refused = await send();
-  eq([refused.outcome, refused.sent, refused.page], ['submitted', [['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
-    'when the app-server refuses it, the message goes through the message box instead');
-  eq(logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), true,
+  /* The app-server has not loaded the conversation yet: the tab was handed over a moment ago, so its page may still be
+     loading it. `refusals` turn/start answers are "thread not found", the rest are accepted. */
+  const notLoadedFor = (refusals) => {
+    let left = refusals;
+    return (r) => (r.method === 'turn/start' && left-- > 0 ? { id: r.id, error: { code: -32600, message: `thread not found: ${THREAD}` } } : { id: r.id, result: {} });
+  };
+  answer = notLoadedFor(2);
+  const loadedLater = await send({ loadAgainMs: 0 });
+  eq(loadedLater, { outcome: 'submitted', sent: [['turn/start', ''], ['turn/start', ''], ['turn/start', '']], page: [], revealed: 0 },
+    'while the tab\'s page is still loading the conversation, turn/start is sent again until the app-server takes it; nothing goes to the message box');
+  eq([logged.some((l) => l.includes(THREAD) && /sent 3 times/.test(l)), logged.some((l) => /message box instead/.test(l))], [true, false],
+    'and the log says how many times it was sent', logged);
+
+  answer = notLoadedFor(Infinity);
+  const neverLoaded = await send({ loadTries: 4, loadAgainMs: 0 });
+  eq([neverLoaded.outcome, neverLoaded.sent.length, neverLoaded.page], ['submitted', 4, ['codex-extras-answer', 'navigate-to-route']],
+    'refused on every try up to the limit, the message goes through the message box instead');
+  eq([logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), logged.some((l) => /still had not/.test(l))], [true, true],
     'and the log says that it did, and why', logged);
+
+  /* A tab handed over long ago that has not been in front since and whose page never started, as a tab restored behind
+     another: no page here is loading the conversation, so turn/start is not sent again. */
+  const rec = patching._registry.get(panel);
+  rec.at = 0;
+  answer = notLoadedFor(1);
+  const noPage = await send({ loadAgainMs: 0 });
+  eq([noPage.sent, noPage.page], [[['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
+    'for a tab whose page has not started, a refusal sends the message through the message box at once');
+  panel.visible = true;
+  answer = notLoadedFor(1);
+  eq((await send({ loadAgainMs: 0 })).sent.length, 2, 'that tab in front has a page loading the conversation, so turn/start is sent again');
+  delete panel.visible;
+  globalThis.__codexExtrasMessage(panel.webview, { kind: 'tz', timeZone: 'UTC' }, provider);
+  answer = notLoadedFor(1);
+  const spoke = await send({ loadAgainMs: 0 });
+  eq([spoke.sent.length, spoke.page], [2, []], 'and so has a tab behind another once its page has started, which keeps running while hidden');
 
   /* A steer refused for another reason does not start a second turn. */
   notify('turn/started', 'turn-3');
