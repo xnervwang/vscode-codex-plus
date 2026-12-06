@@ -2476,6 +2476,70 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await pageSetting('contextMeter', 'the meter goes', (x) => !x.meter && x.info);
     });
 
+    await step('a sent message shows before the extension host answers', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      /* The extension host is kept busy from just before Enter for HELD_MS. Until then it cannot push the turn back to
+         the page, so a message the page shows earlier is the page's own pending row. */
+      const HELD_MS = 4000;
+      const REPLY = 'Done. The cap is configurable.';
+      const pageSwitch = () => codex.evaluate(() => globalThis.codexExtrasSentAtOnce).catch(() => null);
+      const sendHeld = async (text) => {
+        await intoComposer(codex);
+        await codex.locator(COMPOSER).first().pressSequentially(text);
+        await codex.evaluate((said) => {
+          const w = window.__cxpSent = { first: 0, most: 0 };
+          const look = () => {
+            const n = [...document.querySelectorAll('[data-user-message-bubble]')].filter((b) => (b.textContent || '').includes(said)).length;
+            if (n && !w.first) w.first = Date.now();
+            if (n > w.most) w.most = n;
+          };
+          w.watch = new MutationObserver(look);
+          w.watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+        }, text);
+        const from = Date.now() + 1000;
+        await call('setTimeout(() => { const end = arg.from + arg.ms; while (Date.now() < end) { /* held */ } }, Math.max(0, arg.from - Date.now())); return true;',
+          { from, ms: HELD_MS });
+        await until(() => Date.now() >= from + 100, 5000, 20);
+        await codex.locator(COMPOSER).first().press('Enter');
+        return from + HELD_MS;
+      };
+      const seenAt = () => codex.evaluate(() => (window.__cxpSent ? window.__cxpSent.first : 0)).catch(() => 0);
+      /* The real turn: the message under Codex's anchor for a user's turn, which a pending row does not have, and the
+         made-up model's reply in the same turn. */
+      const turnDone = (text) => until(() => codex.evaluate(([said, reply]) => [...document.querySelectorAll('[data-local-conversation-user-anchor]')]
+        .some((a) => (a.textContent || '').includes(said)) && [...document.querySelectorAll('[data-turn-key]')]
+        .some((t) => (t.textContent || '').includes(said) && (t.textContent || '').includes(reply)), [text, REPLY]).catch(() => false), 30000 + HELD_MS, 300);
+      const bubbles = (text) => codex.evaluate((said) => ({ now: [...document.querySelectorAll('[data-user-message-bubble]')]
+        .filter((b) => (b.textContent || '').includes(said)).length, most: window.__cxpSent ? window.__cxpSent.most : -1 }), text).catch(() => null);
+      const idle = () => until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d.waiting === 0; }, 30000, 300);
+      try {
+        check(await until(async () => (await pageSwitch()) === true, 10000, 200), 'by default the page script turns on the switch the patched send reads', await pageSwitch());
+        const first = `Show this one at once ${Date.now().toString(36)}.`;
+        const heldUntil = await sendHeld(first);
+        const at = await until(seenAt, Math.max(0, heldUntil - Date.now()), 50);
+        check(!!at && at < heldUntil, 'a message sent while the extension host is held shows in the conversation before the host is free', { shownAt: at, heldUntil });
+        await shot('sent-message-pending');
+        const done = await turnDone(first);
+        const count = await bubbles(first);
+        check(!!done && !!count && count.now === 1 && count.most === 1,
+          'once the host answers, the conversation has that message once, under Codex\'s own turn, and never had it twice', count);
+        await idle();
+        await setting('showSentMessageAtOnce', false);
+        check(await until(async () => (await pageSwitch()) === false, 10000, 200), 'with codexPlus.showSentMessageAtOnce off, the page script turns the switch off', await pageSwitch());
+        const second = `Show this one when the host answers ${Date.now().toString(36)}.`;
+        const heldAgain = await sendHeld(second);
+        const drawnDone = await turnDone(second);
+        const late = await seenAt();
+        const again = await bubbles(second);
+        check(!!drawnDone && late >= heldAgain && !!again && again.now === 1,
+          'and a message sent while the host is held then shows only after the host is free, once', { shownAt: late, heldUntil: heldAgain, count: again });
+        await idle();
+      } finally {
+        await codex.evaluate(() => { if (window.__cxpSent && window.__cxpSent.watch) window.__cxpSent.watch.disconnect(); }).catch(() => {});
+        await setting('showSentMessageAtOnce', undefined);
+      }
+    });
+
     await step('a long message of the user\'s folded at codexPlus.foldedMessageLines', async () => {
       const t = fakeHome.long(profile.codexHome, { folder: profile.folder });
       const first = fakeHome.LONG_TEXT.split('\n')[0];
