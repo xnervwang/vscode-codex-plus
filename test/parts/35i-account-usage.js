@@ -18,7 +18,7 @@ module.exports = async ({ eq }) => {
 
   eq([windowName(300), windowName(290), windowName(10080), windowName(10079), windowName(9800), windowName(1440 * 30), windowName(1440 * 2), windowName(90), windowName(null)],
     ['5h', '5h', 'Weekly', 'Weekly', '9800m', 'Monthly', '2-day', '90m', 'Limit'],
-    'a window within 5% or a minute of five hours or 30 days, or within a minute of a week, is named for that length, as on Codex\'s page, and any other by its days, hours or minutes');
+    'windows are named as on Codex\'s page: five hours and 30 days with 5% or a minute to spare, a week with a minute, and any other length by its days, hours or minutes');
   eq([planName('team'), planName('business'), planName('prolite'), planName('plus'), planName('edu_plus'), planName('unknown'), planName(null)],
     ['Business', 'Enterprise', 'Pro', 'Plus', 'Edu Plus', '', ''],
     'a plan type gets the name Codex\'s page gives it; a type without one is named by its parts, capitalised, and unknown gets none');
@@ -70,11 +70,11 @@ module.exports = async ({ eq }) => {
   eq(viewOf({ account: { type: 'chatgpt', email: null, planType: 'plus' }, limits: null, usage: { summary: {}, dailyUsageBuckets: [{ startDate: '2026-11-10', tokens: 5 }] } }, '2026-11-10'),
     { account: [{ label: 'Sign-in', value: 'ChatGPT' }, { label: 'Plan', value: 'Plus' }], windows: [], tokens: [{ label: 'Tokens today', value: 5 }] }, 'tokens by day are shown when Codex has them, with no money');
   eq(viewOf({ account: { type: 'chatgpt', planType: 'plus' }, usage: { dailyUsageBuckets: [{ startDate: '2026-11-10T00:00:00Z', tokens: 7 }, { startDate: '2026-11-09', tokens: 3 }] } }, '2026-11-10').tokens,
-    [{ label: 'Tokens today', value: 7 }], 'a bucket whose startDate carries a time of day still counts for its day, and another day\'s does not');
+    [{ label: 'Tokens today', value: 7 }], 'a bucket dated today with a time of day counts for today, and yesterday\'s does not');
   const said = [];
   const logged = createAccountUsage({ ask: async (m) => answers[m], now: () => t, log: (line) => said.push(line) });
   await logged.load();
-  eq(said, ['account usage: Codex reports token use by day for 1 day(s), 2026-11-10 to 2026-11-10'], 'the days Codex reports token use for are written to the log');
+  eq(said, ['account usage: token use by day from Codex: 1 day(s), 2026-11-10 to 2026-11-10'], 'the log gets a line with the days Codex reports token use for');
   eq([viewOf({ account: null, read: true }).account, viewOf({ account: null }).account, viewOf({ account: { type: 'somethingNew' }, read: true }).account],
     [[{ label: 'Sign-in', value: 'Not signed in' }], [{ label: 'Sign-in', value: 'Not known yet' }], [{ label: 'Sign-in', value: 'Signed in' }]],
     'with no account the section says so: not signed in once Codex has answered, not known yet before it has; an account of a kind this extension does not know shows as signed in');

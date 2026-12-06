@@ -31,8 +31,8 @@ function planName(type) {
   return PLAN_NAMES[t.toLowerCase()] || t.split(/[_-]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
 }
 
-/* As on Codex's own page, a window within 5% or a minute of five hours or 30 days, or within a minute of a week, is
-   named for that length. */
+/* The leeway Codex's own page allows when it names a window by its length: 5% or a minute for five hours and 30 days,
+   a minute for a week. */
 const NAMED = [[300, '5h', 0.05], [10080, 'Weekly', 0], [43200, 'Monthly', 0.05]];
 function windowName(mins) {
   const m = Number(mins);
@@ -78,7 +78,7 @@ function viewOf({ account, limits, usage, read = false }, today = new Date().toI
   }
   const tokens = [];
   const days = usage && Array.isArray(usage.dailyUsageBuckets) ? usage.dailyUsageBuckets : [];
-  /* A bucket's day is the first ten characters of its startDate, so that one given with a time of day matches too. */
+  /* A startDate may carry a time of day. */
   const todayBucket = days.find((d) => d && String(d.startDate || '').slice(0, 10) === today);
   if (todayBucket && Number.isFinite(+todayBucket.tokens)) tokens.push({ label: 'Tokens today', value: +todayBucket.tokens });
   const total = usage && usage.summary && usage.summary.lifetimeTokens;
@@ -115,10 +115,10 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now, log = ()
         if (a.outcome === 'done' && a.result) { st.account = a.result.account || null; st.read = true; }
         st.limits = l.outcome === 'done' && l.result && l.result.rateLimits ? l.result.rateLimits : null;
         st.usage = u.outcome === 'done' && u.result ? u.result : null;
-        /* Which days Codex reports token use for, written when that changes: whether Tokens today shows depends on it. */
+        /* Tokens today shows only when Codex reports token use for today. */
         const days = st.usage && Array.isArray(st.usage.dailyUsageBuckets) ? st.usage.dailyUsageBuckets.map((d) => String((d && d.startDate) || '')).filter(Boolean).sort() : [];
         const said = days.length ? `${days.length} day(s), ${days[0]} to ${days[days.length - 1]}` : 'none';
-        if (st.usage && said !== daysSaid) { daysSaid = said; log(`account usage: Codex reports token use by day for ${said}`); }
+        if (st.usage && said !== daysSaid) { daysSaid = said; log(`account usage: token use by day from Codex: ${said}`); }
         changed();
         return viewNow;
       }).finally(() => { loading = null; });
