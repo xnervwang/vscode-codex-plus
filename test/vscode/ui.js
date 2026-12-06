@@ -875,6 +875,18 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     }
     return null;
   }, ms, 500);
+  /* As frameWhere, but only a page VS Code shows: Codex keeps the pages of tabs behind others, and such a page can pass
+     the same test. */
+  const shownFrameWhere = async (test, ms, arg) => until(async () => {
+    for (const f of page.frames()) {
+      try {
+        if (!await f.evaluate(test, arg)) continue;
+        const host = f.parentFrame() && await f.parentFrame().frameElement();
+        if (host && await host.isVisible()) return f;
+      } catch (_) { /* not ready, or gone */ }
+    }
+    return null;
+  }, ms, 500);
   /* The crop of `box` (in the window's CSS pixels) as a PNG, with each of its four edges rounded to the nearest pixel, as
      the page itself snaps them: a size such as 258.5 px rounded alone comes out as 258 in one run and 259 in the next.
      It is taken again when the dialog asking to trust the hooks, which dims the whole window, showed meanwhile. */
@@ -7138,7 +7150,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         'with a temporary conversation asked for in Codex\'s sidebar, sending the sidebar to an existing conversation does not hand that one to Agent Plus, and Codex Plus logs why',
         { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id) || l.includes('Codex\'s sidebar')).slice(-6) });
       await exec('codexPlus.newInSidebar');
-      const side = await frameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
+      /* A New tab behind another, as the tab bar step leaves one, has a message box and no turns too. */
+      const side = await shownFrameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
       if (!side) { check(false, 'New in Sidebar shows a new conversation page in Codex\'s sidebar', await tabs()); return; }
       const text = 'Note the flags the sidebar run needs.', start = text.slice(0, 20);
       await emptyBox(side);
