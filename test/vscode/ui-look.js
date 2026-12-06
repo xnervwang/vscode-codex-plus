@@ -1651,6 +1651,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
 
     /* A long message on the user's side, folded at codexPlus.foldedMessageLines (src/page-code.js). */
     const longOne = fakeHome.long(profile.codexHome, { folder: profile.folder });
+    let longOpened = false;
     const longPage = () => frameWhere((want) => document.querySelectorAll('[data-turn-key]').length > 0 && innerWidth > 600 && document.body.innerText.includes(want), 60000, 'Check 01');
     await look('long-message-folded', {
       expect: `The conversation "${longOne.title}" open in a tab. Its last message from the user, ${fakeHome.LONG_LINES} short lines from "Check 01" on, `
@@ -1658,6 +1659,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'The message keeps its bar down the leading edge and light blue ground, and the reply under it is shown.',
     }, async () => {
       await exec('codexPlus.openThreadInTab', longOne.id);
+      longOpened = true;
       if (!await longPage()) tell('the conversation with the long message was not drawn within 60 s');
       await sleep(1500);
       return part(PARTS.editor);
@@ -1675,8 +1677,10 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await sleep(1000);
       return part(PARTS.editor);
     });
-    await exec('workbench.action.closeActiveEditor');
-    await sleep(1000);
+    if (longOpened) {
+      await exec('workbench.action.closeActiveEditor');
+      await sleep(1000);
+    }
 
     /* ═══ Agent Plus ═══ */
     await look('work-plan-view', {
