@@ -694,6 +694,7 @@
         "data-request-input-activity-root",
         "data-response-annotation-target",
         "data-thread-find-composer",
+        "data-thread-find-skip",
         "data-transcript-key",
         "data-turn-key",
         "data-turn-transcript",

@@ -78,6 +78,19 @@ module.exports = async ({ eq, root }) => {
 
   hook.bubble.dispatch('click', {});
   eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'open', 'a click shows the whole prompt');
+  /* Codex's own fold of a long user message, as 26.1201.41126 draws it inside the bubble: the text clipped to a height,
+     an ellipsis line and Show more. */
+  const clip = dom.el('div', { attrs: { style: 'max-height: 7lh;' } });
+  const dots = dom.el('span', { attrs: { 'aria-hidden': 'true', class: 'block' }, texts: ['\u2026'] });
+  const more = dom.el('button', { attrs: { 'aria-expanded': 'false', 'data-thread-find-skip': 'true' }, texts: ['Show more'] });
+  for (const e of [clip, dots, more]) hook.bubble.appendChild(e);
+  const rules = sheet.split('}').map((r) => r.split('{')).filter(([sel, body]) => sel && body);
+  const ruled = (e, prop) => rules.some(([sel, body]) => body.includes(prop) && e.matches(sel));
+  eq([ruled(clip, 'max-height:none'), ruled(dots, 'display:none'), ruled(more, 'display:none')], [true, true, true],
+    'an open prompt shows whole: Codex\'s own fold of a long message is undone in it, and its ellipsis and Show more are hidden');
+  hook.bubble.dispatch('click', {});
+  eq([ruled(clip, 'max-height:none'), ruled(more, 'display:none')], [false, true], 'folded again, only Codex\'s Show more stays hidden');
+  hook.bubble.dispatch('click', {});
   page.view();
   eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'open', 'and it stays open through the next pass');
   hook.bubble.dispatch('click', {});

@@ -119,13 +119,17 @@ function held(home, { folder }) {
 const LONG = { id: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a74', title: 'Plan the release checklist for the inventory sync' };
 const LONG_LINES = 14;
 const LONG_TEXT = Array.from({ length: LONG_LINES }, (_, i) => `Check ${String(i + 1).padStart(2, '0')}: confirm step ${i + 1} of the release checklist.`).join('\n');
-function long(home, { folder }) {
+function long(home, { folder, thread = LONG, text = LONG_TEXT }) {
   const twoDaysAgo = new Date(Date.now() - 2 * 86400e3);
   const last = render.FOUR[render.FOUR.length - 1].user;
-  const edit = (text) => text.split(JSON.stringify(last).slice(1, -1)).join(JSON.stringify(LONG_TEXT).slice(1, -1));
-  for (const f of rollouts(home, { folder: elsewhereFolder(folder), threads: [LONG], ago: () => 2, edit })) fs.utimesSync(f, twoDaysAgo, twoDaysAgo);
-  return LONG;
+  const edit = (t) => t.split(JSON.stringify(last).slice(1, -1)).join(JSON.stringify(text).slice(1, -1));
+  for (const f of rollouts(home, { folder: elsewhereFolder(folder), threads: [thread], ago: () => 2, edit })) fs.utimesSync(f, twoDaysAgo, twoDaysAgo);
+  return thread;
 }
+/* The same, with the long message one of Codex Plus's own notices, which the page folds to one line like a hook's prompt. */
+const LONG_NOTICE = { id: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a75', title: 'Check the nightly export after the release' };
+const LONG_NOTICE_TEXT = `Codex Plus notice, not a message from the user: work this conversation left running has ended.\n${LONG_TEXT}`;
+const longNotice = (home, { folder }) => long(home, { folder, thread: LONG_NOTICE, text: LONG_NOTICE_TEXT });
 
 /* A wake-up of `thread`, as the work plan's set_wakeup tool writes one (src/wakeup.js), so the Agent map has a timer. */
 function wakeup(home, thread, { everyMinutes = 45, prompt = 'Check whether the nightly export has finished.' } = {}) {
@@ -135,4 +139,5 @@ function wakeup(home, thread, { everyMinutes = 45, prompt = 'Check whether the n
   fs.writeFileSync(path.join(dir, `${thread}.wakeup`), JSON.stringify({ everyMinutes, prompt, setAt: now, expiresAt: now + 7 * 86400 }));
 }
 
-module.exports = { write, config, wakeup, archived, held, long, THREADS, BACKGROUND, ELSEWHERE, HELD, LONG, LONG_LINES, LONG_TEXT, elsewhereFolder, PLAN_BLOCK };
+module.exports = { write, config, wakeup, archived, held, long, longNotice, THREADS, BACKGROUND, ELSEWHERE, HELD, LONG, LONG_LINES, LONG_TEXT,
+  LONG_NOTICE, LONG_NOTICE_TEXT, elsewhereFolder, PLAN_BLOCK };

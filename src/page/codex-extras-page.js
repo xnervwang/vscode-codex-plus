@@ -3309,6 +3309,11 @@
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']>*{display:none !important;}'
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']::before{content:attr(' + HOOK_LINE + ');display:block;'
         + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+        /* Codex also folds a long message of the user's (src/page-code.js). An open prompt shows whole, and a click on the
+           bubble is this script's toggle, so Codex's fold, its ellipsis and its Show more are left out here. */
+        + SEL.bubble + '[' + HOOK + '="open"] [style*="max-height"]{max-height:none !important;}'
+        + SEL.bubble + '[' + HOOK + '="open"] span.block[aria-hidden="true"]{display:none !important;}'
+        + SEL.bubble + '[' + HOOK + '] button[aria-expanded][data-thread-find-skip]{display:none !important;}'
         /* A supervisor answers a notice that needs nothing with a lone "-", which Codex draws as an empty list item. */
         + SEL.assistant + ' [data-markdown-text-style]>ul:only-child:has(>li:only-child:empty){list-style:none !important;'
         + 'padding-inline-start:0 !important;}'

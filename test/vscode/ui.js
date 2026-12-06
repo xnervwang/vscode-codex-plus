@@ -2535,6 +2535,43 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    await step('a long notice folded to one line shows whole when opened', async () => {
+      const t = fakeHome.longNotice(profile.codexHome, { folder: profile.folder });
+      const tail = fakeHome.LONG_TEXT.split('\n').pop();
+      const closeIt = () => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
+        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
+      /* The notice's bubble: the page's fold of it, whether Codex folded it as well (its Show more is in the bubble),
+         whether that Show more can be seen, and whether Codex's clip of the text still holds. */
+      const notice = (f, click) => f.evaluate(([end, press]) => {
+        const b = [...document.querySelectorAll('[data-user-message-bubble][data-codex-extras-hook]')].find((x) => (x.textContent || '').includes(end));
+        if (!b) return { found: false };
+        if (press) b.click();
+        const own = b.querySelector('button[aria-expanded][data-thread-find-skip]');
+        const clip = b.querySelector('[style*="max-height"]');
+        return { found: true, fold: b.getAttribute('data-codex-extras-hook'), codexFolds: !!own, showMoreSeen: !!own && own.getBoundingClientRect().height > 0,
+          clipped: !!clip && getComputedStyle(clip).maxHeight !== 'none' };
+      }, [tail, !!click]).catch((e) => ({ error: String(e) }));
+      try {
+        await closeIt();
+        await settle('a long notice: before its tab opened', 0);
+        await exec('codexPlus.openThreadInTab', t.id);
+        const f = await until(async () => { const g = await frontPage(); const x = g && await notice(g); return x && x.found && x.fold === 'fold' && g; }, 60000, 1000);
+        if (!check(!!f, `a ${fakeHome.LONG_LINES + 1}-line notice of Codex Plus's is folded to one line, as a hook's prompt is`)) return;
+        await notice(f, true);
+        const open = await until(async () => { const x = await notice(f); return x.fold === 'open' && x.codexFolds && x; }, 10000, 300) || await notice(f);
+        if (!open.codexFolds) note('a long notice: Codex did not fold the opened notice itself, so undoing its fold was not seen');
+        check(open.fold === 'open' && !open.showMoreSeen && !open.clipped,
+          'a click on it shows the whole notice: Codex\'s own fold of a long message is undone in it, with no Show more', open);
+        await shot('long-notice-open');
+        await notice(f, true);
+        const back = await until(async () => { const x = await notice(f); return x.fold === 'fold' && x; }, 10000, 300) || await notice(f);
+        check(back.fold === 'fold' && !back.showMoreSeen, 'and a second click folds it to one line again', back);
+      } finally {
+        await settle('a long notice: before its tab was closed', 0);
+        await closeIt();
+      }
+    });
+
     /* What reaches the plugin's hooks: the settings file under CODEX_HOME that they read on every message (writeHookSettings
        in extension.js), and the skills entries Codex keeps in config.toml (src/skills-config.js). Settings that only the
        Custom token mode reads are set with the mode at Custom. */
