@@ -7050,19 +7050,6 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
        app-server's messages (src/host.js, app-server requests) before Codex holds it back from the pages. */
     await step('a temporary conversation begun on a thread Codex made before it was asked for', async () => {
       if (!await tempKept()) return;
-      await openNotes();
-      const before = new Set(page.frames());
-      await exec('codexPlus.newInTab');
-      const held = await until(async () => {
-        for (const f of page.frames()) {
-          if (before.has(f)) continue;
-          try { if (await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth > 600)) return f; } catch (_) { /* gone */ }
-        }
-        return null;
-      }, 90000, 500);
-      check(!!held, 'a New tab opened first shows a new conversation page', await tabs());
-      if (!held) return;
-      const heldUri = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? String(t.input.uri) : \'\';');
       await call(`if (!globalThis.__cxpThreadsStarted) {
           const log = globalThis.__cxpThreadsStarted = [], f = globalThis.__codexExtrasAppServer;
           if (typeof f === 'function') globalThis.__codexExtrasAppServer = function (kind, m) {
@@ -7077,14 +7064,27 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           };
         }
         return true;`);
+      /* From before the New tab opens: a draft another page left is in its message box as it opens. */
+      const since = Date.now();
+      await openNotes();
+      const before = new Set(page.frames());
+      await exec('codexPlus.newInTab');
+      const held = await until(async () => {
+        for (const f of page.frames()) {
+          if (before.has(f)) continue;
+          try { if (await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth > 600)) return f; } catch (_) { /* gone */ }
+        }
+        return null;
+      }, 90000, 500);
+      check(!!held, 'a New tab opened first shows a new conversation page', await tabs());
+      if (!held) return;
+      const heldUri = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? String(t.input.uri) : \'\';');
       let t = null, ahead = '';
       try {
         await emptyBox(held);
-        const typedAt = Date.now();
         await intoComposer(held);
         await page.keyboard.type('Check the importer before the release.');
-        ahead = await until(() => call('return ((globalThis.__cxpThreadsStarted || []).find((x) => !x.ephemeral && x.at >= arg) || {}).id || \'\';', typedAt), 20000, 300) || '';
-        if (!ahead) note(`${stepNow}: Codex made no thread for the New tab's unsent message within 20 s`);
+        ahead = await until(() => call('return ((globalThis.__cxpThreadsStarted || []).find((x) => !x.ephemeral && x.at >= arg) || {}).id || \'\';', since), 20000, 300) || '';
         t = await startTemporary('command', 'Rename the flag the importer reads.');
       } finally {
         const closed = heldUri ? await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri) === arg);
@@ -7095,9 +7095,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const { id, start } = t;
       const made = await call(`${OWN} return own('patching')._deps().createdAt(arg);`, id).catch(() => 0);
       const asked = Date.parse((ownLog().split('\n').filter((l) => l.includes('a temporary conversation is asked for in a New tab')).pop() || '').slice(0, 24)) || 0;
-      const gap = made > 0 && asked > 0 ? ((asked - made) / 1000).toFixed(1) : '?';
-      note(id === ahead ? `${stepNow}: its conversation began on the thread Codex made for the New tab's unsent message, ${gap} s before the request`
-        : `${stepNow}: its conversation began on another thread than the one Codex made for the New tab's unsent message (${ahead || 'none'}), made ${gap} s before the request`);
+      const which = id === ahead ? 'the one Codex made for the New tab' : ahead ? `not the one Codex made for the New tab (${ahead})` : 'Codex reported making none for the New tab';
+      note(made > 0 && asked > 0 && made < asked
+        ? `${stepNow}: its conversation began on a thread Codex made ${((asked - made) / 1000).toFixed(1)} s before the request; ${which}`
+        : `${stepNow}: Codex made its conversation's thread after the request, so a thread made before it was not covered here; ${which}`);
       const mark = await toastMark();
       await closeTabWith(start);
       const said = await closedNotice(start, mark);
