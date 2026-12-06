@@ -6355,12 +6355,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * Unread marks through codexPlus.loadRestoredTabs. The loader brings each background Codex tab to the front for a
      * moment, and a conversation in front of the user counts as read. Whether a moment is long enough to clear a mark
      * depends on how quickly the window reports the change, so the test makes the new extension host's loader keep each
-     * tab in front until the envelope has gone from its title, or until just before anything else would count it as read
-     * (holdInFront): 15 s, or with an Agent Plus whose session list takes a conversation as seen once it has stayed in
-     * front SEEN_AFTER_MS (its src/session-list.js), 300 ms less than that. The conversation behind is marked unread
-     * from its row in Agent Plus's session list, which also has this extension put the envelope on its tab; the one in
-     * front with its tab's Mark as Unread, since the list takes the conversation in front as seen. Once the tabs are
-     * loaded, and still a while later, each tab keeps its envelope, and the row of the one behind keeps its unread mark.
+     * tab in front until the envelope has gone from its title, or for a set time (holdInFront): 15 s, or, with an Agent
+     * Plus whose session list takes a conversation as seen once it has stayed in front SEEN_AFTER_MS (its
+     * src/session-list.js), long enough past that for the list to say so even on a busy machine; this extension does
+     * not take that from the list while the loader has the tab in front (extension.js noteSeen). The conversation
+     * behind is marked unread from its row in Agent Plus's session list, which also has this extension put the envelope
+     * on its tab; the one in front with its tab's Mark as Unread, since the list takes the conversation in front as
+     * seen. Once the tabs are loaded, and still a while later, each tab keeps its envelope, and the row of the one
+     * behind keeps its unread mark.
      * Like the step above, it runs before the extension host restarts for the last step.
      */
     await step('restored tabs keep their envelopes', async () => {
@@ -6372,7 +6374,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         try {
           const dir = fs.readdirSync(profile.exts).filter((n) => /^xnervwang\.agent-plus-\d/.test(n)).sort().pop();
           const m = /\bSEEN_AFTER_MS\s*=\s*(\d+)/.exec(fs.readFileSync(path.join(profile.exts, dir, 'src', 'session-list.js'), 'utf8'));
-          return m ? Math.max(500, Number(m[1]) - 300) : 15000;
+          return m ? Math.max(6000, 4 * Number(m[1])) : 15000;
         } catch (_) { return 15000; }
       })();
       const holdInFront = () => call(`
@@ -6438,6 +6440,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await setting('loadRestoredTabs', true);
       await exec('notifications.clearAll');
       await settle('restored tabs keep their envelopes: before the reload', 2);
+      const reloadAt = Date.now();
       await w.reload();
       await holdInFront();
       await until(async () => { const st = await patchState(); return st && st.active; }, 60000, 1000);
@@ -6455,6 +6458,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const lost = kept ? await until(async () => { const e = await Promise.all(behind.map(envelopesOf)); return e.some((x) => !everywhere(x)) && e; }, 15000, 500) : null;
       check(!!kept && !lost, 'once the tabs are loaded, each conversation behind has the envelope on its tab and the unread mark on its row in the session list, and keeps it',
         lost || kept || await Promise.all(behind.map(envelopesOf)));
+      /* The line extension.js noteSeen logs for a seen it does not take. */
+      const refused = (t) => ownLog().split('\n').some((l) => l.includes(`marked ${t.id} read while its tab was in front only to load it`)
+        && Date.parse(l.slice(0, 24)) >= reloadAt);
+      const untold = ran && holdMs < 15000 ? behind.filter((t) => !refused(t)) : [];
+      if (untold.length) note(`the session list did not say ${untold.length} conversation(s) behind were seen while the loader held them in front for ${holdMs} ms on ${process.platform}, so a seen from the list during loading was not tried`);
       await shot('restored-tabs-envelopes');
       /* Read again for the steps after this one: each brought to the front after another editor. */
       for (const t of pair) {

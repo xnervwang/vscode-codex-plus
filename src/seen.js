@@ -26,6 +26,8 @@ const UNREAD_KEY = 'codexPlus.markedUnread';
    never bring back as unread one the user had already looked at. */
 const KEEP = 400;
 const WRITE_MS = 5000;
+/* Writes of one unread mark before it is left to the stored record (setFlag). */
+const FLAG_TRIES = 3;
 
 function memoryState() {
   const m = new Map();
@@ -63,13 +65,30 @@ function createSeen(state = memoryState(), { now = () => Date.now(), setTimer = 
    * Conversations the user marked as unread. The marks are stored with the rest, so every window sees them. A
    * conversation marked while it is in front in this window would count as looked at on the very next pass, so it is
    * held until the user has switched away from it once (left()).
+   *
+   * VS Code keeps all of an extension's global state as one record, and after each write sends the stored record back
+   * to the extension host, where it replaces the host's copy. The record sent back for an earlier write can arrive
+   * after a mark made here and before that mark is written, and the mark is then gone from the copy and from what is
+   * written next. So a mark made here counts over the stored record until its own write has completed, and is written
+   * again, up to FLAG_TRIES times, if the record then lacks it.
    */
-  const flagged = () => { const v = state.get(UNREAD_KEY, null); return v && typeof v === 'object' ? v : {}; };
+  const storedFlags = () => { const v = state.get(UNREAD_KEY, null); return v && typeof v === 'object' ? v : {}; };
+  const flagsHere = new Map();
+  const flagged = () => {
+    const all = { ...storedFlags() };
+    for (const [id, f] of flagsHere) { if (f.on) all[id] = true; else delete all[id]; }
+    return all;
+  };
   const held = new Set();
-  const setFlag = (id, on) => {
-    const all = { ...flagged() };
-    if (on) all[id] = true; else delete all[id];
-    state.update(UNREAD_KEY, all);
+  const setFlag = (id, on, tries = FLAG_TRIES) => {
+    const mine = { on };
+    flagsHere.set(id, mine);
+    const done = () => {
+      if (flagsHere.get(id) !== mine) return;
+      if (!!storedFlags()[id] !== on && tries > 1) { setFlag(id, on, tries - 1); return; }
+      flagsHere.delete(id);
+    };
+    Promise.resolve(state.update(UNREAD_KEY, flagged())).then(done, done);
   };
 
   return {
@@ -111,4 +130,4 @@ function createSeen(state = memoryState(), { now = () => Date.now(), setTimer = 
   };
 }
 
-module.exports = { createSeen, SINCE_KEY, SEEN_KEY, UNREAD_KEY, KEEP };
+module.exports = { createSeen, SINCE_KEY, SEEN_KEY, UNREAD_KEY, KEEP, FLAG_TRIES };
