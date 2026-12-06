@@ -8,10 +8,23 @@
  * Codex. The patch has the page read the count from globalThis.codexExtrasFoldLines, which this extension's page script
  * sets from codexPlus.foldedMessageLines, and keeps Codex's own count while the global is unset or below 2, as without
  * the page script. Only the default for messages Codex draws with textTone "user-message" changes; a count Codex
- * passes is left alone. How the file is found among Codex's page code is in src/page-code-target.js.
+ * passes is left alone.
+ *
+ * Codex's page code is several thousand files under webview/assets, named by a number and a hash that change from one
+ * build to the next, so the one with the fold is found by its content. Reading every file for it takes a few seconds;
+ * it is done once per Codex install, without holding up the extension host (prepare), and skipped when the backup this
+ * target keeps of the original or a number in KNOWN leads to the file. A page that is already open keeps the code it
+ * loaded.
  */
-const { pageCodeTarget } = require('./page-code-target');
+const fs = require('fs');
+const path = require('path');
+const { applyEdits } = require('./edits');
+const { patchTarget } = require('./patch-target');
 
+const VERSION = 1;
+const ANY_MARK = '/*CODEX-EXTRAS-FOLD v';
+const MARK = `${ANY_MARK}${VERSION}*/`;
+const BACKUP_SUFFIX = '.codex-extras-fold.bak';
 /* The description Codex gives its Show more label. It appears only in the file with the fold, since Codex's
    translations name the label by its id. */
 const KEY = 'Button label for expanding a truncated user message';
@@ -27,4 +40,91 @@ const EDITS = [{
   to: (m, head, count, tone, lines, tail) => `${head}("user-message"===${tone}&&${GLOBAL}>=2?${GLOBAL}:${lines})${tail}`,
 }];
 
-module.exports = pageCodeTarget({ name: 'Codex page code', tag: 'fold', key: KEY, known: KNOWN, edits: EDITS, what: 'folds user messages' });
+const folders = (dir) => [path.join(dir, 'webview', 'assets', 'async'), path.join(dir, 'webview', 'assets')];
+const namesIn = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } };
+const holds = (file) => { try { return fs.readFileSync(file, 'utf8').includes(KEY); } catch (_) { return false; } };
+
+/* What prepare()'s full read found for each Codex install: the file with the fold, or '' for none or more than one. */
+const scanned = new Map();
+
+/* The file with the fold, found without reading the other files; '' when a full read found no single one, null when
+   unknown. */
+function quick(dir) {
+  for (const d of folders(dir)) {
+    const backup = namesIn(d).find((n) => n.endsWith(`.js${BACKUP_SUFFIX}`));
+    if (backup) return path.join(d, backup.slice(0, -BACKUP_SUFFIX.length));
+  }
+  if (scanned.has(dir)) return scanned.get(dir);
+  for (const d of folders(dir)) {
+    for (const n of namesIn(d)) {
+      if (n.endsWith('.js') && KNOWN.some((k) => n.startsWith(`${k}.`)) && holds(path.join(d, n))) return path.join(d, n);
+    }
+  }
+  return null;
+}
+
+async function holders(dir) {
+  const out = [];
+  for (const d of folders(dir)) {
+    let names = [];
+    try { names = await fs.promises.readdir(d); } catch (_) { continue; }
+    for (const n of names) {
+      if (!n.endsWith('.js')) continue;
+      let text = '';
+      try { text = await fs.promises.readFile(path.join(d, n), 'utf8'); } catch (_) { continue; }
+      if (text.includes(KEY)) out.push(path.join(d, n));
+    }
+  }
+  return out;
+}
+
+/** Whether prepare() would answer without reading every file. */
+const located = (dir) => quick(dir) !== null;
+
+/* The full read running for each Codex install; a second pass that needs the file waits for it. */
+const reading = new Map();
+/** Finds the file with the fold, reading every file of the page code if need be. */
+function prepare(dir) {
+  const q = quick(dir);
+  if (q !== null) return Promise.resolve(q);
+  if (!reading.has(dir)) {
+    reading.set(dir, holders(dir).then((all) => {
+      /* Two files with it would leave one of them folding at Codex's count. */
+      const file = all.length === 1 ? all[0] : '';
+      scanned.set(dir, file);
+      return file;
+    }).finally(() => reading.delete(dir)));
+  }
+  return reading.get(dir);
+}
+
+const fileOf = (dir) => quick(dir) || path.join(folders(dir)[0], 'the file that folds user messages');
+
+/** Pure transform of the file. Returns { out, chosen } or { error }. */
+function patchSource(text) {
+  if (!text.includes(KEY)) return { error: 'this file does not fold user messages' };
+  const r = applyEdits(text, EDITS, 'Codex');
+  if (r.error) return { error: r.error };
+  /* The file is a module, which vm cannot parse; test/parts/50e-page-code.js checks the result with node --check. */
+  return { out: `${r.out}\n${MARK}\n`, chosen: r.chosen };
+}
+
+function usableBackup(text) {
+  return text.includes(KEY) && !text.includes(ANY_MARK) && new RegExp(EDITS[0].re.source).test(text);
+}
+
+const target = patchTarget({
+  file: fileOf, mark: MARK, anyMark: ANY_MARK, backupSuffix: BACKUP_SUFFIX, tmpTag: '.codex-extras-fold',
+  transform: patchSource, usableBackup,
+  say: {
+    missing: () => 'the code of Codex\'s page that folds user messages was not found',
+    noBackup: 'an older patch of the page code is present but its backup is missing; reinstall Codex',
+    markedBackup: 'an older patch of the page code is present and its backup carries one too; reinstall Codex',
+    badBackup: 'the backup of the page code is not Codex\'s; not restored, reinstall Codex',
+  },
+});
+
+module.exports = {
+  id: 'openai.chatgpt', name: 'Codex page code', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, KEY, KNOWN, EDITS,
+  patchSource, usableBackup, located, prepare, holders, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
+};
