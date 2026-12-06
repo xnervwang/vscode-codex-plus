@@ -86,13 +86,12 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
     row(true, { ea: { type: 'cloud' } }), row(true, { ta: null })], [null, null, null, null, null, null],
   'with the switch on there is still no row for an edit of a queued message, a send while a reply runs, a slash command, files still to prepare, '
     + 'a cloud target or a message with no conversation yet');
-  eq(send(true), { row: 'message-1', early: false, kept: 0, cleared: 0 },
-    'with the switch on, the send that gets a pending row leaves the message box alone: it neither keeps the prompt for the early clear nor empties the box, '
-    + 'which Codex then does when the extension host takes the message');
+  eq(send(true), { row: 'message-1', early: true, kept: 1, cleared: 1 },
+    'with the switch on, the send that gets a pending row empties the message box once at once, keeping the prompt for a failed send');
+  eq(kept, [{ clearSavedDraft: true }], 'and drops the conversation\'s saved draft as it does so');
   eq([send(undefined, { P: true, ew: 'steer' }), send(false, { P: true, ew: 'steer' })], [{ row: 'message-1', early: true, kept: 1, cleared: 1 }, { row: 'message-1', early: true, kept: 1, cleared: 1 }],
     'in Codex\'s desktop app with the switch unset or off, Codex\'s own early clear runs with its pending row, keeping the prompt and emptying the box once');
-  send(undefined, { P: true, ew: 'steer' });
-  eq(kept, [{ clearSavedDraft: false }], 'and it keeps the prompt as Codex wrote it, without dropping the saved draft');
+  eq(kept, [{ clearSavedDraft: false }], 'and it keeps the saved draft as Codex wrote it');
   delete globalThis.codexExtrasSentAtOnce;
 
   eq(code.apply(a.dir).changed, false, 'a second apply() leaves the patched file as it is');
@@ -121,7 +120,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const early = path.join(g.async, `${code.KNOWN[0]}.hhhh.js`);
   fs.writeFileSync(early, STAND_IN.replace('clearSavedDraft:!1', 'clearSavedDraft:!0'));
   const none = code.apply(g.dir);
-  eq([none.current, /the message box is emptied/.test(none.message), /not supported yet$/.test(none.message), fs.existsSync(early + code.BACKUP_SUFFIX)], [false, true, true, false],
+  eq([none.current, /a message sent at once leaves no saved draft/.test(none.message), /not supported yet$/.test(none.message), fs.existsSync(early + code.BACKUP_SUFFIX)], [false, true, true, false],
     'a Codex whose early clear of the message box is written another way is left alone as a whole, the pending row included, and the edit that did not fit is named', none);
 
   const installs = codexInstalls();

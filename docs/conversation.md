@@ -32,7 +32,7 @@ When a command your conversation started detached (with `nohup` or `setsid`) sto
 
 ### Messages you send
 
-With `codexPlus.showSentMessageAtOnce` on (the default), a message you send from the message box appears in the conversation at once, as Codex's own pending message, instead of after Codex's extension host has answered, which over Remote-SSH takes several round trips on the connection. Codex still waits for the host when you edit a queued message, send while a reply is running, send a slash command or attach files that need preparing, and for every message when the setting is off. Either way the text leaves the message box once the host has taken the message.
+With `codexPlus.showSentMessageAtOnce` on (the default), a message you send from the message box appears in the conversation at once, as Codex's own pending message, instead of after Codex's extension host has answered, which over Remote-SSH takes several round trips on the connection. Codex still waits for the host when you edit a queued message, send while a reply is running, send a slash command or attach files that need preparing, and for every message when the setting is off.
 
 ### Long messages
 
