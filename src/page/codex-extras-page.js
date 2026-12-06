@@ -1906,7 +1906,11 @@
      yet shows what those settings say rather than nothing at all. */
   var view = { timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true, replyFigures: true,
     replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true,
-    supervisorLanguage: 'auto', displayLanguage: '' };
+    supervisorLanguage: 'auto', displayLanguage: '', foldLines: 8 };
+  /* The patched page code reads this when it draws a message of the user's (src/page-code.js); below 2 it keeps Codex's
+     own count. */
+  var setFoldLines = function () { try { globalThis.codexExtrasFoldLines = view.foldLines; } catch (e) { /* none */ } };
+  setFoldLines();
   /* Each turn's model, effort and context as the host read them from the rollout, by turn id: { turnId: text }. They
      are placed by the turn id Codex puts on each turn (data-content-search-turn-key), never by position. */
   var hostTurns = {};
@@ -4070,7 +4074,9 @@
         chime: m.chime !== false, infoButton: m.infoButton !== false, chimeButton: m.chimeButton !== false,
         contextMeter: m.contextMeter !== false, replyImages: m.replyImages !== false,
         supervisorLanguage: m.supervisorLanguage === 'chinese' || m.supervisorLanguage === 'english' ? m.supervisorLanguage : 'auto',
-        displayLanguage: typeof m.displayLanguage === 'string' ? m.displayLanguage.slice(0, 20) : '' };
+        displayLanguage: typeof m.displayLanguage === 'string' ? m.displayLanguage.slice(0, 20) : '',
+        foldLines: typeof m.foldLines === 'number' && m.foldLines >= 0 ? Math.min(50, Math.floor(m.foldLines)) : 8 };
+      setFoldLines();
       /* Turned on from this page's own button: one chime, so the user hears at once whether sound comes out. */
       if (chimeAsked) { chimeAsked = false; if (!wasOn && view.chime) chime('done'); }
       if (!anythingOn() && view.buttons === false) showWarn(false);

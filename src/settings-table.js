@@ -29,6 +29,14 @@ function safeColor(value) {
   return '';
 }
 
+const FOLD_LINES = 8, FOLD_LINES_MIN = 2, FOLD_LINES_MAX = 50;
+/** A line count within package.json's bounds; 0 stays 0, and anything that is not a number is the default. */
+function foldLines(value) {
+  if (value === 0) return 0;
+  const n = typeof value === 'number' ? Math.round(value) : NaN;
+  return Number.isFinite(n) ? Math.min(FOLD_LINES_MAX, Math.max(FOLD_LINES_MIN, n)) : FOLD_LINES;
+}
+
 const ROWS = [
   /* The page draws none of its additions while this is off. */
   { key: 'enabled', default: true, switched: false, page: 'buttons' },
@@ -43,6 +51,9 @@ const ROWS = [
   { key: 'conversationNavigation', default: true, page: 'navigation' },
   { key: 'userMessageColor', default: '', off: '', page: 'userColor', toView: safeColor },
   { key: 'userMessageEdge', default: true, page: 'userEdge' },
+  /* The lines at which Codex folds a message of the user's (src/page-code.js); 0, Codex's own count, while the main
+     switch is off. */
+  { key: 'foldedMessageLines', default: FOLD_LINES, off: 0, page: 'foldLines', toView: foldLines },
   /* The language of the badge on a supervisor's message; 'auto' follows VS Code's display language. */
   { key: 'supervisorBadgeLanguage', default: 'auto', switched: false, page: 'supervisorLanguage', values: ['auto', 'chinese', 'english'] },
   { key: 'lowContextOutline', default: true, page: 'lowContext' },
@@ -72,4 +83,4 @@ function toPage(row, value) {
   return value !== false;
 }
 
-module.exports = { SETTINGS, PAGE_SETTINGS, VIEW, read, toPage, safeColor };
+module.exports = { SETTINGS, PAGE_SETTINGS, VIEW, read, toPage, safeColor, foldLines };

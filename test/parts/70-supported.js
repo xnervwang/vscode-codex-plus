@@ -61,6 +61,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   try { manifest = require('../../src/manifest'); } catch (_) { /* compared as no rules */ }
   eq(entry.manifestEdits, manifest ? manifest.EDITS.map((e) => e.name) : [],
     `the manifest patch's rules are named in ${newest} exactly as src/manifest.js has them`);
+  eq(entry.pageCodeEdits || [], require('../../src/page-code').EDITS.map((e) => e.name),
+    `the page code patch's rules are named in ${newest} exactly as src/page-code.js has them`);
   eq(entry.threadColumns, files.THREAD_COLUMNS,
     `the state database columns recorded for ${newest} are the ones src/codex-files.js queries`);
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');

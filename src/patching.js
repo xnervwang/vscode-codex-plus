@@ -1668,8 +1668,12 @@ function installHooks() {
         planBarSent.delete(webview);
         if (isConversationPanel(rec)) postPlanBar({ webview }, rec.thread, true);
         lastSent.delete(webview);
+        /* At once rather than at the next pass: Codex's fold reads its line count when it draws a message
+           (src/page-code.js), and the page may draw the conversation's messages before then. */
+        if (isConversationPanel(rec) && deps && typeof deps.settings === 'function') postChanged({ webview }, viewOf(deps.settings()));
       } else {
         sidebarLastSent = new Map();
+        if (deps && typeof deps.settings === 'function') postChangedToSidebar(viewOf(deps.settings()));
         sidebarMapSent = '';
         if (sidebar) postMapToSidebar(sidebar);
         sidebarConvosSent = '';
@@ -1929,6 +1933,8 @@ function sayNotSupported(vscode, dir) {
 async function ensurePatched(vscode, context, log, mode) {
   const dir = codexPath(vscode);
   if (!dir) { state.reason = 'the Codex extension is not installed'; return; }
+  /* A target that has to find its file first (src/page-code.js) does so here, reading Codex's files without blocking. */
+  for (const t of targets) if (typeof t.prepare === 'function') await t.prepare(dir).catch(() => '');
   const states = linked.map((t) => t.status(dir));
   const due = targets.filter((t) => t.standsAlone && t.status(dir) !== 'patched');
   const linkedDone = states.every((s) => s === 'patched');
@@ -1941,7 +1947,7 @@ async function ensurePatched(vscode, context, log, mode) {
   }
   const alone = applyAll(due, dir);
   for (const [name, r] of alone) log(`patch ${name}: ${r.message}`);
-  const tabBar = alone.some(([, r]) => r.changed);
+  const tabBar = alone.some(([name, r]) => name === 'Codex manifest' && r.changed);
   /* Codex reads these files when its extension starts and when it builds a page, and VS Code reads its manifest when a
      window loads. */
   const offer = async (message) => {
@@ -1981,7 +1987,7 @@ function removePatch(vscode) {
      reloaded. Told that everything is off, each of them takes its own stamps, list and classes back off Codex's tree,
      so a reader who does not reload at once is not left with marks nothing maintains. */
   const off = viewOf({ enabled: false, timestamps: false, conversationNavigation: false, userMessageColor: '', userMessageEdge: false,
-    lowContextOutline: false, figures: false, chime: false });
+    foldedMessageLines: 0, lowContextOutline: false, figures: false, chime: false });
   const noMap = require('./agent-map').NO_MAP;
   const noLinks = convosFor('', NO_CONVERSATIONS).msg;
   for (const panel of registry.keys()) {

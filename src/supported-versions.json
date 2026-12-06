@@ -643,6 +643,9 @@
       "manifestEdits": [
         "tab bar button when"
       ],
+      "pageCodeEdits": [
+        "user messages fold at the page's line count"
+      ],
       "pagePatch": true,
       "stateDb": "state_5.sqlite",
       "threadColumns": [

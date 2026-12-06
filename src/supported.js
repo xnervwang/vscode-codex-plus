@@ -76,6 +76,7 @@ function verified(version, record = read()) {
 const FIELDS = [
   ['hostEdits', 'the host patch'],
   ['manifestEdits', "Codex's manifest"],
+  ['pageCodeEdits', "Codex's page code"],
   ['threadColumns', 'the state database columns'],
   ['pageAnchors', "Codex's page attributes"],
 ];

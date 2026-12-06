@@ -2476,6 +2476,67 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await pageSetting('contextMeter', 'the meter goes', (x) => !x.meter && x.info);
     });
 
+    /* The fold of a long message of the user's at codexPlus.foldedMessageLines (src/page-code.js): Codex's collapsible text
+       shows one line less than the count and an ellipsis on the last line, with Show more under it. */
+    await step('a long message of the user\'s folded at codexPlus.foldedMessageLines', async () => {
+      const t = fakeHome.long(profile.codexHome, { folder: profile.folder });
+      const first = fakeHome.LONG_TEXT.split('\n')[0];
+      const closeIt = () => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
+        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
+      /* The long message's bubble: whether Codex drew it with Show more or Show less, its text's height in lines and the
+         height Codex folds it to. */
+      const fold = (f) => f.evaluate((text) => {
+        const at = [...document.querySelectorAll('[data-turn-key] *')].filter((e) => e.childElementCount === 0 && (e.textContent || '').includes(text));
+        if (!at.length) return { drawn: false };
+        let box = at[0];
+        while (box && box.parentElement && !box.parentElement.matches('[data-turn-key]')) {
+          const b = [...box.querySelectorAll('button[aria-expanded]')].find((x) => /^Show (more|less)/.test((x.textContent || '').trim()));
+          if (b) {
+            const body = b.parentElement.firstElementChild && b.parentElement.firstElementChild.firstElementChild;
+            const lh = body ? parseFloat(getComputedStyle(body).lineHeight) : 0;
+            return { drawn: true, button: b.textContent.trim(), expanded: b.getAttribute('aria-expanded'), maxHeight: body ? body.style.maxHeight : '',
+              lines: body && lh ? Math.round(body.getBoundingClientRect().height / lh) : 0 };
+          }
+          box = box.parentElement;
+        }
+        return { drawn: true, button: '' };
+      }, first).catch((e) => ({ error: String(e) }));
+      const openIt = async () => {
+        await closeIt();
+        await settle('a long message: before its tab opened', 0);
+        await exec('codexPlus.openThreadInTab', t.id);
+        const f = await until(async () => { const g = await frontPage(); const x = g && await fold(g); return x && x.drawn && g; }, 60000, 1000);
+        if (f) await until(async () => quietFor(f, 1500), 10000, 300);
+        return f;
+      };
+      try {
+        let f = await openIt();
+        if (!check(!!f, 'the conversation with a long message opens in a tab and draws the message')) return;
+        const folded = await fold(f);
+        check(folded.button === 'Show more' && folded.expanded === 'false' && folded.maxHeight === '7lh' && folded.lines === 7,
+          `with the default of 8, the ${fakeHome.LONG_LINES}-line message is folded to 7 lines and an ellipsis, with Show more under it`, folded);
+        await shot('long-message-folded');
+        await f.evaluate((text) => {
+          const b = [...document.querySelectorAll('button[aria-expanded]')].find((x) => /^Show more/.test((x.textContent || '').trim()) && (x.parentElement.textContent || '').includes(text));
+          if (b) b.click();
+        }, first).catch(() => {});
+        const open = await until(async () => { const x = await fold(f); return x.button === 'Show less' && x; }, 10000, 300) || await fold(f);
+        check(open.expanded === 'true' && open.lines >= fakeHome.LONG_LINES, 'Show more shows the whole message, with Show less under it', open);
+        await setting('foldedMessageLines', 20);
+        f = await openIt();
+        const whole = f ? await fold(f) : null;
+        check(!!whole && whole.drawn && whole.button === '', 'with codexPlus.foldedMessageLines at 20, a page opened afterwards shows the message whole, with no Show more', whole);
+        await setting('foldedMessageLines', 4);
+        f = await openIt();
+        const four = f ? await fold(f) : null;
+        check(!!four && four.button === 'Show more' && four.maxHeight === '3lh', 'and at 4 it folds the message to 3 lines and an ellipsis', four);
+      } finally {
+        await setting('foldedMessageLines', undefined);
+        await settle('a long message: before its tab was closed', 0);
+        await closeIt();
+      }
+    });
+
     /* What reaches the plugin's hooks: the settings file under CODEX_HOME that they read on every message (writeHookSettings
        in extension.js), and the skills entries Codex keeps in config.toml (src/skills-config.js). Settings that only the
        Custom token mode reads are set with the mode at Custom. */

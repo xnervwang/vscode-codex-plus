@@ -113,6 +113,19 @@ function held(home, { folder }) {
   return HELD;
 }
 
+/* A conversation whose last message from the user is LONG_LINES lines long, for the step on the fold of a long message.
+   It is in ELSEWHERE's folder, like HELD, so that nothing before that step lists it. */
+const LONG = { id: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a74', title: 'Plan the release checklist for the inventory sync' };
+const LONG_LINES = 14;
+const LONG_TEXT = Array.from({ length: LONG_LINES }, (_, i) => `Check ${String(i + 1).padStart(2, '0')}: confirm step ${i + 1} of the release checklist.`).join('\n');
+function long(home, { folder }) {
+  const twoDaysAgo = new Date(Date.now() - 2 * 86400e3);
+  const last = render.FOUR[render.FOUR.length - 1].user;
+  const edit = (text) => text.split(JSON.stringify(last).slice(1, -1)).join(JSON.stringify(LONG_TEXT).slice(1, -1));
+  for (const f of rollouts(home, { folder: elsewhereFolder(folder), threads: [LONG], ago: () => 2, edit })) fs.utimesSync(f, twoDaysAgo, twoDaysAgo);
+  return LONG;
+}
+
 /* A wake-up of `thread`, as the work plan's set_wakeup tool writes one (src/wakeup.js), so the Agent map has a timer. */
 function wakeup(home, thread, { everyMinutes = 45, prompt = 'Check whether the nightly export has finished.' } = {}) {
   const dir = path.join(home, PLAN_DIR);
@@ -121,4 +134,4 @@ function wakeup(home, thread, { everyMinutes = 45, prompt = 'Check whether the n
   fs.writeFileSync(path.join(dir, `${thread}.wakeup`), JSON.stringify({ everyMinutes, prompt, setAt: now, expiresAt: now + 7 * 86400 }));
 }
 
-module.exports = { write, config, wakeup, archived, held, THREADS, BACKGROUND, ELSEWHERE, HELD, elsewhereFolder, PLAN_BLOCK };
+module.exports = { write, config, wakeup, archived, held, long, THREADS, BACKGROUND, ELSEWHERE, HELD, LONG, LONG_LINES, LONG_TEXT, elsewhereFolder, PLAN_BLOCK };

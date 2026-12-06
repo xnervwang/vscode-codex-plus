@@ -25,6 +25,7 @@ const { execFileSync } = require('child_process');
 const host = require('../src/host');
 const page = require('../src/webview-inject');
 const manifest = require('../src/manifest');
+const pageCode = require('../src/page-code');
 const supported = require('../src/supported');
 const known = require('../src/protocol-known');
 const { codexBinary } = require('../src/appserver');
@@ -96,6 +97,15 @@ async function newest() {
     try {
       execFileSync('unzip', ['-q', vsix, 'extension/webview/assets/*.js', 'extension/bin/*/codex', 'extension/bin/*/codex.exe', '-d', work], { stdio: 'ignore' });
     } catch (_) { /* a pattern matching nothing, the .exe on any platform but Windows, is not an error here */ }
+    const folds = await pageCode.holders(dir);
+    if (folds.length !== 1) { failed++; console.log(`FAIL  page code: ${folds.length} files hold the fold of a user message, expected one`); }
+    else {
+      const pc = pageCode.patchSource(fs.readFileSync(folds[0], 'utf8'));
+      const at = path.basename(folds[0]);
+      const listed = pageCode.KNOWN.some((k) => at.startsWith(`${k}.`));
+      if (pc.error) { failed++; console.log(`FAIL  page code: ${pc.error}`); }
+      else console.log(`ok    page code: the fold of a user message is in ${at}${listed ? '' : ', a number KNOWN in src/page-code.js does not list yet'}`);
+    }
     const assets = path.join(dir, 'webview', 'assets');
     const text = fs.readdirSync(assets).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(assets, n), 'utf8')).join('\n');
     const tools = known.questionToolNames(text), newTools = known.unknown(tools, known.QUESTION_TOOLS);
