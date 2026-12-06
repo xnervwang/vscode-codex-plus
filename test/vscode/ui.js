@@ -7031,9 +7031,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
-    /* Codex makes a thread as a new conversation page is drawn, before its first message, and gives it to the next new
-       conversation begun in that folder, in whichever page. A New tab left untouched holds such a thread, so the
-       temporary conversation asked for after it begins on a thread Codex made before the request. */
+    /* Once text is in the message box of a new conversation page, Codex makes a thread for it ahead of the first
+       message, and gives that thread to the next new conversation begun in that folder, in whichever page. Text typed
+       into a New tab and not sent leaves such a thread, so the temporary conversation asked for after it begins on a
+       thread Codex made before the request. Codex's thread/started for it reaches this extension's hook on the
+       app-server's messages (src/host.js, app-server requests) before Codex holds it back from the pages. */
     await step('a temporary conversation begun on a thread Codex made before it was asked for', async () => {
       if (!await tempKept()) return;
       await openNotes();
@@ -7046,11 +7048,31 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         }
         return null;
       }, 90000, 500);
-      check(!!held, 'a New tab opened first, with nothing typed into it, shows a new conversation page', await tabs());
+      check(!!held, 'a New tab opened first shows a new conversation page', await tabs());
       if (!held) return;
       const heldUri = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? String(t.input.uri) : \'\';');
-      let t = null;
+      await call(`if (!globalThis.__cxpThreadsStarted) {
+          const log = globalThis.__cxpThreadsStarted = [], f = globalThis.__codexExtrasAppServer;
+          if (typeof f === 'function') globalThis.__codexExtrasAppServer = function (kind, m) {
+            try {
+              if (kind === 'notification' && m && m.method === 'thread/started') {
+                const t = (m.params || {}).thread || {};
+                log.push({ id: String(t.id || ''), ephemeral: t.ephemeral === true, at: Date.now() });
+                if (log.length > 50) log.shift();
+              }
+            } catch (_) { /* recorded or not */ }
+            return f.apply(this, arguments);
+          };
+        }
+        return true;`);
+      let t = null, ahead = '';
       try {
+        await emptyBox(held);
+        const typedAt = Date.now();
+        await intoComposer(held);
+        await page.keyboard.type('Check the importer before the release.');
+        ahead = await until(() => call('return ((globalThis.__cxpThreadsStarted || []).find((x) => !x.ephemeral && x.at >= arg) || {}).id || \'\';', typedAt), 20000, 300) || '';
+        if (!ahead) note(`${stepNow}: Codex made no thread for the New tab's unsent message within 20 s`);
         t = await startTemporary('command', 'Rename the flag the importer reads.');
       } finally {
         const closed = heldUri ? await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri) === arg);
@@ -7061,9 +7083,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const { id, start } = t;
       const made = await call(`${OWN} return own('patching')._deps().createdAt(arg);`, id).catch(() => 0);
       const asked = Date.parse((ownLog().split('\n').filter((l) => l.includes('a temporary conversation is asked for in a New tab')).pop() || '').slice(0, 24)) || 0;
-      note(made > 0 && asked > 0 && made < asked
-        ? `${stepNow}: its conversation began on a thread Codex made ${((asked - made) / 1000).toFixed(1)} s before the request`
-        : `${stepNow}: Codex made its conversation's thread after the request, so a thread made before it was not covered here`);
+      const gap = made > 0 && asked > 0 ? ((asked - made) / 1000).toFixed(1) : '?';
+      note(id === ahead ? `${stepNow}: its conversation began on the thread Codex made for the New tab's unsent message, ${gap} s before the request`
+        : `${stepNow}: its conversation began on another thread than the one Codex made for the New tab's unsent message (${ahead || 'none'}), made ${gap} s before the request`);
       const mark = await toastMark();
       await closeTabWith(start);
       const said = await closedNotice(start, mark);
