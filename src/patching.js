@@ -1532,11 +1532,11 @@ const temporaryNow = (thread) => { try { return !!(thread && deps && deps.isTemp
  * Whether conversation `id` was begun before a temporary conversation was asked for at `asked`. Codex lists a thread
  * only once its first message has been sent, so a thread in Codex's list at the request had been begun by then, and
  * one missing from it had not, give or take the age of that list, one poll of the reader's snapshot at most. When Codex
- * made the thread (deps.createdAt, 0 for one it does not list yet) does not say so by itself: as a new conversation
- * page is drawn, Codex makes a thread ahead of its first message and gives it to the next new conversation begun in
- * that folder, in whichever page, up to minutes later. That time decides only for a thread made more than
- * PREWARM_KEPT_MS before the request, and when no list was taken at the request, allowing TEMPORARY_SLACK_MS for the
- * times Codex keeps to the second.
+ * made the thread (deps.createdAt, 0 for one it does not list yet) does not say so by itself: once text is in the
+ * message box of a new conversation page, Codex makes a thread ahead of its first message, and gives it to the next new
+ * conversation begun in that folder, in whichever page, up to minutes later. That time decides only for a thread
+ * made more than PREWARM_KEPT_MS before the request, and when no list was taken at the request, allowing
+ * TEMPORARY_SLACK_MS for the times Codex keeps to the second.
  */
 function begunBefore(id, asked) {
   let at = 0;

@@ -123,8 +123,9 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(handed, [], 'and only that one');
 
   /* ── a thread Codex made before the request ── */
-  /* Codex makes a thread as a new conversation page is drawn, before its first message, and gives it to the next new
-     conversation begun in that folder, in whichever page; it lists the thread once that message is sent. */
+  /* Once text is in the message box of a new conversation page, Codex makes a thread ahead of the first message, and
+     gives it to the next new conversation begun in that folder, in whichever page; it lists the thread once that
+     message is sent. */
   handed.length = 0;
   patching.expectTemporary('tab');
   const ahead = panelOf('new tab on a thread made before the request');
