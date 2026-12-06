@@ -6808,9 +6808,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await openNotes();
       await clearToasts();
       const by = how === 'toggle' ? 'the New bar\'s hourglass' : 'New Temporary Conversation';
-      let fresh = null;
+      let fresh = null, before = null;
       for (let tries = 0; tries < 2 && !fresh; tries++) {
-        const before = new Set(page.frames());
+        before = new Set(page.frames());
         if (how === 'toggle') {
           if (!await showList()) throw new Error('the session list did not open');
           const toggle = sl.locator('.sl-new-temp').first();
@@ -6854,8 +6854,17 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const rec = id ? tempRecord(id) : null;
       check(!!taken && openRecord(rec) && rec.value.by === 'source', 'and Agent Plus has taken it from Codex Plus as an open temporary conversation started by its source',
         { thread: id, record: rec });
-      const ended = await until(() => fresh.evaluate((r) => document.body.innerText.includes(r), REPLY).catch(() => false), 30000, 500);
+      /* Codex Plus loads a tab's page again when it could not load Codex's code or Codex gave up on it
+         (src/broken-pages.js), and the reply is then drawn in the new page. */
+      const ended = await until(async () => {
+        for (const f of page.frames()) {
+          if (before.has(f)) continue;
+          try { if (await f.evaluate((r) => innerWidth > 600 && document.body.innerText.includes(r), REPLY)) return f; } catch (_) { /* gone */ }
+        }
+        return null;
+      }, 30000, 500);
       check(!!ended, 'and its reply arrives', { thread: id });
+      if (ended && ended !== fresh) note(`${stepNow}: the tab's page was loaded again before the reply came, and the reply is in the new page`);
       return id ? { id, start } : null;
     };
     /* Asks this window's app-server whether it has `id` loaded; null when it does not answer. */
@@ -7022,6 +7031,48 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    /* Codex makes a thread as a new conversation page is drawn, before its first message, and gives it to the next new
+       conversation begun in that folder, in whichever page. A New tab left untouched holds such a thread, so the
+       temporary conversation asked for after it begins on a thread Codex made before the request. */
+    await step('a temporary conversation begun on a thread Codex made before it was asked for', async () => {
+      if (!await tempKept()) return;
+      await openNotes();
+      const before = new Set(page.frames());
+      await exec('codexPlus.newInTab');
+      const held = await until(async () => {
+        for (const f of page.frames()) {
+          if (before.has(f)) continue;
+          try { if (await f.evaluate(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth > 600)) return f; } catch (_) { /* gone */ }
+        }
+        return null;
+      }, 90000, 500);
+      check(!!held, 'a New tab opened first, with nothing typed into it, shows a new conversation page', await tabs());
+      if (!held) return;
+      const heldUri = await call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? String(t.input.uri) : \'\';');
+      let t = null;
+      try {
+        t = await startTemporary('command', 'Rename the flag the importer reads.');
+      } finally {
+        const closed = heldUri ? await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri) === arg);
+          if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, heldUri) : 0;
+        if (!closed) note(`${stepNow}: the New tab opened first could not be found by its URI to close it`);
+      }
+      if (!t) return;
+      const { id, start } = t;
+      const made = await call(`${OWN} return own('patching')._deps().createdAt(arg);`, id).catch(() => 0);
+      const asked = Date.parse((ownLog().split('\n').filter((l) => l.includes('a temporary conversation is asked for in a New tab')).pop() || '').slice(0, 24)) || 0;
+      note(made > 0 && asked > 0 && made < asked
+        ? `${stepNow}: its conversation began on a thread Codex made ${((asked - made) / 1000).toFixed(1)} s before the request`
+        : `${stepNow}: Codex made its conversation's thread after the request, so a thread made before it was not covered here`);
+      const mark = await toastMark();
+      await closeTabWith(start);
+      const said = await closedNotice(start, mark);
+      check(!!said, 'closed, it gets the notice', await toasts());
+      if (!said) return;
+      await onNotice(start, 'Delete Now');
+      check(!!await until(() => !rolloutsOf(id).length, 30000, 500), 'and Delete Now deletes it', rolloutsOf(id));
+    });
+
     await step('a temporary conversation cannot be made of an existing one', async () => {
       if (!await tempKept()) return;
       const t = threads[1];
@@ -7041,6 +7092,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const toggle = sl.locator('.sl-new-temp').first();
       const ASKED = 'a temporary conversation is asked for in Codex\'s sidebar';
       const askedBefore = ownLog().split(ASKED).length;
+      /* Codex puts its "Codex could not start" in a page that has not started within 30 s, and Codex Plus then loads it
+         again (src/patching.js watchGaveUp), so a sidebar page that needed that is up well within SIDEBAR_UP_MS. */
+      const SIDEBAR_UP_MS = 90000;
+      const GAVE_UP_SIDE = 'Codex gave up on the page in Codex\'s sidebar';
+      const gaveUpBefore = ownLog().split(GAVE_UP_SIDE).length;
       await toggle.click();
       await sl.locator('.sl-new-half[data-where="sidebar"]').first().click();
       /* Agent Plus hands the start to this extension after the click returns. */
@@ -7054,10 +7110,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         }
       };
       await toSidebar(t.id);
-      const passed = await until(() => ownLog().includes(`conversation ${t.id} was begun before the temporary conversation was asked for`), 30000, 500);
+      const passed = await until(() => ownLog().includes(`conversation ${t.id} was begun before the temporary conversation was asked for`), SIDEBAR_UP_MS, 500);
+      if (ownLog().split(GAVE_UP_SIDE).length > gaveUpBefore) note(`${stepNow}: Codex gave up on its sidebar's page before it started, and Codex Plus loaded the page again`);
       check(!!passed && await isTemp(t.id) === false,
         'with a temporary conversation asked for in Codex\'s sidebar, sending the sidebar to an existing conversation does not hand that one to Agent Plus, and Codex Plus logs why',
-        { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id)).slice(-5) });
+        { temporary: await isTemp(t.id), log: ownLog().split('\n').filter((l) => l.includes(t.id) || l.includes('Codex\'s sidebar')).slice(-6) });
       await exec('codexPlus.newInSidebar');
       const side = await frameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
       if (!side) { check(false, 'New in Sidebar shows a new conversation page in Codex\'s sidebar', await tabs()); return; }
