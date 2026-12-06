@@ -65,7 +65,7 @@
 
 ## Verified Codex builds
 
-Everything this extension adds to Codex depends on the exact shape of one build, and Codex ships weekly. The patch matches a fixed set of places in Codex's own bundle (`out/extension.js`), one place in its `package.json` and one in its page code (the JavaScript Codex ships under `webview/assets`). The page script (the script this extension adds to Codex's page) selects elements by Codex's `data-*` attributes, and the conversation list reads columns from Codex's state database.
+Everything this extension adds to Codex depends on the exact shape of one build, and Codex ships weekly. The patch matches a fixed set of places in Codex's own bundle (`out/extension.js`), one place in its `package.json` and two in its page code (the JavaScript Codex ships under `webview/assets`). The page script (the script this extension adds to Codex's page) selects elements by Codex's `data-*` attributes, and the conversation list reads columns from Codex's state database.
 
 - The builds each release was checked against are recorded in `src/supported-versions.json`, with the date and what was checked on each.
 - `Codex Plus: Show Status` says whether the installed build is one of them. An unrecorded build is also noted in one line of the Codex Plus output channel; it does not open a dialog.
@@ -80,6 +80,7 @@ Add an entry after checking a build; the suite then keeps that entry in step wit
 - When you add a build to `src/supported-versions.json` with `new conversation tabs` in its `hostEdits`, the list of host edits checked on it, copy that build's `createNewPanel` method from its `out/extension.js`, exactly as shipped, into `SHIPPED` (one entry per build, keyed by its version) in `test/parts/39b-codex-new-panel.js`, which fails until you do.
 - To change the number of lines at which Codex folds a long user message, Codex Plus edits one page code file under Codex's `webview/assets`. Its name has the form `<number>.<hash>.js`, and both parts change between builds. `src/page-code.js` finds the file by the description string Codex uses for its "Show more" label. On a Codex it has not patched yet, it checks the files whose numbers are in its `KNOWN` list first. If none of them contains that string, it reads each page code file once per Codex install, which takes a few seconds.
 - When adding a Codex build, check the file name that `test/against-latest.js` prints on its `page code` line. If it reports that the number is missing from `KNOWN`, add it to `KNOWN` in `src/page-code.js` so later installs can skip the full scan. If the edit no longer matches, Codex Plus leaves that file unpatched and applies the rest of the patch as usual. Codex then folds at 20 lines, and both `test/parts/50e-page-code.js` and `test/against-latest.js` fail until the edit in `src/page-code.js` is changed to match.
+- `src/page-send.js` edits a second page code file the same way, the one holding `presentationSuggestionDraftOverride`, so that the page draws a message as Codex's own pending row as soon as it is sent (`codexPlus.showSentMessageAtOnce`). Its `KNOWN` list, its line in `test/against-latest.js` and its checks in `test/parts/50f-page-send.js` work as the fold's do; `src/page-code-target.js` holds what the two targets share.
 
 ## The render check
 
