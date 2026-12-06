@@ -1364,6 +1364,12 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     },
     noteSeen(ids, seen) {
       for (const id of Array.isArray(ids) ? ids : []) {
+        /* The list takes a conversation that has stayed in front a while as seen, and on a busy window a tab
+           codexPlus.loadRestoredTabs brought forward can stay that long before it goes back. */
+        if (seen && loadingTabs && source.isFocused(id)) {
+          say(`the session list marked ${id} read while its tab was in front only to load it; not taken`);
+          continue;
+        }
         if (seen) { source.markRead(id); say(`the session list marked ${id} read`); continue; }
         const front = source.markUnread(id);
         if (front !== null) say(`the session list marked ${id} unread; in front then: ${front || 'none'}`);

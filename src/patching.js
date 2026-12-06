@@ -646,8 +646,8 @@ function refreshPlanBars(thread) {
 /*
  * A message for a conversation shown here, in a tab or in the sidebar: an answer from Agent Plus's Answer view, or a
  * supervisor's message passed on for the user. It goes to the app-server on Codex's own connection (hostRequest), as a
- * user message, so the message box and any draft in it are left alone and no view is brought forward. Every page
- * showing the conversation draws it from the notifications that follow.
+ * user message, so the message box and any draft in it are left alone and no view is brought forward, except a tab
+ * whose page has not started (below). Every page showing the conversation draws it from the notifications that follow.
  *
  * While a turn runs, the message is steered into it, as Codex's own page does with chatgpt.followUpQueueMode "steer":
  * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects. If the refusal
@@ -656,24 +656,58 @@ function refreshPlanBars(thread) {
  * sends turn/start, which the app-server also takes into the running turn (test/turn-steer-probe.js checks both
  * methods).
  *
+ * The app-server has a conversation only once a page has loaded it, and refuses turn/start for any other with "thread
+ * not found". Codex loads it for a tab when the tab's page starts, which VS Code does the first time the tab is shown,
+ * and keeps a hidden page running. So while a page here may be loading it (pageMayLoad), turn/start is tried again
+ * every LOAD_AGAIN_MS for up to LOAD_WAIT_MS. Agent Plus counts an answer still unsettled 20 s after it was taken as
+ * uncertain, so LOAD_WAIT_MS leaves room for the message box's wait (ANSWER_WAIT_MS) after it. A tab that VS Code
+ * restored behind another and has not shown since has no page, so nothing would load the conversation: it is brought to
+ * the front of its group without the focus (wakeTab), which starts its page, and turn/start is tried again the same
+ * way. The message box route would bring it forward as well, and take the focus.
+ *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.
  */
 const STEER_FOUND = /but found `([^`]{1,100})`/;
 const NO_TURN = /no active turn/i;
-async function deliver(thread, text, { waitMs = ANSWER_WAIT_MS } = {}) {
+const NOT_LOADED = /thread not found/i;
+const LOAD_AGAIN_MS = 500, LOAD_TRIES = 24, LOAD_WAIT_MS = 12000;
+async function deliver(thread, text, { waitMs = ANSWER_WAIT_MS, loadTries = LOAD_TRIES, loadAgainMs = LOAD_AGAIN_MS } = {}) {
   const panel = panelsOf(thread)[0];
   const inSidebar = !panel && !!thread && sidebarShowing() === thread;
   if (!canType() || (!panel && !inSidebar)) {
     return { outcome: 'notReceived', reason: 'neither a Codex tab nor Codex\'s sidebar in this window shows the conversation' };
   }
-  const sent = await deliverDirect(thread, text, waitMs);
+  const sent = await deliverDirect(thread, text, waitMs, { loadTries, loadAgainMs });
   if (sent.outcome) return sent;
   if (deps && deps.log) deps.log(`a message for conversation ${thread} went through its message box instead: ${sent.why}`);
   return deliverByBox(thread, text, { waitMs, panel });
 }
+/*
+ * Whether a page in this window may still load `thread`: the sidebar shows it, or a tab showing it is in front, has a
+ * page that has started (its script's first message, `spoke`), or was handed over less than LOAD_WAIT_MS ago. A tab
+ * restored behind another and never shown has no page, which none of these finds once that time has passed.
+ * VS Code reports a panel visible until the window says otherwise, which is why `visible` is not read at hand-over.
+ */
+function pageMayLoad(thread) {
+  if (sidebarShowing() === thread) return true;
+  const now = Date.now();
+  for (const [panel, rec] of registry) {
+    if (rec.thread !== thread) continue;
+    let front = false;
+    try { front = panel.visible === true; } catch (_) { /* disposed */ }
+    if (front || rec.spoke || now - rec.at < LOAD_WAIT_MS) return true;
+  }
+  return false;
+}
+/* Brings the first tab showing `thread` to the front of its group without the focus, so that VS Code builds its page. */
+function wakeTab(thread) {
+  const panel = panelsOf(thread)[0];
+  if (!panel) return false;
+  try { panel.reveal(undefined, true); return true; } catch (_) { return false; }
+}
 /* { outcome } once the app-server has the message or may have it, or { why } when it has to go another way. */
-async function deliverDirect(thread, text, waitMs) {
+async function deliverDirect(thread, text, waitMs, { loadTries = LOAD_TRIES, loadAgainMs = LOAD_AGAIN_MS } = {}) {
   const input = [{ type: 'text', text }];
   const ask = (method, params) => hostRequest(method, params, { waitMs });
   const heardTurn = turnsRunning.get(thread);
@@ -691,7 +725,21 @@ async function deliverDirect(thread, text, waitMs) {
     if (done) return done;
     if (!(r.outcome === 'failed' && NO_TURN.test(r.reason || ''))) return { why: `turn/steer: ${r.reason || r.outcome}` };
   }
-  const r = await ask('turn/start', { threadId: thread, input });
+  const notLoaded = (x) => x.outcome === 'failed' && NOT_LOADED.test(x.reason || '');
+  const begun = Date.now();
+  let r = await ask('turn/start', { threadId: thread, input });
+  let tries = 1;
+  const woken = notLoaded(r) && !pageMayLoad(thread) && wakeTab(thread);
+  while (tries < loadTries && notLoaded(r) && Date.now() - begun < LOAD_WAIT_MS && (woken || pageMayLoad(thread))) {
+    await new Promise((resolve) => setTimeout(resolve, loadAgainMs));
+    r = await ask('turn/start', { threadId: thread, input });
+    tries++;
+  }
+  if (tries > 1 && deps && deps.log) {
+    deps.log(`turn/start for conversation ${thread} was sent ${tries} times over ${Date.now() - begun} ms while this window's Codex loaded the conversation`
+      + (woken ? ', after its tab, whose page had not started, was brought to the front without the focus' : '')
+      + (notLoaded(r) ? ', and it still had not' : ''));
+  }
   return settled(r) || { why: `turn/start: ${r.reason || r.outcome}` };
 }
 
@@ -1612,7 +1660,8 @@ function adoptPanel(panel, thread, provider, route) {
   if (provider) state.provider = provider;
   if (!panel || registry.has(panel)) return;
   const id = thread ? String(thread) : '';
-  const rec = { thread: id, opened: id, route: typeof route === 'string' ? route : '', starts: new Set(), started: [], titled: '', turn: '', uri: uriOfPanel(panel) };
+  const rec = { thread: id, opened: id, route: typeof route === 'string' ? route : '', starts: new Set(), started: [], titled: '', turn: '', uri: uriOfPanel(panel),
+    at: Date.now(), spoke: false };
   if (temporaryTab && !id && isNewPanel(rec) && Date.now() - temporaryTab < TEMPORARY_WAIT_MS) { rec.temporary = temporaryTab; temporaryTab = 0; }
   registry.set(panel, rec);
   watchGaveUp(panel);
@@ -1692,6 +1741,7 @@ function installHooks() {
     if (msg && msg.kind === 'tz') {
       const rec = recordOfWebview(webview);
       if (rec) {
+        rec.spoke = true;
         mapSent.delete(webview);
         if (rec.thread) postMap({ webview }, rec.thread);
         convosSent.delete(webview);

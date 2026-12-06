@@ -169,13 +169,15 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const NOW = new Date();
   const at = (h, m, s) => new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate(), h, m, s);
   const DAY = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, '0')}-${String(NOW.getDate()).padStart(2, '0')}`;
+  /* A reply's sent-time element as Codex 26.1021 and 26.1111 draw it: the attribute's value is always "true" and the
+     time is the clock in its text. */
   const made = conversation(dom, [
     { key: 't1', day: DAY, top: 100, ask: SECRETS['a message of the user\'s'], askedAt: '10:35 PM',
-      reply: SECRETS['a reply'], sent: at(22, 36, 4).toISOString(), sentShown: '10:36 PM' },
-    /* No time of Codex's own on the user's message, and the reply's carried as a count of seconds. */
-    { key: 't2', top: 400, ask: 'and the tests?', reply: 'All 273 pass.', sent: String(Math.floor(at(22, 40, 0).getTime() / 1000)), sentShown: '' },
+      reply: SECRETS['a reply'], sent: 'true', sentShown: '10:36 PM' },
+    /* No time of Codex's own on the user's message, and an empty sent-time element on the reply. */
+    { key: 't2', top: 400, ask: 'and the tests?', reply: 'All 273 pass.', sent: 'true', sentShown: '' },
     /* A sent time in a form the parser does not know. */
-    { key: 't3', top: 700, ask: 'ship it', reply: 'Done.', sent: 'the day before yesterday', sentShown: '' },
+    { key: 't3', top: 700, ask: 'ship it', reply: 'Done.', sent: 'true', sentShown: 'the day before yesterday' },
   ]);
   page.view();
 
@@ -184,9 +186,10 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     stampOf(one.user) === one.user.children[0]],
   [true, 'stamp', true], 'a stamp is this script\'s own element, first inside the message it belongs to');
   eq(stampText(one.user), '22:35', 'the time Codex itself shows on the user\'s message is read and rewritten in their own zone');
-  eq(stampText(one.reply), '22:36:04', 'a reply\'s sent time is taken from its attribute and shown to the second');
-  eq(stampText(two.reply), '22:40:00', 'a sent time written as a count of seconds is read as one');
-  eq(stampText(three.reply), null, 'a sent time in no form the parser knows leaves the reply unstamped');
+  eq(stampText(one.reply), '22:36',
+    'a reply\'s time is the clock Codex draws in the element its attribute marks, rewritten in their own zone');
+  eq(stampText(two.reply), null, 'an empty sent-time element leaves the reply unstamped');
+  eq(stampText(three.reply), null, 'and so does a sent time in no form the parser knows');
   eq(stampText(two.user), null, 'and the user\'s message carries none while nothing says when it was sent');
   const shapes = page.posted.filter((m) => m.kind === 'stampShape');
   eq([shapes.length, shapes[0] && shapes[0].len, shapes[0] && shapes[0].first, shapes[0] && shapes[0].digits],

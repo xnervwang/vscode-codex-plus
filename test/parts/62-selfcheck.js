@@ -23,9 +23,9 @@
  *   - It is rooted at the scroller, because the sample is. The element the approval watcher wants sits above that, so
  *     the rebuild puts one there - the live page had it, which is why its name is in the sample's own list of data-*
  *     attribute names even though it is not in the sampled tree.
- *   - A sent time's attribute value is not in the sample, so the rebuilt one is empty and the reply's time comes from
- *     the clock Codex had already rendered inside that element. That is the fallback path, not the first one; the first
- *     is checked with a value of its own in 60-page-features.
+ *   - A sent time's attribute value is not in the sample, so the rebuilt one is empty. The page script does not read
+ *     that value, which Codex always sets to "true", and takes the reply's time from the clock Codex had already
+ *     rendered inside that element.
  *   - The sample keeps three of any group of look-alike siblings and a count of the rest, so the rebuilt conversation
  *     has as many turns as the sample kept, not as many as the conversation had.
  */

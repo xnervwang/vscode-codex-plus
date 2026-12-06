@@ -1947,9 +1947,9 @@
     return 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ' + share + '%,var(--vscode-input-background))';
   };
   /*
-   * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time in a reply whose stamp
-   * carries it, so the reply shows one time. It is on the stamp rather than on Codex's element because Codex's render
-   * rewrites the class of its own elements, which no observer here sees.
+   * On this script's own stamp when it shows a time. The stylesheet hides Codex's own sent time, which Codex 26.1111 and
+   * earlier draw, in a reply whose stamp carries it, so the reply shows one time. It is on the stamp rather than on
+   * Codex's element because Codex's render rewrites the class of its own elements, which no observer here sees.
    */
   var TIMED_ATTR = MARK + '-timed';
   var DEBOUNCE_MS = 200, STEP_HOLD_MS = 600;
@@ -1968,8 +1968,6 @@
       || view.replyFigures !== false);
   };
 
-  /* Anything outside these two years is not a time somebody wrote, whatever the number happened to parse as. */
-  var EPOCH_LO = Date.UTC(2001, 0, 1), EPOCH_HI = Date.UTC(2100, 0, 1);
   /* A clock Codex has already rendered: 24-hour, or 12-hour with am or pm, with seconds optional in both. */
   var CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:([AaPp])\.?[Mm]\.?)?$/;
   /* The same clock after a few words naming its day, as Codex writes the time of a message from an earlier day
@@ -2011,30 +2009,13 @@
     return { ms: d.getTime(), secs: m[3] !== undefined };
   }
 
-  /* The three forms a sent time could be in: an epoch count, a clock already rendered, or a date string. */
-  function parseWhen(value, dayMs) {
-    var v = String(value == null ? '' : value).trim();
-    if (!v) return null;
-    if (/^-?\d+(?:\.\d+)?$/.test(v)) {
-      var n = parseFloat(v);
-      /* Ten digits is a count of seconds, thirteen a count of milliseconds; the line between them is far from both. */
-      var ms = Math.abs(n) < 1e11 ? n * 1000 : n;
-      return (ms >= EPOCH_LO && ms <= EPOCH_HI) ? { ms: ms, secs: true } : null;
-    }
-    var clock = parseClock(v, dayMs);
-    if (clock) return clock;
-    var t = Date.parse(v);
-    if (isFinite(t) && t >= EPOCH_LO && t <= EPOCH_HI) return { ms: t, secs: /\d:\d\d:\d\d/.test(v) };
-    return null;
-  }
-
   var sameMinute = function (a, b) { return Math.floor(a / 60000) === Math.floor(b / 60000); };
   var p2 = kit.p2;
   /* HH:MM:SS in the user's own zone, or HH:MM when the source had no seconds, rather than showing :00 seconds that
      nobody recorded; another day goes in front as MM/DD (agentPlusKit.stamp). */
   function clockOf(when) { return when ? kit.stamp(when.ms, !!when.secs) : ''; }
 
-  /* A sent time in none of those forms. Told once per form, and as a form rather than a value. */
+  /* A reply's sent time that does not read as a clock. Told once per form, and as a form rather than a value. */
   var toldShapes = Object.create(null);
   function tellShape(value) {
     var v = String(value == null ? '' : value).trim();
@@ -2061,30 +2042,26 @@
   }
 
   /*
-   * Codex's own sent time for a reply. The attribute marks the element that shows it and carries no time: Codex 26.1021
-   * sets it to true (its value reads "true"), so the time is read from the element's text, the clock Codex rendered.
-   * A value that does parse as a time is still taken first, for a build that puts one there.
+   * Codex's own sent time for a reply, which only Codex 26.1111 and earlier draw; from 26.1117 a reply's time comes
+   * from the rollout alone (stampAll). The attribute marks the element that shows it and carries no time, its value
+   * always "true", so the time is read from the element's text, the clock Codex rendered.
    */
   function assistantWhen(block, dayMs) {
     var el = one(block, SEL.sent);
     if (!el) return null;
-    var raw = el.getAttribute(ATTR.sent) || '';
-    var parsed = parseWhen(raw, dayMs);
-    if (parsed) return parsed;
     var shown = words(el);
     var fromText = parseClock(shown, dayMs);
     if (fromText) return fromText;
-    tellShape(raw || shown);
+    tellShape(shown);
     return null;
   }
 
   /*
    * The time Codex renders beside a message of the user's. Unlike a reply's it carries no attribute of its own: it is a bare
    * span in the row of buttons beside the message, with no stable name to select it by. So it is found by reading
-   * instead, as the one text in the message that reads as a clock and is not the message's own words. Only a clock
-   * counts, not an epoch count or a date string, because this is looking for something Codex has already rendered for
-   * display. With two candidates there is no telling which is the time, so none is returned. The result also carries
-   * the element that shows the clock (`el`), so that it can be hidden while this script's stamp is on the message.
+   * instead, as the one text in the message that reads as a clock and is not the message's own words. With two
+   * candidates there is no telling which is the time, so none is returned. The result also carries the element that
+   * shows the clock (`el`), so that it can be hidden while this script's stamp is on the message.
    */
   function userWhenInPage(anchor, dayMs) {
     var body = one(anchor, SEL.bubble);

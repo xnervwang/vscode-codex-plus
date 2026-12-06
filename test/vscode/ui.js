@@ -114,6 +114,7 @@ const TEXT_ENVELOPE = '\u2709\uFE0E';
 const envelopes = (text) => (String(text || '').match(/(?:\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g) || []).length;
 const bare = (text) => String(text || '').replace(/(?:\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g, ' ').replace(/\s+/g, ' ').trim();
 const COMPOSER = '[data-codex-composer-root] [contenteditable="true"]';
+const SELECT_ALL = process.platform === 'darwin' ? 'Meta+A' : 'Control+A';
 /* What lib/fake-model.js answers a turn with when no script is set. */
 const REPLY = 'Done. The cap is configurable.';
 
@@ -184,6 +185,42 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     const focused = await until(() => f.evaluate((sel) => document.hasFocus() && !!document.activeElement && !!document.activeElement.closest(sel), COMPOSER)
       .catch(() => false), 5000, 100);
     if (!focused) note(`${stepNow}: the message box did not have the focus 5 s after the click into it`);
+  };
+  /*
+   * Puts `text` in place of what the box with the focus holds; read() gives what the box holds, its white space
+   * collapsed. In a webview the select-all key selects twice: the page selects everything as the key comes, and VS Code,
+   * which the webview passes every key on to, sends a Select All command back to the focused webview a moment later.
+   * Keys typed before that second one arrives are selected by it and replaced by the next key, and on a slow machine it
+   * has arrived several keys in. So the box is emptied with the select-all key and Backspace, read back empty, and given
+   * `text` as one insertion, which the late select-all can at most select. Resolves to whether the box read back empty
+   * and then `text`, and what it holds.
+   */
+  const putText = async (read, text) => {
+    await page.keyboard.press(SELECT_ALL);
+    await page.keyboard.press('Backspace');
+    const emptied = !!await until(async () => (await read()) === '', 5000, 100);
+    if (emptied) await page.keyboard.insertText(text);
+    const put = emptied && !!await until(async () => (await read()) === text, 5000, 100);
+    return { emptied, put, holds: await read() };
+  };
+  /*
+   * Puts `text` into the message box of Codex's page `f` with putText. Codex keeps one draft for every new conversation
+   * page (emptyBox) and can put it into a page's box after the box has been read empty, around what is in it by then. A
+   * box that holds anything but `text` afterwards is emptied and given `text` once more; one that still does fails a
+   * check. Resolves to whether the box held `text` in the end, and what each pass found.
+   */
+  const intoBox = async (f, text) => {
+    const box = f.locator(COMPOSER).first();
+    const read = () => box.innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
+    const passes = [];
+    do {
+      await box.focus().catch(() => {});
+      passes.push(await putText(read, text));
+    } while (passes.length < 2 && !passes[passes.length - 1].put);
+    const r = { put: passes[passes.length - 1].put, passes };
+    if (r.put && passes.length > 1) note(`${stepNow}: the message box held ${JSON.stringify(String(passes[0].holds).slice(0, 120))} after the message was put in, so it was emptied and given the message again`);
+    if (!r.put) check(false, 'the message is in the message box before it is sent', r);
+    return r;
   };
   /*
    * What the window held when a step failed, beside its screenshot in <out>/state/<number>-<name>/: the workbench's
@@ -796,7 +833,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     const read = () => box.evaluate((e) => e.textContent.trim()).catch(() => '');
     const had = await read();
     if (had) {
-      await box.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+      await box.press(SELECT_ALL);
       await box.press('Backspace');
       await until(async () => !await read(), 3000, 200);
     }
@@ -1097,6 +1134,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     /* A row's data-key, as Agent Plus's keyOf makes it from the source id and the thread id. */
     const slKey = (id) => JSON.stringify(['codex', id]);
     const slRowOf = (t, section = '') => sl.locator(`${section ? `.sl-section[data-key="${section}"]` : '.sl-section:not([data-key="closed"])'} .sl-row[data-key='${slKey(t.id)}']`).first();
+    /* The text of the title the pencil is editing in place, its white space collapsed, or null when none is being edited. */
+    const slEditing = () => sl.evaluate(() => { const e = document.querySelector('.sl-title.sl-editing'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; })
+      .catch(() => null);
     /* Shows the session list's container and finds its page again, since VS Code builds the page anew each time its
        container is shown after another one. */
     const showList = async () => {
@@ -1346,11 +1386,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await row.hover();
       await row.locator('.sl-act[data-act="rename"]').first().click();
       if (!await until(() => sl.evaluate(() => !!document.querySelector('.sl-title.sl-editing')), 5000, 200)) throw new Error('the pencil on the archived row opened no name to edit');
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-      await page.keyboard.type(again);
+      const typed = await putText(slEditing, again);
       await page.keyboard.press('Enter');
       const viaList = await until(async () => { const x = await stored(); return x && x.title === again && x.archived && x; }, 30000, 1000);
-      check(!!viaList, 'the pencil on its row in the list\'s Archived section renames it in Codex too, and it stays archived', await stored());
+      check(!!viaList, 'the pencil on its row in the list\'s Archived section renames it in Codex too, and it stays archived', { stored: await stored(), typed });
       check(inArchive(), 'with its rollout still in archived_sessions/ after that', inArchive());
       check(!!await slRowSays(t.id, (r) => r.section === 'archived' && r.title === again, 15000),
         'and the row stays in Archived under that name', await slRow(t.id, 'archived'));
@@ -1978,11 +2017,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const editing = await until(() => sl.evaluate((key) => { const r = [...document.querySelectorAll('.sl-row')].find((x) => x.dataset.key === key);
           const t = r && r.querySelector('.sl-title.sl-editing'); return t && t.textContent; }, slKey(id)), 5000, 200);
         check(editing === was && envelopes(editing) === 0, 'the pencil on its row in Agent Plus\'s list, while the reply is unread, edits the title without the envelope', { editing, stored: was });
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-        await page.keyboard.type(`${pencil} ${ENVELOPE}`);
+        const typed = await putText(slEditing, `${pencil} ${ENVELOPE}`);
         await page.keyboard.press('Enter');
         const done = await until(async () => (await stored()) === pencil && (await labelOf(pencil)) === `${pencil} ${ENVELOPE}`, 20000, 500);
-        check(!!done, 'and the name typed there with an envelope is saved without it, the tab keeping one after its title', { stored: await stored(), tab: await labelOf(pencil) });
+        check(!!done, 'and the name typed there with an envelope is saved without it, the tab keeping one after its title', { stored: await stored(), tab: await labelOf(pencil), typed });
       }
       /* The tab's own menu, right-clicked in the background so the reply stays unread. */
       const fromTab = `${title} (tab menu, unread)`;
@@ -2273,20 +2311,21 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const from = threads[0], to = threads[1];
       const byUser = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); return r ? f.rolloutState(r).lastTurnByUser : 'no rollout';`, id)
         .catch((e) => String(e));
+      /* The message goes to the app-server with turn/start, which refuses a thread it has not loaded yet ("thread not
+         found"). The tab opened here loads it once its page has started, and the message is sent without waiting for
+         that, so it can arrive while the page is still loading the conversation (src/patching.js deliverDirect).
+         A message to a conversation with Full access only goes into its message box (src/messages.js heldFor); the
+         sample rollouts' turn_context asks for approval. */
+      const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
+        return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
+      const loadedBefore = await loadedHere(to.id);
       await call('await vscode.commands.executeCommand("codexPlus.openThreadInTab", arg); return true;', to.id);
       const opened = await until(() => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => t.input && t.input.uri && String(t.input.uri).includes(arg));', to.id), 30000, 500);
       check(!!opened, 'messages: the conversation to message is open in a tab of this window', opened);
-      /* The message goes to the app-server with turn/start, which refuses a thread it has not loaded yet ("thread not
-         found"); the tab just opened loads it once its page has started. A message to a conversation with Full access
-         only goes into its message box (src/messages.js heldFor); the sample rollouts' turn_context asks for approval. */
       const stateOf = (id) => call(`${OWN} const f = own('codex-files'); const r = f.rolloutOf(arg); if (!r) return 'no rollout'; `
         + 'const s = f.rolloutState(r); return { fullAccess: s.fullAccess, working: !!s.working };', id).catch((e) => String(e));
-      const loadedHere = (id) => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
-        return r && r.outcome === 'done' && r.result && Array.isArray(r.result.data) ? r.result.data.includes(arg) : null;`, id).catch(() => null);
-      const loaded = await until(() => loadedHere(to.id), 30000, 500);
       const access = await stateOf(to.id);
-      check(!!loaded && access.fullAccess === false && !access.working,
-        'messages: this window\'s app-server has the conversation to message loaded, idle and without Full access', { loaded, access });
+      check(access.fullAccess === false && !access.working, 'messages: the conversation to message is idle and without Full access', access);
       await tabNamed(title).click();
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const text = 'The nightly export finished; the release checks can start.';
@@ -2301,6 +2340,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!arrived, 'messages: message_conversation in one conversation reaches the other\'s model as input after the line naming the sender', { sent: model.sent(marker) - before });
       const answered = await until(() => model.sent('has the message. That is ') > told, 30000, 500);
       check(!!answered, 'messages: and the sender\'s tool call gets the answer that the other conversation has the message', { told: model.sent('has the message. That is ') - told });
+      const linesFor = (re) => ownLog().split('\n').filter((l) => l.includes(to.id) && re.test(l));
+      check(!linesFor(/message box instead/).length, 'messages: the message went to the other conversation\'s app-server, not through its message box',
+        linesFor(/message box instead|turn\/start for conversation/));
+      if (!await until(() => linesFor(/turn\/start for conversation .* was sent \d+ times/).length, 5000, 500)) {
+        note(`messages: the app-server had the conversation to message loaded when the message came (loaded before its tab opened: ${loadedBefore}), so the wait for its page to load it was not exercised`);
+      }
       model.script(null);
       await until(async () => (await byUser(to.id)) === false, 60000, 1000);
       check((await byUser(to.id)) === false, 'messages: the turn it started there is not the user\'s', await byUser(to.id));
@@ -3578,7 +3623,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const boxText = () => box.innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
       const clearBox = async () => {
         await box.click();
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+        await page.keyboard.press(SELECT_ALL);
         await page.keyboard.press('Backspace');
       };
       await clearBox();
@@ -3689,18 +3734,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       try {
         await tabNamed(title).click();
         await until(async () => (await frontPage()) === codex, 10000, 300);
-        /* The box is emptied with the select-all key and Backspace. In a webview the select-all key selects twice:
-           Codex's editor selects everything as the key comes, and VS Code, which the webview passes every key on to,
-           sends a Select All command back to the focused webview a moment later. Keys typed before that second one
-           arrives are selected by it and replaced by the next key, and on a slow machine it has arrived several keys
-           in. So the draft goes in as one insertion, which the late select-all can at most select. */
         await intoComposer(codex);
-        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-        await page.keyboard.press('Backspace');
-        const emptied = await until(async () => (await boxText()) === '', 5000, 100);
-        await page.keyboard.insertText(DRAFT);
-        const typed = await until(async () => (await boxText()) === DRAFT, 5000, 200);
-        check(!!typed, 'a draft of the user\'s own is in the message box', { box: await boxText(), emptied: !!emptied });
+        const typed = await putText(boxText, DRAFT);
+        check(typed.put, 'a draft of the user\'s own is in the message box', { box: typed.holds, emptied: typed.emptied });
         const body = 'Run the nightly export again and keep the old flag for now.\nThen tell me how long it took. (the supervisor\'s arrangement)';
         const said = await deliverAsSupervisor(id, body);
         check(!!said && said.outcome === 'submitted', 'Agent Plus\'s deliver() hands the supervisor\'s message to Codex Plus, which reports it submitted', said);
@@ -3812,7 +3848,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await tabNamed(title).click().catch(() => {});
         if (await until(async () => (await frontPage()) === codex, 10000, 300)) {
           await intoComposer(codex).catch(() => {});
-          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+          await page.keyboard.press(SELECT_ALL);
           await page.keyboard.press('Backspace');
         }
       }
@@ -4009,9 +4045,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
        * sendFromBox types `text` into the message box and sends it with Enter. Codex's question card takes the focus
        * whenever Codex draws it, and keys that reach the card do nothing unless they are an option's number or an
        * arrow. So the box is read back before Enter and again after it. If it does not hold all of the text before
-       * Enter, or still holds it after, the text did not go out: the box is emptied and the text typed again, at most
-       * twice more. Resolves to the number of the try that sent it (0 for none) and, for each try that did not, what
-       * the box held and what had the focus.
+       * Enter, or still holds it after, the text did not go out: the box is emptied and given the text again with
+       * putText, at most twice more. Resolves to the number of the try that sent it (0 for none) and, for each try that
+       * did not, what the box held and what had the focus.
        */
       const focusNow = () => codex.evaluate(() => { const e = document.activeElement;
         return e ? `${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[${e.getAttribute('role')}]` : ''}${e.closest('[data-codex-composer-request-navigation]') ? ' in the card' : ''}` : 'none'; })
@@ -4020,17 +4056,21 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const missed = [];
         for (let attempt = 1; attempt <= 3; attempt++) {
           await messageBox().click();
-          await page.keyboard.type(text);
-          if (await until(async () => (await boxSays()) === text, 3000, 100)) {
+          let held;
+          if (attempt === 1) {
+            await page.keyboard.type(text);
+            held = !!await until(async () => (await boxSays()) === text, 3000, 100);
+          } else held = (await putText(boxSays, text)).put;
+          if (held) {
             await messageBox().press('Enter');
             if (await until(async () => (await boxSays()) === '', 5000, 100)) return { tries: attempt, missed };
           }
           missed.push({ box: await boxSays(), focus: await focusNow() });
-          await messageBox().click();
-          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-          await page.keyboard.press('Backspace');
-          await until(async () => (await boxSays()) === '', 3000, 100);
         }
+        await messageBox().click();
+        await page.keyboard.press(SELECT_ALL);
+        await page.keyboard.press('Backspace');
+        await until(async () => (await boxSays()) === '', 3000, 100);
         return { tries: 0, missed };
       };
       const red = (d) => !!d && d.waiting >= 6;
@@ -4727,7 +4767,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const turns = model.turns();
       await settle('the tab bar button\'s new page: before its first message', 0);
       await intoComposer(fresh);
-      await page.keyboard.type(text);
+      await intoBox(fresh, text);
       await page.keyboard.press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), 'its first message reaches the made-up model', model.seen.slice(-3));
       const id = await until(() => rolloutWith(text), 20000, 500);
@@ -4780,7 +4820,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const box = await emptyBox(fresh);
         check(!box.left, 'its message box is empty before the first message is typed', box);
         await intoComposer(fresh);
-        await page.keyboard.type(text);
+        await intoBox(fresh, text);
         /* By time rather than by length: the log is every window's Codex Plus.log joined, and another one growing
            would move where this window's new lines start. */
         const logFrom = Date.now();
@@ -4855,10 +4895,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const box = await emptyBox(f);
       check(!box.left, `${how}: its message box is empty before the first message is typed`, box);
       if (box.had) note(`${how}: the page opened with ${JSON.stringify(box.had.slice(0, 80))} in its message box, the draft Codex keeps for every new conversation page`);
-      /* Typing into the message box itself, since keys sent to the window have landed in another tab's box on Windows. */
+      /* intoBox focuses the message box itself, since keys sent to the window have landed in another tab's box on Windows. */
       const typedAt = Date.now();
       await intoComposer(f);
-      await f.locator(COMPOSER).first().pressSequentially(text);
+      await intoBox(f, text);
       await f.locator(COMPOSER).first().press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), `${how}: its first message reaches the made-up model`, model.seen.slice(-3));
       const id = await until(() => rolloutWith(text), 20000, 500);
@@ -5190,23 +5230,27 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       try {
         await intoComposer(f);
         /* The step before sends a first message from a New page and closes the page at once; that message can turn up
-           in this new page's message box. The pause after emptying the box lets the late select-all arrive before this
-           step's message is typed (the step 'a message a supervisor sent for the user' explains it). */
-        const boxText = () => f.locator(COMPOSER).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
-        const left = await boxText();
-        if (left) {
-          note(`the New tab's message box held ${JSON.stringify(left.slice(0, 80))} when the tab opened; emptying the box before this step's message`);
-          await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-          await page.keyboard.press('Backspace');
-          await until(async () => (await boxText()) === '', 5000, 100);
-          await sleep(1000);
-        }
-        await f.locator(COMPOSER).first().pressSequentially(text);
+           in this new page's message box, which intoBox empties. */
+        const left = await f.locator(COMPOSER).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
+        if (left) note(`the New tab's message box held ${JSON.stringify(left.slice(0, 80))} when the tab opened; emptying the box before this step's message`);
+        if (!(await intoBox(f, text)).put) return;
         await f.locator(COMPOSER).first().press('Enter');
-        const id = await until(() => rolloutWith(text), 20000, 500);
+        /* The conversation Codex Plus has for the New tab in front, from the record followAfterReload in
+           src/patching.js goes by: the newest one its page began, or else the one it shows, once this window's
+           app-server has started its turn. The rollout holding the message is read when that record names none. */
+        const recorded = () => call(`${OWN} const p = own('patching');
+          const panel = [...p._registry.keys()].find((x) => { try { return x.active; } catch (_) { return false; } });
+          const r = panel && p._registry.get(panel);
+          const begun = (id) => !!id && p.turnHeard(id).startedMs > 0;
+          return r ? [...r.started].reverse().find(begun) || (begun(r.thread) ? r.thread : '') : '';`).catch(() => '');
+        let from = '';
+        const id = await until(async () => { const x = await recorded(); from = x ? 'Codex Plus' : 'rollout'; return x || rolloutWith(text); }, 20000, 500);
+        if (id && from === 'rollout') note(`Codex Plus named no conversation for the New tab in front, so the step took ${id} from its rollout`);
         const begun = id && await until(() => call(`${OWN} return own('patching').turnHeard(arg).startedMs > 0;`, id).catch(() => false), 15000, 300);
-        check(!!id && !!begun, 'its first message begins a conversation whose turn this window\'s app-server has started', { thread: id, seen: model.seen.slice(-3) });
-        if (!id || !begun) return;
+        const reached = id && await until(() => model.seen.some((x) => x.thread === id && x.context && x.context.said.includes(text)), 15000, 300);
+        check(!!id && !!begun && !!reached, 'its first message, as it was put in the box, begins a conversation whose turn this window\'s app-server has started',
+          { thread: id, from, reached: !!reached, seen: model.seen.slice(-3) });
+        if (!id || !begun || !reached) return;
         const before = new Set(page.frames());
         const reported = await call(`${OWN} const p = own('patching');
           const panel = [...p._registry.keys()].find((x) => { try { return x.active; } catch (_) { return false; } });
@@ -5641,8 +5685,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await slRowOf(t).hover();
       await slRowOf(t).locator('.sl-act[data-act="rename"]').first().click();
       await until(() => sl.evaluate(() => !!document.querySelector('.sl-title.sl-editing')), 5000, 200);
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
-      await page.keyboard.type(second);
+      const typed = await putText(slEditing, second);
+      if (!typed.put) note(`the title edited with the pencil did not read back as the new name before Enter: ${JSON.stringify(typed)}`);
       await page.keyboard.press('Enter');
       await renamedTo(second, 'renamed with the pencil on its row in Agent Plus\'s session list');
       const tried = async (what, fn) => { try { return await fn(); } catch (e) { check(false, what, String(e.message || e).split('\n')[0]); return null; } };
@@ -6360,12 +6404,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * Unread marks through codexPlus.loadRestoredTabs. The loader brings each background Codex tab to the front for a
      * moment, and a conversation in front of the user counts as read. Whether a moment is long enough to clear a mark
      * depends on how quickly the window reports the change, so the test makes the new extension host's loader keep each
-     * tab in front until the envelope has gone from its title, or until just before anything else would count it as read
-     * (holdInFront): 15 s, or with an Agent Plus whose session list takes a conversation as seen once it has stayed in
-     * front SEEN_AFTER_MS (its src/session-list.js), 300 ms less than that. The conversation behind is marked unread
-     * from its row in Agent Plus's session list, which also has this extension put the envelope on its tab; the one in
-     * front with its tab's Mark as Unread, since the list takes the conversation in front as seen. Once the tabs are
-     * loaded, and still a while later, each tab keeps its envelope, and the row of the one behind keeps its unread mark.
+     * tab in front until the envelope has gone from its title, or for a set time (holdInFront): 15 s, or, with an Agent
+     * Plus whose session list takes a conversation as seen once it has stayed in front SEEN_AFTER_MS (its
+     * src/session-list.js), long enough past that for the list to say so even on a busy machine; this extension does
+     * not take that from the list while the loader has the tab in front (extension.js noteSeen). The conversation
+     * behind is marked unread from its row in Agent Plus's session list, which also has this extension put the envelope
+     * on its tab; the one in front with its tab's Mark as Unread, since the list takes the conversation in front as
+     * seen. Once the tabs are loaded, and still a while later, each tab keeps its envelope, and the row of the one
+     * behind keeps its unread mark.
      * Like the step above, it runs before the extension host restarts for the last step.
      */
     await step('restored tabs keep their envelopes', async () => {
@@ -6377,7 +6423,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         try {
           const dir = fs.readdirSync(profile.exts).filter((n) => /^xnervwang\.agent-plus-\d/.test(n)).sort().pop();
           const m = /\bSEEN_AFTER_MS\s*=\s*(\d+)/.exec(fs.readFileSync(path.join(profile.exts, dir, 'src', 'session-list.js'), 'utf8'));
-          return m ? Math.max(500, Number(m[1]) - 300) : 15000;
+          return m ? Math.max(6000, 4 * Number(m[1])) : 15000;
         } catch (_) { return 15000; }
       })();
       const holdInFront = () => call(`
@@ -6443,6 +6489,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await setting('loadRestoredTabs', true);
       await exec('notifications.clearAll');
       await settle('restored tabs keep their envelopes: before the reload', 2);
+      const reloadAt = Date.now();
       await w.reload();
       await holdInFront();
       await until(async () => { const st = await patchState(); return st && st.active; }, 60000, 1000);
@@ -6460,6 +6507,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const lost = kept ? await until(async () => { const e = await Promise.all(behind.map(envelopesOf)); return e.some((x) => !everywhere(x)) && e; }, 15000, 500) : null;
       check(!!kept && !lost, 'once the tabs are loaded, each conversation behind has the envelope on its tab and the unread mark on its row in the session list, and keeps it',
         lost || kept || await Promise.all(behind.map(envelopesOf)));
+      /* The line extension.js noteSeen logs for a seen it does not take. */
+      const refused = (t) => ownLog().split('\n').some((l) => l.includes(`marked ${t.id} read while its tab was in front only to load it`)
+        && Date.parse(l.slice(0, 24)) >= reloadAt);
+      const untold = ran && holdMs < 15000 ? behind.filter((t) => !refused(t)) : [];
+      if (untold.length) note(`the session list did not say ${untold.length} conversation(s) behind were seen while the loader held them in front for ${holdMs} ms on ${process.platform}, so a seen from the list during loading was not tried`);
       await shot('restored-tabs-envelopes');
       /* Read again for the steps after this one: each brought to the front after another editor. */
       for (const t of pair) {
@@ -6855,7 +6907,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const turns = model.turns();
       await settle('a temporary conversation\'s New page: before its first message', 0);
       await intoComposer(fresh);
-      await page.keyboard.type(text);
+      await intoBox(fresh, text);
       await page.keyboard.press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), 'its first message reaches the made-up model', model.seen.slice(-3));
       const id = await until(() => rolloutWith(text), 20000, 500);
@@ -7165,7 +7217,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await emptyBox(side);
       const turns = model.turns();
       await intoComposer(side);
-      await page.keyboard.type(text);
+      await intoBox(side, text);
       await page.keyboard.press('Enter');
       check(!!await until(() => model.turns() > turns, 20000, 300), 'a first message typed there reaches the made-up model', model.seen.slice(-3));
       const id = await until(() => rolloutWith(text), 20000, 500);
@@ -7401,7 +7453,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const before = model.seen.length;
         await clearToasts();
         await intoComposer(frame);
-        await page.keyboard.type(text);
+        await intoBox(frame, text);
         setZone(zone);
         await page.keyboard.press('Enter');
         const got = await until(() => model.seen.slice(before).find((x) => x.context && x.context.tools > 0 && x.context.said.includes(text)), 60000, 300);
