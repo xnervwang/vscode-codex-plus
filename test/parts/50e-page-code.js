@@ -72,6 +72,23 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   eq(code.restore(a.dir).changed, true, 'restore() puts the original back');
   eq([fs.readFileSync(file, 'utf8') === STAND_IN, fs.existsSync(file + code.BACKUP_SUFFIX)], [true, false], 'byte for byte, and removes the backup');
 
+  /* A restore in one window and a patch in another at the same moment, as for the other targets (50-patch.js): the
+     patch is run from inside the restore's rename, right after the original lands. */
+  code.apply(a.dir);
+  const realRename = fs.renameSync;
+  let other = '';
+  fs.renameSync = (from, to) => {
+    realRename.call(fs, from, to);
+    if (to !== file || other) return;
+    other = 'clean';
+    if (!fs.readFileSync(file, 'utf8').includes(code.ANY_MARK)) other = code.apply(a.dir).current ? 'patched' : 'not patched';
+  };
+  try { code.restore(a.dir); } finally { fs.renameSync = realRename; }
+  const keptBackup = fs.existsSync(file + code.BACKUP_SUFFIX) && !fs.readFileSync(file + code.BACKUP_SUFFIX, 'utf8').includes(code.ANY_MARK);
+  eq([other, fs.readFileSync(file, 'utf8').includes(code.ANY_MARK), keptBackup, code.status(a.dir)], ['patched', true, true, 'patched'],
+    'a patch landing just after a restore keeps its backup, and the target reads as patched');
+  code.restore(a.dir);
+
   const b = site('renamed');
   const moved = path.join(b.async, '900001.dddd.js');
   fs.writeFileSync(moved, STAND_IN);

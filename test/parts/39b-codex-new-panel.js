@@ -194,7 +194,8 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       `${name}: the patched bundle's own createNewPanel, run twice, opens two tabs with fragments of this extension's shape`);
   }
 
-  const targets = require('../../src/adapters');
+  /* The page code target has its own checks (50e-page-code.js). */
+  const targets = require('../../src/adapters').filter((t) => t.name !== 'Codex page code');
   const page = require('../../src/webview-inject');
   const manifest = require('../../src/manifest');
   const copyOf = (dir, hostText) => {
