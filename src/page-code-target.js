@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A patch target in one file of Codex's page code, the part src/page-code.js and src/page-send.js share.
+ * A patch target in one file of Codex's page code, such as the one src/page-code.js makes.
  *
  * Codex's page code is several thousand files under webview/assets, named by a number and a hash that change from one
  * build to the next, so the file a target edits is found by a string only that file holds. Reading every file for it

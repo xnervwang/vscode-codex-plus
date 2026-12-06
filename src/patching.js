@@ -2075,7 +2075,7 @@ function removePatch(vscode) {
      reloaded. Told that everything is off, each of them takes its own stamps, list and classes back off Codex's tree,
      so a reader who does not reload at once is not left with marks nothing maintains. */
   const off = viewOf({ enabled: false, timestamps: false, conversationNavigation: false, userMessageColor: '', userMessageEdge: false,
-    foldedMessageLines: 0, showSentMessageAtOnce: false, lowContextOutline: false, figures: false, chime: false });
+    foldedMessageLines: 0, lowContextOutline: false, figures: false, chime: false });
   const noMap = require('./agent-map').NO_MAP;
   const noLinks = convosFor('', NO_CONVERSATIONS).msg;
   for (const panel of registry.keys()) {

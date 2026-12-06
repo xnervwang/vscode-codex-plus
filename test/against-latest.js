@@ -26,7 +26,6 @@ const host = require('../src/host');
 const page = require('../src/webview-inject');
 const manifest = require('../src/manifest');
 const pageCode = require('../src/page-code');
-const pageSend = require('../src/page-send');
 const supported = require('../src/supported');
 const known = require('../src/protocol-known');
 const { codexBinary } = require('../src/appserver');
@@ -106,15 +105,6 @@ async function newest() {
       const listed = pageCode.KNOWN.some((k) => at.startsWith(`${k}.`));
       if (pc.error) { failed++; console.log(`FAIL  page code: ${pc.error}`); }
       else console.log(`ok    page code: the fold of a user message is in ${at}${listed ? '' : ', a number KNOWN in src/page-code.js does not list yet'}`);
-    }
-    const sends = await pageSend.holders(dir);
-    if (sends.length !== 1) { failed++; console.log(`FAIL  page code: the message box's submit is in ${sends.length} files, expected one`); }
-    else {
-      const ps = pageSend.patchSource(fs.readFileSync(sends[0], 'utf8'));
-      const at = path.basename(sends[0]);
-      const listed = pageSend.KNOWN.some((k) => at.startsWith(`${k}.`));
-      if (ps.error) { failed++; console.log(`FAIL  page code: ${ps.error}`); }
-      else console.log(`ok    page code: the message box's submit is in ${at}${listed ? '' : ', a number KNOWN in src/page-send.js does not list yet'}`);
     }
     const assets = path.join(dir, 'webview', 'assets');
     const text = fs.readdirSync(assets).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(assets, n), 'utf8')).join('\n');

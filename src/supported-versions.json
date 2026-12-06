@@ -625,7 +625,7 @@
       ]
     },
     "26.1201.41126": {
-      "checked": "2026-12-06",
+      "checked": "2026-12-05",
       "hostEdits": [
         "provider instance",
         "conversation panels",
@@ -644,9 +644,7 @@
         "tab bar button when"
       ],
       "pageCodeEdits": [
-        "user messages fold at the page's line count",
-        "a sent message shows before the extension host answers",
-        "a message sent at once leaves no saved draft"
+        "user messages fold at the page's line count"
       ],
       "pagePatch": true,
       "stateDb": "state_5.sqlite",
