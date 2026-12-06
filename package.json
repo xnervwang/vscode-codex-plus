@@ -410,7 +410,7 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "With the patch: the language of the badge on a supervisor's message, which names the sender and links to its conversation, and of the supervisor label at the end of the plan bar. The supervisor's title is never translated."
+          "markdownDescription": "With the patch: the language of the badge on a supervisor's message, which names the sender and links to its conversation, and of the supervisor label on the plan bar. The supervisor's title is never translated."
         },
         "codexPlus.lowContextOutline": {
           "type": "boolean",

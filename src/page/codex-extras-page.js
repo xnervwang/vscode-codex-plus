@@ -625,10 +625,11 @@
   /*
    * The plan bar: one line just above the message box, saying where the conversation's work plan stands. Agent Plus's
    * shared fragment draws the bar. The host sends this page's conversation summary from src/plan-bars.js in a
-   * codex-extras-plan-bar message, and a click posts only 'open' for the bar or 'answer' for its questions part, or
-   * 'supervisor' with the lead its supervisor label names. That label's words are in the language of the badge on a
-   * supervisor's message (supervisorLanguage below), and each pass hands the bar that language again, so a change of
-   * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next view message.
+   * codex-extras-plan-bar message, and a click posts only the action: 'open' for the bar, 'answer' for its questions part
+   * and 'supervisor', with the lead's ids, for its supervisor label. That label's words are in the language of the badge
+   * on a supervisor's message (supervisorLanguage below). placePlanBar sets that language on the bar at each pass, so a
+   * change of codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next
+   * codex-extras-view message.
    *
    * Like the row below the box it is this script's own element on <body>, placed by measuring the box, since nothing of
    * this script's goes inside an element Codex draws. While it is drawn the stylesheet gives the box PLAN_ROOM more top
@@ -3309,8 +3310,8 @@
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']>*{display:none !important;}'
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']::before{content:attr(' + HOOK_LINE + ');display:block;'
         + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
-        /* Codex also folds a long message of the user's (src/page-code.js). An open prompt shows whole, and a click on the
-           bubble is this script's toggle, so Codex's fold, its ellipsis and its Show more are left out here. */
+        /* Codex folds a long user message itself (src/page-code.js): a max-height on the text, an ellipsis line and Show
+           more. Show more stays hidden folded or open, since a click on the bubble is this script's toggle. */
         + SEL.bubble + '[' + HOOK + '="open"] [style*="max-height"]{max-height:none !important;}'
         + SEL.bubble + '[' + HOOK + '="open"] span.block[aria-hidden="true"]{display:none !important;}'
         + SEL.bubble + '[' + HOOK + '] button[aria-expanded][data-thread-find-skip]{display:none !important;}'

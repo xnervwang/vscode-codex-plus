@@ -7,8 +7,8 @@
  * The supervisor label at the right end of the plan bar in Codex's page (src/page/codex-extras-page.js makePlanBar), on
  * the stand-in DOM. The page draws it with Agent Plus's shared fragment from the supervisors in the summary the host
  * sends, in the language of the badge on a supervisor's message (codexPlus.supervisorBadgeLanguage, or VS Code's
- * display language while that is auto), and a click on a label naming the lead sends the host that lead. The window test
- * (test/vscode/ui.js) checks the label on Codex's own page.
+ * display language while the setting is auto), and a click on a label naming the lead sends the host the lead's ids.
+ * The window test (test/vscode/ui.js) checks the label on Codex's own page.
  */
 const path = require('path');
 const vm = require('vm');
@@ -44,8 +44,7 @@ module.exports = async ({ eq, root }) => {
   const p = page(root);
   const drawn = () => p.q('[data-codex-extras="plan-bar"]')[0] || null;
   const labelEl = () => (drawn() ? drawn().querySelector('.apb-sup') : null);
-  /* The label as drawn: its words, the grey mark after them, whether it is a button of its own, its language, and the
-     part that follows it on the bar. */
+  /* `dim` is the grey mark after the label's words, and `next` the class of the part of the bar after it. */
   const label = () => {
     const s = labelEl();
     if (!s) return null;
@@ -61,13 +60,14 @@ module.exports = async ({ eq, root }) => {
 
   p.send(bar(withSupervisors({ lead: LEAD, observers: [WATCH], manages: 0 })));
   eq(label(), { text: 'Supervisor: Night desk', dim: 'not open', role: 'button', lang: 'en', next: 'apb-chev' },
-    'with a lead in the summary the bar ends with Supervisor: and its title, not open after it while no window shows it, just before '
-    + 'the arrow, in English as VS Code\'s display language is, and as a button of its own since the page gave the bar onSupervisor');
+    'with a lead in the summary the bar shows Supervisor: and the lead\'s title, then not open while no window shows the lead\'s '
+    + 'conversation, just before the arrow, in English while VS Code\'s display language is not Chinese, and as a button of its own '
+    + 'since the page gave the bar onSupervisor');
 
   p.posted.length = 0;
   labelEl().bubble('click');
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
-    'a click on it sends the host the lead it names, and not the bar\'s own click as well');
+    'a click on it sends the host the lead it names, and not the bar\'s own \'open\' as well');
   p.posted.length = 0;
   labelEl().bubble('keydown', { key: 'Enter' });
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
@@ -85,7 +85,7 @@ module.exports = async ({ eq, root }) => {
   eq(label() && label().text, 'Supervisor: Night desk', 'or an English one');
 
   p.send(bar(withSupervisors({ lead: Object.assign({}, LEAD, { open: true }), observers: [], manages: 0 })));
-  eq(label() && [label().text, label().dim], ['Supervisor: Night desk', ''], 'a lead whose window is open has no not open after it');
+  eq(label() && [label().text, label().dim], ['Supervisor: Night desk', ''], 'with the lead\'s window open, nothing follows its title');
 
   p.send(bar(withSupervisors({ lead: null, observers: [WATCH], manages: 0 })));
   eq(label() && [label().text, label().role], ['No lead supervisor', null], 'with only an observer the label says no supervisor leads, '
@@ -104,10 +104,9 @@ module.exports = async ({ eq, root }) => {
   p.send(bar(PLAN));
   eq([!!drawn(), label()], [true, null], 'and a summary whose supervisors are gone takes the label away, leaving the bar');
 
-  /* A page whose first view message is already Chinese, before any summary has come. */
   const p2 = page(root);
   p2.send(view({ supervisorLanguage: 'chinese' }));
   p2.send(bar(withSupervisors({ lead: LEAD, observers: [], manages: 0 })));
   const first = p2.q('[data-codex-extras="plan-bar"] .apb-sup .apb-text')[0];
-  eq(first && first.textContent, '主管：Night desk', 'a bar made while the setting is Chinese is drawn in Chinese at once');
+  eq(first && first.textContent, '主管：Night desk', 'set to Chinese before any summary came, a page draws its first label in that language');
 };

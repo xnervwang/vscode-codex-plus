@@ -2540,8 +2540,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const tail = fakeHome.LONG_TEXT.split('\n').pop();
       const closeIt = () => call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
         if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
-      /* The notice's bubble: the page's fold of it, whether Codex folded it as well (its Show more is in the bubble),
-         whether that Show more can be seen, and whether Codex's clip of the text still holds. */
+      /* Codex folded the notice too when its Show more is in the bubble (codexFolds). */
       const notice = (f, click) => f.evaluate(([end, press]) => {
         const b = [...document.querySelectorAll('[data-user-message-bubble][data-codex-extras-hook]')].find((x) => (x.textContent || '').includes(end));
         if (!b) return { found: false };
@@ -2556,10 +2555,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await settle('a long notice: before its tab opened', 0);
         await exec('codexPlus.openThreadInTab', t.id);
         const f = await until(async () => { const g = await frontPage(); const x = g && await notice(g); return x && x.found && x.fold === 'fold' && g; }, 60000, 1000);
-        if (!check(!!f, `a ${fakeHome.LONG_LINES + 1}-line notice of Codex Plus's is folded to one line, as a hook's prompt is`)) return;
+        if (!check(!!f, `a ${fakeHome.LONG_LINES + 1}-line Codex Plus notice is folded to one line`)) return;
         await notice(f, true);
         const open = await until(async () => { const x = await notice(f); return x.fold === 'open' && x.codexFolds && x; }, 10000, 300) || await notice(f);
-        if (!open.codexFolds) note('a long notice: Codex did not fold the opened notice itself, so undoing its fold was not seen');
+        if (!open.codexFolds) note('a long notice: Codex did not fold the opened notice itself, so the next check cannot show that its fold is undone');
         check(open.fold === 'open' && !open.showMoreSeen && !open.clipped,
           'a click on it shows the whole notice: Codex\'s own fold of a long message is undone in it, with no Show more', open);
         await shot('long-notice-open');
@@ -3807,17 +3806,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
-    /* The plan bar ends with a label naming the conversation's lead supervisor, from supervisors in the summary Agent
-       Plus gives the bar (the stand-in source above answers stewardsOf). It is marked not open, since the stand-in
-       writes no window entries. The label follows codexPlus.supervisorBadgeLanguage as the badge on a supervisor's
-       message does, and a click on it opens the lead's conversation through agentPlus.openConversation, which reaches
-       the stand-in's reveal. */
+    /* The lead supervisor is the one the stand-in source of registerSupervisor() names in stewardsOf, and Agent Plus
+       passes it to the plan bar in the summary. The supervisor label marks it not open, since the stand-in writes no
+       window entries. */
     await step('the lead supervisor on the plan bar', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
       const { barIn, barSays } = planBarTools;
-      /* The label as drawn: its words, the grey mark after them, whether it is a button of its own, the part after it on
-         the bar, and whether all of it is within the bar. */
+      /* `dim` is the grey mark after the label's words, and `next` the class of the part of the bar after it. */
       const labelIn = (f) => (f ? f.evaluate(() => {
         const b = document.querySelector('[data-codex-extras="plan-bar"]');
         const s = b && b.style.display !== 'none' ? b.querySelector('.apb-sup') : null;
@@ -3842,8 +3838,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       try {
         const en = await labelSays((l) => l.text.endsWith(LEAD)) || await labelIn(codex);
         check(!!en && names(en, 'Supervisor: ') && en.dim === 'not open' && en.button && (en.compact || en.next === 'apb-chev') && en.inside,
-          'with a lead supervisor the bar ends with a label naming it, Supervisor: and its title (the title alone where there is no room '
-          + 'for the word), then not open while no window shows it, just before the arrow', en);
+          'with a lead supervisor the bar shows a label naming it just before the arrow: Supervisor: and its title (the title alone '
+          + 'where there is no room for the word), then not open while no window shows it', en);
         await shot('plan-bar-supervisor');
         await setting('supervisorBadgeLanguage', 'chinese');
         const zh = await labelSays((l) => l.dim === '未打开') || await labelIn(codex);
@@ -3859,8 +3855,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const revealed = await until(async () => { const r = await supRevealed(); return r && r.length > before && r; }, 15000, 300);
         const last = revealed && revealed[revealed.length - 1];
         check(!!last && last.sessionId === SUPERVISOR.sessionId && last.title === LEAD,
-          'a click on the label opens the lead supervisor\'s conversation, in the agent Agent Plus names it under, through '
-          + 'agentPlus.openConversation with the title the label shows', revealed || await supRevealed());
+          'a click on the label opens the lead supervisor\'s conversation in its own agent through agentPlus.openConversation, with '
+          + 'the title the label shows', revealed || await supRevealed());
       } finally {
         await unregisterSupervisor();
         await setting('supervisorBadgeLanguage', undefined).catch(() => {});

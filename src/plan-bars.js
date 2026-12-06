@@ -6,9 +6,9 @@
 /*
  * The plan bar above the message box in Codex's page (codexPlus.planBar): one line saying where the conversation's work
  * plan stands. The page script draws and positions the bar using Agent Plus's shared fragment in src/page/plan-bar.js;
- * this file gets each conversation's summary from Agent Plus and runs one of its two commands when the bar is clicked.
- * A click on the supervisor label at the bar's right end opens the lead supervisor's conversation with
- * agentPlus.openConversation, for the lead the summary that page was sent names and no other.
+ * this file gets each conversation's summary from Agent Plus and runs one of its two commands when the bar or its
+ * questions part is clicked. A click on the bar's supervisor label, which names the conversation's lead supervisor,
+ * opens that supervisor's conversation with agentPlus.openConversation.
  *
  * The summary, the change event and the two commands are Agent Plus's planSummary feature (docs/protocol.md there). An
  * Agent Plus without it gives no summaries, so no page draws a bar. Each request for a summary makes Agent Plus follow
@@ -85,7 +85,6 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
   /* The message for the page showing `sessionId`, which is '' while the page has no conversation yet. */
   const view = (sessionId, opts) => (sub ? { type: PAGE_TYPE, on: true, summary: summaryOf(sessionId, opts) } : NO_BAR);
 
-  /* The lead supervisor in the kept summary of `sessionId`, as { sourceId, sessionId, title }, or null. */
   function leadOf(sessionId) {
     const s = kept.get(sessionId);
     const lead = s && s.supervisors && typeof s.supervisors === 'object' ? s.supervisors.lead : null;
@@ -95,9 +94,8 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
 
   /*
    * A click on the bar ('open'), on its questions part ('answer') or on its supervisor label ('supervisor', with
-   * `lead`, the { sourceId, sessionId } the page's label names). The label is opened only when it names the lead of
-   * the summary kept for that conversation: one drawn from a summary since replaced opens nothing, and the page has
-   * been sent the newer bar.
+   * `lead`, the { sourceId, sessionId } the page sent). A label drawn from an earlier summary whose lead has
+   * since changed or gone opens nothing: the page has been sent the newer bar.
    */
   async function act(sessionId, action, lead) {
     if (!sub || !usableId(sessionId)) return false;

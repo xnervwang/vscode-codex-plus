@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The host's side of the plan bar (codexPlus.planBar, src/plan-bars.js) listens to Agent Plus's planSummary only while
- * the setting is on. A click on the bar's supervisor label opens the lead the summary names, and only that one.
+ * the setting is on. A click on the bar's supervisor label opens the conversation of the lead supervisor the summary
+ * names, and of no one else.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -17,7 +18,7 @@ const Y = '01a2f3f3-0000-7000-8000-0000000000d2';
 const summaryFor = (id, open, questions) => ({ total: open + 1, done: 1, counts: { discussing: 0, todo: open - 1, doing: 1, waiting: 0, parked: 0, done: 1 },
   current: { number: '2', title: `Work of ${id.slice(-2)}`, state: 'doing', dim: false }, allDone: false, questions,
   open: [{ number: '2', title: `Work of ${id.slice(-2)}`, state: 'doing', depth: 1 }] });
-/* supervisors in a summary (Agent Plus's docs/protocol.md, Plan bar): a lead of another agent and an observer. */
+/* supervisors in a summary (Agent Plus's docs/protocol.md, Plan bar). */
 const LEAD = { sourceId: 'claude-code', sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', open: false };
 const WATCH = { sourceId: 'codex', sessionId: Y, title: 'Two', open: true };
 const SUPERVISORS = { lead: LEAD, observers: [WATCH], manages: 0 };
@@ -172,8 +173,8 @@ module.exports = async ({ eq, tmp, root }) => {
 
   core2.plans[X] = Object.assign(summaryFor(X, 2, 3), { supervisors: SUPERVISORS });
   core2.fire({ sourceId: 'codex', sessionId: X });
-  eq(last('tab on X').summary.supervisors, SUPERVISORS, 'the supervisors in the summary reach the page of that conversation in the '
-    + 'codex-extras-plan-bar message, as Agent Plus gave them');
+  eq(last('tab on X').summary.supervisors, SUPERVISORS, 'the page showing that conversation gets the same supervisors in its '
+    + 'codex-extras-plan-bar message');
   opened.length = 0;
   const supClick = (from, who) => globalThis.__codexExtrasMessage(from.webview,
     Object.assign({ type: 'codex-extras', kind: 'planBar', action: 'supervisor' }, who), provider);
@@ -183,8 +184,9 @@ module.exports = async ({ eq, tmp, root }) => {
   supClick(onX, { sourceId: 7, sessionId: null });
   supClick(fresh, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
   await new Promise((r) => setTimeout(r, 20));
-  eq(opened, [OPENED_LEAD], 'a click on the supervisor label in a page opens the lead that page\'s conversation has; the same lead '
-    + 'sent from a page whose conversation it does not lead, an observer, ids that are not strings, or a page with no conversation, open nothing');
+  eq(opened, [OPENED_LEAD], 'a click on the supervisor label in a page opens the lead that page\'s conversation has, and nothing opens '
+    + 'for the same lead sent from a page whose conversation it does not lead, for an observer, for ids that are not strings or from a '
+    + 'page with no conversation');
 
   const asking = core2.asked.length, xSent = barsTo('tab on X').length;
   globalThis.__codexExtrasMessage(onX.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);
