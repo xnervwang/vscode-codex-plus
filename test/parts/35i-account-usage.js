@@ -54,9 +54,9 @@ module.exports = async ({ eq }) => {
   eq([v.account, v.windows], [[{ label: 'Email', value: 'demo.user@example.com' }, { label: 'Plan', value: 'Pro' }], [{ name: '5h', usedPercent: 23, resetsAt: 1794300000 }, { name: 'Weekly', usedPercent: 61, resetsAt: 1794800000 }]],
     'a ChatGPT account shows its email and plan, and each window\'s share used with when it resets');
   eq(JSON.stringify(v).includes('12.50'), false, 'and no credit balance or other amount of money');
+  const before = asked.length;
   au.heard('account/rateLimits/updated', { rateLimits: { primary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 1794300000 }, secondary: null } });
   eq(au.view().windows.map((w) => w.usedPercent), [40, 61], 'an update is merged into the last answer: what it leaves out stays');
-  const before = asked.length;
   await new Promise((r) => setImmediate(r));
   eq([asked.slice(before).map(([m]) => m), au.view().windows.map((w) => w.usedPercent)],
     [['account/read', 'account/rateLimits/read', 'account/usage/read'], [23, 61]],
