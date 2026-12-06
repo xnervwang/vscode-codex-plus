@@ -29,6 +29,7 @@
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const fakeHome = require('./lib/fake-home');
 
 const SCALE = 2;
 /* VS Code takes the device scale factor only on its command line, which lib/window.js builds; this adds it to the
@@ -1647,6 +1648,35 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return union([await tabsBox(), await part(PARTS.editor)]);
     });
     await setting('reopenClosedSessionShortcut', undefined);
+
+    /* A long message on the user's side, folded at codexPlus.foldedMessageLines (src/page-code.js). */
+    const longOne = fakeHome.long(profile.codexHome, { folder: profile.folder });
+    const longPage = () => frameWhere((want) => document.querySelectorAll('[data-turn-key]').length > 0 && innerWidth > 600 && document.body.innerText.includes(want), 60000, 'Check 01');
+    await look('long-message-folded', {
+      expect: `The conversation "${longOne.title}" open in a tab. Its last message from the user, ${fakeHome.LONG_LINES} short lines from "Check 01" on, `
+        + 'shows its first 7 lines and then a line with only an ellipsis, with Codex\'s own "Show more" under the text inside the bubble. '
+        + 'The message keeps its bar down the leading edge and light blue ground, and the reply under it is shown.',
+    }, async () => {
+      await exec('codexPlus.openThreadInTab', longOne.id);
+      if (!await longPage()) tell('the conversation with the long message was not drawn within 60 s');
+      await sleep(1500);
+      return part(PARTS.editor);
+    });
+    await look('long-message-unfolded', {
+      expect: `After a click on Show more the whole message shows, all ${fakeHome.LONG_LINES} lines from "Check 01" to "Check ${fakeHome.LONG_LINES}", with "Show less" under it in place of Show more.`,
+    }, async () => {
+      const f = await longPage();
+      const clicked = f ? await f.evaluate(() => {
+        const b = [...document.querySelectorAll('button[aria-expanded]')].find((x) => /^Show more/.test((x.textContent || '').trim()));
+        if (b) b.click();
+        return !!b;
+      }).catch(() => false) : false;
+      if (!clicked) tell('no Show more button was found to click');
+      await sleep(1000);
+      return part(PARTS.editor);
+    });
+    await exec('workbench.action.closeActiveEditor');
+    await sleep(1000);
 
     /* ═══ Agent Plus ═══ */
     await look('work-plan-view', {
