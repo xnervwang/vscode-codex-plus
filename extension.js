@@ -704,6 +704,7 @@ async function activate(context) {
         planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action, lead) => planBars.act(id, action, lead),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
         createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0,
+        listedIds: () => new Set((reader.threads() || []).map((t) => t.id)),
         /* The processes the last scan found holding a conversation's writer lock, other than this window's own
            app-server (src/codex-source.js holdersOf). The notification shown when the page stops retrying names them. */
         lockHolders: (id) => source.holdersOf(id) });

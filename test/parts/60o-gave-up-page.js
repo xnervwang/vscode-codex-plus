@@ -7,8 +7,9 @@
  * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
  * its html. A tab restored behind another gets that when nobody shows it in time. The patch sees Codex set that page on
  * a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced (src/broken-pages.js), so
- * the page starts when its tab is shown. The webview here keeps its html behind an accessor on
- * its class, as VS Code's does.
+ * the page starts when its tab is shown. A page of Codex's sidebar has the same 30 seconds; its views are never handed
+ * over, so the patch finds them on Codex's provider, in the Set Codex keeps them in, the first time it looks at the
+ * sidebar. The webview here keeps its html behind an accessor on its class, as VS Code's does.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -80,5 +81,24 @@ module.exports = async ({ eq, tmp, root }) => {
   plain.html = GAVE_UP;
   await tick(60);
   eq([plain.html, Object.getOwnPropertyDescriptor(plain, 'html').writable], [GAVE_UP, true], 'a webview with html as a plain property of its own is not touched');
+
+  /* Codex's sidebar: the view it made last, and the other one it keeps in its Set of views. */
+  const view = (webview, visible) => ({ webview, visible, onDidChangeVisibility() { return { dispose() {} }; } });
+  const side = new Webview();
+  side.html = '<html>codex page</html>';
+  const second = new Webview();
+  second.html = '<html>codex page</html>';
+  provider.sidebarView = view(side, true);
+  provider.sidebarViews = new Set([provider.sidebarView, view(second, false)]);
+  patching.sidebarShowing();
+  eq([side.html, side.sets], ['<html>codex page</html>', 1], 'looking at the sidebar leaves its page\'s html as it is');
+  side.html = GAVE_UP;
+  await tick(60);
+  eq([again.test(side.html), side.sets], [true, 3], 'the sidebar\'s page that gets "Codex could not start" is given back the html it replaced, once');
+  eq([logged.includes('Codex gave up on the page in Codex\'s sidebar before it started, and put its "Codex could not start" in it'),
+    logged.includes('loaded the page in Codex\'s sidebar again')], [true, true], 'and the log names the sidebar');
+  second.html = GAVE_UP;
+  await tick(60);
+  eq(again.test(second.html), true, 'so is the page of the other sidebar view Codex keeps');
   for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } }
 };

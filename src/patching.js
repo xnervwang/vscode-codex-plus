@@ -108,14 +108,19 @@ const sidebarBefore = new Map();
 /*
  * When a temporary conversation was last asked for in a New tab or in the sidebar (expectTemporary), or 0.
  * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary. In the sidebar, the next conversation it moves
- * to within TEMPORARY_SIDEBAR_MS that was begun after the request is the temporary one. A conversation
- * Codex lists as begun more than TEMPORARY_SLACK_MS before the request is an existing one, never handed over: Codex
- * keeps some begin times to the second.
+ * to within TEMPORARY_SIDEBAR_MS that was begun after the request is the temporary one. A conversation begun before
+ * the request is an existing one, never handed over (begunBefore).
  */
 let temporaryTab = 0, temporarySidebar = 0;
 const TEMPORARY_WAIT_MS = 15000;
 const TEMPORARY_SIDEBAR_MS = 30 * 60e3;
 const TEMPORARY_SLACK_MS = 1000;
+/* The ids of every thread Codex listed when a temporary conversation was asked for, by the time of the request, for
+   the newest ASKED_KEPT requests (deps.listedIds). */
+const listedWhenAsked = new Map();
+const ASKED_KEPT = 8;
+/* Longer than Codex keeps a thread it made ahead of a first message: 4.75 minutes in 26.1201. */
+const PREWARM_KEPT_MS = 10 * 60e3;
 const approvals = createApprovals();
 /* How many answers the user owed at the last redraw, per conversation, so a chime rings on a new one rather than on
    every pass while the same request is still waiting. */
@@ -228,22 +233,29 @@ function sidebarThread() { return sidebar; }
 /*
  * The conversation Codex's sidebar shows now: the one it last went to, while one of its sidebar views is visible; ''
  * otherwise. Visibility is Codex's own WebviewView's, whose changes are listened to once per view, so the session list
- * redraws on the event rather than on a poll.
+ * redraws on the event rather than on a poll. Codex keeps its views in a Set (26.1201) or an array.
+ *
+ * The first time a view is seen here its page is also watched for Codex's "Codex could not start" (watchGaveUp). The
+ * Codex source asks sidebarShowing() on every poll, so that happens within POLL_MS of Codex making the view, well
+ * inside the 30 seconds Codex gives its page.
  */
 const onSidebar = new Set();
 const heardViews = new WeakSet();
 function sidebarViews() {
   const p = state.provider;
   if (!p) return [];
-  return [p.sidebarView, ...(Array.isArray(p.sidebarViews) ? p.sidebarViews : [])].filter((v) => v && typeof v === 'object');
+  const more = p.sidebarViews instanceof Set || Array.isArray(p.sidebarViews) ? [...p.sidebarViews] : [];
+  return [...new Set([p.sidebarView, ...more])].filter((v) => v && typeof v === 'object');
 }
 function sidebarChanged() {
   for (const fn of [...onSidebar]) { try { fn(); } catch (e) { if (deps && deps.log) deps.log(`sidebar: ${e.message}`); } }
 }
 function hearSidebar() {
   for (const v of sidebarViews()) {
-    if (heardViews.has(v) || typeof v.onDidChangeVisibility !== 'function') continue;
+    if (heardViews.has(v)) continue;
     heardViews.add(v);
+    watchGaveUp(v);
+    if (typeof v.onDidChangeVisibility !== 'function') continue;
     try { v.onDidChangeVisibility(() => sidebarChanged()); } catch (_) { /* a view going away */ }
   }
 }
@@ -1504,16 +1516,34 @@ function onAccountNotification(fn) {
  * (deps.isTemporary) decides the hourglass.
  */
 function expectTemporary(where) {
-  if (where === 'sidebar') temporarySidebar = Date.now();
-  else temporaryTab = Date.now();
+  const at = Date.now();
+  if (where === 'sidebar') temporarySidebar = at;
+  else temporaryTab = at;
+  let listed = null;
+  try { listed = deps && typeof deps.listedIds === 'function' ? deps.listedIds() : null; } catch (_) { listed = null; }
+  if (listed instanceof Set) {
+    listedWhenAsked.set(at, listed);
+    while (listedWhenAsked.size > ASKED_KEPT) listedWhenAsked.delete(listedWhenAsked.keys().next().value);
+  }
   if (deps && deps.log) deps.log(`a temporary conversation is asked for in ${where === 'sidebar' ? 'Codex\'s sidebar' : 'a New tab'}`);
 }
 const temporaryNow = (thread) => { try { return !!(thread && deps && deps.isTemporary && deps.isTemporary(thread)); } catch (_) { return false; } };
-/* Whether Codex lists `id` as begun before `asked` (deps.createdAt, 0 for one it does not list yet). */
+/*
+ * Whether conversation `id` was begun before a temporary conversation was asked for at `asked`. Codex lists a thread
+ * only once its first message has been sent, so a thread in Codex's list at the request had been begun by then, and
+ * one missing from it had not, give or take the age of that list, one poll of the reader's snapshot at most. When Codex
+ * made the thread (deps.createdAt, 0 for one it does not list yet) does not say so by itself: as a new conversation
+ * page is drawn, Codex makes a thread ahead of its first message and gives it to the next new conversation begun in
+ * that folder, in whichever page, up to minutes later. That time decides only for a thread made more than
+ * PREWARM_KEPT_MS before the request, and when no list was taken at the request, allowing TEMPORARY_SLACK_MS for the
+ * times Codex keeps to the second.
+ */
 function begunBefore(id, asked) {
   let at = 0;
   try { at = deps && deps.createdAt ? Number(deps.createdAt(id)) || 0 : 0; } catch (_) { at = 0; }
-  return at > 0 && at < asked - TEMPORARY_SLACK_MS;
+  if (at > 0 && at < asked - PREWARM_KEPT_MS) return true;
+  const listed = listedWhenAsked.get(asked);
+  return listed ? listed.has(id) : at > 0 && at < asked - TEMPORARY_SLACK_MS;
 }
 const notHanded = (id) => { if (deps && deps.log) deps.log(`conversation ${id} was begun before the temporary conversation was asked for, so it is not handed to Agent Plus`); };
 function handTemporary(id, asked) {
@@ -1549,9 +1579,10 @@ function loadAgain(webview, opts) {
  * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
  * its html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
  * another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a slow machine.
- * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. VS Code's webview takes its
- * html through an accessor on its class, so an accessor of the same name on the webview itself sees Codex set that
- * page, and the html before it, and passes every value on.
+ * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. A page of Codex's sidebar
+ * has the same 30 seconds and is watched the same way (hearSidebar). VS Code's webview takes its html through an
+ * accessor on its class, so an accessor of the same name on the webview itself sees Codex set that page, and the html
+ * before it, and passes every value on.
  */
 const GAVE_UP = /<title>Codex could not start<\/title>/;
 function watchGaveUp(panel) {
