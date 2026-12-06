@@ -1933,10 +1933,15 @@ function sayNotSupported(vscode, dir) {
 async function ensurePatched(vscode, context, log, mode) {
   const dir = codexPath(vscode);
   if (!dir) { state.reason = 'the Codex extension is not installed'; return; }
-  /* A target that has to find its file first (src/page-code.js) does so here, reading Codex's files without blocking. */
-  for (const t of targets) if (typeof t.prepare === 'function') await t.prepare(dir).catch(() => '');
+  /* A target that has to find its file first (src/page-code.js) and cannot tell where it is without reading all of
+     Codex's page files is left out of this pass; once the read finds the file, a new pass patches it. */
+  const finding = targets.filter((t) => typeof t.prepare === 'function' && !t.located(dir));
+  for (const t of finding) {
+    t.prepare(dir).then((file) => (file && mode !== 'off' ? ensurePatched(vscode, context, log, mode) : undefined))
+      .catch((e) => log(`patch ${t.name}: ${e.message}`));
+  }
   const states = linked.map((t) => t.status(dir));
-  const due = targets.filter((t) => t.standsAlone && t.status(dir) !== 'patched');
+  const due = targets.filter((t) => t.standsAlone && !finding.includes(t) && t.status(dir) !== 'patched');
   const linkedDone = states.every((s) => s === 'patched');
   const sayLeftOut = () => { for (const m of leftOut(dir)) log(leftOutLine(m)); };
   if (linkedDone && !due.length) { state.reason = state.active ? 'connected' : 'patched; reload to connect'; sayLeftOut(); return; }

@@ -79,15 +79,24 @@ async function holders(dir) {
   return out;
 }
 
+/** Whether the file with the fold is known, or known to be missing, without reading every file. */
+const located = (dir) => quick(dir) !== null;
+
+/* The read of every file under way for each Codex install, so that a second pass waits for the same one. */
+const reading = new Map();
 /** Finds the file with the fold, reading every file of the page code if need be. Resolves to its path or ''. */
-async function prepare(dir) {
+function prepare(dir) {
   const q = quick(dir);
-  if (q !== null) return q;
-  const all = await holders(dir);
-  /* Two files with it would leave one of them folding at Codex's count. */
-  const file = all.length === 1 ? all[0] : '';
-  scanned.set(dir, file);
-  return file;
+  if (q !== null) return Promise.resolve(q);
+  if (!reading.has(dir)) {
+    reading.set(dir, holders(dir).then((all) => {
+      /* Two files with it would leave one of them folding at Codex's count. */
+      const file = all.length === 1 ? all[0] : '';
+      scanned.set(dir, file);
+      return file;
+    }).finally(() => reading.delete(dir)));
+  }
+  return reading.get(dir);
 }
 
 const fileOf = (dir) => quick(dir) || path.join(folders(dir)[0], 'the file that folds user messages');
@@ -118,5 +127,5 @@ const target = patchTarget({
 
 module.exports = {
   id: 'openai.chatgpt', name: 'Codex page code', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, KEY, KNOWN, EDITS,
-  patchSource, usableBackup, prepare, holders, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
+  patchSource, usableBackup, located, prepare, holders, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
 };

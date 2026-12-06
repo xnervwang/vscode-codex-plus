@@ -75,8 +75,10 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const b = site('renamed');
   const moved = path.join(b.async, '900001.dddd.js');
   fs.writeFileSync(moved, STAND_IN);
-  eq(code.status(b.dir), 'missing', 'a file under a number never seen is not found without reading the files');
-  eq(await code.prepare(b.dir), moved, 'prepare() reads them and finds it');
+  eq([code.status(b.dir), code.located(b.dir)], ['missing', false], 'a file under a number never seen is not found without reading the files');
+  const both = [code.prepare(b.dir), code.prepare(b.dir)];
+  eq(await both[0], moved, 'prepare() reads them and finds it');
+  eq([await both[1], code.located(b.dir)], [moved, true], 'a second prepare() during the read gets the same answer, and the file is then located');
   eq(code.apply(b.dir).current, true, 'and it can then be patched');
   eq(code.targetFile(b.dir), moved, 'found from then on by its backup');
   code.restore(b.dir);
