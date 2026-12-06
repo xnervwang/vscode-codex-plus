@@ -7144,6 +7144,13 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           await allow.locator('.dialog-buttons .monaco-button').filter({ hasText: 'Open' }).first().click({ timeout: 5000 });
         }
       };
+      /* Any page that starts showing a conversation reports it the way the sidebar does (src/patching.js, window
+         broadcasts), so the patch takes a conversation a tab shows for that tab's, never the sidebar's, and says nothing
+         of it. An earlier step can leave this one open in a tab. */
+      const closedTabs = await call(`${OWN} const p = own('patching'); let n = 0;
+        for (const [x, r] of [...p._registry]) if (r.thread === arg) { try { x.dispose(); n++; } catch (_) { /* gone */ } }
+        return n;`, t.id);
+      if (closedTabs) note(`${stepNow}: ${closedTabs} tab(s) an earlier step left on "${t.title}" were closed before the sidebar was sent there`);
       await toSidebar(t.id);
       const passed = await until(() => ownLog().includes(`conversation ${t.id} was begun before the temporary conversation was asked for`), SIDEBAR_UP_MS, 500);
       if (ownLog().split(GAVE_UP_SIDE).length > gaveUpBefore) note(`${stepNow}: Codex gave up on its sidebar's page before it started, and Codex Plus loaded the page again`);
