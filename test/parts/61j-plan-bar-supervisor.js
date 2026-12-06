@@ -101,6 +101,20 @@ module.exports = async ({ eq, root }) => {
   eq(label() && label().text, '管着 3 个对话', 'in Chinese too');
   p.send(view({}));
 
+  const MINE = (id, title) => ({ sourceId: 'codex', sessionId: id, title, open: true });
+  p.send(bar(withSupervisors({ lead: null, observers: [], leading: [MINE('l1', 'One'), MINE('l2', 'Two')],
+    observing: [MINE('o1', 'Three')], manages: 3, self: { sourceId: 'codex', sessionId: 'me' } })));
+  eq(label() && [label().text, label().role], ['Leads 2 · Observes 1', null], 'with a core that lists what a supervisor leads and '
+    + 'observes, its own label counts each, and is not a button of its own, as this page has no list of them to show');
+  p.posted.length = 0;
+  labelEl().bubble('click');
+  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'so a click on it shows the plan');
+  p.send(view({ supervisorLanguage: 'chinese' }));
+  eq(label() && label().text, '领头 2 · 观察 1', 'in Chinese too');
+  p.send(view({}));
+  p.send(bar(withSupervisors({ lead: null, observers: [], leading: [], observing: [MINE('o1', 'Three')], manages: 1 })));
+  eq(label() && label().text, 'Observes 1', 'and a part with nothing in it is left out');
+
   p.send(bar(PLAN));
   eq([!!drawn(), label()], [true, null], 'and a summary whose supervisors are gone takes the label away, leaving the bar');
 
