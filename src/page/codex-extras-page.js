@@ -1907,8 +1907,8 @@
   var view = { timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true, replyFigures: true,
     replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true,
     supervisorLanguage: 'auto', displayLanguage: '', foldLines: 8 };
-  /* The patched page code reads this when it draws a message of the user's (src/page-code.js); below 2 it keeps Codex's
-     own count. */
+  /* The patched page code reads this when it draws a user message (src/page-code.js); below 2 it keeps Codex's own
+     count. */
   var setFoldLines = function () { try { globalThis.codexExtrasFoldLines = view.foldLines; } catch (e) { /* none */ } };
   setFoldLines();
   /* Each turn's model, effort and context as the host read them from the rollout, by turn id: { turnId: text }. They

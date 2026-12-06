@@ -2476,8 +2476,6 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await pageSetting('contextMeter', 'the meter goes', (x) => !x.meter && x.info);
     });
 
-    /* The fold of a long message of the user's at codexPlus.foldedMessageLines (src/page-code.js): Codex's collapsible text
-       shows one line less than the count and an ellipsis on the last line, with Show more under it. */
     await step('a long message of the user\'s folded at codexPlus.foldedMessageLines', async () => {
       const t = fakeHome.long(profile.codexHome, { folder: profile.folder });
       const first = fakeHome.LONG_TEXT.split('\n')[0];
@@ -2514,14 +2512,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (!check(!!f, 'the conversation with a long message opens in a tab and draws the message')) return;
         const folded = await fold(f);
         check(folded.button === 'Show more' && folded.expanded === 'false' && folded.maxHeight === '7lh' && folded.lines === 7,
-          `with the default of 8, the ${fakeHome.LONG_LINES}-line message is folded to 7 lines and an ellipsis, with Show more under it`, folded);
+          'at the default of 8, the message folds to 7 lines and an ellipsis, with Show more under it', folded);
         await shot('long-message-folded');
         await f.evaluate((text) => {
           const b = [...document.querySelectorAll('button[aria-expanded]')].find((x) => /^Show more/.test((x.textContent || '').trim()) && (x.parentElement.textContent || '').includes(text));
           if (b) b.click();
         }, first).catch(() => {});
         const open = await until(async () => { const x = await fold(f); return x.button === 'Show less' && x; }, 10000, 300) || await fold(f);
-        check(open.expanded === 'true' && open.lines >= fakeHome.LONG_LINES, 'Show more shows the whole message, with Show less under it', open);
+        check(open.expanded === 'true' && open.lines >= fakeHome.LONG_LINES, 'a click on Show more unfolds the whole message, and the button then reads Show less', open);
         await setting('foldedMessageLines', 20);
         f = await openIt();
         const whole = f ? await fold(f) : null;

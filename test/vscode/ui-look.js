@@ -1656,7 +1656,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await look('long-message-folded', {
       expect: `The conversation "${longOne.title}" open in a tab. Its last message from the user, ${fakeHome.LONG_LINES} short lines from "Check 01" on, `
         + 'shows its first 7 lines and then a line with only an ellipsis, with Codex\'s own "Show more" under the text inside the bubble. '
-        + 'The message keeps its bar down the leading edge and light blue ground, and the reply under it is shown.',
+        + 'The message keeps its bar down the leading edge and its light blue ground, and the reply below it shows.',
     }, async () => {
       await exec('codexPlus.openThreadInTab', longOne.id);
       longOpened = true;

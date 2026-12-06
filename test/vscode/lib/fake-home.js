@@ -113,8 +113,9 @@ function held(home, { folder }) {
   return HELD;
 }
 
-/* A conversation whose last message from the user is LONG_LINES lines long, for the step on the fold of a long message.
-   It is in ELSEWHERE's folder, like HELD, so that nothing before that step lists it. */
+/* A conversation whose last message from the user is LONG_LINES lines long, enough to fold at the default of 8 of
+   codexPlus.foldedMessageLines but not at 20, for the long message steps of ui.js and ui-look.js. It is in ELSEWHERE's
+   folder, like HELD, so that nothing before those steps lists it. */
 const LONG = { id: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a74', title: 'Plan the release checklist for the inventory sync' };
 const LONG_LINES = 14;
 const LONG_TEXT = Array.from({ length: LONG_LINES }, (_, i) => `Check ${String(i + 1).padStart(2, '0')}: confirm step ${i + 1} of the release checklist.`).join('\n');

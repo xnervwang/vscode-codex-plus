@@ -4,10 +4,9 @@
 
 'use strict';
 /*
- * The patch to the code of Codex's page (src/page-code.js), which makes Codex fold a message of the user's at the line
- * count the page script sets instead of at Codex's 20: finding the one file with the fold among the page's files, the
- * edit on a stand-in of Codex's collapsible text and on each Codex installed here, and applying and restoring it on a
- * copy. Codex's installed files are only read.
+ * The patch to the code of Codex's page (src/page-code.js), which makes Codex fold a user message at the line count
+ * the page script sets instead of at Codex's 20: the edit on a stand-in of Codex's collapsible text and on each Codex
+ * installed here, and applying and restoring it on a copy. Codex's installed files are only read.
  */
 const fs = require('fs');
 const os = require('os');
@@ -30,7 +29,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const adapters = require('../../src/adapters');
   const listed = adapters.find((t) => t.name === 'Codex page code');
   eq([!!listed, listed && listed.standsAlone, typeof (listed && listed.prepare)], [true, true, 'function'],
-    'the page code is one of the patch targets, applied on its own, with a prepare() that finds its file first');
+    'adapters lists the page code target, which stands alone and has a prepare() that finds the Codex file the target patches');
 
   /* Codex's collapsible text in the shape 26.1201.41126 minifies it to, reduced to what the edit anchors on. */
   const STAND_IN = 'export function S(e){let x,V=f(61),{children:$,promptId:K,previewFormat:Q,collapsedLineCount:H,collapseIndicator:Y,'
@@ -49,12 +48,12 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const a = site('known');
   const file = path.join(a.async, `${code.KNOWN[0]}.cccc.js`);
   fs.writeFileSync(file, STAND_IN);
-  eq(await code.prepare(a.dir), file, 'prepare() finds the file named with a number the fold was seen in');
-  eq(code.status(a.dir), 'clean', 'which is clean before the patch');
+  eq(await code.prepare(a.dir), file, 'prepare() finds the file under a number in KNOWN');
+  eq(code.status(a.dir), 'clean', 'status() says clean before the patch');
   const r = code.apply(a.dir);
   eq([r.current, r.changed], [true, true], 'apply() patches it', r);
-  eq(code.status(a.dir), 'patched', 'and status() then says patched');
-  eq(fs.readFileSync(file + code.BACKUP_SUFFIX, 'utf8'), STAND_IN, 'with the original kept as the backup');
+  eq(code.status(a.dir), 'patched', 'status() says patched afterwards');
+  eq(fs.readFileSync(file + code.BACKUP_SUFFIX, 'utf8'), STAND_IN, 'the backup holds the original');
 
   /* What the patched default gives, run as the module it is. */
   const patched = fs.readFileSync(file, 'utf8');
@@ -70,7 +69,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
 
   eq(code.apply(a.dir).changed, false, 'a second apply() leaves the patched file as it is');
   eq(code.restore(a.dir).changed, true, 'restore() puts the original back');
-  eq([fs.readFileSync(file, 'utf8') === STAND_IN, fs.existsSync(file + code.BACKUP_SUFFIX)], [true, false], 'byte for byte, and removes the backup');
+  eq([fs.readFileSync(file, 'utf8') === STAND_IN, fs.existsSync(file + code.BACKUP_SUFFIX)], [true, false], 'the restored file is the original byte for byte, and its backup is gone');
 
   /* A restore in one window and a patch in another at the same moment, as for the other targets (50-patch.js): the
      patch is run from inside the restore's rename, right after the original lands. */
@@ -92,30 +91,30 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const b = site('renamed');
   const moved = path.join(b.async, '900001.dddd.js');
   fs.writeFileSync(moved, STAND_IN);
-  eq([code.status(b.dir), code.located(b.dir)], ['missing', false], 'a file under a number never seen is not found without reading the files');
+  eq([code.status(b.dir), code.located(b.dir)], ['missing', false], 'a file under a number KNOWN does not list is not found without reading the files');
   const both = [code.prepare(b.dir), code.prepare(b.dir)];
   eq(await both[0], moved, 'prepare() reads them and finds it');
-  eq([await both[1], code.located(b.dir)], [moved, true], 'a second prepare() during the read gets the same answer, and the file is then located');
-  eq(code.apply(b.dir).current, true, 'and it can then be patched');
+  eq([await both[1], code.located(b.dir)], [moved, true], 'a second prepare() during the read gets the same file; located() is then true');
+  eq(code.apply(b.dir).current, true, 'apply() then patches it');
   eq(code.targetFile(b.dir), moved, 'found from then on by its backup');
   code.restore(b.dir);
 
   const c = site('twice');
   fs.writeFileSync(path.join(c.async, '900002.eeee.js'), STAND_IN);
   fs.writeFileSync(path.join(c.async, '900003.ffff.js'), STAND_IN);
-  eq([await code.prepare(c.dir), code.status(c.dir)], ['', 'missing'], 'two files with the fold are patched neither, as one would keep folding at Codex\'s count');
+  eq([await code.prepare(c.dir), code.status(c.dir)], ['', 'missing'], 'with two files holding the fold, neither is patched: patching one would leave the other folding at Codex\'s count');
 
   const d = site('reshaped');
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('et=void 0===H?20:H', 'et=H??20'));
   const no = code.apply(d.dir);
-  eq([no.current, /not supported yet$/.test(no.message)], [false, true], 'a Codex whose fold is written another way is left alone, as a build not supported yet', no);
+  eq([no.current, /not supported yet$/.test(no.message)], [false, true], 'a Codex whose fold is written another way is left alone and reported as not supported yet', no);
 
   const installs = codexInstalls();
   if (!installs.length) note('no Codex extension installed here: the page code edit was not checked against a real build');
   for (const dir of installs) {
     const name = path.basename(dir);
     const found = await code.holders(dir);
-    if (found.length !== 1) { bad(`${name}: ${found.length} files of Codex's page code hold the fold, expected one`); continue; }
+    if (found.length !== 1) { bad(`${name}: the fold is in ${found.length} files of Codex's page code, expected one`); continue; }
     const at = path.basename(found[0]);
     const backup = found[0] + code.BACKUP_SUFFIX;
     const p = code.patchSource(fs.readFileSync(fs.existsSync(backup) ? backup : found[0], 'utf8'));

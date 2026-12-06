@@ -98,7 +98,7 @@ async function newest() {
       execFileSync('unzip', ['-q', vsix, 'extension/webview/assets/*.js', 'extension/bin/*/codex', 'extension/bin/*/codex.exe', '-d', work], { stdio: 'ignore' });
     } catch (_) { /* a pattern matching nothing, the .exe on any platform but Windows, is not an error here */ }
     const folds = await pageCode.holders(dir);
-    if (folds.length !== 1) { failed++; console.log(`FAIL  page code: ${folds.length} files hold the fold of a user message, expected one`); }
+    if (folds.length !== 1) { failed++; console.log(`FAIL  page code: the fold of a user message is in ${folds.length} files, expected one`); }
     else {
       const pc = pageCode.patchSource(fs.readFileSync(folds[0], 'utf8'));
       const at = path.basename(folds[0]);

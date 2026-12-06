@@ -123,7 +123,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(host.targetFile(copy), origHost);
     fs.writeFileSync(page.targetFile(copy), origPage);
     fs.writeFileSync(manifest.targetFile(copy), origMan);
-    /* The page code target finds its file among the page's files, and has its own checks (50e-page-code.js). */
+    /* The page code target has no fixed file to copy, and has its own checks (50e-page-code.js). */
     const targets = require('../../src/adapters').filter((t) => t.name !== 'Codex page code');
     eq(targets.map((t) => t.apply(copy).current), [true, true, true], 'the three targets apply to a copy');
     eq(targets.map((t) => t.status(copy)), ['patched', 'patched', 'patched'], 'and report themselves patched');

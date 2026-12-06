@@ -4,18 +4,17 @@
 
 'use strict';
 /*
- * The patch target in the code of Codex's page: the number of lines at which Codex folds a message of the user's behind
- * Show more, which is 20 in Codex. The patch has the page read it from globalThis.codexExtrasFoldLines, which the page
- * script sets from codexPlus.foldedMessageLines, and keeps Codex's own number while that is not set, as without the page
- * script. Only messages drawn in the user's tone change; Codex passes its own counts everywhere else.
+ * The patch target in Codex's page code for the line count at which a user message folds behind Show more, 20 in
+ * Codex. The patch has the page read the count from globalThis.codexExtrasFoldLines, which this extension's page script
+ * sets from codexPlus.foldedMessageLines, and keeps Codex's own count while the global is unset or below 2, as without
+ * the page script. Only the default for messages Codex draws with textTone "user-message" changes; a count Codex
+ * passes is left alone.
  *
  * Codex's page code is several thousand files under webview/assets, named by a number and a hash that change from one
- * build to the next. The one with the fold is found by its content: once a backup exists, by the backup's name; else
- * among the files named with a number this target has seen hold it (KNOWN); else by reading every file, which takes a
- * few seconds and is done once per Codex install, without holding up the extension host (prepare). A page built after
- * the patch runs the patched file.
- *
- * It stands alone: Codex's page works the same without it, only folding at its own 20 lines.
+ * build to the next, so the one with the fold is found by its content. Reading every file for it takes a few seconds;
+ * it is done once per Codex install, without holding up the extension host (prepare), and skipped when the backup this
+ * target keeps of the original or a number in KNOWN leads to the file. A page that is already open keeps the code it
+ * loaded.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,10 +25,10 @@ const VERSION = 1;
 const ANY_MARK = '/*CODEX-EXTRAS-FOLD v';
 const MARK = `${ANY_MARK}${VERSION}*/`;
 const BACKUP_SUFFIX = '.codex-extras-fold.bak';
-/* The description Codex gives its Show more label, which only the file with the fold holds; Codex's translations name
-   the label by its id. */
+/* The description Codex gives its Show more label. It appears only in the file with the fold, since Codex's
+   translations name the label by its id. */
 const KEY = 'Button label for expanding a truncated user message';
-/* The numbers the file with the fold had, newest first: 26.1201.41126 */
+/* The numbers that file has had, newest first, and the Codex builds they came from: 26.1201.41126 */
 const KNOWN = ['754838'];
 const GLOBAL = 'globalThis.codexExtrasFoldLines';
 
@@ -45,10 +44,11 @@ const folders = (dir) => [path.join(dir, 'webview', 'assets', 'async'), path.joi
 const namesIn = (d) => { try { return fs.readdirSync(d); } catch (_) { return []; } };
 const holds = (file) => { try { return fs.readFileSync(file, 'utf8').includes(KEY); } catch (_) { return false; } };
 
-/* The file with the fold for each Codex install read in full by prepare(), '' where none was found. */
+/* What prepare()'s full read found for each Codex install: the file with the fold, or '' for none or more than one. */
 const scanned = new Map();
 
-/* The file with the fold, found without reading the other files; '' when a full read found none, null when unknown. */
+/* The file with the fold, found without reading the other files; '' when a full read found no single one, null when
+   unknown. */
 function quick(dir) {
   for (const d of folders(dir)) {
     const backup = namesIn(d).find((n) => n.endsWith(`.js${BACKUP_SUFFIX}`));
@@ -63,7 +63,6 @@ function quick(dir) {
   return null;
 }
 
-/* Every file of Codex's page code that holds the fold. */
 async function holders(dir) {
   const out = [];
   for (const d of folders(dir)) {
@@ -79,12 +78,12 @@ async function holders(dir) {
   return out;
 }
 
-/** Whether the file with the fold is known, or known to be missing, without reading every file. */
+/** Whether prepare() would answer without reading every file. */
 const located = (dir) => quick(dir) !== null;
 
-/* The read of every file under way for each Codex install, so that a second pass waits for the same one. */
+/* The full read running for each Codex install; a second pass that needs the file waits for it. */
 const reading = new Map();
-/** Finds the file with the fold, reading every file of the page code if need be. Resolves to its path or ''. */
+/** Finds the file with the fold, reading every file of the page code if need be. */
 function prepare(dir) {
   const q = quick(dir);
   if (q !== null) return Promise.resolve(q);
@@ -106,7 +105,7 @@ function patchSource(text) {
   if (!text.includes(KEY)) return { error: 'this file does not fold user messages' };
   const r = applyEdits(text, EDITS, 'Codex');
   if (r.error) return { error: r.error };
-  /* The file is a module, which vm cannot parse; test/parts/50-patch.js checks the result with node --check. */
+  /* The file is a module, which vm cannot parse; test/parts/50e-page-code.js checks the result with node --check. */
   return { out: `${r.out}\n${MARK}\n`, chosen: r.chosen };
 }
 

@@ -18,7 +18,7 @@ code --install-extension build/xnervwang.codex-plus-<version>.vsix
 
 After an update, each window running Codex Plus says which version is now installed and offers to reload; until you reload the window, it runs the earlier version.
 
-A new build of Codex Plus usually changes what the patch writes into Codex, leaving an older copy in Codex's files. Codex reads `out/extension.js` and `webview/index.html` when its extension starts and when it builds a page, and a page it builds loads the file of Codex's page code that the patch changes. VS Code reads Codex's `package.json` when a window loads. A reload helps only after the new copy is written. A few seconds after the new build starts, it writes the new copy over the old one and offers one more reload.
+A new build of Codex Plus usually changes what the patch writes into Codex, leaving an older copy in Codex's files. Codex reads `out/extension.js` and `webview/index.html` when its extension starts and when it builds a page. Each page it builds loads the patched message-folding file under `webview/assets`. VS Code reads Codex's `package.json` when a window loads. A reload helps only after the new copy is written. A few seconds after the new build starts, it writes the new copy over the old one and offers one more reload.
 
 The patch is written once, into the Codex that every window on this machine loads. Only the window that wrote it offers a reload. If Codex was already running in another window, that window offers a reload once, the next time it gets focus. Until then, it runs Codex's own code without this extension's additions.
 
@@ -35,7 +35,7 @@ Codex ships a new build about every week. `Codex Plus: Show Status` tells you wh
 
 `Codex Plus: Turn Off`, `Codex Plus: Toggle On/Off`, and `codexPlus.enabled` stop drawing the times, rail, colouring, chimes, buttons, context meter in the message box's toolbar, row below the message box, dots on tab logos, and envelopes after tab titles. Codex is not patched or kept patched, but a patch already applied stays in Codex's files. Turning the additions off does not change their settings. Your choices return when you turn them back on.
 
-`Codex Plus: Remove the Patch from Codex` restores Codex's `out/extension.js`, `webview/index.html`, `package.json` and the file of its page code that the patch changes. Uninstalling this extension also restores those files. Reload the window afterwards.
+`Codex Plus: Remove the Patch from Codex` restores Codex's `out/extension.js`, `webview/index.html`, `package.json` and the patched message-folding file under `webview/assets`. Uninstalling this extension also restores those files. Reload the window afterwards.
 
 The Interface features token mode, set with `agentPlus.tokenMode` or from Agent Plus's token mode entry in the status bar, makes the work plan, brief, time zone and wake-ups add nothing. Codex is set not to load the plugin, as with Stop Loading. Any other mode loads it again unless you stopped loading it yourself.
 

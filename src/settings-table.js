@@ -30,7 +30,7 @@ function safeColor(value) {
 }
 
 const FOLD_LINES = 8, FOLD_LINES_MIN = 2, FOLD_LINES_MAX = 50;
-/** A line count within package.json's bounds; 0 stays 0, and anything that is not a number is the default. */
+/** A line count within package.json's bounds; 0 passes through (see the foldedMessageLines row). */
 function foldLines(value) {
   if (value === 0) return 0;
   const n = typeof value === 'number' ? Math.round(value) : NaN;
@@ -51,8 +51,8 @@ const ROWS = [
   { key: 'conversationNavigation', default: true, page: 'navigation' },
   { key: 'userMessageColor', default: '', off: '', page: 'userColor', toView: safeColor },
   { key: 'userMessageEdge', default: true, page: 'userEdge' },
-  /* The lines at which Codex folds a message of the user's (src/page-code.js); 0, Codex's own count, while the main
-     switch is off. */
+  /* The lines at which Codex folds a user message (src/page-code.js); 0, Codex's own count, while the main switch is
+     off. */
   { key: 'foldedMessageLines', default: FOLD_LINES, off: 0, page: 'foldLines', toView: foldLines },
   /* The language of the badge on a supervisor's message; 'auto' follows VS Code's display language. */
   { key: 'supervisorBadgeLanguage', default: 'auto', switched: false, page: 'supervisorLanguage', values: ['auto', 'chinese', 'english'] },

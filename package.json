@@ -395,7 +395,7 @@
           "default": 8,
           "minimum": 2,
           "maximum": 50,
-          "markdownDescription": "With the patch: how many wrapped lines Codex shows before folding a message on your side of the conversation. This applies to **your own messages**, messages a supervisor conversation sends on your behalf, wake-ups and messages sent by another conversation. Messages at or below the count appear in full without a button. Longer messages show one fewer line of text than the count, then a line with an ellipsis. With Codex Plus off, Codex uses its own count of 20 lines. A changed count applies to messages the page draws after the change. Reopen the tab to apply it to messages already on screen."
+          "markdownDescription": "With the patch: how many wrapped lines Codex shows before folding a message on your side of the conversation. This applies to **your own messages**, messages a supervisor conversation sends on your behalf, wake-ups and messages sent by another conversation. Messages at or below the count appear in full without a button. Longer messages show one fewer line of text than the count, then a line with an ellipsis; at a count of 2, they show two lines and no ellipsis. With Codex Plus off, Codex uses its own count of 20 lines. After you change this setting, Codex uses the new value for the messages it draws next. Reopen the conversation tab to update messages already on screen."
         },
         "codexPlus.supervisorBadgeLanguage": {
           "type": "string",

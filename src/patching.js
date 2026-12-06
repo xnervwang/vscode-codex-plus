@@ -1668,8 +1668,8 @@ function installHooks() {
         planBarSent.delete(webview);
         if (isConversationPanel(rec)) postPlanBar({ webview }, rec.thread, true);
         lastSent.delete(webview);
-        /* At once rather than at the next pass: Codex's fold reads its line count when it draws a message
-           (src/page-code.js), and the page may draw the conversation's messages before then. */
+        /* At once rather than at the next pass that posts the settings: Codex's fold reads its line count when it draws
+           a message (src/page-code.js), and the page may draw the conversation's messages before then. */
         if (isConversationPanel(rec) && deps && typeof deps.settings === 'function') postChanged({ webview }, viewOf(deps.settings()));
       } else {
         sidebarLastSent = new Map();
@@ -1933,8 +1933,8 @@ function sayNotSupported(vscode, dir) {
 async function ensurePatched(vscode, context, log, mode) {
   const dir = codexPath(vscode);
   if (!dir) { state.reason = 'the Codex extension is not installed'; return; }
-  /* A target that has to find its file first (src/page-code.js) and cannot tell where it is without reading all of
-     Codex's page files is left out of this pass; once the read finds the file, a new pass patches it. */
+  /* A target that must read all of Codex's page files to find its own (src/page-code.js) waits for that read in the
+     background, so the other targets are not held up. */
   const finding = targets.filter((t) => typeof t.prepare === 'function' && !t.located(dir));
   for (const t of finding) {
     t.prepare(dir).then((file) => (file && mode !== 'off' ? ensurePatched(vscode, context, log, mode) : undefined))
