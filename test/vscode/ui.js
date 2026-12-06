@@ -7135,7 +7135,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       try {
         await emptyBox(held);
         await intoComposer(held);
-        await page.keyboard.type('Check the importer before the release.');
+        await intoBox(held, 'Check the importer before the release.');
         ahead = await until(() => call('return ((globalThis.__cxpThreadsStarted || []).find((x) => !x.ephemeral && x.at >= arg) || {}).id || \'\';', since), 20000, 300) || '';
         t = await startTemporary('command', 'Rename the flag the importer reads.');
       } finally {
