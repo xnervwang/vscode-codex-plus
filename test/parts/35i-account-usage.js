@@ -16,9 +16,9 @@ module.exports = async ({ eq }) => {
   fake.install(vscode);
   const { createAccountUsage, viewOf, windowName, planName, RELOAD_MS } = require('../../src/account-usage');
 
-  eq([windowName(300), windowName(10080), windowName(10079), windowName(1440 * 30), windowName(1440 * 2), windowName(90), windowName(null)],
-    ['5h', 'Weekly', 'Weekly', 'Monthly', '2-day', '90m', 'Limit'],
-    'a window within 5% or a minute of five hours, a week or 30 days is named for that length, as on Codex\'s page, and any other by its days, hours or minutes');
+  eq([windowName(300), windowName(290), windowName(10080), windowName(10079), windowName(9800), windowName(1440 * 30), windowName(1440 * 2), windowName(90), windowName(null)],
+    ['5h', '5h', 'Weekly', 'Weekly', '9800m', 'Monthly', '2-day', '90m', 'Limit'],
+    'a window within 5% or a minute of five hours or 30 days, or within a minute of a week, is named for that length, as on Codex\'s page, and any other by its days, hours or minutes');
   eq([planName('team'), planName('business'), planName('prolite'), planName('plus'), planName('edu_plus'), planName('unknown'), planName(null)],
     ['Business', 'Enterprise', 'Pro', 'Plus', 'Edu Plus', '', ''],
     'a plan type gets the name Codex\'s page gives it; a type without one is named by its parts, capitalised, and unknown gets none');

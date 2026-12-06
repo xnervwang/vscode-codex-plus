@@ -31,12 +31,13 @@ function planName(type) {
   return PLAN_NAMES[t.toLowerCase()] || t.split(/[_-]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
 }
 
-/* As on Codex's own page, a window within 5% or a minute of five hours, a week or 30 days is named for that length. */
-const NAMED = [[300, '5h'], [10080, 'Weekly'], [43200, 'Monthly']];
+/* As on Codex's own page, a window within 5% or a minute of five hours or 30 days, or within a minute of a week, is
+   named for that length. */
+const NAMED = [[300, '5h', 0.05], [10080, 'Weekly', 0], [43200, 'Monthly', 0.05]];
 function windowName(mins) {
   const m = Number(mins);
   if (!Number.isFinite(m) || m <= 0) return 'Limit';
-  const near = NAMED.find(([at]) => Math.abs(m - at) <= Math.max(1, at * 0.05));
+  const near = NAMED.find(([at, , share]) => Math.abs(m - at) <= Math.max(1, at * share));
   if (near) return near[1];
   if (m % 1440 === 0) return `${m / 1440}-day`;
   if (m % 60 === 0) return `${m / 60}h`;
