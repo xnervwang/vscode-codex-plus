@@ -7,17 +7,20 @@
  * A patch target in one file of Codex's page code, the part src/page-code.js and src/page-send.js share.
  *
  * Codex's page code is several thousand files under webview/assets, named by a number and a hash that change from one
- * build to the next, so the file a target edits is found by a string only that file holds. Reading every file for it
- * takes a few seconds; it is done once per Codex install, without holding up the extension host (prepare), and skipped
- * when the backup the target keeps of the original or a number in `known` leads to the file. A page that is already open
- * keeps the code it loaded.
+ * build to the next, so a target finds its file by a string that no other file contains. Reading every file for it
+ * takes a few seconds, so it is done once per Codex install, without holding up the extension host (prepare). It is
+ * skipped when the target's backup of the original or a number in `known` already leads to the file. A page that is
+ * already open keeps the code it loaded.
  *
  * spec:
  *   name       the target's name in the status and the logs
- *   tag        the word in its mark, backup and temporary files; never changed, so every version finds an older patch
- *   key        the string only the edited file holds
+ *   tag        the word in the comment the patch appends to mark the file (CODEX-EXTRAS-FOLD v1 for src/page-code.js,
+ *              whose tag is fold) and in the names of its backup and temporary files; never changed, so every
+ *              release of this extension finds an older patch
+ *   key        a string that appears in the edited file and in no other
  *   known      the numbers that file has had, newest first
- *   edits      its edits (src/edits.js); the first one also decides whether a backup is Codex's original
+ *   edits      what applyEdits (src/edits.js) applies to the file; the first also decides whether a backup is Codex's
+ *              original
  *   what       what the file does, as the end of "the code of Codex's page that ..."
  */
 const fs = require('fs');
@@ -37,7 +40,7 @@ function pageCodeTarget({ name, tag, version = 1, key, known, edits, what }) {
   /* What prepare()'s full read found for each Codex install: the file, or '' for none or more than one. */
   const scanned = new Map();
 
-  /* The file, found without reading the other files; '' when a full read found no single one, null when unknown. */
+  /* The file, found without reading every file; null when not known yet. */
   function quick(dir) {
     for (const d of folders(dir)) {
       const backup = namesIn(d).find((n) => n.endsWith(`.js${BACKUP_SUFFIX}`));
@@ -67,12 +70,12 @@ function pageCodeTarget({ name, tag, version = 1, key, known, edits, what }) {
     return out;
   }
 
-  /** Whether prepare() would answer without reading every file. */
+  /** Whether prepare() can answer without a full read. */
   const located = (dir) => quick(dir) !== null;
 
   /* The full read running for each Codex install; a second pass that needs the file waits for it. */
   const reading = new Map();
-  /** Finds the file, reading every file of the page code if need be. */
+  /** Finds the file, with a full read of the page code when quick() cannot. */
   function prepare(dir) {
     const q = quick(dir);
     if (q !== null) return Promise.resolve(q);
@@ -89,12 +92,12 @@ function pageCodeTarget({ name, tag, version = 1, key, known, edits, what }) {
 
   const fileOf = (dir) => quick(dir) || path.join(folders(dir)[0], `the file that ${what}`);
 
-  /** Pure transform of the file. Returns { out, chosen } or { error }. */
+  /** Pure transform of the file. */
   function patchSource(text) {
     if (!text.includes(key)) return { error: `this file does not hold the code that ${what}` };
     const r = applyEdits(text, edits, 'Codex');
     if (r.error) return { error: r.error };
-    /* The file is a module, which vm cannot parse; the unit checks of each target check the result with node --check. */
+    /* The file is a module, which vm cannot parse; the unit checks of each target run node --check on the result. */
     return { out: `${r.out}\n${MARK}\n`, chosen: r.chosen };
   }
 

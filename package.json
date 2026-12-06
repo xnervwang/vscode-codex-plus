@@ -400,7 +400,7 @@
         "codexPlus.showSentMessageAtOnce": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: **your message** appears in the conversation as soon as you send it, instead of once Codex's extension host has answered, which over Remote-SSH can take seconds. With Codex Plus off, Codex waits for its extension host as it does without the extension."
+          "markdownDescription": "With the patch: **your message** can appear in an existing Local conversation as soon as you send it. Waiting for Codex's extension host can take seconds over Remote-SSH. With this setting or Codex Plus off, every message waits for the host."
         },
         "codexPlus.supervisorBadgeLanguage": {
           "type": "string",

@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * The patch to the code of Codex's page that sends a message from the message box (src/page-send.js), which lets the
- * page draw the message as a pending row before the extension host answers: the edit on a stand-in of Codex's submit
- * and on each Codex installed here, and applying and restoring it on a copy. Codex's installed files are only read.
+ * The patch to the submit in Codex's page code (src/page-send.js), which lets the page draw a sent message as a pending
+ * row before the extension host answers. Codex's installed files are only read.
  */
 const fs = require('fs');
 const os = require('os');
@@ -29,7 +28,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const adapters = require('../../src/adapters');
   const listed = adapters.find((t) => t.name === 'Codex page code (sending)');
   eq([!!listed, listed && listed.standsAlone, typeof (listed && listed.prepare), adapters.indexOf(listed) === adapters.length - 1],
-    [true, true, 'function', true], 'adapters lists the sending target last; it stands alone and has a prepare() that finds the file it patches');
+    [true, true, 'function', true], 'adapters ends with the sending target, which stands alone and finds its file with prepare()');
 
   /* Codex's submit in the shape 26.1201.41126 minifies it to, reduced to what the edit anchors on: the follow-up action,
      then the condition of the pending row, which returns the row or nothing. */
@@ -56,7 +55,8 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   eq(code.status(a.dir), 'patched', 'status() says patched afterwards');
   eq(fs.readFileSync(file + code.BACKUP_SUFFIX, 'utf8'), STAND_IN, 'the backup holds the original');
 
-  /* What the patched condition gives, run as the module it is. `on` is what the page script sets. */
+  /* What the patched condition gives, with the patched file run as a module. `on` stands for the value the page script
+     (src/page/codex-extras-page.js) gives globalThis.codexExtrasSentAtOnce, the switch the patched condition reads. */
   const asModule = path.join(tmp('module'), 'patched.mjs');
   fs.writeFileSync(asModule, fs.readFileSync(file, 'utf8'));
   const S = (await import(pathToFileURL(asModule).href)).S;
@@ -71,7 +71,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   eq([row(undefined), row(false), row(undefined, { ew: 'steer' })], [null, null, null],
     'with the switch unset or off, Codex\'s own condition holds: no pending row outside its desktop app');
   eq([row(undefined, { P: true, ew: 'steer' }), row(undefined, { P: true })], ['message-1', null],
-    'and in its desktop app Codex\'s own condition is kept: a row for the steer action, none for the queue action');
+    'with the switch unset, Codex\'s desktop app keeps its own condition: a row for the steer action, none for the queue action');
   eq([row(true, { C: 2 }), row(true, { to: null }), row(true, { eD: '/rename Tests' }), row(true, { K: { prepareFileAttachments: () => {} } }),
     row(true, { ea: { type: 'cloud' } }), row(true, { ta: null })], [null, null, null, null, null, null],
   'with the switch on there is still no row for an edit of a queued message, a send while a reply runs, a slash command, files still to prepare, '
@@ -85,8 +85,8 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const b = site('renamed');
   const moved = path.join(b.async, '900001.dddd.js');
   fs.writeFileSync(moved, STAND_IN);
-  eq([code.status(b.dir), code.located(b.dir)], ['missing', false], 'a file under a number KNOWN does not list is not found without reading the files');
-  eq(await code.prepare(b.dir), moved, 'prepare() reads them and finds it');
+  eq([code.status(b.dir), code.located(b.dir)], ['missing', false], 'a file whose number is missing from KNOWN is found only once the files are read');
+  eq(await code.prepare(b.dir), moved, 'prepare() reads every file and finds that one');
   eq(code.apply(b.dir).current, true, 'apply() then patches it');
   eq(code.targetFile(b.dir), moved, 'found from then on by its backup');
   code.restore(b.dir);
@@ -99,7 +99,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const d = site('reshaped');
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('"queue"===o||', ''));
   const no = code.apply(d.dir);
-  eq([no.current, /not supported yet$/.test(no.message)], [false, true], 'a Codex whose condition is written another way is left alone and reported as not supported yet', no);
+  eq([no.current, /not supported yet$/.test(no.message)], [false, true], 'apply() leaves a Codex that writes the condition another way alone and reports it as not supported yet', no);
 
   const installs = codexInstalls();
   if (!installs.length) note('no Codex extension installed here: the sending edit was not checked against a real build');

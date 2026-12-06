@@ -8,7 +8,7 @@
  * Codex. The patch has the page read the count from globalThis.codexExtrasFoldLines, which this extension's page script
  * sets from codexPlus.foldedMessageLines, and keeps Codex's own count while the global is unset or below 2, as without
  * the page script. Only the default for messages Codex draws with textTone "user-message" changes; a count Codex
- * passes is left alone. How the file is found among Codex's page code is in src/page-code-target.js.
+ * passes is left alone.
  */
 const { pageCodeTarget } = require('./page-code-target');
 

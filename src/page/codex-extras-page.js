@@ -1920,7 +1920,8 @@
      count. */
   var setFoldLines = function () { try { globalThis.codexExtrasFoldLines = view.foldLines; } catch (e) { /* none */ } };
   setFoldLines();
-  /* The patched submit in Codex's page code reads this each time a message is sent (src/page-send.js). */
+  /* The patched submit in Codex's page code reads globalThis.codexExtrasSentAtOnce each time a message is sent
+     (src/page-send.js). */
   var setSentAtOnce = function () { try { globalThis.codexExtrasSentAtOnce = view.sentAtOnce !== false; } catch (e) { /* none */ } };
   setSentAtOnce();
   /* Each turn's model, effort and context as the host read them from the rollout, by turn id: { turnId: text }. They
