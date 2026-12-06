@@ -625,7 +625,10 @@
   /*
    * The plan bar: one line just above the message box, saying where the conversation's work plan stands. Agent Plus's
    * shared fragment draws the bar. The host sends this page's conversation summary from src/plan-bars.js in a
-   * codex-extras-plan-bar message, and a click posts only 'open' for the bar or 'answer' for its questions part.
+   * codex-extras-plan-bar message, and a click posts only 'open' for the bar or 'answer' for its questions part, or
+   * 'supervisor' with the lead its supervisor label names. That label's words are in the language of the badge on a
+   * supervisor's message (supervisorLanguage below), and each pass hands the bar that language again, so a change of
+   * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next view message.
    *
    * Like the row below the box it is this script's own element on <body>, placed by measuring the box, since nothing of
    * this script's goes inside an element Codex draws. While it is drawn the stylesheet gives the box PLAN_ROOM more top
@@ -650,7 +653,11 @@
     var b = planBarApi.create(document, {
       onOpen: function () { post({ kind: 'planBar', action: 'open' }); },
       onAnswer: function () { post({ kind: 'planBar', action: 'answer' }); },
-      css: 'position:fixed;z-index:' + Z_BELOW_CODEX + ';margin:0;'
+      onSupervisor: function (lead) {
+        post({ kind: 'planBar', action: 'supervisor', sourceId: String(lead.sourceId || ''), sessionId: String(lead.sessionId || '') });
+      },
+      css: 'position:fixed;z-index:' + Z_BELOW_CODEX + ';margin:0;',
+      lang: supervisorLanguage()
     });
     b.el.setAttribute(MARK, 'plan-bar');
     return b;
@@ -667,6 +674,7 @@
     if (planBar && !one(document, 'style[' + planBarApi.MARK + '-style]')) dropPlanBar();
     if (!planBar) planBar = makePlanBar();
     if (!planBar.el.isConnected) document.body.appendChild(planBar.el);
+    planBar.language(supervisorLanguage());
     planBar.update(planBarMsg.summary);
     /* The room goes in before the box is measured, since a box that is not at the bottom of the page (a new
        conversation's) moves down by it. */

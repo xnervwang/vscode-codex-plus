@@ -1682,12 +1682,16 @@ function installHooks() {
         if (sidebar) postPlanBarToSidebar(sidebar, true);
       }
     }
-    /* The page reports a click on the plan bar as 'open' and one on its questions part as 'answer'; the command runs
-       for the conversation that page shows. */
-    if (msg && msg.kind === 'planBar' && (msg.action === 'open' || msg.action === 'answer') && deps && typeof deps.planBarAct === 'function') {
+    /* The page reports a click on the plan bar as 'open', one on its questions part as 'answer' and one on its
+       supervisor label as 'supervisor' with the lead the label names; the command runs for the conversation that page
+       shows. */
+    if (msg && msg.kind === 'planBar' && (msg.action === 'open' || msg.action === 'answer' || msg.action === 'supervisor')
+      && deps && typeof deps.planBarAct === 'function') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
-      if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action))
+      const lead = msg.action === 'supervisor' ? { sourceId: typeof msg.sourceId === 'string' ? msg.sourceId.slice(0, 64) : '',
+        sessionId: typeof msg.sessionId === 'string' ? msg.sessionId.slice(0, 200) : '' } : undefined;
+      if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action, lead))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
     /* The badge on a supervisor's message: the page sends the supervisor read from the message's first line, to get

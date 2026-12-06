@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The host's side of the plan bar (codexPlus.planBar, src/plan-bars.js) listens to Agent Plus's planSummary only while
- * the setting is on.
+ * the setting is on. A click on the bar's supervisor label opens the lead the summary names, and only that one.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -17,6 +17,11 @@ const Y = '01a2f3f3-0000-7000-8000-0000000000d2';
 const summaryFor = (id, open, questions) => ({ total: open + 1, done: 1, counts: { discussing: 0, todo: open - 1, doing: 1, waiting: 0, parked: 0, done: 1 },
   current: { number: '2', title: `Work of ${id.slice(-2)}`, state: 'doing', dim: false }, allDone: false, questions,
   open: [{ number: '2', title: `Work of ${id.slice(-2)}`, state: 'doing', depth: 1 }] });
+/* supervisors in a summary (Agent Plus's docs/protocol.md, Plan bar): a lead of another agent and an observer. */
+const LEAD = { sourceId: 'claude-code', sessionId: 'feedf00d-3333-4444-8555-666666666666', title: 'Night desk', open: false };
+const WATCH = { sourceId: 'codex', sessionId: Y, title: 'Two', open: true };
+const SUPERVISORS = { lead: LEAD, observers: [WATCH], manages: 0 };
+const OPENED_LEAD = ['agentPlus.openConversation', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId, title: LEAD.title }];
 
 function coreWith(plans) {
   const core = { features: ['allConversations', 'waitingFor', 'planSummary'], listeners: new Set(), disposed: 0, asked: [], plans,
@@ -63,6 +68,26 @@ module.exports = async ({ eq, tmp, root }) => {
   await bars.act('', 'open');
   await bars.act({}, 'open');
   eq(ran, [], 'and anything else runs nothing');
+
+  core.plans[X] = Object.assign(summaryFor(X, 4, 2), { supervisors: SUPERVISORS });
+  core.fire({ sourceId: 'codex', sessionId: X });
+  eq(bars.view(X).summary.supervisors, SUPERVISORS, 'the supervisors in Agent Plus\'s summary go to the page as they are');
+  ran.length = 0;
+  await bars.act(X, 'supervisor', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  eq(ran, [OPENED_LEAD], 'a click on the supervisor label opens the lead\'s conversation with agentPlus.openConversation, '
+    + 'with the lead\'s source, id and title from the summary');
+  ran.length = 0;
+  await bars.act(X, 'supervisor', { sourceId: WATCH.sourceId, sessionId: WATCH.sessionId });
+  await bars.act(X, 'supervisor', { sourceId: 'codex', sessionId: LEAD.sessionId });
+  await bars.act(X, 'supervisor');
+  await bars.act(Y, 'supervisor', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  eq(ran, [], 'and one that names an observer, the lead\'s id under another agent or no one, or comes from a conversation whose '
+    + 'summary has no lead, opens nothing');
+  core.plans[X] = summaryFor(X, 4, 2);
+  core.fire({ sourceId: 'codex', sessionId: X });
+  await bars.act(X, 'supervisor', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  eq(['supervisors' in bars.view(X).summary, ran], [false, []], 'once Agent Plus\'s summary has no supervisors, a click on a label '
+    + 'drawn before then opens nothing');
 
   on = false;
   changed.length = 0;
@@ -115,7 +140,7 @@ module.exports = async ({ eq, tmp, root }) => {
   patching._approvals.clear();
   patching.activate(context, { vscode, log: () => {}, source, context,
     settings: () => ({ patchCodex: 'off', chime: false, figures: false, enabled, timestamps: false, planBar: barOn }),
-    planBar: (id, opts) => bars2.view(id, opts), planBarAct: (id, action) => bars2.act(id, action) });
+    planBar: (id, opts) => bars2.view(id, opts), planBarAct: (id, action, lead) => bars2.act(id, action, lead) });
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
   const onX = panelOf('tab on X'), onY = panelOf('tab on Y'), fresh = panelOf('new tab');
@@ -144,6 +169,22 @@ module.exports = async ({ eq, tmp, root }) => {
   await new Promise((r) => setTimeout(r, 20));
   eq(opened, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }], ['agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: Y }]],
     'a click in a page runs the command for the conversation that page shows; an unknown action, or a page with no conversation, runs nothing');
+
+  core2.plans[X] = Object.assign(summaryFor(X, 2, 3), { supervisors: SUPERVISORS });
+  core2.fire({ sourceId: 'codex', sessionId: X });
+  eq(last('tab on X').summary.supervisors, SUPERVISORS, 'the supervisors in the summary reach the page of that conversation in the '
+    + 'codex-extras-plan-bar message, as Agent Plus gave them');
+  opened.length = 0;
+  const supClick = (from, who) => globalThis.__codexExtrasMessage(from.webview,
+    Object.assign({ type: 'codex-extras', kind: 'planBar', action: 'supervisor' }, who), provider);
+  supClick(onX, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  supClick(onY, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  supClick(onX, { sourceId: WATCH.sourceId, sessionId: WATCH.sessionId });
+  supClick(onX, { sourceId: 7, sessionId: null });
+  supClick(fresh, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  await new Promise((r) => setTimeout(r, 20));
+  eq(opened, [OPENED_LEAD], 'a click on the supervisor label in a page opens the lead that page\'s conversation has; the same lead '
+    + 'sent from a page whose conversation it does not lead, an observer, ids that are not strings, or a page with no conversation, open nothing');
 
   const asking = core2.asked.length, xSent = barsTo('tab on X').length;
   globalThis.__codexExtrasMessage(onX.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);

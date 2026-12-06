@@ -7,6 +7,8 @@
  * The plan bar above the message box in Codex's page (codexPlus.planBar): one line saying where the conversation's work
  * plan stands. The page script draws and positions the bar using Agent Plus's shared fragment in src/page/plan-bar.js;
  * this file gets each conversation's summary from Agent Plus and runs one of its two commands when the bar is clicked.
+ * A click on the supervisor label at the bar's right end opens the lead supervisor's conversation with
+ * agentPlus.openConversation, for the lead the summary that page was sent names and no other.
  *
  * The summary, the change event and the two commands are Agent Plus's planSummary feature (docs/protocol.md there). An
  * Agent Plus without it gives no summaries, so no page draws a bar. Each request for a summary makes Agent Plus follow
@@ -21,6 +23,7 @@ const FEATURE = 'planSummary';
 /* The id the Codex source registers with Agent Plus (src/codex-source.js). */
 const SOURCE_ID = 'codex';
 const COMMANDS = { open: 'agentPlus.showWorkPlanOf', answer: 'agentPlus.answerQuestionOf' };
+const OPEN = 'agentPlus.openConversation';
 /* As many conversations as Agent Plus follows for changes. */
 const KEPT = 200;
 const MAX_ID = 200;
@@ -82,10 +85,30 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
   /* The message for the page showing `sessionId`, which is '' while the page has no conversation yet. */
   const view = (sessionId, opts) => (sub ? { type: PAGE_TYPE, on: true, summary: summaryOf(sessionId, opts) } : NO_BAR);
 
-  /* A click on the bar ('open') or on its questions part ('answer'). */
-  async function act(sessionId, action) {
+  /* The lead supervisor in the kept summary of `sessionId`, as { sourceId, sessionId, title }, or null. */
+  function leadOf(sessionId) {
+    const s = kept.get(sessionId);
+    const lead = s && s.supervisors && typeof s.supervisors === 'object' ? s.supervisors.lead : null;
+    if (!lead || typeof lead !== 'object' || !usableId(lead.sourceId) || !usableId(lead.sessionId)) return null;
+    return { sourceId: lead.sourceId, sessionId: lead.sessionId, title: typeof lead.title === 'string' ? lead.title : '' };
+  }
+
+  /*
+   * A click on the bar ('open'), on its questions part ('answer') or on its supervisor label ('supervisor', with
+   * `lead`, the { sourceId, sessionId } the page's label names). The label is opened only when it names the lead of
+   * the summary kept for that conversation: one drawn from a summary since replaced opens nothing, and the page has
+   * been sent the newer bar.
+   */
+  async function act(sessionId, action, lead) {
+    if (!sub || !usableId(sessionId)) return false;
+    if (action === 'supervisor') {
+      const want = leadOf(sessionId);
+      if (!want || !lead || lead.sourceId !== want.sourceId || lead.sessionId !== want.sessionId) return false;
+      await exec(OPEN, want);
+      return true;
+    }
     const command = Object.prototype.hasOwnProperty.call(COMMANDS, action) ? COMMANDS[action] : '';
-    if (!sub || !command || !usableId(sessionId)) return false;
+    if (!command) return false;
     await exec(command, { sourceId: SOURCE_ID, sessionId });
     return true;
   }
@@ -99,4 +122,4 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
   return { sync, summaryOf, view, act, on: () => !!sub, dispose };
 }
 
-module.exports = { createPlanBars, FEATURE, SOURCE_ID, COMMANDS, KEPT, PAGE_TYPE, NO_BAR };
+module.exports = { createPlanBars, FEATURE, SOURCE_ID, COMMANDS, OPEN, KEPT, PAGE_TYPE, NO_BAR };
