@@ -69,6 +69,12 @@ module.exports = async ({ eq }) => {
   eq(au.view().account, [{ label: 'Sign-in', value: 'Amazon Bedrock' }], 'a change of sign-in is shown at once');
   eq(viewOf({ account: { type: 'chatgpt', email: null, planType: 'plus' }, limits: null, usage: { summary: {}, dailyUsageBuckets: [{ startDate: '2026-11-10', tokens: 5 }] } }, '2026-11-10'),
     { account: [{ label: 'Sign-in', value: 'ChatGPT' }, { label: 'Plan', value: 'Plus' }], windows: [], tokens: [{ label: 'Tokens today', value: 5 }] }, 'tokens by day are shown when Codex has them, with no money');
+  eq(viewOf({ account: { type: 'chatgpt', planType: 'plus' }, usage: { dailyUsageBuckets: [{ startDate: '2026-11-10T00:00:00Z', tokens: 7 }, { startDate: '2026-11-09', tokens: 3 }] } }, '2026-11-10').tokens,
+    [{ label: 'Tokens today', value: 7 }], 'a bucket whose startDate carries a time of day still counts for its day, and another day\'s does not');
+  const said = [];
+  const logged = createAccountUsage({ ask: async (m) => answers[m], now: () => t, log: (line) => said.push(line) });
+  await logged.load();
+  eq(said, ['account usage: Codex reports token use by day for 1 day(s), 2026-11-10 to 2026-11-10'], 'the days Codex reports token use for are written to the log');
   eq([viewOf({ account: null, read: true }).account, viewOf({ account: null }).account, viewOf({ account: { type: 'somethingNew' }, read: true }).account],
     [[{ label: 'Sign-in', value: 'Not signed in' }], [{ label: 'Sign-in', value: 'Not known yet' }], [{ label: 'Sign-in', value: 'Signed in' }]],
     'with no account the section says so: not signed in once Codex has answered, not known yet before it has; an account of a kind this extension does not know shows as signed in');

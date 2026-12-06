@@ -502,7 +502,7 @@ async function activate(context) {
   };
   context.subscriptions.push(memory.onDidChange(keepReopenKey));
   keepReopenKey();
-  const account = accountUsage.createAccountUsage({ ask: askAppServer, onChange: () => accountHeard() });
+  const account = accountUsage.createAccountUsage({ ask: askAppServer, onChange: () => accountHeard(), log: say });
   context.subscriptions.push(patching.onAccountNotification((method, params) => account.heard(method, params)));
   /*
    * This window's entry (src/window-entries.js) lists the conversations its tabs and Codex's sidebar show.

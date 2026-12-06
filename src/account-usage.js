@@ -78,7 +78,8 @@ function viewOf({ account, limits, usage, read = false }, today = new Date().toI
   }
   const tokens = [];
   const days = usage && Array.isArray(usage.dailyUsageBuckets) ? usage.dailyUsageBuckets : [];
-  const todayBucket = days.find((d) => d && d.startDate === today);
+  /* A bucket's day is the first ten characters of its startDate, so that one given with a time of day matches too. */
+  const todayBucket = days.find((d) => d && String(d.startDate || '').slice(0, 10) === today);
   if (todayBucket && Number.isFinite(+todayBucket.tokens)) tokens.push({ label: 'Tokens today', value: +todayBucket.tokens });
   const total = usage && usage.summary && usage.summary.lifetimeTokens;
   if (Number.isFinite(+total) && total !== null && +total > 0) tokens.push({ label: 'Tokens in all', value: +total });
@@ -89,10 +90,11 @@ function viewOf({ account, limits, usage, read = false }, today = new Date().toI
  * `ask(method, params, { fallback: false })` sends on Codex's connection and resolves to { outcome, result };
  * `onChange()` is called when viewOf's result changes.
  */
-function createAccountUsage({ ask, onChange = () => {}, now = Date.now }) {
+function createAccountUsage({ ask, onChange = () => {}, now = Date.now, log = () => {} }) {
   const st = { account: null, limits: null, usage: null, read: false };
   let loadedAt = 0;
   let loading = null;
+  let daysSaid = '';
   let viewNow = viewOf(st);
   const changed = () => {
     const next = viewOf(st);
@@ -113,6 +115,10 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now }) {
         if (a.outcome === 'done' && a.result) { st.account = a.result.account || null; st.read = true; }
         st.limits = l.outcome === 'done' && l.result && l.result.rateLimits ? l.result.rateLimits : null;
         st.usage = u.outcome === 'done' && u.result ? u.result : null;
+        /* Which days Codex reports token use for, written when that changes: whether Tokens today shows depends on it. */
+        const days = st.usage && Array.isArray(st.usage.dailyUsageBuckets) ? st.usage.dailyUsageBuckets.map((d) => String((d && d.startDate) || '')).filter(Boolean).sort() : [];
+        const said = days.length ? `${days.length} day(s), ${days[0]} to ${days[days.length - 1]}` : 'none';
+        if (st.usage && said !== daysSaid) { daysSaid = said; log(`account usage: Codex reports token use by day for ${said}`); }
         changed();
         return viewNow;
       }).finally(() => { loading = null; });
