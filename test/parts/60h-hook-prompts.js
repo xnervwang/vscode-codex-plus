@@ -85,7 +85,9 @@ module.exports = async ({ eq, root }) => {
   const more = dom.el('button', { attrs: { 'aria-expanded': 'false', 'data-thread-find-skip': 'true' }, texts: ['Show more'] });
   for (const e of [clip, dots, more]) hook.bubble.appendChild(e);
   const rules = sheet.split('}').map((r) => r.split('{')).filter(([sel, body]) => sel && body);
-  const ruled = (e, prop) => rules.some(([sel, body]) => body.includes(prop) && e.matches(sel));
+  /* The stand-in DOM reads no child combinator, which some of the sheet's other rules use. */
+  const matches = (e, sel) => { try { return e.matches(sel); } catch (_) { return false; } };
+  const ruled = (e, prop) => rules.some(([sel, body]) => body.includes(prop) && matches(e, sel));
   eq([ruled(clip, 'max-height:none'), ruled(dots, 'display:none'), ruled(more, 'display:none')], [true, true, true],
     'an open prompt shows whole: Codex\'s own fold of a long message is undone in it, and its ellipsis and Show more are hidden');
   hook.bubble.dispatch('click', {});
