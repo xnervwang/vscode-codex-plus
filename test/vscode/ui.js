@@ -4203,15 +4203,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const placeholder = () => codex.evaluate(() => { const p = document.querySelector('[data-codex-composer-root] [data-placeholder]'); return p ? p.getAttribute('data-placeholder') : ''; }).catch(() => '');
       const owed = () => call(`${OWN} return own('patching').approvalsOf(arg);`, id).catch((e) => String(e));
       const red = (d) => !!d && d.waiting >= 6;
-      /* Codex's /plan offers "Turn plan mode on" or "Turn plan mode off", whichever applies, only for a slash at the
-         start of the box, so a box holding text is emptied first. */
+      /* Codex's /plan offers "Turn plan mode on" or "Turn plan mode off", whichever applies, and only for a slash at the
+         start of the box. An empty box gets no select-all key, which in a webview takes effect again a moment later (see
+         putText) and would select the start of /plan as it is typed. */
       const boxHeld = [];
       const planMode = async (on) => {
         const read = () => box().evaluate((e) => (e.textContent || '').trim()).catch(() => '');
         const had = await read();
         boxHeld.push(had);
         if (had) {
-          note(`${stepNow}: the message box held ${JSON.stringify(had.slice(0, 120))} before /plan, so it was emptied first`);
+          note(`${stepNow}: emptying the message box of ${JSON.stringify(had.slice(0, 120))} before /plan`);
           await box().click();
           await page.keyboard.press(SELECT_ALL);
           await page.keyboard.press('Backspace');
