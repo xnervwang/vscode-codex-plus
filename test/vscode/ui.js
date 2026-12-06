@@ -2533,30 +2533,54 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     await step('a sent message shows before the extension host answers', async () => {
       if (!codex) throw new Error('the conversation did not open');
-      /* The extension host is kept busy from just before Enter for HELD_MS. Until then it cannot push the turn back to
-         the page, so a message the page shows earlier is the page's own pending row. */
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      /* The extension host is kept busy for HELD_MS from just before the message is put in the box and sent at once, as
+         someone types and presses Enter. Until then it cannot push the turn back to the page, so a message the page
+         shows earlier is the page's own pending row. */
       const HELD_MS = 4000;
       const REPLY = 'Done. The cap is configurable.';
       const pageSwitch = () => codex.evaluate(() => globalThis.codexExtrasSentAtOnce).catch(() => null);
-      const sendHeld = async (text) => {
+      const boxText = () => codex.locator(COMPOSER).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => null);
+      /* Whether `text` is in the drafts of the page state Codex keeps in the extension host, which a page opened on the
+         conversation again starts from; null when that state cannot be read. */
+      const kept = (text) => call(`const g = globalThis.__codexExtrasProvider && globalThis.__codexExtrasProvider.globalState;
+        if (!g || typeof g.get !== 'function') return null;
+        const s = await g.get('persisted-atom-state');
+        return s == null || typeof s !== 'object' ? null : JSON.stringify(s['composer-prompt-drafts-v2'] || null).includes(arg);`, text).catch(() => null);
+      const keptUntil = (text, want) => until(async () => { const v = await kept(text); return v === null ? 'unread' : v === want && 'yes'; }, 10000, 500);
+      /* With a pending row Codex keeps the view where it is unless the conversation is at its end, and it draws only the
+         turns near the view; the rail's Bottom of the conversation brings it to its end and has Codex follow it. */
+      const toEnd = async (what) => {
+        await codex.locator('[data-codex-extras="nav-button"][aria-label="Bottom of the conversation"]').first()
+          .dispatchEvent('click', {}, { timeout: 5000 }).catch(() => {});
+        const at = await until(async () => { const x = await endOf(codex); return x && x.fromEnd <= 1 && x.arrow === false && x; }, 5000, 250) || await endOf(codex);
+        check(!!at && at.fromEnd <= 1 && at.arrow === false, `${what}: before the message is typed, the conversation is at its end, with no arrow of Codex's back to the latest message`, at);
+      };
+      const sendHeld = async (text, what) => {
+        await toEnd(what);
         await intoComposer(codex);
-        await codex.locator(COMPOSER).first().pressSequentially(text);
-        await codex.evaluate((said) => {
-          const w = window.__cxpSent = { first: 0, most: 0 };
+        await codex.evaluate(([said, sel]) => {
+          const w = window.__cxpSent = { first: 0, most: 0, sent: false, emptied: 0, back: 0 };
           const look = () => {
             const n = [...document.querySelectorAll('[data-user-message-bubble]')].filter((b) => (b.textContent || '').includes(said)).length;
             if (n && !w.first) w.first = Date.now();
             if (n > w.most) w.most = n;
+            const box = document.querySelector(sel), t = box ? box.textContent || '' : '';
+            if (w.sent && !w.emptied && !t.trim()) w.emptied = Date.now();
+            if (w.emptied && !w.back && t.includes(said)) w.back = Date.now();
           };
           w.watch = new MutationObserver(look);
           w.watch.observe(document.body, { subtree: true, childList: true, characterData: true });
-        }, text);
+        }, [text, COMPOSER]);
         const from = Date.now() + 1000;
         await call('setTimeout(() => { const end = arg.from + arg.ms; while (Date.now() < end) { /* held */ } }, Math.max(0, arg.from - Date.now())); return true;',
           { from, ms: HELD_MS });
         await until(() => Date.now() >= from + 100, 5000, 20);
+        await intoBox(codex, text);
+        await codex.evaluate(() => { window.__cxpSent.sent = true; });
         await codex.locator(COMPOSER).first().press('Enter');
-        return from + HELD_MS;
+        return { heldUntil: from + HELD_MS, sentAt: Date.now() };
       };
       const seenAt = () => codex.evaluate(() => (window.__cxpSent ? window.__cxpSent.first : 0)).catch(() => 0);
       /* The real turn: the message under Codex's anchor for a user's turn, which a pending row does not have, and the
@@ -2564,33 +2588,67 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const turnDone = (text) => until(() => codex.evaluate(([said, reply]) => [...document.querySelectorAll('[data-local-conversation-user-anchor]')]
         .some((a) => (a.textContent || '').includes(said)) && [...document.querySelectorAll('[data-turn-key]')]
         .some((t) => (t.textContent || '').includes(said) && (t.textContent || '').includes(reply)), [text, REPLY]).catch(() => false), 30000 + HELD_MS, 300);
-      const bubbles = (text) => codex.evaluate((said) => ({ now: [...document.querySelectorAll('[data-user-message-bubble]')]
-        .filter((b) => (b.textContent || '').includes(said)).length, most: window.__cxpSent ? window.__cxpSent.most : -1 }), text).catch(() => null);
+      const bubbles = (text) => codex.evaluate((said) => {
+        const mine = [...document.querySelectorAll('[data-user-message-bubble]')].filter((b) => (b.textContent || '').includes(said));
+        const w = window.__cxpSent || {};
+        return { now: mine.length, most: w.most === undefined ? -1 : w.most, texts: mine.map((b) => (b.innerText || '').replace(/\s+/g, ' ').trim()),
+          emptied: w.emptied || 0, back: w.back || 0 };
+      }, text).catch(() => null);
       const idle = () => until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d.waiting === 0; }, 30000, 300);
+      /* What both sends are held to once their turn is in the conversation. */
+      const asTyped = async (text, what) => {
+        const emptied = await until(async () => (await boxText()) === '', 10000, 250);
+        const c = await bubbles(text);
+        check(!!c && c.texts.length === 1 && c.texts[0] === text, `${what}: the message in the conversation is the text typed and nothing else`, c);
+        check(!!emptied && !!c && c.emptied > 0 && !c.back, `${what}: once the host has taken it, the message box is empty, and the text sent does not come back into it`,
+          { box: await boxText(), emptiedAt: c && c.emptied, cameBackAt: c && c.back });
+      };
+      const marker = `Not sent ${Date.now().toString(36)}.`;
       try {
         check(await until(async () => (await pageSwitch()) === true, 10000, 200), 'by default the page script turns on the switch the patched send reads', await pageSwitch());
         const first = `Show this one at once ${Date.now().toString(36)}.`;
-        const heldUntil = await sendHeld(first);
-        const at = await until(seenAt, Math.max(0, heldUntil - Date.now()), 50);
-        check(!!at && at < heldUntil, 'a message sent while the extension host is held shows in the conversation before the host is free', { shownAt: at, heldUntil });
+        const one = await sendHeld(first, 'with codexPlus.showSentMessageAtOnce on');
+        const at = await until(seenAt, Math.max(0, one.heldUntil - Date.now()), 50);
+        check(!!at && at < one.heldUntil && one.sentAt < one.heldUntil, 'a message sent while the extension host is held shows in the conversation before the host is free',
+          { shownAt: at, ...one });
         await shot('sent-message-pending');
         const done = await turnDone(first);
         const count = await bubbles(first);
         check(!!done && !!count && count.now === 1 && count.most === 1,
           'once the host answers, the conversation has that message once, under Codex\'s own turn, and never had it twice', count);
+        await asTyped(first, 'with codexPlus.showSentMessageAtOnce on');
+        await endInView(codex, 'with codexPlus.showSentMessageAtOnce on, after the reply');
         await idle();
+        const firstKept = await keptUntil(first, false) || 'kept';
         await setting('showSentMessageAtOnce', false);
         check(await until(async () => (await pageSwitch()) === false, 10000, 200), 'with codexPlus.showSentMessageAtOnce off, the page script turns the switch off', await pageSwitch());
         const second = `Show this one when the host answers ${Date.now().toString(36)}.`;
-        const heldAgain = await sendHeld(second);
+        const two = await sendHeld(second, 'with codexPlus.showSentMessageAtOnce off');
         const drawnDone = await turnDone(second);
         const late = await seenAt();
         const again = await bubbles(second);
-        check(!!drawnDone && late >= heldAgain && !!again && again.now === 1,
-          'and a message sent while the host is held then shows only after the host is free, once', { shownAt: late, heldUntil: heldAgain, count: again });
+        check(!!drawnDone && late >= two.heldUntil && !!again && again.now === 1,
+          'and a message sent while the host is held then shows only after the host is free, once', { shownAt: late, ...two, count: again });
+        await asTyped(second, 'with codexPlus.showSentMessageAtOnce off');
         await idle();
+        const secondKept = await keptUntil(second, false) || 'kept';
+        /* A draft left in the box shows that the drafts read above are the ones Codex keeps for this conversation. */
+        await intoComposer(codex);
+        await intoBox(codex, marker);
+        const read = await keptUntil(marker, true);
+        if (read !== 'yes') note(`${stepNow}: a draft left in the message box did not show in the page state Codex keeps in the extension host within 10 s (${read || 'not there'}), so whether the sent messages stayed as drafts was not checked`);
+        else {
+          check(firstKept === 'yes' && secondKept === 'yes', 'and Codex keeps neither sent message as the conversation\'s draft, so a page opened on it again starts without them',
+            { first: firstKept, second: secondKept });
+        }
       } finally {
         await codex.evaluate(() => { if (window.__cxpSent && window.__cxpSent.watch) window.__cxpSent.watch.disconnect(); }).catch(() => {});
+        if (await boxText()) {
+          await codex.locator(COMPOSER).first().focus().catch(() => {});
+          await page.keyboard.press(SELECT_ALL);
+          await page.keyboard.press('Backspace');
+          if (!await until(async () => (await boxText()) === '', 5000, 200)) note(`${stepNow}: the message box still held ${JSON.stringify(await boxText())} at the end`);
+        }
         await setting('showSentMessageAtOnce', undefined);
       }
     });
@@ -4267,8 +4325,20 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const placeholder = () => codex.evaluate(() => { const p = document.querySelector('[data-codex-composer-root] [data-placeholder]'); return p ? p.getAttribute('data-placeholder') : ''; }).catch(() => '');
       const owed = () => call(`${OWN} return own('patching').approvalsOf(arg);`, id).catch((e) => String(e));
       const red = (d) => !!d && d.waiting >= 6;
-      /* Codex's /plan offers "Turn plan mode on" or "Turn plan mode off", whichever applies. */
+      /* Codex's /plan offers "Turn plan mode on" or "Turn plan mode off", whichever applies, only for a slash at the
+         start of the box, so a box holding text is emptied first. */
+      const boxHeld = [];
       const planMode = async (on) => {
+        const read = () => box().evaluate((e) => (e.textContent || '').trim()).catch(() => '');
+        const had = await read();
+        boxHeld.push(had);
+        if (had) {
+          note(`${stepNow}: the message box held ${JSON.stringify(had.slice(0, 120))} before /plan, so it was emptied first`);
+          await box().click();
+          await page.keyboard.press(SELECT_ALL);
+          await page.keyboard.press('Backspace');
+          await until(async () => !await read(), 3000, 200);
+        }
         await box().click();
         await page.keyboard.type('/plan');
         const item = codex.locator('[role="option"]').filter({ hasText: on ? /Turn plan mode on/ : /Turn plan mode off/ }).first();
@@ -4282,7 +4352,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await exec('notifications.clearAll');
       const planOn = await planMode(true);
       const said = await until(async () => { const p = await placeholder(); return /plan/i.test(p) && p; }, 5000, 300);
-      check(planOn && !!said, 'Codex\'s /plan turns Plan mode on in the conversation\'s message box', { offered: planOn, placeholder: await placeholder() });
+      check(planOn && !!said, 'Codex\'s /plan turns Plan mode on in the conversation\'s message box', { offered: planOn, placeholder: await placeholder(), boxHeld: boxHeld[0] });
       if (!planOn) return;
       try {
         const counted = await agentCount();
