@@ -645,7 +645,8 @@
       ],
       "pageCodeEdits": [
         "user messages fold at the page's line count",
-        "a sent message shows before the extension host answers"
+        "a sent message shows before the extension host answers",
+        "the message box is emptied when the extension host takes the message"
       ],
       "pagePatch": true,
       "stateDb": "state_5.sqlite",

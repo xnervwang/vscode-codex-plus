@@ -31,13 +31,16 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   eq([!!listed, listed && listed.standsAlone, typeof (listed && listed.prepare), adapters.indexOf(listed) === adapters.length - 1],
     [true, true, 'function', true], 'adapters lists the sending target last; it stands alone and has a prepare() that finds the file it patches');
 
-  /* Codex's submit in the shape 26.1201.41126 minifies it to, reduced to what the edit anchors on: the follow-up action,
-     then the condition of the pending row, which returns the row or nothing. */
-  const STAND_IN = 'export function S({C:C,ew:ew,P:P,ea:ea,ta:ta,to:to,t:t,K:K,eM:eM,ek:ek,eb:eb,eD:eD}){let o;'
+  /* Codex's submit in the shape 26.1201.41126 minifies it to, reduced to what the edits anchor on: the follow-up action,
+     the condition of the pending row, a call on the row that is not the early clear, then the early clear of the message
+     box. It returns the row's id and whether the early clear ran. */
+  const STAND_IN = 'export function S({C:C,ew:ew,P:P,ea:ea,ta:ta,to:to,t:t,K:K,eM:eM,ek:ek,eb:eb,eD:eD,M:M,c:c}){let o,es,tm=!1,eI=!1;'
     + 'null!=C||"queue"===ew?o="queue":"steer"===ew&&(o="send-now");let e2=en(ew),'
     + 'tl=!P||"local"!==ea.type||null==ta||null==to||"queue"===o||null!=t||null!=K.prepareFileAttachments||null!=eM||null!=ek'
     + '||K.presentationSuggestionDraftOverride?.isAttached===!0||null!=eb||eD.trimStart().startsWith("/")?void 0:{id:to,submissionIntent:"start"};'
-    + 'return tl}function en(e){return e}\n';
+    + 'null!=tl&&(en(tl.id),K.ownMessageTiming?.bind(tl.id,ta));'
+    + 'null!=tl&&(es=M({clearSavedDraft:!1}),c(),tm=!0,eI&&en());'
+    + 'return{row:tl?tl.id:null,early:tm}}function en(e){return e}\n';
   const site = (name) => {
     const dir = tmp(name);
     const async = path.join(dir, 'webview', 'assets', 'async');
@@ -60,12 +63,19 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const asModule = path.join(tmp('module'), 'patched.mjs');
   fs.writeFileSync(asModule, fs.readFileSync(file, 'utf8'));
   const S = (await import(pathToFileURL(asModule).href)).S;
-  const idle = { C: null, ew: 'queue', P: false, ea: { type: 'local' }, ta: 'thread-1', to: 'message-1', t: null, K: {}, eM: null, ek: null, eb: null, eD: 'Run the tests.' };
-  const row = (on, over = {}) => {
+  /* `kept` collects what the early clear asks retainComposerPrompt for, and `cleared` counts its clears of the box. */
+  const kept = [];
+  let cleared = 0;
+  const idle = { C: null, ew: 'queue', P: false, ea: { type: 'local' }, ta: 'thread-1', to: 'message-1', t: null, K: {}, eM: null, ek: null, eb: null, eD: 'Run the tests.',
+    M: (o) => { kept.push(o); return () => true; }, c: () => { cleared++; } };
+  const send = (on, over = {}) => {
     if (on === undefined) delete globalThis.codexExtrasSentAtOnce; else globalThis.codexExtrasSentAtOnce = on;
+    kept.length = 0;
+    cleared = 0;
     const got = S({ ...idle, ...over });
-    return got ? got.id : null;
+    return { row: got.row, early: got.early, kept: kept.length, cleared };
   };
+  const row = (on, over) => send(on, over).row;
   eq([row(true), row(true, { ew: 'steer' })], ['message-1', 'message-1'],
     'with the page script\'s switch on, a message sent from the box of an idle conversation gets its pending row, whatever the follow-up action');
   eq([row(undefined), row(false), row(undefined, { ew: 'steer' })], [null, null, null],
@@ -76,6 +86,13 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
     row(true, { ea: { type: 'cloud' } }), row(true, { ta: null })], [null, null, null, null, null, null],
   'with the switch on there is still no row for an edit of a queued message, a send while a reply runs, a slash command, files still to prepare, '
     + 'a cloud target or a message with no conversation yet');
+  eq(send(true), { row: 'message-1', early: false, kept: 0, cleared: 0 },
+    'with the switch on, the send that gets a pending row leaves the message box alone: it neither keeps the prompt for the early clear nor empties the box, '
+    + 'which Codex then does when the extension host takes the message');
+  eq([send(undefined, { P: true, ew: 'steer' }), send(false, { P: true, ew: 'steer' })], [{ row: 'message-1', early: true, kept: 1, cleared: 1 }, { row: 'message-1', early: true, kept: 1, cleared: 1 }],
+    'in Codex\'s desktop app with the switch unset or off, Codex\'s own early clear runs with its pending row, keeping the prompt and emptying the box once');
+  send(undefined, { P: true, ew: 'steer' });
+  eq(kept, [{ clearSavedDraft: false }], 'and it keeps the prompt as Codex wrote it, without dropping the saved draft');
   delete globalThis.codexExtrasSentAtOnce;
 
   eq(code.apply(a.dir).changed, false, 'a second apply() leaves the patched file as it is');
@@ -100,6 +117,12 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('"queue"===o||', ''));
   const no = code.apply(d.dir);
   eq([no.current, /not supported yet$/.test(no.message)], [false, true], 'a Codex whose condition is written another way is left alone and reported as not supported yet', no);
+  const g = site('reshaped-clear');
+  const early = path.join(g.async, `${code.KNOWN[0]}.hhhh.js`);
+  fs.writeFileSync(early, STAND_IN.replace('clearSavedDraft:!1', 'clearSavedDraft:!0'));
+  const none = code.apply(g.dir);
+  eq([none.current, /the message box is emptied/.test(none.message), /not supported yet$/.test(none.message), fs.existsSync(early + code.BACKUP_SUFFIX)], [false, true, true, false],
+    'a Codex whose early clear of the message box is written another way is left alone as a whole, the pending row included, and the edit that did not fit is named', none);
 
   const installs = codexInstalls();
   if (!installs.length) note('no Codex extension installed here: the sending edit was not checked against a real build');
