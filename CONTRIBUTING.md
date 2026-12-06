@@ -69,7 +69,7 @@ Everything this extension adds to Codex depends on the exact shape of one build,
 
 - The builds each release was checked against are recorded in `src/supported-versions.json`, with the date and what was checked on each.
 - `Codex Plus: Show Status` says whether the installed build is one of them. An unrecorded build is also noted in one line of the Codex Plus output channel; it does not open a dialog.
-- An unrecorded build is still patched if every place the patch requires is found in it. If one is not, the patch leaves Codex untouched and says so in the status. The optional `new conversation tabs` edit (each tab Codex's New Codex Agent command opens gets an address of its own) is the exception: a build that has every required place but not this one is patched with the other edits, and `test/against-latest.js` reports that build as a failure.
+- An unrecorded build is still patched if every place the patch requires is found in it. If one is not, the patch leaves Codex untouched and says so in the status. The optional `new conversation tabs` edit (each tab Codex's New Codex Agent command opens gets an address of its own) is the exception: a build that has every required place but not this one is patched with the other edits, and `test/against-latest.js` reports that build as a failure. The page code edit stands alone as well: a build it does not fit gets every other edit, and Codex folds long user messages there at its own 20 lines.
 
 Add an entry after checking a build; the suite then keeps that entry in step with the code.
 
