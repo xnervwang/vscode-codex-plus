@@ -5,12 +5,13 @@
 'use strict';
 /*
  * The record of when each conversation was last in front of the user, which "replied and unread" is measured against:
- * where it starts, how marks made in two windows come together, and how large it may grow.
+ * where it starts, how marks made in two windows come together, and how large it may grow; and the user's unread
+ * marks, which a record VS Code sends back for an earlier write must not take away.
  */
 const fake = require('../fake-vscode');
 
 module.exports = async ({ eq }) => {
-  const { createSeen, SINCE_KEY, SEEN_KEY, KEEP } = require('../../src/seen');
+  const { createSeen, SINCE_KEY, SEEN_KEY, UNREAD_KEY, KEEP } = require('../../src/seen');
   let clock = 1000;
   const now = () => clock;
   const timers = [];
@@ -61,4 +62,54 @@ module.exports = async ({ eq }) => {
   eq([big.get(SINCE_KEY), c.unread('id0', 10020), c.unread('id49', 10049), c.unread('id0', 20000)], [10049, false, false, true],
     'the start moves up to the newest mark it dropped: a reply already looked at stays read, and a newer one still shows');
   eq(c.unread('never-looked-at', 7000), false, 'which also counts as read anything that ended before it, looked at or not');
+
+  /* Global state as VS Code's extension host keeps it: update() changes the host's copy at once, and the whole copy is
+     written later (write()); the window then sends the record it stored back, which replaces the copy (back()), and
+     only after that does each written update's promise resolve. take() stands for a record another window wrote. */
+  const hostState = () => {
+    let copy = {}, stored = {};
+    const sent = [], waiting = [];
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    return {
+      get: (k, d) => (Object.prototype.hasOwnProperty.call(copy, k) ? copy[k] : d),
+      update: (k, v) => { copy[k] = clone(v); return new Promise((r) => waiting.push(r)); },
+      write() { stored = clone(copy); sent.push(clone(stored)); return waiting.splice(0); },
+      back() { copy = sent.shift(); },
+      take(record) { stored = clone(record); copy = clone(record); },
+      stored: (k) => stored[k],
+      updates: [],
+    };
+  };
+  const settle = () => new Promise((r) => setImmediate(r));
+  const roundTrip = async (st) => { const w = st.write(); st.back(); for (const r of w) r(); await settle(); };
+  const host = hostState();
+  const own = host.update;
+  host.update = (k, v) => { if (k === UNREAD_KEY) host.updates.push(Object.keys(v).sort()); return own(k, v); };
+  clock = 6000;
+  const d = createSeen(host, { now, setTimer, clearTimer: () => {} });
+  await roundTrip(host);
+  host.update('other', 1);
+  const earlier = host.write();
+  d.markUnread('A', false);
+  host.back();
+  for (const r of earlier) r();
+  eq(d.unread('A', 0), true,
+    'a conversation marked unread stays unread when the record sent back for an earlier write replaces the copy before the mark is written');
+  await roundTrip(host);
+  eq([host.stored(UNREAD_KEY), host.updates], [undefined, [['A'], ['A']]],
+    'the copy written next lacks the mark, so once that write has completed the mark is written again');
+  await roundTrip(host);
+  eq(host.stored(UNREAD_KEY), { A: true }, 'and the stored record then has it');
+  await roundTrip(host);
+  eq(host.updates.length, 2, 'once the stored record has it, it is not written again');
+  host.take({ [SINCE_KEY]: 6000, [UNREAD_KEY]: {} });
+  eq(d.unread('A', 0), false, 'and from then on the stored record decides: another window that has shown it clears it here too');
+
+  const e = createSeen(fake.memento(), { now, setTimer, clearTimer: () => {} });
+  e.markUnread('B', false);
+  await settle();
+  const marked = e.unread('B', 0);
+  e.markRead('B');
+  await settle();
+  eq([marked, e.unread('B', 0)], [true, false], 'with each record sent back as it was written, marked unread and then read, it ends read');
 };
