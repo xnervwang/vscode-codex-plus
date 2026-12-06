@@ -5226,6 +5226,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           return r ? [...r.started].reverse().find(begun) || (begun(r.thread) ? r.thread : '') : '';`).catch(() => '');
         let from = '';
         const id = await until(async () => { const x = await recorded(); from = x ? 'Codex Plus' : 'rollout'; return x || rolloutWith(text); }, 20000, 500);
+        if (id && from === 'rollout') note(`Codex Plus named no conversation for the New tab in front, so the step took ${id} from its rollout`);
         const begun = id && await until(() => call(`${OWN} return own('patching').turnHeard(arg).startedMs > 0;`, id).catch(() => false), 15000, 300);
         const reached = id && await until(() => model.seen.some((x) => x.thread === id && x.context && x.context.said.includes(text)), 15000, 300);
         check(!!id && !!begun && !!reached, 'its first message, as it was put in the box, begins a conversation whose turn this window\'s app-server has started',
