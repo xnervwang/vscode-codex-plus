@@ -20,14 +20,25 @@ const RELOAD_MS = 60e3;
 const ACCOUNT_KINDS = { apiKey: 'API key', amazonBedrock: 'Amazon Bedrock', gcp: 'Google Cloud Vertex AI', chatgpt: 'ChatGPT' };
 /* account/updated names the sign-in by its auth mode, not by account type. */
 const MODE_KINDS = { apikey: 'apiKey', chatgpt: 'chatgpt', chatgptAuthTokens: 'chatgpt', bedrockApiKey: 'amazonBedrock', bedrockAccessKeys: 'amazonBedrock' };
-const PLAN_NAMES = { free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', team: 'Team', business: 'Business',
-  enterprise: 'Enterprise', edu: 'Edu' };
+/* The names Codex's own page gives the plan types it knows (Codex 26.1201.41126). Any other type it names by its parts,
+   each capitalised ("edu_plus" is "Edu Plus"); `unknown` gets no Plan line here. */
+const PLAN_NAMES = { business: 'Enterprise', enterprise: 'Enterprise', enterprise_cbp_automation: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise',
+  ent26: 'Enterprise', free: 'Free', free_workspace: 'Free', go: 'Go', guest: 'Free', plus: 'Plus', pro: 'Pro', promax: 'Pro', prolite: 'Pro',
+  self_serve_business_prolite: 'Business', self_serve_business_usage_based: 'Business', team: 'Business' };
+function planName(type) {
+  const t = typeof type === 'string' ? type.trim() : '';
+  if (!t || t.toLowerCase() === 'unknown') return '';
+  return PLAN_NAMES[t.toLowerCase()] || t.split(/[_-]+/).filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+}
 
-/* A window's name from its length, as Codex's own /status names them. */
+/* A window's name from its length. Codex's own page names a window within 5% or a minute of five hours, a week or
+   30 days by that length; any other length is named here by what it divides into. */
+const NAMED = [[300, '5h'], [10080, 'Weekly'], [43200, 'Monthly']];
 function windowName(mins) {
   const m = Number(mins);
   if (!Number.isFinite(m) || m <= 0) return 'Limit';
-  if (m === 10080) return 'Weekly';
+  const near = NAMED.find(([at]) => Math.abs(m - at) <= Math.max(1, at * 0.05));
+  if (near) return near[1];
   if (m % 1440 === 0) return `${m / 1440}-day`;
   if (m % 60 === 0) return `${m / 60}h`;
   return `${m}m`;
@@ -56,7 +67,8 @@ function viewOf({ account, limits, usage, read = false }, today = new Date().toI
   if (!ACCOUNT_KINDS[account.type]) rows.push({ label: 'Sign-in', value: 'Signed in' });
   else if (account.type === 'chatgpt') {
     rows.push(account.email ? { label: 'Email', value: account.email } : { label: 'Sign-in', value: 'ChatGPT' });
-    if (PLAN_NAMES[account.planType]) rows.push({ label: 'Plan', value: PLAN_NAMES[account.planType] });
+    const plan = planName(account.planType);
+    if (plan) rows.push({ label: 'Plan', value: plan });
   } else rows.push({ label: 'Sign-in', value: ACCOUNT_KINDS[account.type] });
   const windows = [];
   for (const w of [limits && limits.primary, limits && limits.secondary]) {
@@ -89,7 +101,7 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now }) {
     try { onChange(); } catch (_) { /* the next change draws it */ }
   };
   const one = (method) => Promise.resolve(ask(method, {}, { fallback: false })).catch(() => ({ outcome: 'failed' }));
-  return {
+  const self = {
     view: () => viewNow,
     /* The list came into view. Resolves once the answers are in, or at once when asked within RELOAD_MS. */
     load() {
@@ -109,8 +121,13 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now }) {
     /* A notification from the app-server; only the two account ones are looked at. */
     heard(method, params) {
       if (method === 'account/rateLimits/updated' && params && params.rateLimits) {
+        /* Codex sends these sparse: a value left out is one it does not have, so it is merged in. A window the last
+           answer had and this update leaves out may also be one the account no longer has, which only a fresh
+           account/rateLimits/read tells, so the three are asked again at once. */
+        const gone = ['primary', 'secondary'].some((k) => hasWindow(st.limits && st.limits[k]) && !hasWindow(params.rateLimits[k]));
         st.limits = mergeLimits(st.limits, params.rateLimits);
         changed();
+        if (gone) { loadedAt = 0; self.load().catch(() => { /* the next appearance asks again */ }); }
       } else if (method === 'account/updated' && params) {
         const type = MODE_KINDS[params.authMode];
         if (type) { st.account = { ...(st.account && st.account.type === type ? st.account : {}), type, planType: params.planType || (st.account || {}).planType }; st.read = true; }
@@ -121,6 +138,7 @@ function createAccountUsage({ ask, onChange = () => {}, now = Date.now }) {
       }
     },
   };
+  return self;
 }
 
-module.exports = { createAccountUsage, viewOf, mergeLimits, windowName, RELOAD_MS };
+module.exports = { createAccountUsage, viewOf, mergeLimits, windowName, planName, RELOAD_MS };

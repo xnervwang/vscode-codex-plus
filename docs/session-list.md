@@ -74,9 +74,9 @@ For the conversation in front of you, use `Codex Plus: Pause Goal`, `Codex Plus:
 
 ## Account & usage
 
-The Codex part of Account & usage, at the top of the session list, shows how you're signed in: Amazon Bedrock, an API key, or the email and plan of a ChatGPT account. For each rate limit, you can see how much you've used and when it resets. Token counts cover today's usage, total usage and the Codex conversation you last viewed.
+The Codex part of Account & usage, at the top of the session list, shows how you're signed in: Amazon Bedrock, an API key, or the email and plan of a ChatGPT account, the plan named as Codex names it. For each rate limit, you can see how much you've used and when it resets. Token counts cover today's usage, total usage and the Codex conversation you last viewed.
 
-These figures require the Codex Plus patch to be active in this window. Codex Plus requests these figures from this window's Codex at most once a minute. Between requests, it uses the notifications Codex already sends to keep the figures current. Codex reports no rate limits for Amazon Bedrock, so those accounts show sign-in details and token counts. No account shows a price or balance.
+These figures require the Codex Plus patch to be active in this window. Codex Plus requests these figures from this window's Codex at most once a minute. Between requests, it uses the notifications Codex already sends to keep the figures current. When a notification no longer has a limit it showed, it requests the figures again right away. Codex reports no rate limits for Amazon Bedrock, so those accounts show sign-in details and token counts. No account shows a price or balance.
 
 ## What the list takes over from Codex
 

@@ -14,10 +14,14 @@ const fake = require('../fake-vscode');
 module.exports = async ({ eq }) => {
   const { vscode } = fake.create();
   fake.install(vscode);
-  const { createAccountUsage, viewOf, windowName, RELOAD_MS } = require('../../src/account-usage');
+  const { createAccountUsage, viewOf, windowName, planName, RELOAD_MS } = require('../../src/account-usage');
 
-  eq([windowName(300), windowName(10080), windowName(1440 * 30), windowName(null)], ['5h', 'Weekly', '30-day', 'Limit'],
-    'a window is named by its length, as Codex\'s /status names it');
+  eq([windowName(300), windowName(10080), windowName(10079), windowName(1440 * 30), windowName(1440 * 2), windowName(90), windowName(null)],
+    ['5h', 'Weekly', 'Weekly', 'Monthly', '2-day', '90m', 'Limit'],
+    'a window is named by its length as Codex\'s page names it, within 5% of five hours, a week or 30 days, and by what it divides into otherwise');
+  eq([planName('team'), planName('business'), planName('prolite'), planName('plus'), planName('edu_plus'), planName('unknown'), planName(null)],
+    ['Business', 'Enterprise', 'Pro', 'Plus', 'Edu Plus', '', ''],
+    'a plan type gets the name Codex\'s page gives it, a type Codex has no name for its parts capitalised, and unknown none');
 
   /* ── an Amazon Bedrock account ── */
   let t = 1000;
@@ -52,6 +56,15 @@ module.exports = async ({ eq }) => {
   eq(JSON.stringify(v).includes('12.50'), false, 'and no credit balance or other amount of money');
   au.heard('account/rateLimits/updated', { rateLimits: { primary: { usedPercent: 40, windowDurationMins: 300, resetsAt: 1794300000 }, secondary: null } });
   eq(au.view().windows.map((w) => w.usedPercent), [40, 61], 'an update is merged into the last answer: what it leaves out stays');
+  const before = asked.length;
+  await new Promise((r) => setImmediate(r));
+  eq([asked.slice(before).map(([m]) => m), au.view().windows.map((w) => w.usedPercent)],
+    [['account/read', 'account/rateLimits/read', 'account/usage/read'], [23, 61]],
+    'and since it left out a window the last answer had, the three are asked again at once and the fresh answer is shown');
+  au.heard('account/rateLimits/updated', { rateLimits: { primary: { usedPercent: 41, windowDurationMins: 300, resetsAt: 1794300000 },
+    secondary: { usedPercent: 62, windowDurationMins: 10080, resetsAt: 1794800000 }, credits: null } });
+  await new Promise((r) => setImmediate(r));
+  eq([asked.length, au.view().windows.map((w) => w.usedPercent)], [before + 3, [41, 62]], 'an update with every window the last answer had asks nothing');
   au.heard('account/updated', { authMode: 'bedrockAccessKeys', planType: null });
   eq(au.view().account, [{ label: 'Sign-in', value: 'Amazon Bedrock' }], 'a change of sign-in is shown at once');
   eq(viewOf({ account: { type: 'chatgpt', email: null, planType: 'plus' }, limits: null, usage: { summary: {}, dailyUsageBuckets: [{ startDate: '2026-11-10', tokens: 5 }] } }, '2026-11-10'),
