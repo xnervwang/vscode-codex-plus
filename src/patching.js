@@ -634,8 +634,8 @@ function refreshPlanBars(thread) {
 /*
  * A message for a conversation shown here, in a tab or in the sidebar: an answer from Agent Plus's Answer view, or a
  * supervisor's message passed on for the user. It goes to the app-server on Codex's own connection (hostRequest), as a
- * user message, so the message box and any draft in it are left alone and no view is brought forward. Every page
- * showing the conversation draws it from the notifications that follow.
+ * user message, so the message box and any draft in it are left alone and no view is brought forward, except a tab
+ * whose page has not started (below). Every page showing the conversation draws it from the notifications that follow.
  *
  * While a turn runs, the message is steered into it, as Codex's own page does with chatgpt.followUpQueueMode "steer":
  * the model reads it at its next request and the turn goes on. turn/steer names the turn it expects. If the refusal
@@ -648,7 +648,10 @@ function refreshPlanBars(thread) {
  * not found". Codex loads it for a tab when the tab's page starts, which VS Code does the first time the tab is shown,
  * and keeps a hidden page running. So while a page here may be loading it (pageMayLoad), turn/start is tried again
  * every LOAD_AGAIN_MS for up to LOAD_WAIT_MS. Agent Plus counts an answer still unsettled 20 s after it was taken as
- * uncertain, so LOAD_WAIT_MS leaves room for the message box's wait (ANSWER_WAIT_MS) after it.
+ * uncertain, so LOAD_WAIT_MS leaves room for the message box's wait (ANSWER_WAIT_MS) after it. A tab that VS Code
+ * restored behind another and has not shown since has no page, so nothing would load the conversation: it is brought to
+ * the front of its group without the focus (wakeTab), which starts its page, and turn/start is tried again the same
+ * way. The message box route would bring it forward as well, and take the focus.
  *
  * When the app-server cannot be asked, or refuses, the message goes through the message box instead (deliverByBox),
  * and the log says why.
@@ -685,6 +688,12 @@ function pageMayLoad(thread) {
   }
   return false;
 }
+/* Brings the first tab showing `thread` to the front of its group without the focus, so that VS Code builds its page. */
+function wakeTab(thread) {
+  const panel = panelsOf(thread)[0];
+  if (!panel) return false;
+  try { panel.reveal(undefined, true); return true; } catch (_) { return false; }
+}
 /* { outcome } once the app-server has the message or may have it, or { why } when it has to go another way. */
 async function deliverDirect(thread, text, waitMs, { loadTries = LOAD_TRIES, loadAgainMs = LOAD_AGAIN_MS } = {}) {
   const input = [{ type: 'text', text }];
@@ -708,13 +717,15 @@ async function deliverDirect(thread, text, waitMs, { loadTries = LOAD_TRIES, loa
   const begun = Date.now();
   let r = await ask('turn/start', { threadId: thread, input });
   let tries = 1;
-  while (tries < loadTries && notLoaded(r) && Date.now() - begun < LOAD_WAIT_MS && pageMayLoad(thread)) {
+  const woken = notLoaded(r) && !pageMayLoad(thread) && wakeTab(thread);
+  while (tries < loadTries && notLoaded(r) && Date.now() - begun < LOAD_WAIT_MS && (woken || pageMayLoad(thread))) {
     await new Promise((resolve) => setTimeout(resolve, loadAgainMs));
     r = await ask('turn/start', { threadId: thread, input });
     tries++;
   }
   if (tries > 1 && deps && deps.log) {
     deps.log(`turn/start for conversation ${thread} was sent ${tries} times over ${Date.now() - begun} ms while this window's Codex loaded the conversation`
+      + (woken ? ', after its tab, whose page had not started, was brought to the front without the focus' : '')
       + (notLoaded(r) ? ', and it still had not' : ''));
   }
   return settled(r) || { why: `turn/start: ${r.reason || r.outcome}` };

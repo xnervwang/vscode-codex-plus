@@ -36,6 +36,8 @@ module.exports = async ({ eq, tmp }) => {
     },
   };
   let revealed = 0;
+  /* For each reveal, whether it kept the focus where it was (WebviewPanel.reveal's preserveFocus). */
+  const reveals = [];
   const provider = {
     codexMcpConnection: conn,
     sendMessageToPanel: (panel, msg) => page.push(msg.type),
@@ -47,13 +49,14 @@ module.exports = async ({ eq, tmp }) => {
     },
     postMessageToSidebar: () => {},
   };
-  const panel = { webview: {}, reveal() { revealed++; }, onDidDispose() {}, iconPath: null };
+  const panel = { webview: {}, reveal(column, preserveFocus) { revealed++; reveals.push(preserveFocus === true); }, onDidDispose() {}, iconPath: null };
   globalThis.__codexExtrasPanel(panel, THREAD, provider);
   const send = async (opts) => {
     requests.length = 0;
     page.length = 0;
     logged.length = 0;
     revealed = 0;
+    reveals.length = 0;
     const r = await patching.deliver(THREAD, TEXT, opts);
     return { outcome: r.outcome, sent: requests.map((q) => [q.method, q.params.expectedTurnId || '']), page: page.slice(), revealed };
   };
@@ -112,21 +115,30 @@ module.exports = async ({ eq, tmp }) => {
     'and the log says that it did, and why', logged);
 
   /* A tab handed over long ago that has not been in front since and whose page never started, as a tab restored behind
-     another: no page here is loading the conversation, so turn/start is not sent again. */
+     another: no page here is loading the conversation until the tab is shown. */
   const rec = patching._registry.get(panel);
   rec.at = 0;
-  answer = notLoadedFor(1);
-  const noPage = await send({ loadAgainMs: 0 });
-  eq([noPage.sent, noPage.page], [[['turn/start', '']], ['codex-extras-answer', 'navigate-to-route']],
-    'for a tab whose page has not started, a refusal sends the message through the message box at once');
+  answer = notLoadedFor(2);
+  const woken = await send({ loadAgainMs: 0 });
+  eq([woken.outcome, woken.sent.length, woken.page, reveals], ['submitted', 3, [], [true]],
+    'for a tab whose page has not started, a refusal brings the tab to the front without the focus, so its page starts, '
+      + 'and turn/start is sent again until the app-server takes it; nothing goes to the message box');
+  eq(logged.some((l) => l.includes(THREAD) && /sent 3 times .*brought to the front without the focus/.test(l)), true,
+    'and the log says the tab was brought to the front', logged);
+  answer = notLoadedFor(Infinity);
+  const stillNot = await send({ loadTries: 3, loadAgainMs: 0 });
+  eq([stillNot.sent.length, stillNot.page, reveals], [3, ['codex-extras-answer', 'navigate-to-route'], [true, false]],
+    'if the conversation is still not loaded after the last try, the message goes through the message box, which brings the tab forward with the focus');
   panel.visible = true;
   answer = notLoadedFor(1);
-  eq((await send({ loadAgainMs: 0 })).sent.length, 2, 'that tab in front has a page loading the conversation, so turn/start is sent again');
+  const front = await send({ loadAgainMs: 0 });
+  eq([front.sent.length, reveals], [2, []], 'that tab in front has a page loading the conversation, so turn/start is sent again and the tab is not revealed');
   delete panel.visible;
   globalThis.__codexExtrasMessage(panel.webview, { kind: 'tz', timeZone: 'UTC' }, provider);
   answer = notLoadedFor(1);
   const spoke = await send({ loadAgainMs: 0 });
-  eq([spoke.sent.length, spoke.page], [2, []], 'and so has a tab behind another once its page has started, which keeps running while hidden');
+  eq([spoke.sent.length, spoke.page, reveals], [2, [], []],
+    'and so has a tab behind another once its page has started, which keeps running while hidden; it stays behind');
 
   /* A steer refused for another reason does not start a second turn. */
   notify('turn/started', 'turn-3');
