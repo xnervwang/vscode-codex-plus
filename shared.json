@@ -1,5 +1,5 @@
 {
-  "core": "21f9f85dc5c7125ba8fccc327b2bd12c505d0602",
+  "core": "2a51030dd5c9370bf107066509a3435395bd9827",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -9,7 +9,7 @@
     {
       "path": "build/pack-vsix.js",
       "from": "shared/build/pack-vsix.js",
-      "sha256": "b70752bb0ca5919435276f839ef15992b17f99d9c641552fbddaaf19b53415ec"
+      "sha256": "f0434674152bfbd64d254b3cc3507bf2bfdabcff4fa0b72149367cd4df84e8d5"
     },
     {
       "path": "build/make-manifest.js",
@@ -104,7 +104,7 @@
     {
       "path": "src/page/plan-bar.js",
       "from": "shared/page/plan-bar.js",
-      "sha256": "cfe73655e64370cf61f4ff8fd37c96f46d974feca4dd24b9698d6034d6d938b7"
+      "sha256": "5688855c1de2624eea508730c1ee80a016b5805e16b893dc351991a6a5e74f59"
     },
     {
       "path": "src/python-runtime.js",
