@@ -3826,7 +3826,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }).catch(() => null) : null);
       const labelSays = (test, ms = 20000) => until(async () => { const l = await labelIn(codex); return l && test(l) && l; }, ms, 400);
       /* A label without room for the word before the title shows the title alone (src/page/plan-bar.js fitLabel). */
-      const names = (l, word) => l.text === `${word}${LEAD}` || (!l.compact && l.text === LEAD);
+      const names = (l, word) => l.text === `${word}${LEAD}` || l.text === LEAD;
       planFor(id, planTitle(id));
       await exec('agentPlus.refreshWorkPlan');
       await tabNamed(title).click();

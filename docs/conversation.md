@@ -112,7 +112,7 @@ In the supervisor label, "Supervisor:" precedes the title of the supervisor that
 
 Below 400 px wide, for example in Codex's sidebar, the bar leaves out "Plan" and the arrow, "N to decide" shows only the number, and the supervisor label shows the lead's title without "Supervisor:", or only the number of conversations a supervisor manages.
 
-Rest the pointer on the bar for 350 ms to open a list above it. Hover over a state's bubble to see its rows, or over "N to decide" to see the questions waiting for your answer. Anywhere else on the bar, the list starts with the full title of the most deeply nested doing row, followed by up to 30 open rows.
+Rest the pointer on the bar for 350 ms to open a list above it. Hover over a state's bubble to see its rows, or over "N to decide" to see the questions waiting for your answer. Over the supervisor label, the list names the conversation's supervisors, the lead first, and marks those whose conversation no window shows as not open. Anywhere else on the bar, the list starts with the full title of the most deeply nested doing row, followed by up to 30 open rows.
 
 Click the bar to open this conversation's plan in the Work plan view of Agent Plus, the companion extension. Click "N to decide" to open Agent Plus's Answer view at the first question, or the lead supervisor's title to open that supervisor's conversation in the agent it belongs to. The bar uses the plan summary from Agent Plus and stays hidden if your release of Agent Plus does not provide plan summaries. The bar is on by default. Turn off `codexPlus.planBar` to hide it, or `codexPlus.enabled` to turn off Codex Plus.
 
