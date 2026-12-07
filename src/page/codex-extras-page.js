@@ -626,10 +626,11 @@
    * The plan bar: one line just above the message box, saying where the conversation's work plan stands. Agent Plus's
    * shared fragment draws the bar. The host sends this page's conversation summary from src/plan-bars.js in a
    * codex-extras-plan-bar message, and a click posts only the action: 'open' for the bar, 'answer' for its questions part
-   * and 'supervisor', with the lead's ids, for its supervisor label. That label's words are in the language of the badge
-   * on a supervisor's message (supervisorLanguage below). placePlanBar sets that language on the bar at each pass, so a
-   * change of codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next
-   * codex-extras-view message.
+   * and 'supervisor', with the lead's ids, for its supervisor label. That label and "to decide" follow the language of
+   * the badge on a supervisor's message, but get VS Code's own Chinese display language (planLanguage below), since the
+   * bar has words for Traditional Chinese too. placePlanBar sets that language on the bar at each pass, so a change of
+   * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next codex-extras-view
+   * message.
    *
    * Like the row below the box it is this script's own element on <body>, placed by measuring the box, since nothing of
    * this script's goes inside an element Codex draws. While it is drawn the stylesheet gives the box PLAN_ROOM more top
@@ -658,7 +659,7 @@
         post({ kind: 'planBar', action: 'supervisor', sourceId: String(lead.sourceId || ''), sessionId: String(lead.sessionId || '') });
       },
       css: 'position:fixed;z-index:' + Z_BELOW_CODEX + ';margin:0;',
-      lang: supervisorLanguage()
+      lang: planLanguage()
     });
     b.el.setAttribute(MARK, 'plan-bar');
     return b;
@@ -675,7 +676,7 @@
     if (planBar && !one(document, 'style[' + planBarApi.MARK + '-style]')) dropPlanBar();
     if (!planBar) planBar = makePlanBar();
     if (!planBar.el.isConnected) document.body.appendChild(planBar.el);
-    planBar.language(supervisorLanguage());
+    planBar.language(planLanguage());
     planBar.update(planBarMsg.summary);
     /* The room goes in before the box is measured, since a box that is not at the bottom of the page (a new
        conversation's) moves down by it. */
@@ -3475,6 +3476,11 @@
     if (view.supervisorLanguage === 'chinese') return 'zh';
     if (view.supervisorLanguage === 'english') return 'en';
     return /^zh/i.test(String(view.displayLanguage || '')) ? 'zh' : 'en';
+  }
+  function planLanguage() {
+    if (supervisorLanguage() === 'en') return 'en';
+    var d = String(view.displayLanguage || '');
+    return /^zh/i.test(d) ? d : 'zh';
   }
 
   /* Puts the badge at the top of the bubble, rebuilding it only when its words change. */

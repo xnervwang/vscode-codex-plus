@@ -105,10 +105,10 @@ From left to right, the bar shows:
 - A list icon and "Plan".
 - One bubble per state with open rows, in this order: doing, waiting, discussing and to do. Each bubble shows the state's icon and row count. Parked rows have no bubble. When all rows are done, a green tick and "All rows done" replace the bubbles.
 - "N to decide" counts this conversation's [plan questions](work-plan.md#answering-a-plan-question) waiting for your answer. Its solid amber background uses the theme's `charts.yellow`, the same colour you see in Agent Plus's Work plan view on the question mark beside each row that holds one of these questions. Those rows count here only, not in their state's bubble.
-- A [supervisor](#messages-from-a-supervisor) label starting with a compass if this conversation has a supervisor or is one.
+- A [supervisor](#messages-from-a-supervisor) label starting with a compass if this conversation has a supervisor or is one. It sits in a light grey capsule as tall and as round as "N to decide".
 - An arrow.
 
-In the supervisor label, "Supervisor:" precedes the title of the supervisor that [leads](work-plan.md#supervising-other-conversations) this conversation. If no VS Code window shows that supervisor's conversation, "not open" follows in grey. If this conversation's supervisors only observe it, the label reads "No lead supervisor". `codexPlus.supervisorBadgeLanguage` sets English or Chinese for both the label and the badge on a supervisor's message. Titles stay untranslated. When the words don't fit, the label drops "Supervisor:" and shows the title alone.
+In the supervisor label, "Supervisor:" precedes the title of the supervisor that [leads](work-plan.md#supervising-other-conversations) this conversation. If no VS Code window shows that supervisor's conversation, "not open" follows in grey. If this conversation's supervisors only observe it, the label reads "No lead supervisor". `codexPlus.supervisorBadgeLanguage` sets English or Chinese for the label, for "N to decide" (`N 待你定` in Chinese) and for the badge on a supervisor's message. When VS Code's display language is Traditional Chinese, the plan bar uses Traditional Chinese. Titles stay untranslated. When the words don't fit, the label drops "Supervisor:" and shows the title alone.
 
 In a supervisor's own conversation, the label counts the conversations the supervisor leads and observes, as in "Leads 2 · Observes 1", and its hover lists them. With Agent Plus 1.19 or earlier, the label reads "Manages N conversations". Clicking it opens this conversation's plan.
 

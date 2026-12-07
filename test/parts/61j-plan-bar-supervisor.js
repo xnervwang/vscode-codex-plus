@@ -79,8 +79,13 @@ module.exports = async ({ eq, root }) => {
     + 'supervisor\'s message, the title as it stands');
   p.send(view({ supervisorLanguage: 'english', displayLanguage: 'zh-cn' }));
   eq(label() && label().text, 'Supervisor: Night desk', 'set to English it is English whatever VS Code\'s display language');
-  p.send(view({ displayLanguage: 'zh-tw' }));
+  p.send(view({ displayLanguage: 'zh-cn' }));
   eq(label() && label().text, '主管：Night desk', 'and set to auto it follows a Chinese display language');
+  p.send(view({ displayLanguage: 'zh-tw' }));
+  eq(label() && [label().text, label().dim, label().lang], ['主管：Night desk', '未打開', 'zh-TW'],
+    'in Traditional Chinese when that display language is Traditional Chinese, which the bar gets as it is');
+  p.send(view({ supervisorLanguage: 'chinese', displayLanguage: 'zh-hk' }));
+  eq(label() && [label().dim, label().lang], ['未打開', 'zh-TW'], 'and so with the setting at Chinese');
   p.send(view({ displayLanguage: 'en' }));
   eq(label() && label().text, 'Supervisor: Night desk', 'or an English one');
 
@@ -93,6 +98,9 @@ module.exports = async ({ eq, root }) => {
   p.posted.length = 0;
   labelEl().bubble('click');
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'so a click on it is a click on the bar, which shows the plan');
+  p.send(view({ supervisorLanguage: 'chinese' }));
+  eq(label() && label().text, '无人监督', 'in Chinese it says no one supervises it');
+  p.send(view({}));
 
   p.send(bar(withSupervisors({ lead: null, observers: [], manages: 3 })));
   eq(label() && [label().text, label().role], ['Manages 3 conversations', null], 'a supervisor\'s own conversation says how many '
@@ -111,10 +119,19 @@ module.exports = async ({ eq, root }) => {
   labelEl().bubble('click');
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'a click on that label shows the plan');
   p.send(view({ supervisorLanguage: 'chinese' }));
-  eq(label() && label().text, '领头 2 · 观察 1', 'in Chinese too');
+  eq(label() && label().text, '监督 2 · 旁观 1', 'in Chinese too');
+  p.send(view({ displayLanguage: 'zh-tw' }));
+  eq(label() && [label().text, label().lang], ['監督 2 · 旁觀 1', 'zh-TW'], 'and in Traditional Chinese with a Traditional Chinese display language');
   p.send(view({}));
   p.send(bar(withSupervisors({ lead: null, observers: [], leading: [], observing: [MINE('o1', 'Three')], manages: 1 })));
   eq(label() && label().text, 'Observes 1', 'and with no conversation led it counts only the ones observed');
+
+  p.send(bar(Object.assign({}, PLAN, { questions: 2 })));
+  const ask = () => { const q = drawn() && drawn().querySelector('.apb-q'); return q ? [q.textContent, q.lang] : null; };
+  eq(ask(), ['2 to decide', 'en'], 'with questions waiting, "to decide" is in English while the label is');
+  p.send(view({ supervisorLanguage: 'chinese' }));
+  eq(ask(), ['2 待你定', 'zh-CN'], 'and in Chinese with it');
+  p.send(view({}));
 
   p.send(bar(PLAN));
   eq([!!drawn(), label()], [true, null], 'and a summary whose supervisors are gone takes the label away, leaving the bar');
