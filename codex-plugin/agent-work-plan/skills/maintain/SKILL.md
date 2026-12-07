@@ -169,6 +169,35 @@ When it is required:
 - **A `waiting` row from before the field** shows `on ?` in the injected block. Give it `waiting_on` the next time you
   touch it; do not guess one for rows you are not otherwise touching.
 
+**On a `waiting` row, fill in `awaits` when you know which conversation, or which row of this plan, it waits for.** For
+a conversation (`session`), write `{"session": KEY, "title": TITLE}`. The key, copied as the next paragraph says, is the
+session id for Claude Code (`claude-code:<session id>` also works), `codex:<thread id>` for Codex, or
+`opencode-plus:<session id>` for OpenCode. Use the conversation's title at the time you write the row. The Work plan
+tree view and the plan bar above the input box show that title when this VS Code window no longer lists the
+conversation.
+
+Copy the key as it appears in the first line of a message that conversation sent you
+(`Message from "<title>" (<key>), not from the user:`), in the list of conversations you get with the `messages` skill,
+or as the user gave it to you. Never work out a key from a title. Titles repeat and change, and a wrong key sends the
+user to the wrong conversation. If you do not know which conversation it is, leave `awaits` out and keep `waitingOn` at
+`session`.
+
+For a row of this plan (`other`), use `{"row": "NUMBER"}` to name another row in this plan, usually a shared
+prerequisite for several rows. Use the number in front of the row, such as `4` or `2.1`. Row numbers never change:
+closed rows keep their place, so the number still points to the same row after it closes. A row cannot wait for itself
+or for any row it is under. If work belongs to the waiting row and must be finished before that row can be, make that
+work a child row. For work in another conversation's plan, name the conversation with the `session` form. This
+conversation does not know the row numbers in the other conversation's plan.
+
+The Work plan tree view shows `waiting for "<title>"` or `waiting for row N "<title>"` on the waiting row, in Chinese in
+a Chinese editor. The row's hover has a link, and clicking the row opens a dialog with a button. Either control opens
+the conversation the row waits for or selects the row it waits for in the tree view. When the button selects a row, it
+also opens that row's dialog. The plan bar shows the same words as links in its hover list.
+
+If the row you are waiting for is done, dropped, or missing from the plan, the plan shown to you at the start of each
+turn says so for as long as that holds. Carry on with the waiting row, or update what it waits for. Changing the waiting
+row's state or `waitingOn` drops `awaits` unless you give it again in the same change.
+
 ## The three times
 
 `opened` goes on a row when you add it. `since` is an ISO 8601 time for when the row entered its current state; the row
@@ -263,15 +292,24 @@ write without one. Both take `plan`, the plan file's absolute path from the bloc
 above for the first row), and read the clock themselves.
 
 - `set_row`: `row` (the number in front of it, such as `3` or `2.1`; closed rows count), and any of `state`, `note`,
-  `detail`, `waiting_on`, `question`.
-- `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`. It creates a missing plan file;
-  `set_row` does not.
+  `detail`, `waiting_on`, `question`, `awaits`, `awaits_title`.
+- `add_row`: `state`, `title`, and any of `under`, `note`, `waiting_on`, `question`, `awaits`, `awaits_title`. It
+  creates a missing plan file; `set_row` does not.
 
 An empty `note` removes the note, an empty `detail` the description, an empty `waiting_on` who the row waits on and its
 question with it, an empty `question` the question. A description past 12 lines or 900 characters is refused without
 changing the file. Leaving out `state` keeps the row's state; naming its current state does not reset `since`. Each
 call reads the plan file immediately before writing, so hand edits are kept, holds the plan's lock, writes the whole
 file and renames it into place.
+
+Both `set_row` and `add_row` take `awaits`, a conversation's key or a row number from this plan. The tools set
+`waiting_on` to `session` for a key and `other` for a row number if you omit it, and reject the change if you specify a
+different value. An empty `awaits` removes the row's `awaits`. For a key, the tools look for that conversation's title
+first in the Agent Plus VS Code windows open on this machine, then, for a conversation of this agent or of Claude Code,
+in the title saved beside its plan file. If they find no title, they refuse the change and ask for `awaits_title`. Only
+a `waiting` row can use `awaits`. A row number must identify another row in this plan and cannot identify an ancestor of
+the waiting row. A conversation key must belong to another conversation. The tools reject other `awaits` values and
+require `awaits` when you specify `awaits_title`. A refused call leaves the plan file unchanged.
 
 The tools refuse a row number that does not exist, a state outside the seven fixed keywords, a file that does not parse,
 a file that is not a plan, and plans switched off. They also refuse a move into `waiting` without `waiting_on`, `user`

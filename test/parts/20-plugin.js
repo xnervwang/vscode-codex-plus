@@ -101,7 +101,10 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const skill = fs.readFileSync(path.join(plugin, 'skills', 'maintain', 'SKILL.md'), 'utf8');
   if (/^---\nname: maintain\ndescription: .+\n/m.test(skill)) ok('the skill has the name and description Codex reads');
   else bad('SKILL.md frontmatter lacks name or description');
-  if (/claude|CLAUDE_CODE/i.test(skill.replace(/CLAUDE_PLUGIN/g, ''))) bad('the skill still mentions Claude');
+  /* Claude Code may appear only as another agent whose conversation a row can wait for (awaits). */
+  const otherAgent = skill.replace(/CLAUDE_PLUGIN/g, '').replace(/session id for Claude Code \(`claude-code:<session id>` also works\)/g, '')
+    .replace(/a conversation of this agent or of Claude Code/g, '');
+  if (/claude|CLAUDE_CODE/i.test(otherAgent)) bad('the skill still mentions Claude');
   else ok('the skill says nothing that only holds for Claude Code');
 
   // The states, waiting-on values and description limits agree between the Python side and the extension's reader.
@@ -256,6 +259,33 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     [true, true, 'Closed long ago', 'kept', undefined, false],
     'set_row moves a row closed days ago to the archive with the next write, and puts it back when it is reopened');
     fs.unlinkSync(old);
+  }
+
+  // awaits and awaits_title reach the row command, so a Codex conversation can say what a waiting row waits for.
+  {
+    const file = path.join(data, '01a1b8e8-f7e2-7251-95a9-a95b6599284a.json');
+    const other = 'codex:01a2f3f3-0000-7000-8000-0000000000d2';
+    fs.writeFileSync(file, JSON.stringify({ nodes: [{ title: 'Build the export', state: 'doing' }, { title: 'Ship it', state: 'todo' }] }));
+    const call = (id, name, args) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: { plan: file, ...args } } });
+    const once = (m) => {
+      const r = cp.spawnSync(py, [path.join(hooksDir, 'plan-mcp.py')], { input: [msgs[0], msgs[1], m].map((x) => JSON.stringify(x)).join('\n') + '\n',
+        encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CODEX_HOME: mcpHome } });
+      const lines = r.stdout.trim().split('\n').filter(Boolean);
+      return JSON.parse(lines[lines.length - 1]).result;
+    };
+    const rows = () => JSON.parse(fs.readFileSync(file, 'utf8')).nodes;
+    const onRow = once(call(2, 'set_row', { row: '2', state: 'waiting', waiting_on: 'other', awaits: '1' }));
+    eq([onRow.isError, rows()[1].awaits], [false, { row: '1' }], 'set_row with awaits as a row number writes it on the waiting row');
+    const onSession = once(call(2, 'add_row', { state: 'waiting', title: 'Wait for the release desk', waiting_on: 'session',
+      awaits: other, awaits_title: 'Release desk' }));
+    eq([onSession.isError, rows()[2].awaits], [false, { session: other, title: 'Release desk' }],
+      'add_row with awaits as another conversation\'s key and awaits_title writes both');
+    const before = fs.readFileSync(file, 'utf8');
+    const lone = once(call(2, 'set_row', { row: '2', awaits_title: 'Release desk' }));
+    eq([lone.isError, fs.readFileSync(file, 'utf8') === before], [true, true], 'awaits_title without awaits is refused and leaves the plan as it was');
+    const cleared = once(call(2, 'set_row', { row: '2', awaits: '' }));
+    eq([cleared.isError, 'awaits' in rows()[1]], [false, false], 'an empty awaits removes it');
+    fs.unlinkSync(file);
   }
 
   // The injection hook: a plan with an open row puts it in front of the model, with the tools to change it.

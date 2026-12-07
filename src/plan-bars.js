@@ -8,7 +8,8 @@
  * plan stands. The page script draws and positions the bar using Agent Plus's shared fragment in src/page/plan-bar.js;
  * this file gets each conversation's summary from Agent Plus and runs one of its two commands when the bar or its
  * questions part is clicked. A click on the bar's supervisor label, which names the conversation's lead supervisor,
- * opens that supervisor's conversation with agentPlus.openConversation.
+ * opens that supervisor's conversation with agentPlus.openConversation, and so does a click on the conversation a row
+ * waits for in a hover list; a click on the row a row waits for shows the plan at that row.
  *
  * The summary, the change event and the two commands are Agent Plus's planSummary feature (docs/protocol.md there). An
  * Agent Plus without it gives no summaries, so no page draws a bar. Each request for a summary makes Agent Plus follow
@@ -32,6 +33,8 @@ const PAGE_TYPE = 'codex-extras-plan-bar';
 const NO_BAR = Object.freeze({ type: PAGE_TYPE, on: false, summary: null });
 
 const usableId = (v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
+/* A plan row's number as Agent Plus writes it: one to eight dot-separated positions counted from 1. */
+const ROW_NUMBER = /^[1-9]\d{0,5}(\.[1-9]\d{0,5}){0,7}$/;
 
 /*
  * `onChange(sessionId)` is called when a kept summary changed, and `onChange(null)` when the bar was turned on or off,
@@ -92,22 +95,39 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
     return { sourceId: lead.sourceId, sessionId: lead.sessionId, title: typeof lead.title === 'string' ? lead.title : '' };
   }
 
+  /* The conversation `asked` ({ sourceId, sessionId }) if one of the open rows in the kept summary waits for it. */
+  function awaitedOf(sessionId, asked) {
+    const s = kept.get(sessionId);
+    const rows = s && Array.isArray(s.open) ? s.open : [];
+    if (!asked) return null;
+    for (const r of rows) {
+      const a = r && r.awaits;
+      if (!a || a.kind !== 'session' || !usableId(a.sourceId) || !usableId(a.sessionId)) continue;
+      if (a.sourceId === asked.sourceId && a.sessionId === asked.sessionId) {
+        return { sourceId: a.sourceId, sessionId: a.sessionId, title: typeof a.title === 'string' ? a.title : '' };
+      }
+    }
+    return null;
+  }
+
   /*
-   * A click on the bar ('open'), on its questions part ('answer') or on its supervisor label ('supervisor', with
-   * `lead`, the { sourceId, sessionId } the page sent). A label drawn from an earlier summary whose lead has
-   * since changed or gone opens nothing: the page has been sent the newer bar.
+   * A click on the bar ('open', with `extra.row` when it was on the row a row waits for), on its questions part
+   * ('answer'), on its supervisor label ('supervisor') or on the conversation a row waits for ('conversation'); for the
+   * last two `extra` is the { sourceId, sessionId } the page sent. A label or a row drawn from an earlier summary whose
+   * lead or awaited conversation has since changed or gone opens nothing: the page has been sent the newer bar.
    */
-  async function act(sessionId, action, lead) {
+  async function act(sessionId, action, extra) {
     if (!sub || !usableId(sessionId)) return false;
-    if (action === 'supervisor') {
-      const want = leadOf(sessionId);
-      if (!want || !lead || lead.sourceId !== want.sourceId || lead.sessionId !== want.sessionId) return false;
+    if (action === 'supervisor' || action === 'conversation') {
+      const want = action === 'supervisor' ? leadOf(sessionId) : awaitedOf(sessionId, extra);
+      if (!want || !extra || extra.sourceId !== want.sourceId || extra.sessionId !== want.sessionId) return false;
       await exec(OPEN, want);
       return true;
     }
     const command = Object.prototype.hasOwnProperty.call(COMMANDS, action) ? COMMANDS[action] : '';
     if (!command) return false;
-    await exec(command, { sourceId: SOURCE_ID, sessionId });
+    const row = action === 'open' && extra && typeof extra.row === 'string' && ROW_NUMBER.test(extra.row) ? extra.row : '';
+    await exec(command, row ? { sourceId: SOURCE_ID, sessionId, row } : { sourceId: SOURCE_ID, sessionId });
     return true;
   }
 

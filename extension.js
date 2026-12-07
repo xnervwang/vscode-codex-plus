@@ -701,7 +701,7 @@ async function activate(context) {
           say(`the supervisor's conversation ${key} a message names is not among the conversations Agent Plus knows`);
           noticeTime.info(vscode, 'Codex Plus: the supervisor\'s conversation that sent this message is not among the conversations Agent Plus knows of.');
         },
-        planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action, lead) => planBars.act(id, action, lead),
+        planBar: (id, opts) => planBars.view(id, opts), planBarAct: (id, action, extra) => planBars.act(id, action, extra),
         isTemporary: (id) => temp.isTemporary(id), onTemporaryBegun: (id) => temp.add(id),
         createdAt: (id) => +((reader.thread(id) || {}).createdMs) || 0,
         listedIds: () => new Set((reader.threads() || []).map((t) => t.id)),

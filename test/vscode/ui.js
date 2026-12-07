@@ -3917,6 +3917,65 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!gone, 'with the supervisor\'s source gone the label goes and the bar stays', { label: await labelIn(codex), bar: await barIn(codex) });
     });
 
+    /* A waiting row's awaits names a row of the same plan or another conversation; Agent Plus puts it in the summary and
+       the bar's hover list draws it as a link. The conversation here is the supervisor stand-in's, whose reveal()
+       records each open Agent Plus asks of it. */
+    await step('what a row waits for on the plan bar', async () => {
+      if (!codex) throw new Error('the conversation did not open');
+      const id = threads[0].id;
+      const { since, writeRows, barSays } = planBarTools;
+      await tabNamed(title).click();
+      await until(async () => (await frontPage()) === codex, 10000, 300);
+      const reg = await registerSupervisor();
+      check(!!reg && reg.accepted, 'the supervisor stand-in registers with Agent Plus again', reg);
+      try {
+        writeRows(id, [
+          { title: 'Build the export', state: 'doing', since },
+          { title: 'Ship the export', state: 'waiting', waitingOn: 'other', awaits: { row: '1' }, since },
+          { title: 'Wait for the night desk', state: 'waiting', waitingOn: 'session', awaits: { session: SUPERVISOR.sessionId, title: LEAD }, since }]);
+        await exec('agentPlus.refreshWorkPlan');
+        check(!!await barSays(codex, (b) => /^doing 1,waiting 2$/.test(b.bubbles)), 'the plan with two rows waiting draws the bar', await planBarTools.barIn(codex));
+        await clearToasts();
+        /* Rests the pointer on "Plan" until the bar's hover list shows the link `sel`. */
+        const linkFor = async (sel) => {
+          const link = codex.locator(`.apb-wait[role=link]${sel}`).first();
+          for (let i = 0; i < 3; i++) {
+            await page.mouse.move(5, 5);
+            await codex.locator('[data-codex-extras="plan-bar"] .apb-name').first().hover({ timeout: 10000 });
+            if (await until(() => link.isVisible().catch(() => false), 3000, 200)) return link;
+          }
+          return null;
+        };
+        const toRow = await linkFor('[data-row="1"]');
+        check(!!toRow, 'the hover list has a link to the row the second row waits for', null);
+        if (toRow) {
+          await toRow.click({ timeout: 10000 });
+          const selected = await until(() => page.evaluate(() => {
+            const bar = document.getElementById('workbench.parts.sidebar');
+            const row = bar && [...bar.querySelectorAll('.monaco-list-row[aria-selected="true"]')].find((r) => r.offsetParent);
+            return row ? row.innerText.trim() : '';
+          }).then((t) => (/Build the export/.test(t) ? t : '')).catch(() => ''), 15000, 400);
+          check(!!selected, 'a click on it shows the plan in Agent Plus\'s Work plan view with that row selected', selected);
+          await shot('plan-bar-awaits-row');
+        }
+        const before = (await supRevealed()).length;
+        const toConversation = await linkFor(`[data-session="${SUPERVISOR.sessionId}"]`);
+        check(!!toConversation, 'the hover list has a link to the conversation the third row waits for', null);
+        if (toConversation) {
+          await toConversation.click({ timeout: 10000 });
+          const revealed = await until(async () => { const r = await supRevealed(); return r && r.length > before && r; }, 15000, 300);
+          const last = revealed && revealed[revealed.length - 1];
+          check(!!last && last.sessionId === SUPERVISOR.sessionId && last.title === LEAD,
+            'a click on it opens that conversation in its own agent through agentPlus.openConversation, with its title', revealed || await supRevealed());
+        }
+      } finally {
+        await unregisterSupervisor();
+        await showList().catch(() => {});
+        planFor(id, planTitle(id));
+        await exec('agentPlus.refreshWorkPlan').catch(() => {});
+      }
+    });
+
     /* A supervisor's message while a turn runs goes into that turn, as a message the user typed then would with
        chatgpt.followUpQueueMode "steer": the model reads it at its next request, and the turn is not stopped. */
     await step('a message a supervisor sent while the turn runs', async () => {

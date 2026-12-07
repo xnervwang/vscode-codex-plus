@@ -84,6 +84,11 @@ COMMON = {
     "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [""],
                    "description": "Who a waiting row waits on; an empty string removes it."},
     "question": {"type": "string", "description": "With waiting_on user: the one question the user has to answer."},
+    "awaits": {"type": "string", "description": "On a waiting row, what it waits for: another conversation's key (a "
+               "Claude Code session id, codex:<thread id> or opencode-plus:<session id>) with waiting_on session, or "
+               "another row's number in this plan, such as 4 or 2.1, with waiting_on other. An empty string removes it."},
+    "awaits_title": {"type": "string", "description": "With awaits set to a conversation's key: that conversation's "
+                     "title, needed when no window lists it."},
 }
 # What Codex's default approval mode reads: a tool that says it is neither destructive nor open-world runs without asking.
 # Both hold here - a call changes or adds a row in this plugin's own plan file and nothing else, no tool deletes a row,
@@ -490,7 +495,8 @@ def call(name, args):
         except ROW.Refused as e:
             raise Refused(str(e))
     ns = types.SimpleNamespace(plan=plan_path(args.get("plan")), note=args.get("note"),
-                               waiting_on=args.get("waiting_on"), question=args.get("question"))
+                               waiting_on=args.get("waiting_on"), question=args.get("question"),
+                               awaits=args.get("awaits"), awaits_title=args.get("awaits_title"))
     if name == "set_row":
         ns.action, ns.row, ns.state, ns.detail = "set", str(args.get("row") or ""), args.get("state"), args.get("detail")
         if ns.state is not None and ns.state not in STATES:

@@ -1764,13 +1764,15 @@ function installHooks() {
         if (sidebar) postPlanBarToSidebar(sidebar, true);
       }
     }
-    if (msg && msg.kind === 'planBar' && (msg.action === 'open' || msg.action === 'answer' || msg.action === 'supervisor')
+    if (msg && msg.kind === 'planBar' && ['open', 'answer', 'supervisor', 'conversation'].includes(msg.action)
       && deps && typeof deps.planBarAct === 'function') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
-      const lead = msg.action === 'supervisor' ? { sourceId: typeof msg.sourceId === 'string' ? msg.sourceId.slice(0, 64) : '',
-        sessionId: typeof msg.sessionId === 'string' ? msg.sessionId.slice(0, 200) : '' } : undefined;
-      if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action, lead))
+      const extra = msg.action === 'supervisor' || msg.action === 'conversation'
+        ? { sourceId: typeof msg.sourceId === 'string' ? msg.sourceId.slice(0, 64) : '',
+          sessionId: typeof msg.sessionId === 'string' ? msg.sessionId.slice(0, 200) : '' }
+        : msg.action === 'open' && typeof msg.row === 'string' ? { row: msg.row.slice(0, 60) } : undefined;
+      if (thread) Promise.resolve().then(() => deps.planBarAct(thread, msg.action, extra))
         .catch((e) => { if (deps.log) deps.log(`plan bar ${msg.action}: ${(e && e.message) || e}`); });
     }
     /* The badge on a supervisor's message: the page sends the supervisor read from the message's first line, to get

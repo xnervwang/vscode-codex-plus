@@ -625,8 +625,9 @@
   /*
    * The plan bar: one line just above the message box, saying where the conversation's work plan stands. Agent Plus's
    * shared fragment draws the bar. The host sends this page's conversation summary from src/plan-bars.js in a
-   * codex-extras-plan-bar message, and a click posts only the action: 'open' for the bar, 'answer' for its questions part
-   * and 'supervisor', with the lead's ids, for its supervisor label. That label and "to decide" follow the language of
+   * codex-extras-plan-bar message, and a click posts only the action: 'open' for the bar, with the row's number for the
+   * row a row waits for in a hover list, 'answer' for its questions part, 'supervisor', with the lead's ids, for its
+   * supervisor label, and 'conversation', with its ids, for the conversation a row waits for. That label and "to decide" follow the language of
    * the badge on a supervisor's message, but get VS Code's own Chinese display language (planLanguage below), since the
    * bar has words for Traditional Chinese too. placePlanBar sets that language on the bar at each pass, so a change of
    * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next codex-extras-view
@@ -653,10 +654,16 @@
   }
   function makePlanBar() {
     var b = planBarApi.create(document, {
-      onOpen: function () { post({ kind: 'planBar', action: 'open' }); },
+      onOpen: function (at) {
+        var row = at && typeof at.row === 'string' ? at.row : '';
+        post(row ? { kind: 'planBar', action: 'open', row: row } : { kind: 'planBar', action: 'open' });
+      },
       onAnswer: function () { post({ kind: 'planBar', action: 'answer' }); },
       onSupervisor: function (lead) {
         post({ kind: 'planBar', action: 'supervisor', sourceId: String(lead.sourceId || ''), sessionId: String(lead.sessionId || '') });
+      },
+      onConversation: function (c) {
+        post({ kind: 'planBar', action: 'conversation', sourceId: String(c.sourceId || ''), sessionId: String(c.sessionId || '') });
       },
       css: 'position:fixed;z-index:' + Z_BELOW_CODEX + ';margin:0;',
       lang: planLanguage()

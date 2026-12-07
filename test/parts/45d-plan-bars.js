@@ -6,7 +6,7 @@
 /*
  * The host's side of the plan bar (codexPlus.planBar, src/plan-bars.js) listens to Agent Plus's planSummary only while
  * the setting is on. A click on the bar's supervisor label opens the conversation of the lead supervisor the summary
- * names, and of no one else.
+ * names, and of no one else; a click on what a row waits for shows the plan at that row or opens that conversation.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -89,6 +89,36 @@ module.exports = async ({ eq, tmp, root }) => {
   await bars.act(X, 'supervisor', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
   eq(['supervisors' in bars.view(X).summary, ran], [false, []], 'once Agent Plus\'s summary has no supervisors, a click on a label '
     + 'drawn before then opens nothing');
+
+  /* A row's awaits in the summary's open rows (Agent Plus's docs/protocol.md, The summary). */
+  const AWAITED = { kind: 'session', sourceId: 'claude-code', sessionId: 'feedf00d-4444-4444-8555-777777777777', title: 'Release desk', doing: 'Tag it' };
+  const waiting = summaryFor(X, 4, 2);
+  waiting.open = waiting.open.concat([{ number: '3', title: 'Wait for the release desk', state: 'waiting', depth: 1, awaits: AWAITED },
+    { number: '4', title: 'Ship it', state: 'waiting', depth: 1, awaits: { kind: 'row', number: '2', title: 'Work', state: '' } }]);
+  core.plans[X] = waiting;
+  core.fire({ sourceId: 'codex', sessionId: X });
+  ran.length = 0;
+  await bars.act(X, 'open', { row: '2' });
+  await bars.act(X, 'open', { row: '2.1.3' });
+  eq(ran, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X, row: '2' }],
+    ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X, row: '2.1.3' }]],
+  'a click on the row a row waits for shows the plan at that row');
+  ran.length = 0;
+  await bars.act(X, 'open', { row: '0' });
+  await bars.act(X, 'open', { row: '2..1' });
+  await bars.act(X, 'open', { row: 7 });
+  eq(ran, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }], ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }],
+    ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }]], 'a row that is not a row number shows the plan without one');
+  ran.length = 0;
+  await bars.act(X, 'conversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId });
+  eq(ran, [['agentPlus.openConversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId, title: AWAITED.title }]],
+    'a click on the conversation a row waits for opens it with agentPlus.openConversation, with the title from the summary');
+  ran.length = 0;
+  await bars.act(X, 'conversation', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
+  await bars.act(X, 'conversation', { sourceId: 'codex', sessionId: AWAITED.sessionId });
+  await bars.act(X, 'conversation');
+  await bars.act(Y, 'conversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId });
+  eq(ran, [], 'and one no open row waits for, or from a conversation with no such row, opens nothing');
 
   on = false;
   changed.length = 0;
