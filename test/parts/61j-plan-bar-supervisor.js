@@ -83,9 +83,9 @@ module.exports = async ({ eq, root }) => {
   eq(label() && label().text, '主管：Night desk', 'and set to auto it follows a Chinese display language');
   p.send(view({ displayLanguage: 'zh-tw' }));
   eq(label() && [label().text, label().dim, label().lang], ['主管：Night desk', '未打開', 'zh-TW'],
-    'in Traditional Chinese when that display language is Traditional Chinese, which the bar gets as it is');
+    'the page passes a Traditional Chinese display language to the bar unchanged, and the bar shows its Traditional words');
   p.send(view({ supervisorLanguage: 'chinese', displayLanguage: 'zh-hk' }));
-  eq(label() && [label().dim, label().lang], ['未打開', 'zh-TW'], 'and so with the setting at Chinese');
+  eq(label() && [label().dim, label().lang], ['未打開', 'zh-TW'], 'and also when the setting is Chinese');
   p.send(view({ displayLanguage: 'en' }));
   eq(label() && label().text, 'Supervisor: Night desk', 'or an English one');
 
@@ -121,16 +121,16 @@ module.exports = async ({ eq, root }) => {
   p.send(view({ supervisorLanguage: 'chinese' }));
   eq(label() && label().text, '监督 2 · 旁观 1', 'in Chinese too');
   p.send(view({ displayLanguage: 'zh-tw' }));
-  eq(label() && [label().text, label().lang], ['監督 2 · 旁觀 1', 'zh-TW'], 'and in Traditional Chinese with a Traditional Chinese display language');
+  eq(label() && [label().text, label().lang], ['監督 2 · 旁觀 1', 'zh-TW'], 'and in Traditional Chinese for a zh-tw display language');
   p.send(view({}));
   p.send(bar(withSupervisors({ lead: null, observers: [], leading: [], observing: [MINE('o1', 'Three')], manages: 1 })));
   eq(label() && label().text, 'Observes 1', 'and with no conversation led it counts only the ones observed');
 
   p.send(bar(Object.assign({}, PLAN, { questions: 2 })));
   const ask = () => { const q = drawn() && drawn().querySelector('.apb-q'); return q ? [q.textContent, q.lang] : null; };
-  eq(ask(), ['2 to decide', 'en'], 'with questions waiting, "to decide" is in English while the label is');
+  eq(ask(), ['2 to decide', 'en'], 'with questions waiting, "to decide" is in English, like the label');
   p.send(view({ supervisorLanguage: 'chinese' }));
-  eq(ask(), ['2 待你定', 'zh-CN'], 'and in Chinese with it');
+  eq(ask(), ['2 待你定', 'zh-CN'], 'and in Chinese when the setting is Chinese');
   p.send(view({}));
 
   p.send(bar(PLAN));
