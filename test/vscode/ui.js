@@ -1468,9 +1468,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     /* Clicks the rail's "Bottom of the conversation" button in `f`, after a scroll up with the mouse wheel when `wheel`
        is set: by `wheel` pixels when it is a number, by 300 otherwise. Codex stops following the end at that scroll
        up. The rail presses Codex's own arrow when Codex shows it; otherwise it sets the scroll position itself and
-       sends the conversation a wheel event toward the end. Either way Codex follows the end again. The click is
-       dispatched to the button: in a page too short for the whole rail to fit above the plan bar, the bar is still
-       drawn over the rail's lower buttons. Returns where the view was before the click. */
+       sends the conversation a wheel event toward the end. The click is dispatched to the button: in a page too short
+       for the whole rail to fit above the plan bar, the bar is still drawn over the rail's lower buttons. Returns where
+       the view was before the click. */
     const railToEnd = async (f, wheel, what) => {
       if (wheel) {
         const sb = await f.locator('[data-app-action-timeline-scroll]').first().boundingBox().catch(() => null);
@@ -2066,8 +2066,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const mark = await toastMark();
       /* A scroll up too short for Codex to show its arrow, then the rail's way back to the end: Codex follows the end
          again, so the reply to the message sent below lands in view. */
-      const up = await railToEnd(codex, -60, 'after a scroll up too short for Codex to show its arrow');
-      if (!up || up.arrow !== false || !(up.fromEnd > 2)) note(`the short scroll up before the rail's way back left ${JSON.stringify(up)}, not a view off the end with no arrow from Codex`);
+      const up = await railToEnd(codex, -60, 'before a message is sent');
+      if (!up || up.arrow !== false || !(up.fromEnd > 2)) note(`the short scroll up was meant to leave the view off the end with Codex's arrow hidden, and left ${JSON.stringify(up)}`);
       model.hold();
       const turns = model.turns();
       await codex.locator('[data-codex-composer-root] [contenteditable="true"]').first().click();

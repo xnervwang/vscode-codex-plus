@@ -514,10 +514,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await page.keyboard.press('Enter');
   };
   const inCodex = (sel, f = codex) => boxIn(f, sel);
-  /* Codex's own scroll-to-bottom button while it shows; otherwise the scroll position set to the end and then a wheel
-     event toward the end, as the rail's Bottom of the conversation does. After a scroll up, Codex 26.1201 follows new
-     turns again once that button or the user's own scrolling brings the view back, and it takes the wheel event as the
-     latter. The pointer is not moved, so nothing in the conversation is left drawn hovered. */
+  /* Takes the conversation in `f` to its end the way the rail's Bottom of the conversation does, so that Codex follows
+     new turns again after a scroll up. The pointer stays where it is: moved over the conversation, it would leave a
+     message's hover buttons showing in the shots. */
   const toBottom = async (f = codex) => {
     await f.evaluate(() => {
       const own = document.querySelector('button[class*="group/scroll-to-bottom"]');

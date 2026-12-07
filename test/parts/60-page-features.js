@@ -231,7 +231,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   rail[4].dispatch('click', { stopPropagation() {} });
   const wheels = () => (made.scroller.dispatched || []).filter((e) => e.type === 'wheel');
   eq(wheels().map((e) => [e.deltaY > 0, e.bubbles]), [[true, true]],
-    'after the jump to the end, the conversation gets one wheel event toward the end, so that Codex follows new turns again');
+    'one wheel event toward the end follows the jump to the end');
   rail[0].dispatch('click', { stopPropagation() {} });
   eq(made.scroller.scrolledTo.map((o) => o.top), [915, 0],
     'the outer two scroll the conversation itself to its end and to its start, the end measured at the moment of the jump');
@@ -251,7 +251,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   codexEnd.setAttribute('aria-hidden', 'true');
   rail[4].dispatch('click', { stopPropagation() {} });
   eq([pressed, made.scroller.scrolledTo.length - scrolls, wheels().length], [1, 1, 2],
-    'and once Codex hides the button, the control scrolls the conversation to its end and sends it a wheel event toward the end');
+    'and once Codex hides the button, the control scrolls the conversation to its end itself, then sends the wheel event');
   dom.document.root.removeChild(codexEnd);
 
   /*
