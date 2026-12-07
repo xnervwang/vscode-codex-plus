@@ -8,8 +8,8 @@
  * plan stands. The page script draws and positions the bar using Agent Plus's shared fragment in src/page/plan-bar.js;
  * this file gets each conversation's summary from Agent Plus and runs one of its two commands when the bar or its
  * questions part is clicked. A click on the bar's supervisor label, which names the conversation's lead supervisor,
- * opens that supervisor's conversation with agentPlus.openConversation, and so does a click on the conversation a row
- * waits for in a hover list; a click on the row a row waits for shows the plan at that row.
+ * opens that supervisor's conversation with agentPlus.openConversation. In a hover list, a "waiting for" link to a
+ * conversation opens that conversation the same way, and one to a row shows the plan at that row.
  *
  * The summary, the change event and the two commands are Agent Plus's planSummary feature (docs/protocol.md there). An
  * Agent Plus without it gives no summaries, so no page draws a bar. Each request for a summary makes Agent Plus follow
@@ -95,7 +95,8 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
     return { sourceId: lead.sourceId, sessionId: lead.sessionId, title: typeof lead.title === 'string' ? lead.title : '' };
   }
 
-  /* The conversation `asked` ({ sourceId, sessionId }) if one of the open rows in the kept summary waits for it. */
+  /* Returns `asked` ({ sourceId, sessionId }) with its title when an open row in the kept summary waits for that
+     conversation, and null otherwise. */
   function awaitedOf(sessionId, asked) {
     const s = kept.get(sessionId);
     const rows = s && Array.isArray(s.open) ? s.open : [];
@@ -111,9 +112,9 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
   }
 
   /*
-   * A click on the bar ('open', with `extra.row` when it was on the row a row waits for), on its questions part
-   * ('answer'), on its supervisor label ('supervisor') or on the conversation a row waits for ('conversation'); for the
-   * last two `extra` is the { sourceId, sessionId } the page sent. A label or a row drawn from an earlier summary whose
+   * A click on the bar ('open', with `extra.row` for a "waiting for" link to a row), on its questions part
+   * ('answer'), on its supervisor label ('supervisor') or on a "waiting for" link to a conversation ('conversation');
+   * for the last two `extra` is the { sourceId, sessionId } the page sent. A label or a row drawn from an earlier summary whose
    * lead or awaited conversation has since changed or gone opens nothing: the page has been sent the newer bar.
    */
   async function act(sessionId, action, extra) {

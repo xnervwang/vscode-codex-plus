@@ -6,7 +6,7 @@
 /*
  * The host's side of the plan bar (codexPlus.planBar, src/plan-bars.js) listens to Agent Plus's planSummary only while
  * the setting is on. A click on the bar's supervisor label opens the conversation of the lead supervisor the summary
- * names, and of no one else; a click on what a row waits for shows the plan at that row or opens that conversation.
+ * names, and of no one else; a "waiting for" link shows the plan at that row or opens that conversation.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -102,7 +102,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await bars.act(X, 'open', { row: '2.1.3' });
   eq(ran, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X, row: '2' }],
     ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X, row: '2.1.3' }]],
-  'a click on the row a row waits for shows the plan at that row');
+  'a "waiting for" link to a row shows the plan at that row');
   ran.length = 0;
   await bars.act(X, 'open', { row: '0' });
   await bars.act(X, 'open', { row: '2..1' });
@@ -112,13 +112,13 @@ module.exports = async ({ eq, tmp, root }) => {
   ran.length = 0;
   await bars.act(X, 'conversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId });
   eq(ran, [['agentPlus.openConversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId, title: AWAITED.title }]],
-    'a click on the conversation a row waits for opens it with agentPlus.openConversation, with the title from the summary');
+    'a "waiting for" link to a conversation opens it through agentPlus.openConversation, under the title in the summary');
   ran.length = 0;
   await bars.act(X, 'conversation', { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
   await bars.act(X, 'conversation', { sourceId: 'codex', sessionId: AWAITED.sessionId });
   await bars.act(X, 'conversation');
   await bars.act(Y, 'conversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId });
-  eq(ran, [], 'and one no open row waits for, or from a conversation with no such row, opens nothing');
+  eq(ran, [], 'nothing opens for a conversation that no open row of the plan waits for');
 
   on = false;
   changed.length = 0;

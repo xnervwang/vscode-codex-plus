@@ -261,7 +261,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.unlinkSync(old);
   }
 
-  // awaits and awaits_title reach the row command, so a Codex conversation can say what a waiting row waits for.
+  // awaits and awaits_title reach the row command, so a Codex conversation can set a waiting row's awaits.
   {
     const file = path.join(data, '01a1b8e8-f7e2-7251-95a9-a95b6599284a.json');
     const other = 'codex:01a2f3f3-0000-7000-8000-0000000000d2';

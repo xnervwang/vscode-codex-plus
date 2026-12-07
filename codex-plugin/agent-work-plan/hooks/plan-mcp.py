@@ -84,9 +84,10 @@ COMMON = {
     "waiting_on": {"type": "string", "enum": list(WAITING_ON) + [""],
                    "description": "Who a waiting row waits on; an empty string removes it."},
     "question": {"type": "string", "description": "With waiting_on user: the one question the user has to answer."},
-    "awaits": {"type": "string", "description": "On a waiting row, what it waits for: another conversation's key (a "
-               "Claude Code session id, codex:<thread id> or opencode-plus:<session id>) with waiting_on session, or "
-               "another row's number in this plan, such as 4 or 2.1, with waiting_on other. An empty string removes it."},
+    "awaits": {"type": "string", "description": "On a waiting row, the conversation or row it waits for. For a "
+               "conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id> or "
+               "opencode-plus:<session id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. "
+               "An empty string removes it."},
     "awaits_title": {"type": "string", "description": "With awaits set to a conversation's key: that conversation's "
                      "title, needed when no window lists it."},
 }
