@@ -114,8 +114,8 @@ function createPlanBars({ core = null, enabled = () => false, onChange = () => {
   /*
    * A click on the bar ('open', with `extra.row` for a "waiting for" link to a row), on its questions part
    * ('answer'), on its supervisor label ('supervisor') or on a "waiting for" link to a conversation ('conversation');
-   * for the last two `extra` is the { sourceId, sessionId } the page sent. A label or a row drawn from an earlier summary whose
-   * lead or awaited conversation has since changed or gone opens nothing: the page has been sent the newer bar.
+   * for the last two `extra` is the { sourceId, sessionId } the page sent. A label or a row from an earlier summary opens
+   * nothing once its lead or awaited conversation has changed or gone: the page has been sent the newer bar.
    */
   async function act(sessionId, action, extra) {
     if (!sub || !usableId(sessionId)) return false;

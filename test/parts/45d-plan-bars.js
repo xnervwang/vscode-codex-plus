@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(['supervisors' in bars.view(X).summary, ran], [false, []], 'once Agent Plus\'s summary has no supervisors, a click on a label '
     + 'drawn before then opens nothing');
 
-  /* A row's awaits in the summary's open rows (Agent Plus's docs/protocol.md, The summary). */
+  /* Open rows of the summary that wait for something (awaits in Agent Plus's docs/protocol.md, The summary). */
   const AWAITED = { kind: 'session', sourceId: 'claude-code', sessionId: 'feedf00d-4444-4444-8555-777777777777', title: 'Release desk', doing: 'Tag it' };
   const waiting = summaryFor(X, 4, 2);
   waiting.open = waiting.open.concat([{ number: '3', title: 'Wait for the release desk', state: 'waiting', depth: 1, awaits: AWAITED },
@@ -108,7 +108,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await bars.act(X, 'open', { row: '2..1' });
   await bars.act(X, 'open', { row: 7 });
   eq(ran, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }], ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }],
-    ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }]], 'a row that is not a row number shows the plan without one');
+    ['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }]], 'a link whose row is not a row number shows the plan with no row selected');
   ran.length = 0;
   await bars.act(X, 'conversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId });
   eq(ran, [['agentPlus.openConversation', { sourceId: AWAITED.sourceId, sessionId: AWAITED.sessionId, title: AWAITED.title }]],
