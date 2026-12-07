@@ -514,13 +514,18 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await page.keyboard.press('Enter');
   };
   const inCodex = (sel, f = codex) => boxIn(f, sel);
-  /* Codex's own scroll-to-bottom button first, while it shows: after a scroll up, Codex 26.1201 follows new turns again
-     once that button brings the view back, and not after the scroll position is set from outside. */
+  /* Codex's own scroll-to-bottom button while it shows; otherwise the scroll position set to the end and then a wheel
+     event toward the end, as the rail's Bottom of the conversation does. After a scroll up, Codex 26.1201 follows new
+     turns again once that button or the user's own scrolling brings the view back, and it takes the wheel event as the
+     latter. The pointer is not moved, so nothing in the conversation is left drawn hovered. */
   const toBottom = async (f = codex) => {
     await f.evaluate(() => {
       const own = document.querySelector('button[class*="group/scroll-to-bottom"]');
       if (own && own.getAttribute('aria-hidden') !== 'true') { own.click(); return; }
-      const s = document.querySelector('[data-app-action-timeline-scroll]'); if (s) s.scrollTop = s.scrollHeight;
+      const s = document.querySelector('[data-app-action-timeline-scroll]');
+      if (!s) return;
+      s.scrollTop = s.scrollHeight;
+      s.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true, composed: true }));
     }).catch(() => {});
     await sleep(800);
   };
