@@ -3919,7 +3919,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     /* A waiting row's awaits names a row of the same plan or another conversation; Agent Plus puts it in the summary and
        the bar's hover list draws it as a link. The conversation here is the supervisor stand-in's, whose reveal()
-       records each open Agent Plus asks of it. */
+       records every conversation Agent Plus asks it to open. */
     await step('what a row waits for on the plan bar', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
