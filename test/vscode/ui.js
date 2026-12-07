@@ -3860,7 +3860,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const id = threads[0].id;
       const { barIn, barSays } = planBarTools;
       /* `dim` is the grey mark after the label's words, `next` the class of the part of the bar after it, `capsule`
-         the label's height, corner radius and fill, and `fit` how much of the label the bar has room for. */
+         the label's height, corner radius and fill, and `fit` its data-fit attribute. */
       const labelIn = (f) => (f ? f.evaluate(() => {
         const b = document.querySelector('[data-codex-extras="plan-bar"]');
         const s = b && b.style.display !== 'none' ? b.querySelector('.apb-sup') : null;
