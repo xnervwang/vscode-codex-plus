@@ -58,12 +58,12 @@ module.exports = async ({ eq, root }) => {
   p.posted.length = 0;
   links.find((l) => l.getAttribute('data-row') === '1').bubble('click');
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open', row: '1' }],
-    'a click on the row a row waits for sends the host only that row\'s number, with the action that shows the plan');
+    'a "waiting for" link to a row sends the host only that row\'s number, with the action that shows the plan');
 
   p.posted.length = 0;
   hover().find((l) => l.getAttribute('data-session')).bubble('click');
   eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'conversation', sourceId: OTHER.sourceId, sessionId: OTHER.sessionId }],
-    'a click on the conversation a row waits for sends the host its ids, and not the lead supervisor\'s action');
+    'a "waiting for" link to a conversation sends the host its ids, and not the lead supervisor\'s action');
 
   p.posted.length = 0;
   bar().bubble('click');
