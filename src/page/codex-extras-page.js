@@ -2474,10 +2474,10 @@
    * The room taken by the plan bar and by the row below the message box makes Codex's scroller shorter, and the stamps
    * and the rail's padding make the turns taller. Codex scrolls back to the end after such a change only while it is
    * following the end: it stops following when the user scrolls up, and starts again only when the user scrolls back
-   * down or clicks its arrow. When this script's rail sets the scroll position to the end itself after a scroll up,
-   * which it does while Codex shows no arrow to press, Codex is still not following the end: the room the plan bar takes leaves the end under the message box, and when the
-   * turns grow, Codex, which measures them on its next frame, keeps the passage at the top of the view where it was and
-   * moves the end down by what they grew.
+   * down or clicks its arrow. After a scroll up of a few pixels, the view is still at the end to the eye while Codex no
+   * longer follows it: the room the plan bar takes leaves the end under the message box, and when the turns grow,
+   * Codex, which measures them on its next frame, keeps the passage at the top of the view where it was and moves the
+   * end down by what they grew.
    *
    * Each pass reads how far the scroller is from its end before it changes anything. Codex itself treats a
    * conversation within END_PX of its end as being at its end, and if the scroller was that close, it is brought back
@@ -2788,14 +2788,25 @@
     if (!sc) return;
     if (toEnd && pressCodexEnd()) return;
     var top = toEnd ? (sc.scrollHeight || 0) : 0;
-    try { sc.scrollTo({ top: top, behavior: 'auto' }); return; } catch (e) { /* older signature */ }
-    try { sc.scrollTop = top; } catch (e) { /* gone */ }
+    try { sc.scrollTo({ top: top, behavior: 'auto' }); } catch (e) {
+      try { sc.scrollTop = top; } catch (e2) { /* gone */ }
+    }
+    if (toEnd) wheelToEnd(sc);
   }
 
-  /* Once the user has scrolled up, Codex 26.1201 follows new turns again after its own scroll-to-bottom button brings
-     the view back, but not after this script sets the scroll position to the end: the next turns then land below the
-     view, where Codex does not draw them. */
+  /* Once the user has scrolled up, Codex 26.1201 follows new turns again after its own scroll-to-bottom button or the
+     user's own scrolling brings the view back to the end, but not after this script sets the scroll position: the
+     next turns then land below the view, where Codex does not draw them. Codex shows that button only once the view
+     is some way from the end, so the script presses it when it shows, and otherwise follows the jump with a wheel
+     event toward the end, which Codex takes as the user scrolling there. A dispatched wheel event does not move the
+     view. */
   var CODEX_END = 'button[class*="group/scroll-to-bottom"]';
+  function wheelToEnd(sc) {
+    if (typeof WheelEvent !== 'function') return;
+    try {
+      sc.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, deltaMode: 0, bubbles: true, cancelable: true, composed: true }));
+    } catch (e) { /* no wheel events here */ }
+  }
   function pressCodexEnd() {
     var b = document.querySelector(CODEX_END);
     if (!b || b.getAttribute('aria-hidden') === 'true' || typeof b.click !== 'function') return false;

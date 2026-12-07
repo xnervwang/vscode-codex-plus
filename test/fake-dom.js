@@ -323,6 +323,7 @@ function createDom() {
     isFinite,
     isNaN,
     KeyboardEvent: class KeyboardEvent { constructor(type, init = {}) { Object.assign(this, init, { type }); } },
+    WheelEvent: class WheelEvent { constructor(type, init = {}) { Object.assign(this, init, { type }); } },
     /* What a test said an element computes to (opts.computed), over its inline style, over a block box. */
     getComputedStyle: (node) => Object.assign({ display: 'block', flexDirection: 'row' }, (node && node.style) || {}, (node && node.computed) || {}),
     setTimeout: (fn, ms) => { timers.push({ fn, ms, id: timers.length + 1 }); return timers.length; },

@@ -1466,20 +1466,21 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(fine(at), `${what}: the conversation is at its end, with the row of buttons under its last reply in view above the message box, and Codex shows no arrow back to the latest message`, at);
     };
     /* Clicks the rail's "Bottom of the conversation" button in `f`, after a scroll up with the mouse wheel when `wheel`
-       is set. Codex stops following the end at that scroll up. The rail presses Codex's own arrow when Codex shows
-       it, which makes Codex follow again; otherwise it sets the scroll position itself, which Codex does not take as a
-       scroll of the user's, and the page script keeps the end in view afterwards. The click
-       is dispatched to the button: in a page too short for the whole rail to fit above the plan bar, the bar is still
-       drawn over the rail's lower buttons. */
+       is set: by `wheel` pixels when it is a number, by 300 otherwise. Codex stops following the end at that scroll
+       up. The rail presses Codex's own arrow when Codex shows it; otherwise it sets the scroll position itself and
+       sends the conversation a wheel event toward the end. Either way Codex follows the end again. The click is
+       dispatched to the button: in a page too short for the whole rail to fit above the plan bar, the bar is still
+       drawn over the rail's lower buttons. Returns where the view was before the click. */
     const railToEnd = async (f, wheel, what) => {
       if (wheel) {
         const sb = await f.locator('[data-app-action-timeline-scroll]').first().boundingBox().catch(() => null);
-        if (sb) { await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.wheel(0, -300); await sleep(800); }
+        if (sb) { await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.wheel(0, typeof wheel === 'number' ? wheel : -300); await sleep(800); }
       }
       const up = await endOf(f);
       await f.locator('[data-codex-extras="nav-button"][aria-label="Bottom of the conversation"]').first().dispatchEvent('click', {}, { timeout: 5000 }).catch(() => {});
       const at = await until(async () => { const x = await endOf(f); return x && x.fromEnd <= 1 && x; }, 5000, 250) || await endOf(f);
       check(!!at && at.fromEnd <= 1, `${what}: the rail's Bottom of the conversation brings the conversation to its end${wheel ? ' after a scroll up with the wheel' : ''}`, { before: up, after: at });
+      return up;
     };
     await step('a conversation in a tab', async () => {
       if (!await showList()) throw new Error('the session list did not open');
@@ -2063,6 +2064,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await exec('notifications.clearAll');
       const counted = await agentCount();
       const mark = await toastMark();
+      /* A scroll up too short for Codex to show its arrow, then the rail's way back to the end: Codex follows the end
+         again, so the reply to the message sent below lands in view. */
+      const up = await railToEnd(codex, -60, 'after a scroll up too short for Codex to show its arrow');
+      if (!up || up.arrow !== false || !(up.fromEnd > 2)) note(`the short scroll up before the rail's way back left ${JSON.stringify(up)}, not a view off the end with no arrow from Codex`);
       model.hold();
       const turns = model.turns();
       await codex.locator('[data-codex-composer-root] [contenteditable="true"]').first().click();
@@ -2073,6 +2078,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       model.release();
       const ended = await until(async () => { const d = await dotsOn(title); return d && d.working === 0 && d; }, 30000, 500);
       await sleep(8000);
+      await endInView(codex, 'with the reply to a message sent after the rail\'s way back from a short scroll up');
       const after = { ended: !!ended, dots: await dotsOn(title), label: await labelOf(title), counted: await agentCount(), notifications: await toastsAbout(title, mark) };
       if (inFocus) {
         check(after.ended && !!after.dots && after.dots.waiting === 0 && after.label === title && after.counted <= counted && !after.notifications.length,
