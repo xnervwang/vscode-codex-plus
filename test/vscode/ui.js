@@ -3859,8 +3859,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
       const { barIn, barSays } = planBarTools;
-      /* `dim` is the grey mark after the label's words, `next` the class of the part of the bar after it, and `capsule`
-         the label's height, corner radius and fill. */
+      /* `dim` is the grey mark after the label's words, `next` the class of the part of the bar after it, `capsule`
+         the label's height, corner radius and fill, and `fit` how much of the label the bar has room for. */
       const labelIn = (f) => (f ? f.evaluate(() => {
         const b = document.querySelector('[data-codex-extras="plan-bar"]');
         const s = b && b.style.display !== 'none' ? b.querySelector('.apb-sup') : null;
@@ -3868,7 +3868,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const r = s.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(s);
         const t = s.querySelector('.apb-text'), d = s.querySelector('.apb-sup-dim');
         return { text: t ? t.textContent : '', dim: d ? d.textContent : '', button: s.getAttribute('role') === 'button',
-          capsule: [Math.round(r.height), cs.borderTopLeftRadius, cs.backgroundColor],
+          capsule: [Math.round(r.height), cs.borderTopLeftRadius, cs.backgroundColor], fit: s.getAttribute('data-fit'),
           next: s.nextElementSibling ? s.nextElementSibling.className : '', compact: b.getAttribute('data-compact') === '1',
           inside: r.width > 0 && r.left >= br.left && r.right <= br.right + 1, at: [r.left, r.width, br.left, br.width].map(Math.round) };
       }).catch(() => null) : null);
@@ -3890,6 +3890,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           + 'where there is no room for the word), then not open while no window shows it', en);
         check(!!en && en.capsule[0] === 18 && en.capsule[1] === '9px' && /^rgba\(128, 128, 128, 0\.18\)$/.test(en.capsule[2]),
           'the label is a grey capsule as tall and as round as "to decide" (src/page/plan-bar.js SUP_FILL in a dark theme)', en);
+        check(!!en && (en.compact || en.fit === 'all'), 'on a full-width bar the label keeps all its words and "not open"', en);
         await shot('plan-bar-supervisor');
         await setting('supervisorBadgeLanguage', 'chinese');
         const zh = await labelSays((l) => l.dim === '未打开') || await labelIn(codex);
