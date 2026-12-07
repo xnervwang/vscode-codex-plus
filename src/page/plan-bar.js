@@ -17,9 +17,11 @@
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
  * It is a light grey capsule of the same shape as "to decide". The page's `lang` picks English, Simplified
- * Chinese or Traditional Chinese for the label and for "to decide". The label gives way before anything else on the
- * bar, in this order: its shorter words, then its title down to READABLE with an ellipsis, then "not open" (the hover
- * list still says it), then all its words, leaving the compass, and last the whole capsule.
+ * Chinese or Traditional Chinese for the label and for "to decide". Compact or not, the label gives way before
+ * anything else on the bar, in this order: its shorter words (the title without "Supervisor: ", or shorter counts),
+ * then its text down to READABLE (3 ems) with an ellipsis, then the "not open" after a lead with no open window
+ * (hovering the label still shows it), then all its words, leaving the compass icon in front of them, and last the
+ * whole capsule.
  */
 var agentPlusPlanBar = (function () {
   'use strict';
@@ -65,8 +67,8 @@ var agentPlusPlanBar = (function () {
   /* The supervisor label's fill: a faint grey, so that the capsule shows on the bar but catches the eye less than
      the amber of "to decide". */
   var SUP_FILL = { dark: 'rgba(128,128,128,.18)', light: 'rgba(0,0,0,.06)' };
-  /* In ems of the label's text, the narrowest its title may be cut to, ellipsis included, while "not open" stays: two
-     Chinese characters, or four Latin letters. */
+  /* The narrowest the label's text may get, in ems of its font: room for an ellipsis and about two Chinese characters
+     or four Latin letters. */
   var READABLE = 3;
 
   /* 16 by 16 shapes in the spirit of the work plan view's icons; each takes the colour of the text around it. */
@@ -155,7 +157,7 @@ var agentPlusPlanBar = (function () {
     + 'body.vscode-high-contrast-light [' + MARK + '-list]{--apb-deep-doing:' + DEEP.doing + '%;--apb-deep-discussing:' + DEEP.discussing + '%}'
     /* On the black or white of a high contrast theme a bubble's tint barely shows, and waiting's half-strength tint
        least of all, so each bubble there is outlined in the theme's contrast border, and so is the supervisor label's
-       grey. The outline, --apb-edge wide, comes out of their padding, so it takes no room from the label's title. */
+       grey. The outline comes out of their padding, so it takes no room from the label's text. */
     + 'body.vscode-high-contrast [' + MARK + '],body.vscode-high-contrast-light [' + MARK + ']{--apb-edge:1px}'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-b,body.vscode-high-contrast-light [' + MARK + '] .apb-b,'
     + 'body.vscode-high-contrast [' + MARK + '] .apb-sup,body.vscode-high-contrast-light [' + MARK + '] .apb-sup{border:var(--apb-edge) solid var(--vscode-contrastBorder, transparent)}'
@@ -173,7 +175,6 @@ var agentPlusPlanBar = (function () {
     + '.apb-q:hover{background:color-mix(in srgb, ' + ASK + ' 82%, white)}'
     + '.apb-q:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:1px}'
     + '.apb-q .apb-icon{color:inherit}'
-    /* Shrinks before anything else on the bar; its data-fit, set by fitLabel(), says how much of it has room. */
     + '.apb-sup{' + pill + 'flex:0 1 auto;min-width:0;overflow:hidden;padding:0 calc(8px - var(--apb-edge)) 0 calc(5px - var(--apb-edge));background:var(--apb-sup)}'
     + '.apb-sup .apb-text{flex:0 1 auto}'
     + '.apb-sup-dim{flex:none;color:' + MUTED + '}'
@@ -490,10 +491,9 @@ var agentPlusPlanBar = (function () {
       if (list) showList();
       fitLabel();
     }
-    /* Gives the supervisor label the most of itself that has room, in the order the header comment gives. A step is
-       taken only while the words still overflow: a shorter form at once, and the rest only once the title's room is
-       under READABLE. Runs on each paint, so after each change of the bar's width; when the whole label fits, it only
-       reads one width. */
+    /* Shows as much of the supervisor label as has room, in the order the header comment lists. A step is taken only
+       while the words still overflow: each shorter form right away, and the rest only once the text is under
+       READABLE. Runs on each paint; when the whole label fits, it measures the words and writes nothing. */
     function fitLabel() {
       if (!supText) return;
       var t = supText.el, box = supText.box;
