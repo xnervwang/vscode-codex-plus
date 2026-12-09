@@ -106,9 +106,9 @@ let last = new Map();
 let sidebar = '';
 /* What `sidebar` was before each broadcast moved it, by the conversation it moved to. */
 const sidebarBefore = new Map();
-/* The conversation this extension last asked Codex's sidebar to show (openInSidebar), and when. The broadcast that the
-   sidebar follows it says nothing of which view sent it, so while a tab shows the same conversation, a broadcast is
-   taken for the sidebar's only when it comes within SIDEBAR_ASKED_MS of that request. */
+/* openInSidebar keeps the conversation it asked Codex's sidebar to show, and when it asked. The broadcast that a view
+   follows a conversation does not say which view sent it, so while a tab shows the same conversation, a broadcast
+   counts as the sidebar's only when it arrives within SIDEBAR_ASKED_MS of that request. */
 let sidebarAsked = null;
 const SIDEBAR_ASKED_MS = 10000;
 /*
