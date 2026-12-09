@@ -25,11 +25,12 @@ const VERSION = 1;
 const ANY_MARK = '/*CODEX-EXTRAS-FOLD v';
 const MARK = `${ANY_MARK}${VERSION}*/`;
 const BACKUP_SUFFIX = '.codex-extras-fold.bak';
-/* The description Codex gives its Show more label. It appears only in the file with the fold, since Codex's
-   translations name the label by its id. */
+/* The description Codex gives its Show more label. Codex's translations name the label by its id, so only page code
+   that draws the label holds it. Since 26.1204.51411 a second file draws it too, for a message clipped at a fixed height
+   with no line count to change, so the file with the fold is the one holding both this and the edit's anchor. */
 const KEY = 'Button label for expanding a truncated user message';
-/* The numbers that file has had, newest first, and the Codex builds they came from: 26.1201.41126 */
-const KNOWN = ['754838'];
+/* The numbers that file has had, newest first: 354905 in 26.1204.51411, 754838 in 26.1201.41126. */
+const KNOWN = ['354905', '754838'];
 const GLOBAL = 'globalThis.codexExtrasFoldLines';
 
 const EDITS = [{
@@ -63,6 +64,8 @@ function quick(dir) {
   return null;
 }
 
+/* The files that may hold the fold. Of several that draw the label, those the edit has no anchor in are left out; a
+   single one is kept either way, so that a fold Codex has rewritten is reported as not supported yet. */
 async function holders(dir) {
   const out = [];
   for (const d of folders(dir)) {
@@ -72,10 +75,10 @@ async function holders(dir) {
       if (!n.endsWith('.js')) continue;
       let text = '';
       try { text = await fs.promises.readFile(path.join(d, n), 'utf8'); } catch (_) { continue; }
-      if (text.includes(KEY)) out.push(path.join(d, n));
+      if (text.includes(KEY)) out.push({ file: path.join(d, n), anchored: new RegExp(EDITS[0].re.source).test(text) });
     }
   }
-  return out;
+  return (out.length > 1 ? out.filter((h) => h.anchored) : out).map((h) => h.file);
 }
 
 /** Whether prepare() would answer without reading every file. */

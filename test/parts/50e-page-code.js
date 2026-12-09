@@ -104,6 +104,16 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   fs.writeFileSync(path.join(c.async, '900003.ffff.js'), STAND_IN);
   eq([await code.prepare(c.dir), code.status(c.dir)], ['', 'missing'], 'with two files holding the fold, neither is patched: patching one would leave the other folding at Codex\'s count');
 
+  /* Codex 26.1204.51411 also draws the label for a message it clips at a fixed height, with no line count. */
+  const clipped = 'export function C(e){let{text:t,expanded:T}=e;return{style:{maxHeight:"8lh"},label:T?"Show less":'
+    + `{id:"codex.userMessage.showMore",defaultMessage:"Show more",description:"${code.KEY}"}}}\n`;
+  const e2 = site('clipped');
+  const real = path.join(e2.async, '900004.hhhh.js');
+  fs.writeFileSync(real, STAND_IN);
+  fs.writeFileSync(path.join(e2.async, '900005.iiii.js'), clipped);
+  eq([await code.holders(e2.dir), await code.prepare(e2.dir)], [[real], real],
+    'a second file that draws the label but has no line count to change is not taken for the fold');
+
   const d = site('reshaped');
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('et=void 0===H?20:H', 'et=H??20'));
   const no = code.apply(d.dir);
