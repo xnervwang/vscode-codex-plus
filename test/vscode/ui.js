@@ -7251,6 +7251,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     await step('a temporary conversation cannot be made of an existing one', async () => {
       if (!await tempKept()) return;
       const t = threads[1];
+      /* Agent Plus counts a conversation as new while the user's last message in it is less than 2 minutes old
+         (TEMP_NEW_MS in its session list), and an earlier step may have just written to this one. */
+      const lastWrote = () => Math.max(0, ...supRollout(t.id).filter((r) => {
+        const p = r.payload || {};
+        return (r.type === 'response_item' && p.role === 'user') || (r.type === 'event_msg' && p.type === 'user_message');
+      }).map((r) => Date.parse(r.timestamp) || 0));
+      if (Date.now() - lastWrote() < 120000) {
+        note(`${stepNow}: the user last wrote to "${t.title}" less than 2 minutes ago, so the step waits until it is older`);
+        await until(() => Date.now() - lastWrote() > 122000, 130000, 1000);
+      }
       const asked = await apCall('return [await ap.addTemporary(\'codex\', arg, { by: \'supervisor\' }), await ap.addTemporary(\'codex\', arg, { by: \'source\' })];', t.id);
       check(Array.isArray(asked) && asked.every((r) => r && r.ok === false && /only a new conversation/.test(r.reason)),
         'Agent Plus refuses to make an existing conversation temporary, asked by a supervisor or by its source', asked);
