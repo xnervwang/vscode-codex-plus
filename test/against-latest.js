@@ -106,7 +106,7 @@ async function newest() {
       if (pc.error) { failed++; console.log(`FAIL  page code: ${pc.error}`); }
       else console.log(`ok    page code: the fold of a user message is in ${at}${listed ? '' : ', a number KNOWN in src/page-code.js does not list yet'}`);
     }
-    /* The page names its question tools in the code under assets/async; the folder above holds none of them. */
+    /* Codex keeps its question tool names in the page code under assets/async. */
     const text = [path.join(dir, 'webview', 'assets'), path.join(dir, 'webview', 'assets', 'async')]
       .flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(d, n), 'utf8')) : []))
       .join('\n');

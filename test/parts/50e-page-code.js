@@ -112,7 +112,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   fs.writeFileSync(real, STAND_IN);
   fs.writeFileSync(path.join(e2.async, '900005.iiii.js'), clipped);
   eq([await code.holders(e2.dir), await code.prepare(e2.dir)], [[real], real],
-    'a second file that draws the label but has no line count to change is not taken for the fold');
+    'with the fold in one file and only the label in another, prepare() picks the file with the fold');
 
   const d = site('reshaped');
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('et=void 0===H?20:H', 'et=H??20'));
