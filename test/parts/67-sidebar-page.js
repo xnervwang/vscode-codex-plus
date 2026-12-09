@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp }) => {
     const realNow = Date.now;
     Date.now = () => realNow() + 11000;
     try { follow(T); } finally { Date.now = realNow; }
-    eq(patching.sidebarThread(), S, 'a broadcast more than 10 s after the request is not taken for the sidebar while a tab shows the conversation');
+    eq(patching.sidebarThread(), S, 'more than 10 s after the request, the broadcast no longer moves the sidebar');
     follow(S);
 
     sidebarView.visible = false;
