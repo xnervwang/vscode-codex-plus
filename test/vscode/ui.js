@@ -3801,7 +3801,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         /* In Codex's sidebar dragged narrow, the badge is the compass and the supervisor's title alone, and opens it too. */
         await openNotes();
         await call('vscode.commands.executeCommand("codexPlus.openThreadInSidebar", arg); return true;', id);
-        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want)
+        const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want)
           && !!document.querySelector('[data-codex-extras="sup-badge"]'), 60000, 'Run the nightly export again');
         check(!!side, 'Codex\'s sidebar shows the conversation with the badge on the supervisor\'s message');
         if (side) {
@@ -4424,7 +4424,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* Codex draws a conversation's turns as they come into view. In a short sidebar, as on Windows with Codex's setup
          banner above the message box, it does not draw all of them, even after the conversation is scrolled to its top
          and back to its end, so the check looks for a stamp on each turn it drew, and for at least two such turns. */
-      const shownSide = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want)
+      const shownSide = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want)
         && document.querySelectorAll('.codex-extras-stamp-assistant').length >= 1, 90000, t.title);
       if (shownSide) {
         for (const up of [true, false]) {
@@ -4441,7 +4441,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const narrowPages = async () => {
         const out = [];
         for (const f of page.frames()) {
-          const x = await f.evaluate((want) => (innerWidth < 800 && document.querySelector('[data-codex-composer-root]')
+          const x = await f.evaluate((want) => (/[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.querySelector('[data-codex-composer-root]')
             ? { width: innerWidth, height: innerHeight, turns: document.querySelectorAll('[data-turn-key]').length,
               stamps: document.querySelectorAll('.codex-extras-stamp-assistant').length, names: document.body.innerText.includes(want) } : null), t.title).catch(() => null);
           if (x) out.push(x);
@@ -4513,7 +4513,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await shot('sidebar-closed-unread');
       await exec('chatgpt.openSidebar');
       const read = await until(async () => (await showList()) && (await unseen()) === false, 30000, 1000);
-      const sideNow = await frameWhere(() => innerWidth < 800 && !!document.querySelector('[data-codex-composer-root]'), 10000);
+      const sideNow = await frameWhere(() => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && !!document.querySelector('[data-codex-composer-root]'), 10000);
       check(!!read, 'opening Codex\'s sidebar on it again takes the unread mark away', { row: await slRow(t.id), sidebar: await auxiliaryShowsCodex(),
         sidebarPage: await pageSays(sideNow), patch: await call(`${OWN} const p = own('patching'); return { showing: p.sidebarShowing(), last: p.sidebarThread() };`).catch((e) => String(e)) });
       /* This extension's controls by the message box, in Codex's sidebar narrowed until its toolbar row has no room for
@@ -4521,7 +4521,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
          buttons onto another line. With the sidebar wide enough they go back into that row. Either way each is within
          Codex's footer grid and covers none of Codex's buttons. */
       {
-        const box = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t.title);
+        const box = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t.title);
         const auxWidth = () => page.evaluate(() => { const b = document.getElementById('workbench.parts.auxiliarybar'); return b ? Math.round(b.getBoundingClientRect().width) : 0; });
         const auxTo = async (to) => {
           const edge = await page.evaluate(() => {
@@ -4581,7 +4581,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           { title: 'Choose what to log', state: 'waiting', waitingOn: 'user', question: 'Log every skipped row, or a count?', asked, since: asked },
           { title: 'Fix the archive filter', state: 'todo', since }];
         writeRows(t.id, SIDE_ROWS);
-        const sidePage = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t.title);
+        const sidePage = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t.title);
         if (!sidePage) check(false, 'Codex\'s sidebar still shows the conversation for its plan bar to be checked', await narrowPages());
         else {
           const SIDE = 'doing 1,todo 1';
@@ -4663,7 +4663,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (await allow.waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false)) {
         await allow.locator('.dialog-buttons .monaco-button').filter({ hasText: 'Open' }).first().click({ timeout: 5000 });
       }
-      const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 90000, s1.title);
+      const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 90000, s1.title);
       check(!!side, 'Open in Sidebar on another conversation draws it in Codex\'s sidebar');
       if (!side) { await exec('workbench.action.closeAuxiliaryBar'); return; }
       const tabStill = await frontTab();
@@ -4673,7 +4673,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await exec('workbench.action.closeAuxiliaryBar');
       await same(t.id, 'with Codex\'s sidebar closed again, the tab still in front');
       await exec('chatgpt.openSidebar');
-      const back = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, s1.title);
+      const back = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, s1.title);
       if (back) await same(s1.id, 'with Codex\'s sidebar shown again on its conversation', { row: false });
       else note('Codex\'s sidebar, shown again, did not draw its conversation within 30 s, so that case was not checked');
       await openNotes();
@@ -7301,7 +7301,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await exec('codexPlus.newInSidebar');
       /* A New tab behind another, as the tab bar button's step leaves one, has a message box and no turns, as a new
          conversation page in the sidebar does. */
-      const side = await shownFrameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && innerWidth < 800, 60000);
+      const side = await shownFrameWhere(() => !!document.querySelector('[data-codex-composer-root]') && !document.querySelector('[data-turn-key]') && /[?&]purpose=webviewView(?:&|$)/.test(location.search), 60000);
       if (!side) { check(false, 'New in Sidebar shows a new conversation page in Codex\'s sidebar', await tabs()); return; }
       const text = 'Note the flags the sidebar run needs.', start = text.slice(0, 20);
       await emptyBox(side);

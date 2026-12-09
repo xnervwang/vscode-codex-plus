@@ -1801,7 +1801,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await toList();
       await pick(row(t1.id), ['Open in Sidebar']);
       await allowUri();
-      const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && document.querySelectorAll('.codex-extras-stamp-assistant').length >= 4, 90000, t1.title);
+      const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && document.querySelectorAll('.codex-extras-stamp-assistant').length >= 4, 90000, t1.title);
       if (!side) throw new Error('the conversation did not show in Codex\'s sidebar');
       await sleep(1500);
       return union([await part(PARTS.auxiliary), await part(PARTS.sidebar)]);
@@ -1819,7 +1819,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         unchanged: 'The sidebar shows the same conversation as before, at about 280 px.',
       }, async () => {
         auxBefore = await auxTo(280);
-        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
+        const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
         const placed = await until(() => side.evaluate(() => (document.querySelector('[data-codex-extras="line"]') ? 'line'
           : document.querySelector('[data-codex-extras="bar"]') ? 'bar' : '')).catch(() => ''), 15000, 300);
@@ -1837,7 +1837,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
           + '"Check the timeout of the export too. (the supervisor\'s arrangement)", and each of its lines has a lighter purple ground.',
         unchanged: 'The sidebar shows the same conversation, at the same width.',
       }, async () => {
-        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
+        const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
         const said = await supDeliver(t1.id, 'Check the timeout of the export too. (the supervisor\'s arrangement)');
         if (!said || said.outcome !== 'submitted') throw new Error(`Agent Plus's deliver() said ${JSON.stringify(said)}`);
@@ -1868,7 +1868,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         fs.writeFileSync(wake1, JSON.stringify({ ...w0, thread: t1.id, everyMinutes: 30, prompt: 'Look at the export logs again.', setAt: at, expiresAt: at + 7 * 86400 }));
         const r = await hostRequest('thread/goal/set', { threadId: t1.id, objective: 'Find out why archived rows are skipped', status: 'paused', origin: 'user' });
         if (r && r.error) throw new Error(`thread/goal/set: ${JSON.stringify(r.error)}`);
-        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
+        const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
         const sidePill = () => side.evaluate(() => ((document.querySelector('[data-codex-extras="agents"]') || {}).textContent || '')).catch(() => '');
         if (!await until(async () => /timer/.test(await sidePill()) && /goal/.test(await sidePill()), 30000, 500)) throw new Error(`the sidebar's pill read ${JSON.stringify(await sidePill())}`);
@@ -1890,7 +1890,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         fs.writeFileSync(plan1, JSON.stringify({ nodes: [{ title: 'Look at the export logs', state: 'doing', since: iso() },
           { title: 'Choose what to log', state: 'waiting', waitingOn: 'user', question: 'Log every skipped row, or a count?', asked: iso(), since: iso() },
           { title: 'Fix the archive filter', state: 'todo', since: iso() }] }));
-        const side = await frameWhere((want) => innerWidth < 800 && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
+        const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
         const drawn = await until(() => side.evaluate(() => {
           const b = document.querySelector('[data-codex-extras="plan-bar"]');
