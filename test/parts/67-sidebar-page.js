@@ -53,6 +53,22 @@ module.exports = async ({ eq, tmp }) => {
     eq([!!times, asked.includes(S), strip && strip.tool], [true, true, 'apply_patch'],
       'and, while it is showing, the message times and figures of the conversation it went to');
 
+    /* Codex's broadcast does not say which view follows a conversation. One a tab shows is taken for the sidebar's
+       only right after this extension asked the sidebar to show it. */
+    const follow = (id) => globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: id, following: true });
+    follow(T);
+    eq(patching.sidebarThread(), S, 'a broadcast for the conversation a tab shows leaves the sidebar on the one it was on');
+    eq(await patching.openInSidebar(T), true, 'the sidebar is asked to show the conversation the tab shows');
+    follow(T);
+    eq(patching.sidebarThread(), T, 'and the broadcast right after it puts the sidebar on that conversation, with the tab still open');
+    follow(S);
+    await patching.openInSidebar(T);
+    const realNow = Date.now;
+    Date.now = () => realNow() + 11000;
+    try { follow(T); } finally { Date.now = realNow; }
+    eq(patching.sidebarThread(), S, 'a broadcast more than 10 s after the request is not taken for the sidebar while a tab shows the conversation');
+    follow(S);
+
     sidebarView.visible = false;
     toSidebar.length = 0;
     await patching.refreshPanels();

@@ -28,8 +28,9 @@
  *                         thread counts once it is in Codex's list of conversations, which is when its first message
  *                         has been sent: a prewarmed thread nobody typed into never gets there, and neither does a
  *                         side chat, which is ephemeral
- *   window broadcasts     a thread this window starts following in a view that is not one of its tabs is taken to be
- *                         in front in the sidebar (onDidFocus). sidebarThread() is the last such thread, and nothing
+ *   window broadcasts     a thread this window starts following in a view that is not one of its tabs, or that this
+ *                         extension has just asked the sidebar to show, is taken to be in front in the sidebar
+ *                         (onDidFocus). sidebarThread() is the last such thread, and nothing
  *                         is reported after it; whether the user is still looking at the sidebar is worked out by the
  *                         source from the active tab and whether a sidebar view is visible (sidebarShowing,
  *                         src/codex-source.js isFocused)
@@ -105,6 +106,11 @@ let last = new Map();
 let sidebar = '';
 /* What `sidebar` was before each broadcast moved it, by the conversation it moved to. */
 const sidebarBefore = new Map();
+/* The conversation this extension last asked Codex's sidebar to show (openInSidebar), and when. The broadcast that the
+   sidebar follows it says nothing of which view sent it, so while a tab shows the same conversation, a broadcast is
+   taken for the sidebar's only when it comes within SIDEBAR_ASKED_MS of that request. */
+let sidebarAsked = null;
+const SIDEBAR_ASKED_MS = 10000;
 /*
  * When a temporary conversation was last asked for in a New tab or in the sidebar (expectTemporary), or 0.
  * The New tab Codex opens within TEMPORARY_WAIT_MS is marked temporary. In the sidebar, the next conversation it moves
@@ -841,7 +847,12 @@ async function openSidebarRoute(route) {
     return true;
   } catch (_) { return false; }
 }
-const openInSidebar = (thread) => openSidebarRoute(`/local/${thread}`);
+async function openInSidebar(thread) {
+  sidebarAsked = { thread, at: Date.now() };
+  const opened = await openSidebarRoute(`/local/${thread}`);
+  if (!opened && sidebarAsked && sidebarAsked.thread === thread) sidebarAsked = null;
+  return opened;
+}
 
 /*
  * The question the page in front can be asked, answered once (src/page/codex-extras-page.js): how much of Codex's tree
@@ -1980,8 +1991,10 @@ function installHooks() {
       else if (begunBefore(thread, asked)) notHanded(thread);
       else { temporarySidebar = 0; handTemporary(thread, asked); }
     }
+    const asked = !!sidebarAsked && sidebarAsked.thread === thread && Date.now() - sidebarAsked.at < SIDEBAR_ASKED_MS;
+    if (asked) sidebarAsked = null;
     /* sidebarChanged redraws the pages too (activate), which sends the sidebar's page its conversation's times. */
-    if (thread && !panelsOf(thread).length) {
+    if (thread && (asked || !panelsOf(thread).length)) {
       sidebarBefore.delete(thread);
       sidebarBefore.set(thread, sidebar);
       while (sidebarBefore.size > PAGE_KEEP) sidebarBefore.delete(sidebarBefore.keys().next().value);
