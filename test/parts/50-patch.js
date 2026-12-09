@@ -390,10 +390,12 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       'what the page saw becomes the protocol\'s outcome');
     eq((await patching.prefill('aaaaaaaa-0000-0000-0000-000000000000', 'x')).outcome, 'notReceived', 'prefill for a conversation with no panel here is notReceived');
   }
+  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
+  eq(focused, [], 'following a thread that has a tab here is not the sidebar');
   vscode.commands.executeCommand = async () => {};
   eq([await patching.openInSidebar(thread), navigated[0]], [true, `/local/${thread}`], 'opening in the sidebar navigates Codex\'s sidebar to it');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
-  eq(focused, [], 'following a thread that has a tab here is not the sidebar');
+  eq([focused.splice(0), patching.sidebarThread()], [[thread], thread], 'and following it right after that request is the sidebar\'s, the tab still here');
   globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: true });
   eq([focused, patching.sidebarThread()], [['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'], 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
     'following one with no tab here puts it in front (the sidebar), and is remembered for isFocused()');
