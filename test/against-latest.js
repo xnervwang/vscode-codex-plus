@@ -106,8 +106,10 @@ async function newest() {
       if (pc.error) { failed++; console.log(`FAIL  page code: ${pc.error}`); }
       else console.log(`ok    page code: the fold of a user message is in ${at}${listed ? '' : ', a number KNOWN in src/page-code.js does not list yet'}`);
     }
-    const assets = path.join(dir, 'webview', 'assets');
-    const text = fs.readdirSync(assets).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(assets, n), 'utf8')).join('\n');
+    /* The page names its question tools in the code under assets/async; the folder above holds none of them. */
+    const text = [path.join(dir, 'webview', 'assets'), path.join(dir, 'webview', 'assets', 'async')]
+      .flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(d, n), 'utf8')) : []))
+      .join('\n');
     const tools = known.questionToolNames(text), newTools = known.unknown(tools, known.QUESTION_TOOLS);
     if (newTools.length) { failed++; console.log(`FAIL  question tools: the page knows ${newTools.join(', ')}, in neither list of src/protocol-known.js`); }
     else console.log(`ok    question tools: ${tools.join(', ')}, each handled or left alone on purpose`);
