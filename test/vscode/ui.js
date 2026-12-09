@@ -2568,12 +2568,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (f) await until(async () => quietFor(f, 1500), 10000, 300);
         return f;
       };
+      /* Up to 26.1201.41126 Codex folds a message to one line fewer than the count and an ellipsis on a line of its own;
+         from 26.1204.51411 it shows as many lines as the count, the last one cut with an ellipsis. */
+      const codexVersion = await call("return String(vscode.extensions.getExtension('openai.chatgpt').packageJSON.version || '');");
+      const shown = (count) => (require('../../src/supported').cmpVersion(codexVersion, '26.1204.51411') >= 0 ? count : count - 1);
       try {
         let f = await openIt();
         if (!check(!!f, 'the conversation with a long message opens in a tab and draws the message')) return;
         const folded = await fold(f);
-        check(folded.button === 'Show more' && folded.expanded === 'false' && folded.maxHeight === '7lh' && folded.lines === 7,
-          'at the default of 8, the message folds to 7 lines and an ellipsis, with Show more under it', folded);
+        check(folded.button === 'Show more' && folded.expanded === 'false' && folded.maxHeight === `${shown(8)}lh` && folded.lines === shown(8),
+          `at the default of 8, Codex ${codexVersion} folds the message to ${shown(8)} lines of text, with Show more under it`, folded);
         await shot('long-message-folded');
         await f.evaluate((text) => {
           const b = [...document.querySelectorAll('button[aria-expanded]')].find((x) => /^Show more/.test((x.textContent || '').trim()) && (x.parentElement.textContent || '').includes(text));
@@ -2588,7 +2592,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await setting('foldedMessageLines', 4);
         f = await openIt();
         const four = f ? await fold(f) : null;
-        check(!!four && four.button === 'Show more' && four.maxHeight === '3lh', 'and at 4 it folds the message to 3 lines and an ellipsis', four);
+        check(!!four && four.button === 'Show more' && four.maxHeight === `${shown(4)}lh`, `and at 4 it folds the message to ${shown(4)} lines of text`, four);
       } finally {
         await setting('foldedMessageLines', undefined);
         await settle('a long message: before its tab was closed', 0);
