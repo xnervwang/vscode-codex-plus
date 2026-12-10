@@ -209,8 +209,8 @@ function leftOutGroup(name) {
    and neither does the message a page sends when it loads again, so every pass sends each page everything rather than
    only what changed. */
 const hearsPages = () => !leftOutGroup('page messages');
-/* For the same reason, what a pass sends to a new page before its script listens is lost, and the page does not ask
-   again. So when a page arrives, a few more passes follow. */
+/* A new page whose script was not yet listening at the first pass would otherwise get nothing until something
+   changes. */
 const UNHEARD_PASSES_MS = [2000, 5000, 10000, 20000];
 function passAgainSoon() {
   if (hearsPages()) return;

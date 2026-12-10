@@ -202,7 +202,7 @@ module.exports = async ({ eq, tmp }) => {
     const views = [];
     provider.postMessageToWebview = (webview, m) => { if (webview === tab.webview && m && m.type === 'codex-extras-view') views.push(m); };
     for (let i = 0; i < 80 && !views.length; i++) await new Promise((r) => setTimeout(r, 100));
-    eq(views.length > 0, true, 'without "page messages", the view reaches a new page again a few seconds after it arrives, as its load is not heard');
+    eq(views.length > 0, true, 'without "page messages", the view is sent again a few seconds after a page arrives');
   } finally {
     for (const p of [tab, other]) if (patching._registry.has(p) && p.dispose) p.dispose();
     for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } }
