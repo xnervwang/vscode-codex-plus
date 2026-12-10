@@ -1657,9 +1657,14 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const longOne = fakeHome.long(profile.codexHome, { folder: profile.folder });
     let longOpened = false;
     const longPage = () => frameWhere((want) => document.querySelectorAll('[data-turn-key]').length > 0 && innerWidth > 600 && document.body.innerText.includes(want), 60000, 'Check 01');
+    /* Up to Codex 26.1201 a folded message shows one line fewer than the count and then a line holding only an ellipsis;
+       from 26.1204.51411 it shows as many lines as the count, the last one cut with an ellipsis. */
+    const codexVersion = await call("return String(vscode.extensions.getExtension('openai.chatgpt').packageJSON.version || '');");
+    const foldShape = require('../../src/supported').cmpVersion(codexVersion, '26.1204.51411') >= 0
+      ? 'shows its first 8 lines, the 8th cut with an ellipsis' : 'shows its first 7 lines and then a line with only an ellipsis';
     await look('long-message-folded', {
       expect: `The conversation "${longOne.title}" open in a tab. Its last message from the user, ${fakeHome.LONG_LINES} short lines from "Check 01" on, `
-        + 'shows its first 7 lines and then a line with only an ellipsis, with Codex\'s own "Show more" under the text inside the bubble. '
+        + `${foldShape}, with Codex's own "Show more" under the text inside the bubble. `
         + 'The message keeps its bar down the leading edge and its light blue ground, and the reply below it shows.',
     }, async () => {
       await exec('codexPlus.openThreadInTab', longOne.id);
