@@ -1037,7 +1037,6 @@ function viewOf(s = {}) {
   const view = { type: 'codex-extras-view' };
   for (const row of settingsTable.VIEW) view[row.page] = settingsTable.toPage(row, s[row.name]);
   view.displayLanguage = typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '';
-  /* A page whose messages do not reach this extension draws no control that waits for its answer. */
   view.hostHears = hearsPages();
   if (!view.hostHears) Object.assign(view, { infoButton: false, chimeButton: false });
   return view;

@@ -68,8 +68,8 @@ const LOCAL_PREFIX = 'cxp';
 /* A call into this extension that can never throw into Codex: `name` is a function this extension puts on globalThis. */
 const call = (name, args) => `(()=>{try{globalThis.${name}&&globalThis.${name}(${args})}catch(cxpErr){}})()`;
 
-/* The optional groups. Their `lost` sentences end the line "So ..." of the log and Show Status, and their `title` is how the
-   warning that Codex Plus does not fully support a Codex build names them (src/patching.js). */
+/* The optional groups. Their `lost` sentences end the line "So ..." of the log and Show Status; the warning that a Codex
+   build is only partly supported lists them by `title` (src/patching.js). */
 const TABS = {
   group: 'conversation tabs',
   title: 'noticing a new Codex tab at once',
@@ -262,7 +262,6 @@ function optionalGroups() {
   return [...groups.values()];
 }
 
-/* The required edits are the group "provider", which applyGroups writes nothing without. */
 const REQUIRED = 'provider';
 const groupOf = (e) => (e.optional ? e.optional.group || e.name : REQUIRED);
 

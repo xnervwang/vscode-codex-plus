@@ -824,7 +824,6 @@
   }
   var PRE = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px;max-height:200px;overflow-y:auto;font-size:.92em;'
     + 'line-height:1.5;border-radius:4px;background:var(--vscode-textCodeBlock-background,rgba(255,255,255,.05));';
-  /* A row of buttons that each send the host a request, left empty when those requests cannot reach it. */
   var acts = function (list) {
     var r = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;');
     if (hears()) for (var i = 0; i < list.length; i++) r.appendChild(list[i]);

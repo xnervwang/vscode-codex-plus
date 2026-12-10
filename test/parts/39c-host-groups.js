@@ -76,7 +76,7 @@ module.exports = async ({ eq, tmp }) => {
     'tab bar button', 'new conversation tabs'], 'the host patch has seven optional groups');
   eq(host.EDITS.filter((e) => !e.optional).map((e) => e.name), ['provider instance'], 'and one required edit, the provider');
   eq(groups.filter(([, o]) => !o.title || !patching.L10N_KEYS.includes(o.title)).map(([n]) => n), [],
-    'each group has a title for the warning that names what is paused, translated with the warning');
+    'each group has a title, and the title is one of the strings translated with the warning');
   eq(groups.filter(([, o]) => !o.sign || !o.lost || BUNDLE.includes(o.sign) || !all.out.includes(o.sign)).map(([n]) => n), [],
     'each group has text only its own edits write, and a sentence on what it loses');
 

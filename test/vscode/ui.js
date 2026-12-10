@@ -7699,7 +7699,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const warned = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
           .find((x) => /does not fully support Codex/.test(x)) || ''), 30000, 500);
         check(/Until Codex Plus is updated, these are paused: the buttons and links Codex Plus adds in Codex's pages\. Everything else works\./.test(warned),
-          'after the reload one warning says Codex Plus does not fully support this Codex, naming what is paused', warned);
+          'after the reload one warning says Codex Plus does not fully support this Codex and lists what is paused', warned);
         await shot('page-messages-left-out-warning');
         const lines = await call(`${OWN} return own('patching').statusLines();`);
         check((lines || []).some((l) => /^\s*Left out of the host patch: "page messages"/.test(l)), 'and Show Status names the group left out', lines);

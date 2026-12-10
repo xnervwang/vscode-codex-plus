@@ -165,7 +165,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([again.length, (p.q('[data-codex-extras="label"]')[0] || {}).textContent], [2, 'Compaction started'],
       'once answered it can be asked again, and a compaction under way is said');
 
-    /* A host that does not hear its pages (the "page messages" group left out, src/host.js) says so in the view. */
+    /* hostHears false in the view: the "page messages" group was left out (src/host.js). */
     p.view({ hostHears: false });
     p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 120000 }) });
     const silent = p.q('[data-codex-extras="meter"]')[0];
