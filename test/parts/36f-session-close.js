@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The session list's close action (extension.js), which Agent Plus calls so that a supervisor can close a conversation
- * it leads. A conversation shown only in Codex's sidebar, or not shown here at all, is refused with the reason.
+ * it leads.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -48,7 +48,6 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([asked, control.groups[0].tabs.map((t) => t.label)], [[2], ['notes.txt']], 'both of its tabs go, in one call, and the other editor stays');
     eq(await src.runSessionAction('close', [made[2].id], {}),
       { results: [{ sessionId: made[2].id, outcome: 'refused', reason: 'this window does not show it' }] }, 'a conversation not shown in this window is refused');
-    /* The patch's hooks report a visible Codex sidebar that follows the second conversation. */
     const provider = { sidebarView: { visible: true, onDidChangeVisibility() { return { dispose() {} }; } }, postMessageToSidebar() {}, navigateToRoute() {} };
     globalThis.__codexExtrasMessage({ id: 'sidebar page' }, { type: 'codex-extras', kind: 'none' }, provider);
     globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: made[1].id, following: true });

@@ -7689,11 +7689,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await settle('closing a conversation: its tab open', 0);
       const r = await close();
       const gone = await until(async () => (await tabsOf()) === 0, 10000, 500);
-      check(!!r && r.outcome === 'closed' && !!gone, 'closeConversation() closes its tab and answers closed', { r, gone });
+      check(!!r && r.outcome === 'closed' && !!gone, 'closeConversation() removes its tab and returns the outcome closed', { r, gone });
       const listed = await call(`${AP} const all = await ap.allConversations(); return all.some((c) => c.sessionId === arg);`, t.id).catch(() => null);
       check(listed === true, 'and the conversation is still listed', listed);
       const again = await close();
-      check(!!again && again.outcome === 'notShown', 'asked again with no window showing it, it answers notShown', again);
+      check(!!again && again.outcome === 'notShown', 'a second call, with no window showing it, returns notShown', again);
     });
 
   } finally {
