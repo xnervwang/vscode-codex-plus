@@ -47,7 +47,9 @@ module.exports = async ({ eq, tmp, root }) => {
     const now = fs.statSync(file);
     eq([read(), now.ino !== before.ino], ['{"timeZone":"Europe/Paris"}\n', true],
       'a new zone replaces the file with a new one by a rename, so a hook reading it never sees it half-written');
-    eq(fs.readdirSync(path.dirname(file)).filter((n) => n.endsWith('.tmp')), [], 'and no temporary file is left beside it');
+    /* Only the zone file's own: the reply file beside it may be partway through a write of its own. */
+    eq(fs.readdirSync(path.dirname(file)).filter((n) => n.startsWith(`${path.basename(file)}.`) && n.endsWith('.tmp')), [],
+      'and no temporary file is left beside it');
   } finally {
     for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     ext.deactivate();
