@@ -7671,6 +7671,31 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    /* Agent Plus closing a Codex conversation for a supervisor (closeConversation() in Agent Plus's docs/protocol.md):
+       it asks this extension for runSessionAction('close'), which closes the conversation's tab here and keeps the
+       conversation. Skipped with an Agent Plus older than that. */
+    await step('Agent Plus closes the tab of a Codex conversation', async () => {
+      const AP = "const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;";
+      if (!await call(`${AP} return typeof ap.closeConversation === 'function';`)) {
+        note('this Agent Plus has no closeConversation(), so nothing is checked');
+        return;
+      }
+      const t = fakeHome.long(profile.codexHome, { folder: profile.folder });
+      const tabsOf = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg)).length;', t.id);
+      const close = () => call(`${AP} return await ap.closeConversation(arg);`, { sourceId: 'codex', sessionId: t.id }, 60000)
+        .catch((e) => ({ outcome: 'error', reason: String(e) }));
+      await exec('codexPlus.openThreadInTab', t.id);
+      if (!check(!!await until(async () => (await tabsOf()) > 0, 30000, 500), 'the conversation opens in a tab')) return;
+      await settle('closing a conversation: its tab open', 0);
+      const r = await close();
+      const gone = await until(async () => (await tabsOf()) === 0, 10000, 500);
+      check(!!r && r.outcome === 'closed' && !!gone, 'closeConversation() closes its tab and answers closed', { r, gone });
+      const listed = await call(`${AP} const all = await ap.allConversations(); return all.some((c) => c.sessionId === arg);`, t.id).catch(() => null);
+      check(listed === true, 'and the conversation is still listed', listed);
+      const again = await close();
+      check(!!again && again.outcome === 'notShown', 'asked again with no window showing it, it answers notShown', again);
+    });
+
   } finally {
     clearInterval(snagWatch);
     watchingTrust = false;
