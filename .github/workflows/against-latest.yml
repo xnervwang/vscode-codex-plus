@@ -1,4 +1,4 @@
-# Once a day, against the Codex the marketplace is shipping now.
+# Once an hour, against the Codex the marketplace is shipping now.
 #
 # This is the one check that can go red without anything in this repository having changed: Codex publishes a build
 # whose extension host bundle no longer matches an edit of the patch, and the patch then silently does nothing for
@@ -22,8 +22,9 @@ name: against-latest
 
 on:
   schedule:
-    # 06:17 UTC. Not on the hour, which is when the scheduler is busiest and runs are likeliest to be dropped.
-    - cron: '17 6 * * *'
+    # 17 minutes past each hour, so a Codex release that breaks the patch shows within the hour it ships. Not on the
+    # hour or the half hour, when the scheduler is busiest and runs are likeliest to be dropped.
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       issue_preview:
@@ -95,7 +96,7 @@ jobs:
               if (preview) await core.summary.addHeading('What this run does to the issue of this version', 3).addRaw(said.join('\n\n') || 'Nothing.').write();
             };
 
-            // Closed issues are searched too: the check runs every day, and a version stays the newest for days.
+            // Closed issues are searched too: the check runs every hour, and a version stays the newest for days.
             const all = await github.paginate(github.rest.issues.listForRepo, { ...repo, state: 'all', per_page: 100 });
             const already = all.find((i) => !i.pull_request && i.title === title);
 
@@ -121,7 +122,7 @@ jobs:
 
             const body = [
               // GitHub shows each newline of an issue body as a line break, so each paragraph is one string.
-              `The daily compatibility check for the Codex Plus patch failed against Codex **${version}**.`,
+              `The hourly compatibility check for the Codex Plus patch failed against Codex **${version}**.`,
               '',
               'Each edit in the Codex Plus patch must match exactly once in the Codex file it changes. If an edit does not, or a '
                 + 'patched file no longer parses, everyone who updates to that build runs it without the patch. If '

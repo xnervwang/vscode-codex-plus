@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The CI workflows: that they are there, what starts each of them, and that the daily one against the Codex being
+ * The CI workflows: that they are there, what starts each of them, and that the hourly one against the Codex being
  * shipped cannot pass while the patch no longer fits.
  *
  * That last part is checked by running the step's own shell with a `node` of this file's making, once for each exit
@@ -127,14 +127,14 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
     eq(uses.length > 0 && uses.every((u) => /@v7$/.test(u)), true, `${name} uses checkout and setup-node at v7, as Claude Code Plus's workflow does`);
   }
 
-  /* ── the daily one against the Codex being shipped ── */
+  /* ── the hourly one against the Codex being shipped ── */
   const cron = /cron:\s*'([^']+)'/.exec(latest);
   eq(!!cron, true, 'the upstream check is on a schedule');
   if (cron) {
     const [minute, hour, dom, month, dow] = cron[1].trim().split(/\s+/);
-    eq([dom, month, dow], ['*', '*', '*'], 'every day');
-    eq([/^\d+$/.test(minute), /^\d+$/.test(hour)], [true, true], 'at one time of day');
-    eq(minute !== '0', true, 'and not on the hour, which is when a scheduled run is likeliest to be dropped');
+    eq([hour, dom, month, dow], ['*', '*', '*', '*'], 'every hour, so a Codex release that breaks the patch shows within the hour');
+    eq(/^\d+$/.test(minute), true, 'at one minute of the hour');
+    eq(!['0', '30'].includes(minute), true, 'neither on the hour nor on the half hour, when a scheduled run is likeliest to be dropped');
   }
   eq(/workflow_dispatch:/.test(latest), true, 'and it can be started by hand as well, for the day an edit is changed');
   eq(/node test\/against-latest\.js/.test(latest), true, 'what it runs is the check against the latest Codex');
@@ -175,7 +175,7 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
       'the step keeps the report and passes its exit code and the Codex version the report names to the step that opens an issue');
   }
   /* The step that opens, reopens and closes the issue of each Codex version. */
-  eq(/^\s+issues: write$/m.test(latest), true, 'the daily check may open and close issues');
+  eq(/^\s+issues: write$/m.test(latest), true, 'the hourly check may open and close issues');
   eq(/if: always\(\) && \(steps\.latest\.outputs\.code == '0' \|\| steps\.latest\.outputs\.code == '1'\)/.test(latest), true,
     'its issue step runs on an exit of 0 or 1, what the build itself showed, and not when the check could not run');
   eq([/const title = `Codex \$\{version \|\| 'an unknown build'\} /.test(latest), /state: 'all'/.test(latest), /i\.title === title/.test(latest), /issues\.create\(/.test(latest)],

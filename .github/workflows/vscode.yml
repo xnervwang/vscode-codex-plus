@@ -16,7 +16,7 @@ name: vscode
 on:
   schedule:
     # 07:53 UTC. Not on the hour or the half hour, when the scheduler is busiest, and apart from check.yml (05:41) and
-    # against-latest.yml (06:17).
+    # against-latest.yml (17 minutes past each hour).
     - cron: '53 7 * * *'
   # Callable from another workflow. release.yml does not call it.
   workflow_call:
