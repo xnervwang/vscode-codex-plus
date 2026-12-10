@@ -102,7 +102,7 @@ const PAGE_MESSAGES = {
   group: 'page messages',
   title: 'the buttons and links Codex Plus adds in Codex\'s pages',
   sign: '__codexExtrasMessage',
-  lost: 'this extension gets nothing Codex\'s pages send and cannot type into their message boxes, so the pages leave out '
+  lost: 'this extension gets nothing Codex\'s pages send and cannot type into their message boxes, and the pages leave out '
     + 'the information and chime buttons, the plan bar, compacting from the context meter, and opening a conversation '
     + 'from a link or the Agent map',
 };

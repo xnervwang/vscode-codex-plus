@@ -209,6 +209,16 @@ function leftOutGroup(name) {
    and neither does the message a page sends when it loads again, so every pass sends each page everything rather than
    only what changed. */
 const hearsPages = () => !leftOutGroup('page messages');
+/* For the same reason, what a pass sends to a new page before its script listens is lost, and the page does not ask
+   again. So when a page arrives, a few more passes follow. */
+const UNHEARD_PASSES_MS = [2000, 5000, 10000, 20000];
+function passAgainSoon() {
+  if (hearsPages()) return;
+  for (const ms of UNHEARD_PASSES_MS) {
+    const t = setTimeout(() => { refreshPanels().catch(() => { /* the next pass tries again */ }); }, ms);
+    if (t && typeof t.unref === 'function') t.unref();
+  }
+}
 /* What the log and Show Status say when the host patch is in and Codex's page refused the script tag. */
 const PAGE_LEFT_OUT = 'Left out of the patch: the script tag in Codex\'s page, as this Codex build lays out its page in a way this extension '
   + 'does not know. So nothing this extension draws inside Codex\'s pages shows, but the tab dots, the waits and the chimes still work.';
@@ -1722,6 +1732,7 @@ function adoptPanel(panel, thread, provider, route) {
   } catch (_) { registry.delete(panel); return; }
   if (rec.temporary) titleTemporaryTabs();
   setTimeout(refreshPanels, 500);
+  passAgainSoon();
 }
 
 /*
@@ -2210,7 +2221,7 @@ function activate(context, opts) {
   /* Light themes use the envelope's text form, so the tab titles are redrawn when the theme changes. */
   context.subscriptions.push(onEnvelopeChange(opts.vscode, () => { refreshPanels().catch(() => { /* the next poll draws it */ }); }));
   /* Redrawn when the sidebar is shown or hidden, since its page is sent updates only while it is visible. */
-  context.subscriptions.push(onSidebarChanged(() => { refreshPanels().catch(() => { /* the next poll draws it */ }); }));
+  context.subscriptions.push(onSidebarChanged(() => { refreshPanels().catch(() => { /* the next poll draws it */ }); passAgainSoon(); }));
   const tabGroups = opts.vscode.window.tabGroups;
   if (tabGroups && typeof tabGroups.onDidChangeTabs === 'function') {
     context.subscriptions.push(tabGroups.onDidChangeTabs((e) => {

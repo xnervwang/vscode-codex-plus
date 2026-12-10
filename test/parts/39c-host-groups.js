@@ -196,6 +196,13 @@ module.exports = async ({ eq, tmp }) => {
     await patching.refreshPanels();
     eq([patching._registry.has(tab) && patching._registry.get(tab).thread, patching._registry.has(other) && patching._registry.get(other).thread],
       [T, ''], 'a redraw finds a tab Codex opened in its own map with the conversation its route names, and another panel with none');
+    /* The last Codex above went without "page messages". The pass 500 ms after a page arrives runs either way, so only
+       what reaches the page after it counts. */
+    await new Promise((r) => setTimeout(r, 1200));
+    const views = [];
+    provider.postMessageToWebview = (webview, m) => { if (webview === tab.webview && m && m.type === 'codex-extras-view') views.push(m); };
+    for (let i = 0; i < 80 && !views.length; i++) await new Promise((r) => setTimeout(r, 100));
+    eq(views.length > 0, true, 'without "page messages", the view reaches a new page again a few seconds after it arrives, as its load is not heard');
   } finally {
     for (const p of [tab, other]) if (patching._registry.has(p) && p.dispose) p.dispose();
     for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } }
