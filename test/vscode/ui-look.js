@@ -1657,8 +1657,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const longOne = fakeHome.long(profile.codexHome, { folder: profile.folder });
     let longOpened = false;
     const longPage = () => frameWhere((want) => document.querySelectorAll('[data-turn-key]').length > 0 && innerWidth > 600 && document.body.innerText.includes(want), 60000, 'Check 01');
-    /* Up to Codex 26.1201 a folded message shows one line fewer than the count and then a line holding only an ellipsis;
-       from 26.1204.51411 it shows as many lines as the count, the last one cut with an ellipsis. */
+    /* How a folded message ends changed in Codex 26.1204.51411. */
     const codexVersion = await call("return String(vscode.extensions.getExtension('openai.chatgpt').packageJSON.version || '');");
     const foldShape = require('../../src/supported').cmpVersion(codexVersion, '26.1204.51411') >= 0
       ? 'shows its first 8 lines, the 8th cut with an ellipsis' : 'shows its first 7 lines and then a line with only an ellipsis';
