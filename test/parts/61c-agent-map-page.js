@@ -148,7 +148,7 @@ module.exports = async ({ eq, root }) => {
   agentCards.forEach((b) => click(b));
   eq([agentCards.length > 0, agentCards.every((b) => b.tagName !== 'BUTTON'), p.q('[data-codex-extras="map-act"]').length,
     p.posted.filter((m) => m.kind === 'agentMap')], [true, true, 0, []],
-  'where the host does not hear the page, the map still lists the sub-agents, but as rows that open nothing, and without the buttons that ask the host for something');
+  'with hostHears false, the map still lists the sub-agents, as rows that open nothing and with no buttons');
   p.dom.document.dispatch('keydown', { key: 'Escape', stopPropagation() {}, preventDefault() {} });
   p.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true });
 

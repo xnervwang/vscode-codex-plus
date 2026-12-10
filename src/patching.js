@@ -205,9 +205,9 @@ function leftOutGroup(name) {
   if (key !== leftOutRead.key) leftOutRead = { key, names: leftOut(dir).map((m) => m.name) };
   return leftOutRead.names.includes(name);
 }
-/* Whether this window's Codex hands this extension what its pages send. Without the "page messages" group nothing a
-   page asks for arrives, and the host does not hear a page load afresh, so it sends each page everything again on
-   every pass rather than only what changed. */
+/* False when the "page messages" group was left out of this window's Codex. Requests from a page then never arrive,
+   and neither does the message a page sends when it loads again, so every pass sends each page everything rather than
+   only what changed. */
 const hearsPages = () => !leftOutGroup('page messages');
 /* What the log and Show Status say when the host patch is in and Codex's page refused the script tag. */
 const PAGE_LEFT_OUT = 'Left out of the patch: the script tag in Codex\'s page, as this Codex build lays out its page in a way this extension '
@@ -2050,10 +2050,10 @@ const LIST_SEPARATOR = '; ';
 const PAGE_SCRIPT_TITLE = 'everything Codex Plus draws in Codex\'s pages';
 const L10N_KEYS = [NOT_SUPPORTED_MESSAGE, SHOW_DETAILS, PARTIAL_MESSAGE, LIST_SEPARATOR, PAGE_SCRIPT_TITLE,
   ...((hostTarget && hostTarget.optionalGroups ? hostTarget.optionalGroups() : []).map(([, o]) => o.title).filter(Boolean))];
-/* What this window last said it went without, so the warning comes once for each Codex build and set of parts. */
+/* The Codex version and the parts left out when the warning was last shown, so it is not shown twice for the same pair. */
 const PARTIAL_TOLD_KEY = 'codexPlus.partialSupportTold';
 
-/* Not awaited, as sayNotSupported. Said once for each Codex version and set of parts left out. */
+/* Not awaited, as sayNotSupported. */
 function sayPartial(vscode, context, dir) {
   const titles = leftOut(dir).map((m) => m.title || m.name);
   if (pageLeftOut(dir)) titles.push(PAGE_SCRIPT_TITLE);

@@ -173,7 +173,7 @@ module.exports = async ({ eq, tmp }) => {
   const deafView = patching.viewOf({});
   eq([patching.leftOutGroup('page messages'), deafView.hostHears, deafView.infoButton, deafView.chimeButton, patching.canType()],
     [true, false, false, false, false],
-    'without "page messages" the pages are told the host does not hear them and draw neither the information nor the chime button, and no text is put into a message box');
+    'without "page messages" the view sets hostHears, infoButton and chimeButton to false, and canType is false');
   const wiring = fs.readFileSync(path.join(__dirname, '..', '..', 'extension.js'), 'utf8');
   eq(/createWakeups\(\{[^]*?enabled: \(\) => [^\n]*!patching\.leftOutGroup\('app-server traffic'\)/.test(wiring), true,
     'wake-ups do not run without the "app-server traffic" group, which is how they hear that the user stopped the turn');

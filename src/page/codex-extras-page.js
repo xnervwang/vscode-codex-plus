@@ -824,7 +824,7 @@
   }
   var PRE = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px;max-height:200px;overflow-y:auto;font-size:.92em;'
     + 'line-height:1.5;border-radius:4px;background:var(--vscode-textCodeBlock-background,rgba(255,255,255,.05));';
-  /* A row of buttons each asking the host for something; with a host that does not hear the page, none. */
+  /* A row of buttons that each send the host a request, left empty when those requests cannot reach it. */
   var acts = function (list) {
     var r = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;');
     if (hears()) for (var i = 0; i < list.length; i++) r.appendChild(list[i]);
@@ -1932,7 +1932,7 @@
     replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true, hostHears: true,
     supervisorLanguage: 'auto', displayLanguage: '', foldLines: 8 };
   /* False when the host said this page's messages do not reach it (the "page messages" group of src/host.js was left
-     out): no control that waits for its answer is drawn then. */
+     out). */
   var hears = function () { return view.hostHears !== false; };
   /* The patched page code reads this when it draws a user message (src/page-code.js); below 2 it keeps Codex's own
      count. */

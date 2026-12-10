@@ -70,7 +70,7 @@ module.exports = async ({ eq, root }) => {
   p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false, hostHears: false });
   p.send(bar());
   eq(drawn() && drawn().style.display !== 'none' ? 'drawn' : 'not drawn', 'not drawn',
-    'where the host does not hear the page (the "page messages" group left out, src/host.js), the plan bar, whose every part asks the host for something, is not drawn');
+    'with hostHears false (the "page messages" group left out, src/host.js), no plan bar is drawn');
   p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
   p.send(bar({ summary: Object.assign({}, SUMMARY, { questions: 2 }) }));
 

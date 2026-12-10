@@ -173,7 +173,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     silent.dispatch('click', { stopPropagation() {} });
     eq([!!silent, silent && silent.getAttribute('aria-label'), p.posted.filter((m) => m.kind === 'compact').length - before],
       [true, 'Context: 30% of the window in use.', 0],
-      'where the host does not hear the page, the meter still shows the share, but neither offers a compaction nor asks for one');
+      'with hostHears false, the meter still shows the share, but it offers no compaction and a click asks for none');
     p.view({});
 
     p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 340000 }) });

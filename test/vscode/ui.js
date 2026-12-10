@@ -7671,10 +7671,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
-    /* A Codex build without the place the "page messages" group of the host patch edits (src/host.js): the patch goes in
-       without that group, one warning says what is paused, and Codex's page draws no control that waits for an answer
-       from this extension. The test's copy of Codex is changed for this step and put back after it. */
-    await step('a Codex build without the place of the page messages edit', async () => {
+    /* A Codex build that the edit of the "page messages" group does not fit (src/host.js): the patch goes in without that
+       group, one warning says what is paused, and Codex's page draws no control that waits for an answer from this
+       extension. The test's copy of Codex is changed for this step and put back after it. */
+    await step('a Codex build the page messages edit does not fit', async () => {
       const setUp = await call(`${OWN} const fs = require('fs'), host = own('host');
         const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir);
         host.restore(dir);
@@ -7686,7 +7686,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const r = host.apply(dir);
         return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`);
       check(!!setUp && setUp.current === true && JSON.stringify(setUp.left) === '["page messages"]',
-        'a Codex without the place of the page messages edit is patched with every group but that one', setUp);
+        'the patch goes in with every group but "page messages"', setUp);
       if (!setUp || setUp.current !== true) return;
       try {
         await exec('notifications.clearAll');
@@ -7719,7 +7719,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           if (fs.existsSync(kept)) { fs.writeFileSync(file, fs.readFileSync(kept)); fs.unlinkSync(kept); }
           const r = host.apply(dir);
           return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`).catch((e) => ({ error: String(e) }));
-        check(!!back && back.current === true && back.left.length === 0, 'Codex is put back and patched whole again', back);
+        check(!!back && back.current === true && back.left.length === 0, 'afterwards Codex is restored and the full patch goes in again', back);
         await exec('notifications.clearAll');
         await w.reload();
         await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);

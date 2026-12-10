@@ -102,9 +102,9 @@ const PAGE_MESSAGES = {
   group: 'page messages',
   title: 'the buttons and links Codex Plus adds in Codex\'s pages',
   sign: '__codexExtrasMessage',
-  lost: 'nothing a page of Codex\'s sends this extension arrives, so the page shows none of the controls that wait for an '
-    + 'answer (the information and chime buttons, the plan bar, compacting from the context meter, opening a conversation '
-    + 'from a link or the Agent map), and no text is put into a message box for you',
+  lost: 'this extension gets nothing Codex\'s pages send and cannot type into their message boxes, so the pages leave out '
+    + 'the information and chime buttons, the plan bar, compacting from the context meter, and opening a conversation '
+    + 'from a link or the Agent map',
 };
 const TAB_BAR = {
   group: 'tab bar button',
