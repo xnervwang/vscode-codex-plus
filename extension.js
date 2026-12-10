@@ -609,8 +609,8 @@ async function activate(context) {
   /* Wake-ups the model set with the work plan's set_wakeup, queued for this window's conversations when due
      (src/wakeup.js). Only over Codex's own connection: hostRequest answers 'unavailable' until the patch hands it over,
      and a short-lived app-server would queue for a conversation nobody has open. */
-  /* A wake-up stops when the user interrupts its turn, which only the "app-server traffic" group of the host patch
-     hears: without it, none is sent. */
+  /* A wake-up has to stop when the user interrupts its turn, and only the "app-server traffic" group of the host patch
+     hears that. */
   const wakes = wakeup.createWakeups({ dir: () => install.planDir(files.codexHome()), ask: (m, p) => patching.hostRequest(m, p),
     log: say, enabled: () => runs('wakeUps') && trusted() && keepsShared() && !patching.leftOutGroup('app-server traffic'), settling });
   context.subscriptions.push(wakes.start(), patching.onAppServerNotification((m, p) => {

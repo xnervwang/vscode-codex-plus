@@ -41,9 +41,9 @@
  * nothing, and the result must parse; the marker carries a digest of the edits so an older patch is recognised as
  * outdated. Every other edit is `optional` and belongs to a group, named in `optional.group` (an edit of its own when
  * there is none). Without a group Codex keeps those behaviours as shipped and the rest of this extension still works,
- * so each group is tried after the required edits fit, its edits together or none of them: an approval request heard
+ * so each group is tried once the required edits fit, and goes in whole or not at all: an approval request heard
  * without its answer would leave a conversation waiting for the user forever. `optional.sign` is text only that
- * group's edits write, and `optional.lost` says what goes without them. Backing up, writing and restoring are the steps
+ * group's edits write, and `optional.lost` says what stops working without them. Backing up, writing and restoring are the steps
  * every patch target shares (src/patch-target.js).
  */
 const crypto = require('crypto');
@@ -72,25 +72,25 @@ const call = (name, args) => `(()=>{try{globalThis.${name}&&globalThis.${name}($
 const TABS = {
   group: 'conversation tabs',
   sign: '__codexExtrasPanelUris',
-  lost: 'a tab Codex opens is found in Codex\'s own list of panels when this extension next redraws its pages rather than at once, '
-    + 'and a New tab restored at a reload opens a new conversation rather than the one it showed',
+  lost: 'a tab Codex opens is picked up from Codex\'s own list of panels only when this extension next redraws its pages, '
+    + 'and a New tab restored at a reload opens a new conversation instead of the one it showed',
 };
 const NEW_TAB_THREADS = {
   group: 'new tab conversations',
   sign: '__codexExtrasPageRequest',
-  lost: 'a tab opened on a new conversation does not learn which conversation it goes on to show, so it gets no dot, times or '
+  lost: 'a tab opened on a new conversation is not tied to the conversation started in it, so it gets no dot, times or '
     + 'figures, and codexPlus.contextWindow is not added to Codex\'s requests',
 };
 const SIDEBAR = {
   group: 'sidebar conversation',
   sign: '__codexExtrasBroadcast',
-  lost: 'this extension does not learn which conversation Codex\'s sidebar shows, so the sidebar\'s page gets no times, figures or '
+  lost: 'this extension does not know which conversation Codex\'s sidebar shows, so the sidebar\'s page gets no times, figures or '
     + 'plan bar, and the session list does not mark it',
 };
 const APP_SERVER = {
   group: 'app-server traffic',
   sign: '__codexExtrasAppServer',
-  lost: 'a conversation waiting for your permission or your answer is not shown as waiting, turns, commands and account '
+  lost: 'a conversation that needs your permission or your answer shows no sign of it, turns, commands and account '
     + 'changes show only when Codex\'s files are next read, and wake-ups do not run',
 };
 const TAB_BAR = {
@@ -248,7 +248,7 @@ function optionalGroups() {
 
 /*
  * Pure transform. Returns { out, chosen, skipped } or { error }; `skipped` is [{ name, error }] for each optional group
- * the build did not fit, named by the group. Never partially applies the required edits, or the edits of one group.
+ * the build did not fit.
  */
 function patchSource(src) {
   if (src.includes(ANY_MARK)) return { error: 'the source to patch already carries a host patch' };

@@ -5,12 +5,11 @@
 'use strict';
 /*
  * A backup of Codex's file that could not be written whole. Putting a target back moves its backup over Codex's file,
- * so a backup cut short by a full disk would become Codex's file.
+ * so a backup cut short by a full disk would take its place.
  *
  * The disk fills while the page's backup is being written, after the host has been patched, which is the order the
  * targets are applied in (src/patching.js ensurePatched); the write that fails leaves the first ten bytes behind, as a
- * write to a full disk does. The host patch stays in, as it does for any page that does not take the script tag, and
- * its own backup puts Codex's bundle back. The files are copies of the installed Codex's originals.
+ * write to a full disk does. The files are copies of the installed Codex's originals.
  */
 const fs = require('fs');
 const os = require('os');
