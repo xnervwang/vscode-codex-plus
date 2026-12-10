@@ -672,7 +672,7 @@
     return b;
   }
   function placePlanBar() {
-    var root = planBarMsg.on && planBarMsg.summary && view.buttons !== false && document.body ? composerRoot() : null;
+    var root = planBarMsg.on && planBarMsg.summary && view.buttons !== false && hears() && document.body ? composerRoot() : null;
     var r = rectOf(root);
     if (!r || !(r.width > 0)) {
       dropPlanBar();
@@ -824,7 +824,11 @@
   }
   var PRE = 'white-space:pre-wrap;word-break:break-word;margin:0;padding:8px;max-height:200px;overflow-y:auto;font-size:.92em;'
     + 'line-height:1.5;border-radius:4px;background:var(--vscode-textCodeBlock-background,rgba(255,255,255,.05));';
-  var acts = function (list) { var r = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;'); for (var i = 0; i < list.length; i++) r.appendChild(list[i]); return r; };
+  var acts = function (list) {
+    var r = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;');
+    if (hears()) for (var i = 0; i < list.length; i++) r.appendChild(list[i]);
+    return r;
+  };
   var tokensText = function (g) {
     var n = function (x) { return Number(x || 0).toLocaleString('en-US'); };
     return g.tokenBudget ? n(g.tokensUsed) + ' of ' + n(g.tokenBudget) + ' tokens' : n(g.tokensUsed) + ' tokens, no budget';
@@ -988,12 +992,12 @@
           env.setAttribute(MARK + '-unseen', '');
         }
         var age = kit.age(a.updatedMs);
-        var b = mapCard({ kind: 'agent', tag: 'button', dot: a.dot, title: a.name, after: env,
+        var b = mapCard({ kind: 'agent', tag: hears() ? 'button' : 'div', dot: a.dot, title: a.name, after: env,
           meta: a.updatedMs ? (age === 'now' ? 'active now' : 'active ' + age + ' ago') : '',
           note: [a.title && a.title !== a.name ? a.title : '', a.unseen ? 'Has a reply you have not read.' : ''].filter(Boolean).join('\n') }, open);
         b.setAttribute(MARK, 'map-agent');
         b.setAttribute(MARK + '-id', a.id);
-        b.addEventListener('click', function (ev) {
+        if (hears()) b.addEventListener('click', function (ev) {
           try { ev.stopPropagation(); } catch (e) { /* none */ }
           post({ kind: 'agentMap', action: 'openAgent', id: a.id });
           closeMap();
@@ -1214,7 +1218,7 @@
     if (arc && arc.getAttribute('stroke-dashoffset') !== off) arc.setAttribute('stroke-dashoffset', off);
     var pct = one(meterBtn, '[' + MARK + '-pct]');
     if (pct && pct.textContent !== text) pct.textContent = text;
-    var label = 'Context: ' + text + ' of the window in use. Click to compact this conversation now.';
+    var label = 'Context: ' + text + ' of the window in use.' + (hears() ? ' Click to compact this conversation now.' : '');
     if (meterBtn.getAttribute('aria-label') !== label) meterBtn.setAttribute('aria-label', label);
   }
 
@@ -1335,9 +1339,11 @@
       plan.style.cssText = 'margin-top:8px;padding-top:5px;border-top:1px solid var(--vscode-widget-border,rgba(255,255,255,.12));';
       ctxBox.appendChild(plan);
     }
-    var foot = ctxNote('Click to compact now.');
-    foot.style.marginTop = '6px';
-    ctxBox.appendChild(foot);
+    if (hears()) {
+      var foot = ctxNote('Click to compact now.');
+      foot.style.marginTop = '6px';
+      ctxBox.appendChild(foot);
+    }
   }
   function ctxShow() {
     if (!meterBtn || !meterBtn.isConnected || !usage || !document.body) return;
@@ -1387,7 +1393,7 @@
   var COMPACT_SAID = { started: 'Compaction started', busy: 'Compact is disabled while a chat is in progress',
     none: 'No conversation in this page yet', sent: 'Asked Codex to compact this conversation; it has not answered yet' };
   function askCompact() {
-    if (compactAsk) return;
+    if (compactAsk || !hears()) return;
     ctxHideNow();
     var id = 'compact-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
     compactAsk = id;
@@ -1922,8 +1928,11 @@
   /* What the host last said to show. The defaults are the settings' own defaults, so a page the host has not spoken to
      yet shows what those settings say rather than nothing at all. */
   var view = { timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true, replyFigures: true,
-    replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true,
+    replyDuration: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true, replyImages: true, hostHears: true,
     supervisorLanguage: 'auto', displayLanguage: '', foldLines: 8 };
+  /* False when the host said this page's messages do not reach it (the "page messages" group of src/host.js was left
+     out). */
+  var hears = function () { return view.hostHears !== false; };
   /* The patched page code reads this when it draws a user message (src/page-code.js); below 2 it keeps Codex's own
      count. */
   var setFoldLines = function () { try { globalThis.codexExtrasFoldLines = view.foldLines; } catch (e) { /* none */ } };
@@ -2400,6 +2409,7 @@
   function makeLink(r, text) {
     var a = document.createElement('span');
     a.setAttribute(MARK, LINK_MARK);
+    if (!hears()) { a.textContent = text; return a; }
     a.setAttribute('role', 'link');
     a.setAttribute('tabindex', '0');
     a.textContent = text;
@@ -3521,7 +3531,7 @@
         p.setAttribute(SUP_PART, name);
         if (compass) p.appendChild(compassIcon());
         p.appendChild(document.createTextNode(text));
-        if (link) {
+        if (link && hears()) {
           p.setAttribute('role', 'link');
           p.setAttribute('tabindex', '0');
           p.setAttribute('title', w.tip);
@@ -3532,7 +3542,7 @@
       };
       part('full', w.badge(s.title), false, true);
       part('short', w.short(s.title), true, true);
-      part('open', w.open, true, false);
+      if (hears()) part('open', w.open, true, false);
     }
     if (bubble.firstChild !== el) bubble.insertBefore(el, bubble.firstChild);
   }
@@ -3719,12 +3729,14 @@
       if (parts[0]) el.appendChild(document.createTextNode(parts[0]));
       var name = document.createElement('span');
       name.setAttribute(MSG_PART, 'name');
-      name.setAttribute('role', 'link');
-      name.setAttribute('tabindex', '0');
-      name.setAttribute('title', w.tip);
       name.textContent = m.title || m.sessionId;
-      name.addEventListener('click', open);
-      name.addEventListener('keydown', function (ev) { if (ev && ev.key === 'Enter') open(ev); });
+      if (hears()) {
+        name.setAttribute('role', 'link');
+        name.setAttribute('tabindex', '0');
+        name.setAttribute('title', w.tip);
+        name.addEventListener('click', open);
+        name.addEventListener('keydown', function (ev) { if (ev && ev.key === 'Enter') open(ev); });
+      }
       el.appendChild(name);
       if (parts[1]) el.appendChild(document.createTextNode(parts[1]));
     }
@@ -4086,7 +4098,7 @@
         userColor: typeof m.userColor === 'string' ? m.userColor : '', userEdge: m.userEdge !== false,
         lowContext: m.lowContext !== false, replyFigures: m.replyFigures !== false, replyDuration: m.replyDuration !== false, buttons: m.buttons !== false,
         chime: m.chime !== false, infoButton: m.infoButton !== false, chimeButton: m.chimeButton !== false,
-        contextMeter: m.contextMeter !== false, replyImages: m.replyImages !== false,
+        contextMeter: m.contextMeter !== false, replyImages: m.replyImages !== false, hostHears: m.hostHears !== false,
         supervisorLanguage: m.supervisorLanguage === 'chinese' || m.supervisorLanguage === 'english' ? m.supervisorLanguage : 'auto',
         displayLanguage: typeof m.displayLanguage === 'string' ? m.displayLanguage.slice(0, 20) : '',
         foldLines: typeof m.foldLines === 'number' && m.foldLines >= 0 ? Math.min(50, Math.floor(m.foldLines)) : 8 };

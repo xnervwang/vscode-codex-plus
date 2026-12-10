@@ -117,7 +117,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const marked = path.join(e3.async, '900006.jjjj.js');
   fs.writeFileSync(marked, code.patchSource(STAND_IN).out);
   fs.writeFileSync(path.join(e3.async, '900007.kkkk.js'), clipped);
-  eq(await code.holders(e3.dir), [marked], 'and so it does once that file carries the patch, whose fold no longer has the shape the edit anchors on');
+  eq(await code.holders(e3.dir), [marked], 'the same file is picked once it carries the patch, though its fold no longer has the shape the edit anchors on');
 
   const d = site('reshaped');
   fs.writeFileSync(path.join(d.async, `${code.KNOWN[0]}.gggg.js`), STAND_IN.replace('et=void 0===H?20:H', 'et=H??20'));

@@ -37,20 +37,20 @@
  *                           extension hands back, so a second New opens a second tab instead of bringing the first
  *                           one forward
  *
- * The required edits (provider instance, page messages) must each match exactly once on a pristine bundle, all or
- * nothing, and the result must parse; the marker carries a digest of the edits so an older patch is recognised as
- * outdated. Every other edit is `optional` and belongs to a group, named in `optional.group` (an edit of its own when
- * there is none). Without a group Codex keeps those behaviours as shipped and the rest of this extension still works,
- * so each group is tried after the required edits fit, its edits together or none of them: an approval request heard
- * without its answer would leave a conversation waiting for the user forever. `optional.sign` is text only that
- * group's edits write, and `optional.lost` says what goes without them. Backing up, writing and restoring are the steps
+ * The one required edit (provider instance) must match exactly once on a pristine bundle, or nothing is written, and
+ * the result must parse; the marker carries a digest of the edits so an older patch is recognised as outdated. Every
+ * other edit is `optional` and belongs to a group, named in `optional.group` (an edit of its own when there is none).
+ * Without a group Codex keeps those behaviours as shipped and the rest of this extension still works, so each group
+ * goes in whole or not at all (src/edits.js applyGroups): an approval request heard without its answer would leave a
+ * conversation waiting for the user forever. `optional.sign` is text only that group's edits write, and
+ * `optional.lost` says what stops working without them. Backing up, writing and restoring are the steps
  * every patch target shares (src/patch-target.js).
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { applyEdits, shapesOf } = require('./edits');
+const { applyGroups, shapesOf } = require('./edits');
 const { patchTarget } = require('./patch-target');
 
 const VERSION = 1;
@@ -68,33 +68,47 @@ const LOCAL_PREFIX = 'cxp';
 /* A call into this extension that can never throw into Codex: `name` is a function this extension puts on globalThis. */
 const call = (name, args) => `(()=>{try{globalThis.${name}&&globalThis.${name}(${args})}catch(cxpErr){}})()`;
 
-/* The optional groups. Their `lost` sentences end the line "So ..." of the log and Show Status (src/patching.js). */
+/* The optional groups. Their `lost` sentences end the line "So ..." of the log and Show Status; the warning that a Codex
+   build is only partly supported lists them by `title` (src/patching.js). */
 const TABS = {
   group: 'conversation tabs',
+  title: 'noticing a new Codex tab at once',
   sign: '__codexExtrasPanelUris',
-  lost: 'a tab Codex opens is found in Codex\'s own list of panels when this extension next redraws its pages rather than at once, '
-    + 'and a New tab restored at a reload opens a new conversation rather than the one it showed',
+  lost: 'a tab Codex opens is picked up from Codex\'s own list of panels only when this extension next redraws its pages, '
+    + 'and a New tab restored at a reload opens a new conversation instead of the one it showed',
 };
 const NEW_TAB_THREADS = {
   group: 'new tab conversations',
+  title: 'tabs opened on a new conversation, and codexPlus.contextWindow',
   sign: '__codexExtrasPageRequest',
-  lost: 'a tab opened on a new conversation does not learn which conversation it goes on to show, so it gets no dot, times or '
+  lost: 'a tab opened on a new conversation is not tied to the conversation started in it, so it gets no dot, times or '
     + 'figures, and codexPlus.contextWindow is not added to Codex\'s requests',
 };
 const SIDEBAR = {
   group: 'sidebar conversation',
+  title: 'times and figures in Codex\'s sidebar',
   sign: '__codexExtrasBroadcast',
-  lost: 'this extension does not learn which conversation Codex\'s sidebar shows, so the sidebar\'s page gets no times, figures or '
+  lost: 'this extension does not know which conversation Codex\'s sidebar shows, so the sidebar\'s page gets no times, figures or '
     + 'plan bar, and the session list does not mark it',
 };
 const APP_SERVER = {
   group: 'app-server traffic',
+  title: 'showing a conversation that waits for you, and wake-ups',
   sign: '__codexExtrasAppServer',
-  lost: 'a conversation waiting for your permission or your answer is not shown as waiting, turns, commands and account '
+  lost: 'a conversation that needs your permission or your answer shows no sign of it, turns, commands and account '
     + 'changes show only when Codex\'s files are next read, and wake-ups do not run',
+};
+const PAGE_MESSAGES = {
+  group: 'page messages',
+  title: 'the buttons and links Codex Plus adds in Codex\'s pages',
+  sign: '__codexExtrasMessage',
+  lost: 'this extension gets nothing Codex\'s pages send and cannot type into their message boxes, and the pages leave out '
+    + 'the information and chime buttons, the plan bar, compacting from the context meter, and opening a conversation '
+    + 'from a link or the Agent map',
 };
 const TAB_BAR = {
   group: 'tab bar button',
+  title: 'Codex\'s own tab bar button',
   sign: '__codexExtrasTabBar',
   lost: 'Codex\'s own button on the editor tab bar, wherever it still shows, opens Codex\'s sidebar whatever codexPlus.tabBarButton says',
 };
@@ -172,6 +186,7 @@ const EDITS = [
   /* "ready" opens the switch; in 26.1106 it shares its break with "request-app-server-state". */
   {
     name: 'page messages',
+    optional: PAGE_MESSAGES,
     re: /async handleMessage\(([\w$]+),([\w$]+)\)\{switch\(\2\.type\)\{(case"ready":(?:case"[\w-]+":)*break;)/g,
     to: (m, webview, msg, ready) => `async handleMessage(${webview},${msg}){switch(${msg}.type){case"codex-extras":{${call('__codexExtrasMessage', `${webview},${msg},this`)};break}${ready}`,
   },
@@ -219,6 +234,7 @@ const EDITS = [
   {
     name: 'new conversation tabs',
     optional: {
+      title: 'a new tab for each New Codex Agent',
       sign: '__codexExtrasNewPanelFragment',
       lost: 'Codex\'s own New Codex Agent, and the New chat button of its page in a tab, bring a New tab already open to the front instead of opening another',
     },
@@ -246,23 +262,21 @@ function optionalGroups() {
   return [...groups.values()];
 }
 
+const REQUIRED = 'provider';
+const groupOf = (e) => (e.optional ? e.optional.group || e.name : REQUIRED);
+
 /*
  * Pure transform. Returns { out, chosen, skipped } or { error }; `skipped` is [{ name, error }] for each optional group
- * the build did not fit, named by the group. Never partially applies the required edits, or the edits of one group.
+ * the build did not fit.
  */
 function patchSource(src) {
   if (src.includes(ANY_MARK)) return { error: 'the source to patch already carries a host patch' };
-  const r = applyEdits(src, EDITS.filter((e) => !e.optional), 'Codex');
+  const groups = [{ name: REQUIRED, required: true }, ...optionalGroups().map(([name]) => ({ name }))];
+  const r = applyGroups(src, EDITS.map((e) => ({ ...e, group: groupOf(e) })), groups, 'Codex');
   if (r.error) return { error: r.error };
-  let body = r.out;
-  const chosen = [...r.chosen], skipped = [];
-  for (const [name, , edits] of optionalGroups()) {
-    const o = applyEdits(body, edits, 'Codex');
-    if (o.error) { skipped.push({ name, error: o.error }); continue; }
-    body = o.out;
-    chosen.push(...o.chosen);
-  }
-  const out = MARK + '\n' + body;
+  const chosen = r.chosen;
+  const skipped = r.stopped.map((s) => ({ name: s.name, error: s.error || `it needs ${s.needs.join(', ')}` }));
+  const out = MARK + '\n' + r.out;
   try { new vm.Script(out, { filename: 'extension.js' }); }
   catch (err) { return { error: `patched host code does not parse: ${err.message}` }; }
   return { out, chosen, skipped };
@@ -277,7 +291,7 @@ function missingOptional(dir) {
   let text = '';
   try { text = fs.readFileSync(hostFile(dir), 'utf8'); } catch (_) { return []; }
   if (!text.startsWith(MARK)) return [];
-  return optionalGroups().filter(([, o]) => !text.includes(o.sign)).map(([name, o]) => ({ name, lost: o.lost }));
+  return optionalGroups().filter(([, o]) => !text.includes(o.sign)).map(([name, o]) => ({ name, lost: o.lost, title: o.title }));
 }
 
 /* A backup can stand for Codex's bundle when it parses. Anything else is not put back over it. */

@@ -67,6 +67,12 @@ module.exports = async ({ eq, root }) => {
   click(drawn());
   eq(p.posted.filter((m) => m.kind === 'planBar'), [{ type: 'codex-extras', kind: 'planBar', action: 'answer' }, { type: 'codex-extras', kind: 'planBar', action: 'open' }],
     'a click on "to decide" asks for the Answer view and one on the bar for the plan, sending only which part was clicked');
+  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false, hostHears: false });
+  p.send(bar());
+  eq(drawn() && drawn().style.display !== 'none' ? 'drawn' : 'not drawn', 'not drawn',
+    'with hostHears false (the "page messages" group left out, src/host.js), no plan bar is drawn');
+  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  p.send(bar({ summary: Object.assign({}, SUMMARY, { questions: 2 }) }));
 
   p.box.rect = Object.assign({}, BOX, { left: 4, width: 300 });
   p.resize();

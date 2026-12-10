@@ -1,4 +1,14 @@
 {
   "Codex Plus does not support Codex {0} yet. What it adds inside Codex is paused until Codex Plus is updated.": "Codex Plus 还不支持 Codex {0}，它加在 Codex 里的功能先暂停，等 Codex Plus 更新后会恢复。",
-  "Show Details": "查看详情"
+  "Show Details": "查看详情",
+  "Codex Plus does not fully support Codex {0} yet. Until Codex Plus is updated, these are paused: {1}. Everything else works.": "Codex Plus 还没有完全支持 Codex {0}。在 Codex Plus 更新之前，这几项先暂停：{1}。其余照常。",
+  "; ": "；",
+  "everything Codex Plus draws in Codex's pages": "Codex Plus 在 Codex 页面里画的全部内容",
+  "noticing a new Codex tab at once": "立即认出新开的 Codex 标签页",
+  "tabs opened on a new conversation, and codexPlus.contextWindow": "新对话标签页认出自己的对话，以及 codexPlus.contextWindow",
+  "times and figures in Codex's sidebar": "Codex 侧栏里的时间与数字",
+  "the buttons and links Codex Plus adds in Codex's pages": "Codex Plus 在 Codex 页面里加的按钮与链接",
+  "showing a conversation that waits for you, and wake-ups": "显示等你回应的对话，以及唤醒",
+  "Codex's own tab bar button": "Codex 自带的标签栏按钮",
+  "a new tab for each New Codex Agent": "每次 New Codex Agent 开一个新标签页"
 }

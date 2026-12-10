@@ -2447,6 +2447,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         for (const f of page.frames()) {
           const d = await f.evaluate((name) => {
             if (document.visibilityState !== 'visible') return null;
+            /* Codex draws only the turns in view. The Windows window is short and has Codex's sandbox banner above the
+               message box, so the notice's turn is not drawn until the page is scrolled to its end. */
+            const sc = document.querySelector('[data-app-action-timeline-scroll]');
+            if (sc) sc.scrollTop = sc.scrollHeight;
             const root = [...document.querySelectorAll('[data-codex-extras-hook="fold"] [data-codex-extras-hook-line]')]
               .find((e) => e.getAttribute('data-codex-extras-hook-line').includes(name));
             const dashes = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style] > ul:only-child > li:only-child:empty')];
@@ -7668,6 +7672,61 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       } finally {
         fs.writeFileSync(path.join(out, 'token-modes.json'), JSON.stringify(results, null, 2) + '\n');
         await agentSetting('tokenMode', undefined);
+      }
+    });
+
+    /* A Codex build that the edit of the "page messages" group does not fit (src/host.js): the patch goes in without that
+       group, one warning says what is paused, and Codex's page draws no control that waits for an answer from this
+       extension. The test's copy of Codex is changed for this step and put back after it. */
+    await step('a Codex build the page messages edit does not fit', async () => {
+      const setUp = await call(`${OWN} const fs = require('fs'), host = own('host');
+        const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir);
+        host.restore(dir);
+        const pristine = fs.readFileSync(file, 'utf8');
+        const deaf = pristine.replace(/(async handleMessage\\([\\w$]+,[\\w$]+\\)\\{)switch\\(/, '$1;switch(');
+        if (deaf === pristine) return { error: 'no page message switch of the shape the edit knows' };
+        fs.writeFileSync(file + '.ui-pristine', pristine);
+        fs.writeFileSync(file, deaf);
+        const r = host.apply(dir);
+        return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`);
+      check(!!setUp && setUp.current === true && JSON.stringify(setUp.left) === '["page messages"]',
+        'the patch goes in with every group but "page messages"', setUp);
+      if (!setUp || setUp.current !== true) return;
+      try {
+        await exec('notifications.clearAll');
+        await w.reload();
+        await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
+        const warned = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
+          .find((x) => /does not fully support Codex/.test(x)) || ''), 30000, 500);
+        check(/Until Codex Plus is updated, these are paused: the buttons and links Codex Plus adds in Codex's pages\. Everything else works\./.test(warned),
+          'after the reload one warning says Codex Plus does not fully support this Codex and lists what is paused', warned);
+        await shot('page-messages-left-out-warning');
+        const lines = await call(`${OWN} return own('patching').statusLines();`);
+        check((lines || []).some((l) => /^\s*Left out of the host patch: "page messages"/.test(l)), 'and Show Status names the group left out', lines);
+        await exec('notifications.clearAll');
+        await exec('codexPlus.openThreadInTab', threads[0].id);
+        const seen = await until(async () => {
+          const f = await frontPage();
+          const s = f && await f.evaluate(() => ({ stamps: document.querySelectorAll('.codex-extras-stamp-user').length,
+            buttons: document.querySelectorAll('[data-codex-extras="bar-button"]').length,
+            planBar: [...document.querySelectorAll('[data-codex-extras="plan-bar"]')].filter((b) => b.getClientRects().length).length,
+            meter: (document.querySelector('[data-codex-extras="meter"]') || { getAttribute: () => null }).getAttribute('aria-label') })).catch(() => null);
+          return s && s.stamps > 0 && s;
+        }, 30000, 500);
+        check(!!seen && seen.buttons === 0 && seen.planBar === 0 && !/Click to compact/.test(seen.meter || ''),
+          'the conversation\'s page still draws its time stamps, but neither the information and chime buttons nor the plan bar, and the meter offers no compaction', seen);
+        await shot('page-messages-left-out-page');
+      } finally {
+        const back = await call(`${OWN} const fs = require('fs'), host = own('host');
+          const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir), kept = file + '.ui-pristine';
+          host.restore(dir);
+          if (fs.existsSync(kept)) { fs.writeFileSync(file, fs.readFileSync(kept)); fs.unlinkSync(kept); }
+          const r = host.apply(dir);
+          return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`).catch((e) => ({ error: String(e) }));
+        check(!!back && back.current === true && back.left.length === 0, 'afterwards Codex is restored and the full patch goes in again', back);
+        await exec('notifications.clearAll');
+        await w.reload();
+        await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
       }
     });
 

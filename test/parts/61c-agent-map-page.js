@@ -140,6 +140,18 @@ module.exports = async ({ eq, root }) => {
   click(p.q('[data-codex-extras="map-agent"]')[1]);
   eq([p.posted.map((m) => [m.action, m.id]), !!dlg()], [[['openAgent', ID(3)]], false], 'a sub-agent clicked is opened in a tab, and the dialog closes');
 
+  /* A host that does not hear its pages (the "page messages" group left out, src/host.js) says so in the view. */
+  p.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true, hostHears: false });
+  click(pill());
+  p.posted.length = 0;
+  const agentCards = p.q('[data-codex-extras="map-agent"]');
+  agentCards.forEach((b) => click(b));
+  eq([agentCards.length > 0, agentCards.every((b) => b.tagName !== 'BUTTON'), p.q('[data-codex-extras="map-act"]').length,
+    p.posted.filter((m) => m.kind === 'agentMap')], [true, true, 0, []],
+  'with hostHears false, the map still lists the sub-agents, as rows that open nothing and with no buttons');
+  p.dom.document.dispatch('keydown', { key: 'Escape', stopPropagation() {}, preventDefault() {} });
+  p.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true });
+
   click(pill());
   p.dom.document.dispatch('keydown', { key: 'Escape', stopPropagation() {}, preventDefault() {} });
   eq([!!dlg(), p.q('[data-codex-extras="map-dialog"]').length], [false, 0], 'Esc closes it, wherever the focus is, and takes it off the page');

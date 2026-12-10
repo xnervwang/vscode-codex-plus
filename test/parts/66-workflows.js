@@ -132,7 +132,7 @@ module.exports = ({ ok, bad, eq, tmp, root }) => {
   eq(!!cron, true, 'the upstream check is on a schedule');
   if (cron) {
     const [minute, hour, dom, month, dow] = cron[1].trim().split(/\s+/);
-    eq([hour, dom, month, dow], ['*', '*', '*', '*'], 'every hour, so a Codex release that breaks the patch shows within the hour');
+    eq([hour, dom, month, dow], ['*', '*', '*', '*'], 'every hour');
     eq(/^\d+$/.test(minute), true, 'at one minute of the hour');
     eq(!['0', '30'].includes(minute), true, 'neither on the hour nor on the half hour, when a scheduled run is likeliest to be dropped');
   }
