@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * The session list's close action, which Agent Plus asks of the Codex source so that a supervisor can close a
- * conversation it leads: this window's editor tabs on the conversation are closed and the conversation stays. A
- * conversation shown only in Codex's sidebar, or not shown here at all, is refused with the reason.
+ * The session list's close action (extension.js), which Agent Plus calls so that a supervisor can close a conversation
+ * it leads. A conversation shown only in Codex's sidebar, or not shown here at all, is refused with the reason.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
@@ -26,7 +25,7 @@ module.exports = async ({ eq, tmp, root }) => {
   control.state.extensions.set('xnervwang.agent-plus', { isActive: true, exports: { agentPlus: { protocol: 1, accepts: [1], features: ['sessionList'],
     sessionListManages: () => true,
     registerSource: (s) => { control.state.source = s; return { accepted: true, code: '', reason: '', registration: { dispose() {} } }; } } } });
-  /* VS Code closes the tabs it is given and the window then lists them no more. */
+  /* A stand-in for VS Code's close: the tabs are taken out of their groups. */
   const asked = [];
   vscode.window.tabGroups.close = async (list) => {
     asked.push(list.length);
@@ -48,14 +47,14 @@ module.exports = async ({ eq, tmp, root }) => {
       'a conversation open in tabs here is closed');
     eq([asked, control.groups[0].tabs.map((t) => t.label)], [[2], ['notes.txt']], 'both of its tabs go, in one call, and the other editor stays');
     eq(await src.runSessionAction('close', [made[2].id], {}),
-      { results: [{ sessionId: made[2].id, outcome: 'refused', reason: 'this window does not show it' }] }, 'one this window does not show is refused');
-    /* Codex's sidebar, visible, as the patch's hooks hand it over, following the second conversation. */
+      { results: [{ sessionId: made[2].id, outcome: 'refused', reason: 'this window does not show it' }] }, 'a conversation not shown in this window is refused');
+    /* The patch's hooks report a visible Codex sidebar that follows the second conversation. */
     const provider = { sidebarView: { visible: true, onDidChangeVisibility() { return { dispose() {} }; } }, postMessageToSidebar() {}, navigateToRoute() {} };
     globalThis.__codexExtrasMessage({ id: 'sidebar page' }, { type: 'codex-extras', kind: 'none' }, provider);
     globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: made[1].id, following: true });
     eq(patching.sidebarShowing(), made[1].id, 'the sidebar shows the second conversation');
     eq(await src.runSessionAction('close', [made[1].id], {}), { results: [{ sessionId: made[1].id, outcome: 'refused',
-      reason: 'it is shown in the sidebar here, and only an editor tab can be closed' }] }, 'one shown only in the sidebar is refused, as only a tab can be closed');
+      reason: 'it is shown in the sidebar here, and only an editor tab can be closed' }] }, 'a conversation shown only in the sidebar is refused');
   } finally {
     for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     ext.deactivate();
