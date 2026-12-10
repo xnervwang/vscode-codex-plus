@@ -1303,7 +1303,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       return page;
     },
     onDidChangeSessions: sessionsChanged.event,
-    sessionActions: Object.freeze({ open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, own: sessionList.OWN }),
+    sessionActions: Object.freeze({ open: ['tab', 'sidebar'], create: ['tab', 'sidebar'], rename: true, delete: true, close: true, own: sessionList.OWN }),
     async runSessionAction(action, sessionIds, args) {
       const ids = (Array.isArray(sessionIds) ? sessionIds : []).filter((id) => files.THREAD_ID.test(String(id)));
       const opts = args && typeof args === 'object' ? args : {};
@@ -1313,6 +1313,27 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
           if (!ids[0]) return { results: [] };
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.openThreadInSidebar' : 'codexPlus.openThreadInTab', ids[0]);
           return { results: [{ sessionId: ids[0], outcome: 'done' }] };
+        }
+        if (action === 'close') {
+          /* Closes this window's editor tabs on each conversation; the conversation stays and opens again from the list.
+             A New tab's URI names no conversation, so the patch says which one it shows. */
+          const results = [];
+          for (const id of ids) {
+            const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => {
+              const input = tab && tab.input;
+              if (!input || !input.uri || input.uri.scheme !== tabs.SCHEME) return false;
+              return (tabs.threadOfTab(vscode, tab) || patching.threadOfTabUri(String(input.uri))) === id;
+            });
+            if (mine.length) {
+              const closed = await Promise.resolve(vscode.window.tabGroups.close(mine)).then(() => true, () => false);
+              results.push(closed ? { sessionId: id, outcome: 'done' } : failed(id, 'VS Code did not close its tab'));
+            } else if (patching.sidebarShowing() === id) {
+              results.push(failed(id, 'it is shown in the sidebar here, and only an editor tab can be closed', 'refused'));
+            } else {
+              results.push(failed(id, 'this window does not show it', 'refused'));
+            }
+          }
+          return { results };
         }
         if (!trusted()) return { results: ids.map((id) => failed(id, 'Codex Plus changes nothing in Restricted Mode', 'refused')) };
         if (action === 'create') {
