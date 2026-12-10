@@ -3306,8 +3306,8 @@
         + SEL.bubble + '[' + HOOK + '="fold"] [' + HOOK_LINE + ']::before{content:attr(' + HOOK_LINE + ');display:block;'
         + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
         /* Codex folds a long user message itself (src/page-code.js): up to 26.1201 a max-height on the text and an
-           ellipsis line, from 26.1204.51411 a line clamp on the text; both with Show more. Show more stays hidden folded
-           or open, since a click on the bubble is this script's toggle. */
+           ellipsis line, from 26.1204.51411 a line clamp. Its Show more stays hidden folded or open, since a click on the
+           bubble is this script's toggle. */
         + SEL.bubble + '[' + HOOK + '="open"] [style*="max-height"]{max-height:none !important;}'
         + SEL.bubble + '[' + HOOK + '="open"] [style*="line-clamp"]{-webkit-line-clamp:none !important;line-clamp:none !important;'
         + 'display:block !important;overflow:visible !important;}'
