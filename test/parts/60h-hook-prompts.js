@@ -88,10 +88,15 @@ module.exports = async ({ eq, root }) => {
   /* The stand-in DOM reads no child combinator, which some of the sheet's other rules use. */
   const matches = (e, sel) => { try { return e.matches(sel); } catch (_) { return false; } };
   const ruled = (e, prop) => rules.some(([sel, body]) => body.includes(prop) && matches(e, sel));
+  /* From 26.1204.51411 Codex folds with a line clamp instead. */
+  const clamp = dom.el('div', { attrs: { style: 'display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden;' } });
+  hook.bubble.appendChild(clamp);
   eq([ruled(clip, 'max-height:none'), ruled(dots, 'display:none'), ruled(more, 'display:none')], [true, true, true],
     'an open prompt shows whole: Codex\'s own fold of a long message is undone in it, and its ellipsis and Show more are hidden');
+  eq([ruled(clamp, '-webkit-line-clamp:none'), ruled(clamp, 'display:block')], [true, true], 'and so is a line clamp');
   hook.bubble.dispatch('click', {});
-  eq([ruled(clip, 'max-height:none'), ruled(more, 'display:none')], [false, true], 'folded again, only Codex\'s Show more stays hidden');
+  eq([ruled(clip, 'max-height:none'), ruled(clamp, '-webkit-line-clamp:none'), ruled(more, 'display:none')], [false, false, true],
+    'folded again, only Codex\'s Show more stays hidden');
   hook.bubble.dispatch('click', {});
   page.view();
   eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'open', 'and it stays open through the next pass');
