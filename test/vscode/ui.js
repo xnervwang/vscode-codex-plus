@@ -2447,6 +2447,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         for (const f of page.frames()) {
           const d = await f.evaluate((name) => {
             if (document.visibilityState !== 'visible') return null;
+            /* Codex draws a turn once it comes into view. In a short window, as on Windows with Codex's banner about its
+               sandbox above the message box, the notice's turn is below what is drawn until the page is scrolled to it. */
+            const sc = document.querySelector('[data-app-action-timeline-scroll]');
+            if (sc) sc.scrollTop = sc.scrollHeight;
             const root = [...document.querySelectorAll('[data-codex-extras-hook="fold"] [data-codex-extras-hook-line]')]
               .find((e) => e.getAttribute('data-codex-extras-hook-line').includes(name));
             const dashes = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style] > ul:only-child > li:only-child:empty')];
