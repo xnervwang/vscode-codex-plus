@@ -103,8 +103,8 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ── the view message, and the page script that reads it ── */
   const unset = patching.viewOf({});
-  eq(Object.keys(unset).sort(), ['type', 'displayLanguage', ...table.VIEW.map((r) => r.page)].sort(),
-    'the view message has a field for each page row of the table carried in it, and VS Code\'s display language');
+  eq(Object.keys(unset).sort(), ['type', 'displayLanguage', 'hostHears', ...table.VIEW.map((r) => r.page)].sort(),
+    'the view message has a field for each page row of the table carried in it, VS Code\'s display language, and whether the host hears the page');
   const flips = table.VIEW.filter((r) => typeof r.default === 'boolean');
   eq(flips.filter((r) => { const v = patching.viewOf({ [r.name]: false }); return Object.keys(unset).some((k) => v[k] !== (k === r.page ? false : unset[k])); })
     .map((r) => r.key), [], 'and an on/off setting set to false in settings() makes only its own field false');

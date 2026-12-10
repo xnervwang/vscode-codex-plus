@@ -1,5 +1,5 @@
 {
-  "core": "db1d19a1fdee5d727d5c670d6371829816062d2c",
+  "core": "3cc5ea029b29aa1635f4928d4862d8cb10a82a40",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -39,7 +39,7 @@
     {
       "path": "src/edits.js",
       "from": "shared/host/edits.js",
-      "sha256": "fce412a0633a9c1f8100aa23474520dca8cbea13caa3629621a6d9f5c350f40e"
+      "sha256": "e01fb0d2fa1aff3a7cf39a74054bd16ef805d4c430b2c1c9a1fd1291db6a0e7c"
     },
     {
       "path": "src/patch-target.js",

@@ -72,10 +72,11 @@ module.exports = async ({ eq, tmp }) => {
   eq(Object.keys(BREAK).sort(), host.EDITS.map((e) => e.name).sort(), 'and BREAK has a way to break the place of each edit');
 
   const groups = host.optionalGroups();
-  eq(groups.map(([name]) => name), ['conversation tabs', 'new tab conversations', 'sidebar conversation', 'app-server traffic', 'tab bar button',
-    'new conversation tabs'], 'the host patch has six optional groups');
-  eq(host.EDITS.filter((e) => !e.optional).map((e) => e.name), ['provider instance', 'page messages'],
-    'and two required edits, the provider and the page messages');
+  eq(groups.map(([name]) => name), ['conversation tabs', 'new tab conversations', 'sidebar conversation', 'page messages', 'app-server traffic',
+    'tab bar button', 'new conversation tabs'], 'the host patch has seven optional groups');
+  eq(host.EDITS.filter((e) => !e.optional).map((e) => e.name), ['provider instance'], 'and one required edit, the provider');
+  eq(groups.filter(([, o]) => !o.title || !patching.L10N_KEYS.includes(o.title)).map(([n]) => n), [],
+    'each group has a title for the warning that names what is paused, translated with the warning');
   eq(groups.filter(([, o]) => !o.sign || !o.lost || BUNDLE.includes(o.sign) || !all.out.includes(o.sign)).map(([n]) => n), [],
     'each group has text only its own edits write, and a sentence on what it loses');
 
@@ -87,13 +88,13 @@ module.exports = async ({ eq, tmp }) => {
       ['', [name], others, false, true],
       `a build without the place of "${edits[edits.length - 1].name}" is patched with every edit but the ${edits.length} of "${name}", and still parses`);
   }
-  for (const name of ['provider instance', 'page messages']) {
-    const r = host.patchSource(broken(name));
-    eq([!!r.error, /not supported yet$/.test(r.error || ''), r.out], [true, true, undefined], `a build without the place of "${name}" is not patched at all`);
-  }
+  const noProvider = host.patchSource(broken('provider instance'));
+  eq([!!noProvider.error, /not supported yet$/.test(noProvider.error || ''), noProvider.out], [true, true, undefined],
+    'a build without the place of "provider instance" is not patched at all');
 
   /* Two Codex builds that broke the patch, with the places each one changed. */
   const history = [
+    ['26.1106.51428', ['page messages'], ['page messages']],
     ['26.1117.31558', ['conversation panels', 'window broadcasts'], ['conversation tabs', 'sidebar conversation']],
     ['26.1201.41126', ['conversation panels', 'other panels'], ['conversation tabs']],
   ];
@@ -114,7 +115,7 @@ module.exports = async ({ eq, tmp }) => {
   const sidebarless = codex('codex-sidebarless', broken('window broadcasts'), PAGE_FITS);
   const applied = host.apply(sidebarless);
   eq([applied.current, host.status(sidebarless), host.missingOptional(sidebarless)],
-    [true, 'patched', [{ name: 'sidebar conversation', lost: groups.find(([n]) => n === 'sidebar conversation')[1].lost }]],
+    [true, 'patched', [{ name: 'sidebar conversation', lost: groups.find(([n]) => n === 'sidebar conversation')[1].lost, title: groups.find(([n]) => n === 'sidebar conversation')[1].title }]],
     'a bundle patched without a group still reads as patched, and missingOptional names the group and what goes without it');
   host.restore(sidebarless);
   eq([host.status(sidebarless), fs.readFileSync(host.targetFile(sidebarless), 'utf8')], ['clean', broken('window broadcasts')],
@@ -137,16 +138,19 @@ module.exports = async ({ eq, tmp }) => {
     return { host: host.status(dir), page: page.status(dir), said: control.state.said.map((m) => m.message) };
   };
 
+  const partly = (said) => said.filter((m) => m.startsWith('Codex Plus does not fully support Codex 0.0.1 yet.'));
   const unfitPage = codex('codex-unfit-page', BUNDLE, PAGE_UNFIT);
   const first = await ensure(unfitPage);
   eq([first.host, first.page, log.includes(patching.PAGE_LEFT_OUT), first.said.filter((m) => /does not support/.test(m)), first.said.filter((m) => /Reload/.test(m)).length],
     ['patched', 'clean', true, [], 1],
     'with a page that does not take the script tag, the host patch still goes in, the log says so, no dialog opens, and a reload is asked for once');
+  eq(partly(first.said), ['Codex Plus does not fully support Codex 0.0.1 yet. Until Codex Plus is updated, these are paused: everything Codex Plus '
+    + 'draws in Codex\'s pages. Everything else works.'], 'and one warning says the build is not fully supported, naming what is paused');
   const again = await ensure(unfitPage);
   eq([again.host, again.said], ['patched', []], 'on the next start the page is tried again, and with nothing changed no reload is asked for');
   eq(patching.statusLines().some((l) => l.includes(patching.PAGE_LEFT_OUT)), true, 'and Show Status says the page script was left out');
 
-  const unfitHost = codex('codex-unfit-host', broken('page messages'), PAGE_FITS);
+  const unfitHost = codex('codex-unfit-host', broken('provider instance'), PAGE_FITS);
   control.answer('does not support Codex', undefined);
   const refused = await ensure(unfitHost);
   eq([refused.host, refused.page, refused.said.filter((m) => /does not support Codex 0\.0\.1/.test(m)).length], ['clean', 'clean', 1],
@@ -158,10 +162,18 @@ module.exports = async ({ eq, tmp }) => {
     ['patched', 'patched', [], true], 'a build without an optional group gets both patches, and the group left out is written to the log');
   eq(patching.statusLines().filter((l) => l.includes('Left out of the host patch:')).map((l) => /"sidebar conversation"/.test(l)), [true],
     'and Show Status names that group alone');
+  eq(partly(fine.said), ['Codex Plus does not fully support Codex 0.0.1 yet. Until Codex Plus is updated, these are paused: times and figures '
+    + 'in Codex\'s sidebar. Everything else works.'], 'the warning names the group by its title');
+  eq(partly((await ensure(both)).said), [], 'and is not shown again for the same Codex and the same parts left out');
   eq([patching.leftOutGroup('sidebar conversation'), patching.leftOutGroup('app-server traffic')], [true, false],
     'and the rest of the extension can ask which group this window\'s Codex went without');
   await ensure(codex('codex-unheard', broken('app-server answers'), PAGE_FITS));
   eq(patching.leftOutGroup('app-server traffic'), true, 'and it is read again once Codex\'s bundle changes');
+  await ensure(codex('codex-deaf', broken('page messages'), PAGE_FITS));
+  const deafView = patching.viewOf({});
+  eq([patching.leftOutGroup('page messages'), deafView.hostHears, deafView.infoButton, deafView.chimeButton, patching.canType()],
+    [true, false, false, false, false],
+    'without "page messages" the pages are told the host does not hear them and draw neither the information nor the chime button, and no text is put into a message box');
   const wiring = fs.readFileSync(path.join(__dirname, '..', '..', 'extension.js'), 'utf8');
   eq(/createWakeups\(\{[^]*?enabled: \(\) => [^\n]*!patching\.leftOutGroup\('app-server traffic'\)/.test(wiring), true,
     'wake-ups do not run without the "app-server traffic" group, which is how they hear that the user stopped the turn');

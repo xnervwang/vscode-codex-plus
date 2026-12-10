@@ -7671,6 +7671,61 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    /* A Codex build without the place the "page messages" group of the host patch edits (src/host.js): the patch goes in
+       without that group, one warning says what is paused, and Codex's page draws no control that waits for an answer
+       from this extension. The test's copy of Codex is changed for this step and put back after it. */
+    await step('a Codex build without the place of the page messages edit', async () => {
+      const setUp = await call(`${OWN} const fs = require('fs'), host = own('host');
+        const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir);
+        host.restore(dir);
+        const pristine = fs.readFileSync(file, 'utf8');
+        const deaf = pristine.replace(/(async handleMessage\\([\\w$]+,[\\w$]+\\)\\{)switch\\(/, '$1;switch(');
+        if (deaf === pristine) return { error: 'no page message switch of the shape the edit knows' };
+        fs.writeFileSync(file + '.ui-pristine', pristine);
+        fs.writeFileSync(file, deaf);
+        const r = host.apply(dir);
+        return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`);
+      check(!!setUp && setUp.current === true && JSON.stringify(setUp.left) === '["page messages"]',
+        'a Codex without the place of the page messages edit is patched with every group but that one', setUp);
+      if (!setUp || setUp.current !== true) return;
+      try {
+        await exec('notifications.clearAll');
+        await w.reload();
+        await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
+        const warned = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
+          .find((x) => /does not fully support Codex/.test(x)) || ''), 30000, 500);
+        check(/Until Codex Plus is updated, these are paused: the buttons and links Codex Plus adds in Codex's pages\. Everything else works\./.test(warned),
+          'after the reload one warning says Codex Plus does not fully support this Codex, naming what is paused', warned);
+        await shot('page-messages-left-out-warning');
+        const lines = await call(`${OWN} return own('patching').statusLines();`);
+        check((lines || []).some((l) => /^\s*Left out of the host patch: "page messages"/.test(l)), 'and Show Status names the group left out', lines);
+        await exec('notifications.clearAll');
+        await exec('codexPlus.openThreadInTab', threads[0].id);
+        const seen = await until(async () => {
+          const f = await frontPage();
+          const s = f && await f.evaluate(() => ({ stamps: document.querySelectorAll('.codex-extras-stamp-user').length,
+            buttons: document.querySelectorAll('[data-codex-extras="bar-button"]').length,
+            planBar: [...document.querySelectorAll('[data-codex-extras="plan-bar"]')].filter((b) => b.getClientRects().length).length,
+            meter: (document.querySelector('[data-codex-extras="meter"]') || { getAttribute: () => null }).getAttribute('aria-label') })).catch(() => null);
+          return s && s.stamps > 0 && s;
+        }, 30000, 500);
+        check(!!seen && seen.buttons === 0 && seen.planBar === 0 && !/Click to compact/.test(seen.meter || ''),
+          'the conversation\'s page still draws its time stamps, but neither the information and chime buttons nor the plan bar, and the meter offers no compaction', seen);
+        await shot('page-messages-left-out-page');
+      } finally {
+        const back = await call(`${OWN} const fs = require('fs'), host = own('host');
+          const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir), kept = file + '.ui-pristine';
+          host.restore(dir);
+          if (fs.existsSync(kept)) { fs.writeFileSync(file, fs.readFileSync(kept)); fs.unlinkSync(kept); }
+          const r = host.apply(dir);
+          return { current: r.current, left: host.missingOptional(dir).map((m) => m.name) };`).catch((e) => ({ error: String(e) }));
+        check(!!back && back.current === true && back.left.length === 0, 'Codex is put back and patched whole again', back);
+        await exec('notifications.clearAll');
+        await w.reload();
+        await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
+      }
+    });
+
   } finally {
     clearInterval(snagWatch);
     watchingTrust = false;

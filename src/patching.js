@@ -205,6 +205,10 @@ function leftOutGroup(name) {
   if (key !== leftOutRead.key) leftOutRead = { key, names: leftOut(dir).map((m) => m.name) };
   return leftOutRead.names.includes(name);
 }
+/* Whether this window's Codex hands this extension what its pages send. Without the "page messages" group nothing a
+   page asks for arrives, and the host does not hear a page load afresh, so it sends each page everything again on
+   every pass rather than only what changed. */
+const hearsPages = () => !leftOutGroup('page messages');
 /* What the log and Show Status say when the host patch is in and Codex's page refused the script tag. */
 const PAGE_LEFT_OUT = 'Left out of the patch: the script tag in Codex\'s page, as this Codex build lays out its page in a way this extension '
   + 'does not know. So nothing this extension draws inside Codex\'s pages shows, but the tab dots, the waits and the chimes still work.';
@@ -253,7 +257,7 @@ function approvalsChanged() {
   for (const fn of [...onApprovals]) { try { fn(); } catch (e) { if (deps && deps.log) deps.log(`approvals: ${e.message}`); } }
 }
 
-function canType() { return !!(state.active && state.provider); }
+function canType() { return !!(state.active && state.provider) && hearsPages(); }
 function sidebarThread() { return sidebar; }
 
 /*
@@ -515,13 +519,13 @@ function postChanged(panel, msg) {
   let sent = lastSent.get(webview);
   if (!sent) { sent = new Map(); lastSent.set(webview, sent); }
   const json = JSON.stringify(msg);
-  if (sent.get(msg.type) === json) return;
+  if (sent.get(msg.type) === json && hearsPages()) return;
   sent.set(msg.type, json);
   postTo(panel, msg);
 }
 function postChangedToSidebar(msg) {
   const json = JSON.stringify(msg);
-  if (sidebarLastSent.get(msg.type) === json) return;
+  if (sidebarLastSent.get(msg.type) === json && hearsPages()) return;
   sidebarLastSent.set(msg.type, json);
   postToSidebar(msg);
 }
@@ -541,13 +545,13 @@ function postMap(panel, thread) {
   const m = mapFor(thread), json = JSON.stringify(m);
   let webview = null;
   try { webview = panel.webview; } catch (_) { return; }
-  if (!webview || mapSent.get(webview) === json) return;
+  if (!webview || (mapSent.get(webview) === json && hearsPages())) return;
   mapSent.set(webview, json);
   postTo(panel, m);
 }
 function postMapToSidebar(thread) {
   const m = mapFor(thread), json = JSON.stringify(m);
-  if (json === sidebarMapSent) return;
+  if (json === sidebarMapSent && hearsPages()) return;
   sidebarMapSent = json;
   postToSidebar(m);
 }
@@ -575,13 +579,13 @@ function postConvos(panel, thread, all = convosNow()) {
   let webview = null;
   try { webview = panel.webview; } catch (_) { return; }
   const { key, msg } = convosFor(thread, all);
-  if (!webview || convosSent.get(webview) === key) return;
+  if (!webview || (convosSent.get(webview) === key && hearsPages())) return;
   convosSent.set(webview, key);
   postTo(panel, msg);
 }
 function postConvosToSidebar(thread, all = convosNow()) {
   const { key, msg } = convosFor(thread, all);
-  if (key === sidebarConvosSent) return;
+  if (key === sidebarConvosSent && hearsPages()) return;
   sidebarConvosSent = key;
   postToSidebar(msg);
 }
@@ -653,13 +657,13 @@ function postPlanBar(panel, thread, fresh) {
   let webview = null;
   try { webview = panel.webview; } catch (_) { return; }
   const m = planBarFor(thread, fresh), json = JSON.stringify(m);
-  if (!webview || planBarSent.get(webview) === json) return;
+  if (!webview || (planBarSent.get(webview) === json && hearsPages())) return;
   planBarSent.set(webview, json);
   postTo(panel, m);
 }
 function postPlanBarToSidebar(thread, fresh) {
   const m = planBarFor(thread, fresh), json = JSON.stringify(m);
-  if (json === sidebarPlanBarSent) return;
+  if (json === sidebarPlanBarSent && hearsPages()) return;
   sidebarPlanBarSent = json;
   postToSidebar(m);
 }
@@ -1033,6 +1037,9 @@ function viewOf(s = {}) {
   const view = { type: 'codex-extras-view' };
   for (const row of settingsTable.VIEW) view[row.page] = settingsTable.toPage(row, s[row.name]);
   view.displayLanguage = typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '';
+  /* A page whose messages do not reach this extension draws no control that waits for its answer. */
+  view.hostHears = hearsPages();
+  if (!view.hostHears) Object.assign(view, { infoButton: false, chimeButton: false });
   return view;
 }
 
@@ -2036,6 +2043,32 @@ function installHooks() {
 /* The warning when the patch does not fit the installed Codex. Both are vscode.l10n.t keys, translated in src/l10n/. */
 const NOT_SUPPORTED_MESSAGE = 'Codex Plus does not support Codex {0} yet. What it adds inside Codex is paused until Codex Plus is updated.';
 const SHOW_DETAILS = 'Show Details';
+/* The warning when the patch went in without some of its parts, which it lists by their titles (src/host.js), joined
+   with LIST_SEPARATOR. These are vscode.l10n.t keys too. */
+const PARTIAL_MESSAGE = 'Codex Plus does not fully support Codex {0} yet. Until Codex Plus is updated, these are paused: {1}. Everything else works.';
+const LIST_SEPARATOR = '; ';
+const PAGE_SCRIPT_TITLE = 'everything Codex Plus draws in Codex\'s pages';
+const L10N_KEYS = [NOT_SUPPORTED_MESSAGE, SHOW_DETAILS, PARTIAL_MESSAGE, LIST_SEPARATOR, PAGE_SCRIPT_TITLE,
+  ...((hostTarget && hostTarget.optionalGroups ? hostTarget.optionalGroups() : []).map(([, o]) => o.title).filter(Boolean))];
+/* What this window last said it went without, so the warning comes once for each Codex build and set of parts. */
+const PARTIAL_TOLD_KEY = 'codexPlus.partialSupportTold';
+
+/* Not awaited, as sayNotSupported. Said once for each Codex version and set of parts left out. */
+function sayPartial(vscode, context, dir) {
+  const titles = leftOut(dir).map((m) => m.title || m.name);
+  if (pageLeftOut(dir)) titles.push(PAGE_SCRIPT_TITLE);
+  if (!titles.length || !context || !context.globalState) return;
+  const ext = vscode.extensions.getExtension('openai.chatgpt');
+  const version = String(((ext && ext.packageJSON) || {}).version || '') || path.basename(dir);
+  const told = `${version}|${titles.join('|')}`;
+  if (context.globalState.get(PARTIAL_TOLD_KEY) === told) return;
+  Promise.resolve(context.globalState.update(PARTIAL_TOLD_KEY, told)).catch(() => { /* asked again next time */ });
+  const details = vscode.l10n.t(SHOW_DETAILS);
+  const list = titles.map((t) => vscode.l10n.t(t)).join(vscode.l10n.t(LIST_SEPARATOR));
+  Promise.resolve(noticeTime.warning(vscode, vscode.l10n.t(PARTIAL_MESSAGE, version, list), details))
+    .then((pick) => (pick === details ? vscode.commands.executeCommand('codexPlus.status') : undefined))
+    .catch(() => { /* dismissed, or the window is closing */ });
+}
 
 /* Not awaited: a message with a button stays open until it is answered. Show Details runs Show Status. */
 function sayNotSupported(vscode, dir) {
@@ -2065,7 +2098,11 @@ async function ensurePatched(vscode, context, log, mode) {
   const states = linked.map((t) => t.status(dir));
   const due = targets.filter((t) => t.standsAlone && !finding.includes(t) && t.status(dir) !== 'patched');
   const linkedDone = states.every((s) => s === 'patched');
-  const sayLeftOut = () => { for (const m of leftOut(dir)) log(leftOutLine(m)); if (pageLeftOut(dir)) log(PAGE_LEFT_OUT); };
+  const sayLeftOut = () => {
+    for (const m of leftOut(dir)) log(leftOutLine(m));
+    if (pageLeftOut(dir)) log(PAGE_LEFT_OUT);
+    sayPartial(vscode, context, dir);
+  };
   if (linkedDone && !due.length) { state.reason = state.active ? 'connected' : 'patched; reload to connect'; sayLeftOut(); return; }
   if (mode === 'off') {
     state.reason = context.globalState.get(PATCH_REMOVED_KEY) === true
@@ -2208,7 +2245,7 @@ function activate(context, opts) {
   return state;
 }
 
-module.exports = { activate, ensurePatched, statusLines, leftOutGroup, PAGE_LEFT_OUT, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
+module.exports = { activate, ensurePatched, statusLines, leftOutGroup, PAGE_LEFT_OUT, PARTIAL_MESSAGE, L10N_KEYS, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,

@@ -225,15 +225,16 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(host.targetFile(stale), origHost);
     fs.writeFileSync(manifest.targetFile(stale), origMan);
     const bundles = fs.readdirSync(path.join(root, 'src', 'l10n')).sort();
-    const keys = [patching.NOT_SUPPORTED_MESSAGE, patching.SHOW_DETAILS].sort();
+    const keys = [...patching.L10N_KEYS].sort();
     const off = bundles.filter((f) => {
       const b = JSON.parse(fs.readFileSync(path.join(root, 'src', 'l10n', f), 'utf8'));
       return JSON.stringify(Object.keys(b).sort()) !== JSON.stringify(keys) || !b[patching.NOT_SUPPORTED_MESSAGE].includes('{0}')
+        || !b[patching.PARTIAL_MESSAGE].includes('{0}') || !b[patching.PARTIAL_MESSAGE].includes('{1}')
         || Object.entries(b).some(([k, v]) => typeof v !== 'string' || !v || v === k);
     });
     eq([require(path.join(root, 'package.json')).l10n, bundles, off], ['./src/l10n', ['bundle.l10n.zh-cn.json', 'bundle.l10n.zh-tw.json'], []],
-      'the warning is translated for Simplified and Traditional Chinese, each bundle carrying exactly its two strings and the version '
-      + 'placeholder');
+      'the warnings are translated for Simplified and Traditional Chinese, each bundle carrying exactly their strings and the group '
+      + 'titles, with the version and list placeholders');
 
     /*
      * The uninstall hook puts back the Codex beside the copy of this extension being uninstalled, and the Codex of any

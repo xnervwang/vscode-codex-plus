@@ -165,6 +165,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([again.length, (p.q('[data-codex-extras="label"]')[0] || {}).textContent], [2, 'Compaction started'],
       'once answered it can be asked again, and a compaction under way is said');
 
+    /* A host that does not hear its pages (the "page messages" group left out, src/host.js) says so in the view. */
+    p.view({ hostHears: false });
+    p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 120000 }) });
+    const silent = p.q('[data-codex-extras="meter"]')[0];
+    const before = p.posted.filter((m) => m.kind === 'compact').length;
+    silent.dispatch('click', { stopPropagation() {} });
+    eq([!!silent, silent && silent.getAttribute('aria-label'), p.posted.filter((m) => m.kind === 'compact').length - before],
+      [true, 'Context: 30% of the window in use.', 0],
+      'where the host does not hear the page, the meter still shows the share, but neither offers a compaction nor asks for one');
+    p.view({});
+
     p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 340000 }) });
     eq(p.q('[data-codex-extras="meter"]')[0].classList.contains('codex-extras-ctx-low'), true,
       'at 80% or more it is outlined, as Codex\'s own was (codexPlus.lowContextOutline)');
