@@ -2447,8 +2447,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         for (const f of page.frames()) {
           const d = await f.evaluate((name) => {
             if (document.visibilityState !== 'visible') return null;
-            /* Codex draws a turn once it comes into view. In a short window, as on Windows with Codex's banner about its
-               sandbox above the message box, the notice's turn is below what is drawn until the page is scrolled to it. */
+            /* Codex draws only the turns in view. The Windows window is short and has Codex's sandbox banner above the
+               message box, so the notice's turn is not drawn until the page is scrolled to its end. */
             const sc = document.querySelector('[data-app-action-timeline-scroll]');
             if (sc) sc.scrollTop = sc.scrollHeight;
             const root = [...document.querySelectorAll('[data-codex-extras-hook="fold"] [data-codex-extras-hook-line]')]
