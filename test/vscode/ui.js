@@ -2612,8 +2612,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (press) b.click();
         const own = b.querySelector('button[aria-expanded][data-thread-find-skip]');
         const clip = b.querySelector('[style*="max-height"]');
+        /* From Codex 26.1204.51411 the fold is a line clamp on the text rather than a max-height. */
+        const clamp = b.querySelector('[style*="line-clamp"]');
+        const clamped = !!clamp && !['none', '', '0'].includes(getComputedStyle(clamp).webkitLineClamp || '');
         return { found: true, fold: b.getAttribute('data-codex-extras-hook'), codexFolds: !!own, showMoreSeen: !!own && own.getBoundingClientRect().height > 0,
-          clipped: !!clip && getComputedStyle(clip).maxHeight !== 'none' };
+          clipped: (!!clip && getComputedStyle(clip).maxHeight !== 'none') || clamped };
       }, [tail, !!click]).catch((e) => ({ error: String(e) }));
       try {
         await closeIt();
