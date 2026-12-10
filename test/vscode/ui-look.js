@@ -386,9 +386,9 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
   })();
 
   /* VS Code's own notice that its Agent Host did not start. On a Linux machine with a glibc older than 2.28 the Agent
-     Host's native module cannot load, and the notice comes at every start and reload and covers the right end of
-     Codex's message box. It is not this extension's, and VS Code 1.150 has no setting that keeps the Agent Host from
-     starting, so the notice is cleared, without moving the pointer, as soon as it shows and again before each shot. */
+     Host's native module cannot load, so the notice comes at every start and reload and covers the right end of
+     Codex's message box. VS Code 1.150 has no setting that keeps the Agent Host from starting. The notice is cleared
+     when it shows and again before each shot, by its own clear button, which leaves the pointer where the step put it. */
   const AGENT_HOST_FAILED = 'The Agent Host failed to start.';
   let agentHostCleared = 0;
   const clearAgentHostNotice = async () => {
@@ -2102,7 +2102,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await trustWatch;
     await agentHostWatch;
     if (trusted) note(`the work plan hooks were trusted ${trusted} time(s)`);
-    if (agentHostCleared) note(`VS Code's notice that its Agent Host failed to start was cleared ${agentHostCleared} time(s)`);
+    if (agentHostCleared) note(`the Agent Host notice was cleared ${agentHostCleared} time(s)`);
     fs.writeFileSync(path.join(out, 'look.json'), JSON.stringify(entries, null, 2));
     console.log(`\n${entries.length} look steps in ${path.join(out, 'look.json')}`);
     await w.close();
