@@ -47,8 +47,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const now = fs.statSync(file);
     eq([read(), now.ino !== before.ino], ['{"timeZone":"Europe/Paris"}\n', true],
       'a new zone replaces the file with a new one by a rename, so a hook reading it never sees it half-written');
-    /* Only the zone file's own: the folder also holds the conversation's reply file, which a worker thread may be
-       writing through a temporary file of its own at this moment. */
+    /* Only the zone file's own: the reply file beside it may be partway through a write of its own. */
     eq(fs.readdirSync(path.dirname(file)).filter((n) => n.startsWith(`${path.basename(file)}.`) && n.endsWith('.tmp')), [],
       'and no temporary file is left beside it');
   } finally {
