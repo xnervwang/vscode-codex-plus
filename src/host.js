@@ -37,11 +37,14 @@
  *                           extension hands back, so a second New opens a second tab instead of bringing the first
  *                           one forward
  *
- * Every edit must match exactly once on a pristine bundle, all or nothing, and the result must parse; the marker
- * carries a digest of the edits so an older patch is recognised as outdated. An edit marked `optional` is the
- * exception. Without it Codex keeps that one behaviour as shipped and the rest of this extension still works, so it is
- * tried alone after every other edit fits. Backing up, writing and restoring are the steps every patch target shares
- * (src/patch-target.js).
+ * The required edits (provider instance, page messages) must each match exactly once on a pristine bundle, all or
+ * nothing, and the result must parse; the marker carries a digest of the edits so an older patch is recognised as
+ * outdated. Every other edit is `optional` and belongs to a group, named in `optional.group` (an edit of its own when
+ * there is none). Without a group Codex keeps those behaviours as shipped and the rest of this extension still works,
+ * so each group is tried after the required edits fit, its edits together or none of them: an approval request heard
+ * without its answer would leave a conversation waiting for the user forever. `optional.sign` is text only that
+ * group's edits write, and `optional.lost` says what goes without them. Backing up, writing and restoring are the steps
+ * every patch target shares (src/patch-target.js).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -65,6 +68,37 @@ const LOCAL_PREFIX = 'cxp';
 /* A call into this extension that can never throw into Codex: `name` is a function this extension puts on globalThis. */
 const call = (name, args) => `(()=>{try{globalThis.${name}&&globalThis.${name}(${args})}catch(cxpErr){}})()`;
 
+/* The optional groups. Their `lost` sentences end the line "So ..." of the log and Show Status (src/patching.js). */
+const TABS = {
+  group: 'conversation tabs',
+  sign: '__codexExtrasPanelUris',
+  lost: 'a tab Codex opens is found in Codex\'s own list of panels when this extension next redraws its pages rather than at once, '
+    + 'and a New tab restored at a reload opens a new conversation rather than the one it showed',
+};
+const NEW_TAB_THREADS = {
+  group: 'new tab conversations',
+  sign: '__codexExtrasPageRequest',
+  lost: 'a tab opened on a new conversation does not learn which conversation it goes on to show, so it gets no dot, times or '
+    + 'figures, and codexPlus.contextWindow is not added to Codex\'s requests',
+};
+const SIDEBAR = {
+  group: 'sidebar conversation',
+  sign: '__codexExtrasBroadcast',
+  lost: 'this extension does not learn which conversation Codex\'s sidebar shows, so the sidebar\'s page gets no times, figures or '
+    + 'plan bar, and the session list does not mark it',
+};
+const APP_SERVER = {
+  group: 'app-server traffic',
+  sign: '__codexExtrasAppServer',
+  lost: 'a conversation waiting for your permission or your answer is not shown as waiting, turns, commands and account '
+    + 'changes show only when Codex\'s files are next read, and wake-ups do not run',
+};
+const TAB_BAR = {
+  group: 'tab bar button',
+  sign: '__codexExtrasTabBar',
+  lost: 'Codex\'s own button on the editor tab bar, wherever it still shows, opens Codex\'s sidebar whatever codexPlus.tabBarButton says',
+};
+
 const EDITS = [
   {
     name: 'provider instance',
@@ -73,6 +107,7 @@ const EDITS = [
   },
   {
     name: 'conversation panels',
+    optional: TABS,
     re: /(let\{conversationId:([\w$]+)\}=([\w$]+)[,;][\s\S]{0,1500}?)(this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:)/g,
     to: (m, before, conv, route, set, panel) => `${before}${call('__codexExtrasPanel', `${panel},${conv},this,${route}.path`)},${set}`,
   },
@@ -82,11 +117,13 @@ const EDITS = [
    */
   {
     name: 'conversation panel URIs',
+    optional: TABS,
     re: /async resolveCustomEditor\(([\w$]+),([\w$]+),[\w$]+\)\{/g,
     to: (m, doc, panel) => `${m}(()=>{try{(globalThis.__codexExtrasPanelUris||(globalThis.__codexExtrasPanelUris=new WeakMap)).set(${panel},String(${doc}.uri))}catch(cxpErr){}})();`,
   },
   {
     name: 'other panels',
+    optional: TABS,
     re: /this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:([\w$]+)\?\.initialRoute\}\)/g,
     to: (m, panel, opts) => `${m},${call('__codexExtrasPanel', `${panel},null,this,${opts}?.initialRoute`)}`,
   },
@@ -97,12 +134,14 @@ const EDITS = [
    */
   {
     name: 'page requests',
+    optional: NEW_TAB_THREADS,
     re: /(case"mcp-request":\{if\([\w$]+\(([\w$]+)\.request\)\)[\s\S]{0,600}?)(this\.pendingMcpRequests\.set\(String\([\w$]+\),([\w$]+)\),this\.codexMcpConnection\.sendRequest\([^;]{0,120}\);break\}case"thread-prewarm-start":\{[\s\S]{0,80}?)(this\.pendingMcpRequests\.set\(String\([\w$]+\),\4\),this\.codexMcpConnection\.prewarmThreadStart\()/g,
     to: (m, before, msg, between, webview, prewarm) => `${before}${call('__codexExtrasPageRequest', `${webview},${msg}.request,"request"`)},`
       + `${between}${call('__codexExtrasPageRequest', `${webview},${msg}.request,"prewarm"`)},${prewarm}`,
   },
   {
     name: 'page responses',
+    optional: NEW_TAB_THREADS,
     re: /deliverMcpResponseToOrigin\(([\w$]+)\)\{let ([\w$]+)=String\(\1\.id\),([\w$]+)=this\.pendingMcpRequests\.get\(\2\);/g,
     to: (m, response, id, webview) => `${m}${call('__codexExtrasPageResponse', `${webview},${response}`)};`,
   },
@@ -114,6 +153,7 @@ const EDITS = [
    */
   {
     name: 'window broadcasts',
+    optional: SIDEBAR,
     shapes: [
       {
         re: /retainActiveConversation\(([\w$]+),([\w$]+)\)\{/g,
@@ -143,6 +183,7 @@ const EDITS = [
    */
   {
     name: 'app-server requests',
+    optional: APP_SERVER,
     re: /if\(this\.isMcpRequestMessage\(([\w$]+)\)\)\{([\s\S]{0,400}?)(return\{routeKind:"request",method:\1\.method\}\}if\(this\.isMcpNotificationMessage\(\1\)\)\{)/g,
     to: (m, msg, body, between) => `if(this.isMcpRequestMessage(${msg})){${call('__codexExtrasAppServer', `"request",${msg}`)};`
       + `${body}${between}${call('__codexExtrasAppServer', `"notification",${msg}`)};`,
@@ -150,6 +191,7 @@ const EDITS = [
   /* The answer this window sends, which is also how Codex's own countdown answers one for the user. */
   {
     name: 'app-server answers',
+    optional: APP_SERVER,
     re: /sendResponse\(([\w$]+),([\w$]+)\)\{/g,
     to: (m, id, result) => `sendResponse(${id},${result}){${call('__codexExtrasAppServer', `"answer",{id:${id}}`)};`,
   },
@@ -161,6 +203,7 @@ const EDITS = [
    */
   {
     name: 'tab bar button',
+    optional: TAB_BAR,
     re: /registerCommand\("chatgpt\.openSidebar",([\w$]+)\)/g,
     to: (m, fn) => 'registerCommand("chatgpt.openSidebar",'
       + `(...cxpArgs)=>{let cxpTaken=!1;try{cxpTaken=!!(globalThis.__codexExtrasTabBar&&globalThis.__codexExtrasTabBar(cxpArgs))}`
@@ -192,9 +235,20 @@ const MARK = `/* CODEX-EXTRAS-HOST v${VERSION}-` + crypto.createHash('sha256')
 
 function hostFile(codexExtensionPath) { return path.join(codexExtensionPath, 'out', 'extension.js'); }
 
+/* The optional groups in the order their first edit is listed: [[name, { sign, lost }, edits]]. */
+function optionalGroups() {
+  const groups = new Map();
+  for (const e of EDITS.filter((x) => x.optional)) {
+    const name = e.optional.group || e.name;
+    if (!groups.has(name)) groups.set(name, [name, e.optional, []]);
+    groups.get(name)[2].push(e);
+  }
+  return [...groups.values()];
+}
+
 /*
- * Pure transform. Returns { out, chosen, skipped } or { error }; `skipped` is [{ name, error }] for each optional edit
- * the build did not fit. Never partially applies the others.
+ * Pure transform. Returns { out, chosen, skipped } or { error }; `skipped` is [{ name, error }] for each optional group
+ * the build did not fit, named by the group. Never partially applies the required edits, or the edits of one group.
  */
 function patchSource(src) {
   if (src.includes(ANY_MARK)) return { error: 'the source to patch already carries a host patch' };
@@ -202,9 +256,9 @@ function patchSource(src) {
   if (r.error) return { error: r.error };
   let body = r.out;
   const chosen = [...r.chosen], skipped = [];
-  for (const e of EDITS.filter((x) => x.optional)) {
-    const o = applyEdits(body, [e], 'Codex');
-    if (o.error) { skipped.push({ name: e.name, error: o.error }); continue; }
+  for (const [name, , edits] of optionalGroups()) {
+    const o = applyEdits(body, edits, 'Codex');
+    if (o.error) { skipped.push({ name, error: o.error }); continue; }
     body = o.out;
     chosen.push(...o.chosen);
   }
@@ -215,15 +269,15 @@ function patchSource(src) {
 }
 
 /*
- * The optional edits missing from the bundle in `dir` when this version's patch was written to it: [{ name, lost }].
- * Empty when the bundle does not carry this version's patch, since its optional edits are then absent along with everything else the patch
- * adds.
+ * The optional groups missing from the bundle in `dir` when this version's patch was written to it: [{ name, lost }].
+ * Empty when the bundle does not carry this version's patch, since its optional edits are then absent along with
+ * everything else the patch adds.
  */
 function missingOptional(dir) {
   let text = '';
   try { text = fs.readFileSync(hostFile(dir), 'utf8'); } catch (_) { return []; }
   if (!text.startsWith(MARK)) return [];
-  return EDITS.filter((e) => e.optional && !text.includes(e.optional.sign)).map((e) => ({ name: e.name, lost: e.optional.lost }));
+  return optionalGroups().filter(([, o]) => !text.includes(o.sign)).map(([name, o]) => ({ name, lost: o.lost }));
 }
 
 /* A backup can stand for Codex's bundle when it parses. Anything else is not put back over it. */
@@ -245,5 +299,5 @@ const target = patchTarget({
 
 module.exports = {
   id: 'openai.chatgpt', name: 'Codex host', VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, LOCAL_PREFIX, EDITS,
-  patchSource, missingOptional, status: target.status, apply: target.apply, restore: target.restore, targetFile: hostFile,
+  patchSource, missingOptional, optionalGroups, status: target.status, apply: target.apply, restore: target.restore, targetFile: hostFile,
 };

@@ -75,7 +75,8 @@ async function holders(dir) {
       if (!n.endsWith('.js')) continue;
       let text = '';
       try { text = await fs.promises.readFile(path.join(d, n), 'utf8'); } catch (_) { continue; }
-      if (text.includes(KEY)) out.push({ file: path.join(d, n), anchored: new RegExp(EDITS[0].re.source).test(text) });
+      /* A file this extension patched no longer has the shape the edit anchors on, but it is still the one with the fold. */
+      if (text.includes(KEY)) out.push({ file: path.join(d, n), anchored: text.includes(ANY_MARK) || new RegExp(EDITS[0].re.source).test(text) });
     }
   }
   return (out.length > 1 ? out.filter((h) => h.anchored) : out).map((h) => h.file);

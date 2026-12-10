@@ -185,13 +185,32 @@ function tellHeld(thread) {
   return true;
 }
 
-/* The optional edits missing from the patched Codex in `dir` (src/host.js missingOptional). */
+/* The host patch, and the page script tag that goes in only after it (src/webview-inject.js). */
+const hostTarget = targets.find((t) => typeof t.missingOptional === 'function');
+const pageTargets = linked.filter((t) => t !== hostTarget);
+/* The optional groups missing from the patched Codex in `dir` (src/host.js missingOptional). */
 const leftOut = (dir) => {
-  const host = targets.find((t) => typeof t.missingOptional === 'function');
-  try { return dir && host ? host.missingOptional(dir) : []; } catch (_) { return []; }
+  try { return dir && hostTarget ? hostTarget.missingOptional(dir) : []; } catch (_) { return []; }
 };
 const leftOutLine = (m) => `Left out of the host patch: "${m.name}", whose place in this Codex build has a shape this extension does not know. `
   + `So ${m.lost}.`;
+/* Whether the host patch in this window's Codex went in without the optional group `name`. The bundle is several
+   megabytes, so what it lacks is read again only once the file has changed. */
+let leftOutRead = { key: '', names: [] };
+function leftOutGroup(name) {
+  if (!deps) return false;
+  const dir = codexPath(deps.vscode);
+  let key = '';
+  try { key = `${dir}:${fs.statSync(hostTarget.targetFile(dir)).mtimeMs}`; } catch (_) { return false; }
+  if (key !== leftOutRead.key) leftOutRead = { key, names: leftOut(dir).map((m) => m.name) };
+  return leftOutRead.names.includes(name);
+}
+/* The page script tag, when Codex's page does not take it while its host bundle carries the patch. */
+const PAGE_LEFT_OUT = 'Left out of the patch: the script tag in Codex\'s page, whose place in this Codex build has a shape this extension '
+  + 'does not know. So nothing this extension draws inside Codex\'s pages shows, while the tab dots, the waits and the chimes work as usual.';
+function pageLeftOut(dir) {
+  try { return !!dir && hostTarget.status(dir) === 'patched' && pageTargets.some((t) => t.status(dir) !== 'patched'); } catch (_) { return false; }
+}
 
 function statusLines() {
   const lines = [`Patch to Codex: ${state.active ? 'in place and connected' : 'not in effect'} (${state.reason})`];
@@ -202,6 +221,7 @@ function statusLines() {
     lines.push(`  Tab bar button: ${require('./manifest').carries(codex && codex.packageJSON)
       ? "this extension's, titled for what it opens" : "Codex's own: the Codex manifest this window loaded does not hide it"}`);
     for (const m of leftOut(dir)) lines.push(`  ${leftOutLine(m)}`);
+    if (pageLeftOut(dir)) lines.push(`  ${PAGE_LEFT_OUT}`);
   }
   if (state.anchorsMissing) lines.push(`  At ${new Date(state.anchorsMissing.at).toISOString()}: ${anchorsMissingLine(state.anchorsMissing)}`);
   const waiting = approvals.threads();
@@ -1427,6 +1447,9 @@ function showArchived(now, panels) {
 
 async function refreshPanels() {
   if (!deps || !state.active) return;
+  /* Where the "conversation tabs" group is left out (src/host.js), a tab Codex opened since is found here, in Codex's own
+     map of its panels. Where it is in, every panel there is in the registry already. */
+  if (state.provider) adoptEarlierPanels(state.provider);
   const { vscode, source, context } = deps;
   let list = [];
   try { list = await source.listConversations(); } catch (_) { return; }
@@ -2041,7 +2064,7 @@ async function ensurePatched(vscode, context, log, mode) {
   const states = linked.map((t) => t.status(dir));
   const due = targets.filter((t) => t.standsAlone && !finding.includes(t) && t.status(dir) !== 'patched');
   const linkedDone = states.every((s) => s === 'patched');
-  const sayLeftOut = () => { for (const m of leftOut(dir)) log(leftOutLine(m)); };
+  const sayLeftOut = () => { for (const m of leftOut(dir)) log(leftOutLine(m)); if (pageLeftOut(dir)) log(PAGE_LEFT_OUT); };
   if (linkedDone && !due.length) { state.reason = state.active ? 'connected' : 'patched; reload to connect'; sayLeftOut(); return; }
   if (mode === 'off') {
     state.reason = context.globalState.get(PATCH_REMOVED_KEY) === true
@@ -2067,18 +2090,26 @@ async function ensurePatched(vscode, context, log, mode) {
     return;
   }
   const refresh = states.every((s) => s === 'patched' || s === 'outdated');
-  // All or nothing across these two: a page patch without the host patch would post to nobody.
-  const results = applyAll(linked, dir, { allOrNothing: true });
+  /* The page script posts to the host patch's hooks, so it goes in only once the host patch is in; without it, it would
+     post to nobody. The host patch is of use without the page script (the tab dots, the waits, the chimes), so a page
+     that does not take the script leaves the host patch in place. */
+  const results = applyAll([hostTarget], dir);
+  const hostIn = results[0][1].current;
+  if (hostIn) results.push(...applyAll(pageTargets, dir));
+  else for (const t of pageTargets) { try { t.restore(dir); } catch (_) { /* nothing to restore */ } }
   for (const [name, r] of results) log(`patch ${name}: ${r.message}`);
   const failed = results.filter(([, r]) => !r.current);
-  if (failed.length) {
+  if (!hostIn) {
     state.reason = `not patched: ${failed.map(([n, r]) => `${n}: ${r.message}`).join('; ')}`;
     if (failed.some(([, r]) => notSupported(r.message))) sayNotSupported(vscode, dir);
     if (tabBar) await offer(TAB_BAR);
     return;
   }
-  state.reason = 'patched; reload the window to connect';
+  const without = failed.length ? ` without ${failed.map(([n, r]) => `${n} (${r.message})`).join(', ')}` : '';
+  state.reason = state.active ? `connected${without}` : `patched${without}; reload the window to connect`;
   sayLeftOut();
+  /* A page that keeps refusing the script is tried on every start; only a change asks for a reload. */
+  if (!results.some(([, r]) => r.changed)) { if (tabBar) await offer(TAB_BAR); return; }
   await offer(refresh ? 'Codex Plus brought its patch of Codex up to this version. Reload the window for it to take effect.'
     : 'Codex is patched. Reload the window for it to take effect.');
 }
@@ -2149,6 +2180,10 @@ function activate(context, opts) {
   if (tabGroups && typeof tabGroups.onDidChangeTabs === 'function') {
     context.subscriptions.push(tabGroups.onDidChangeTabs((e) => {
       forgetShown(((e && e.closed) || []).map((t) => (t && t.input && t.input.uri ? String(t.input.uri) : '')).filter(Boolean));
+      /* Codex puts a new tab's panel in its map once it has resolved the editor, after the tab is there. */
+      if (e && (e.opened || []).length && state.provider && leftOutGroup('conversation tabs')) {
+        setTimeout(() => { if (state.provider) adoptEarlierPanels(state.provider); }, 500);
+      }
     }));
   }
   if (typeof opts.vscode.window.onDidChangeWindowState === 'function') {
@@ -2174,7 +2209,7 @@ function activate(context, opts) {
   return state;
 }
 
-module.exports = { activate, ensurePatched, statusLines, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
+module.exports = { activate, ensurePatched, statusLines, leftOutGroup, PAGE_LEFT_OUT, openInSidebar, openSidebarRoute, canType, canDeliver, deliver, prefill, sidebarThread, panelThreads, shownIn, newPanelThreadsTitled,
   nowShowing, revealPanel, threadOfTabUri, shownByTabs, SHOWN_KEY, removePatch, NOT_SUPPORTED_MESSAGE, SHOW_DETAILS,
   figuresOf, usageOf, compactThread, expectTemporary, hostRequest, safeColor, viewOf, selfCheckPage, selfCheckLines, installHooks, refreshPanels, refreshConversationLinks, refreshPlanBars, refreshSupervisors, approvalsOf,
   waitReasonOf, onApprovalsChanged, offerReloadIfStale, sidebarShowing, onSidebarChanged, onPanelClosed, onAccountNotification, onAppServerNotification, runningCommands, heardCommand, turnEndChime, turnHeard, _state: () => state, _deps: () => deps, _registry: registry, _approvals: approvals,

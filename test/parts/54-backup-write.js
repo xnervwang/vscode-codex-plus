@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * A backup of Codex's file that could not be written whole. Patching is all or nothing across the two targets
- * (src/patching.js ensurePatched), so a target that fails puts back every target, and putting one back moves its backup
- * over Codex's file. A backup cut short by a full disk would then become Codex's file.
+ * A backup of Codex's file that could not be written whole. Putting a target back moves its backup over Codex's file,
+ * so a backup cut short by a full disk would become Codex's file.
  *
- * The disk fills while the page's backup is being written, after the host's has been patched, which is the order the
- * targets are applied in; the write that fails leaves the first ten bytes behind, as a write to a full disk does. The
- * files are copies of the installed Codex's originals.
+ * The disk fills while the page's backup is being written, after the host has been patched, which is the order the
+ * targets are applied in (src/patching.js ensurePatched); the write that fails leaves the first ten bytes behind, as a
+ * write to a full disk does. The host patch stays in, as it does for any page that does not take the script tag, and
+ * its own backup puts Codex's bundle back. The files are copies of the installed Codex's originals.
  */
 const fs = require('fs');
 const os = require('os');
@@ -60,10 +60,12 @@ module.exports = async ({ eq, note, tmp }) => {
     return realWrite.call(fs, file, data, ...rest);
   };
   try { await patching.ensurePatched(vscode, { globalState: fake.memento() }, () => {}, 'on'); } finally { fs.writeFileSync = realWrite; }
-  eq([fs.readFileSync(host.targetFile(dir)).equals(origHost), fs.readFileSync(page.targetFile(dir)).equals(origPage)], [true, true],
-    'a backup the disk could not hold leaves both of Codex\'s files exactly as they were');
-  eq([fs.readdirSync(path.join(dir, 'out')), fs.readdirSync(path.join(dir, 'webview'))], [['extension.js'], ['index.html']],
-    'with nothing left beside them');
+  eq([host.status(dir), fs.readFileSync(page.targetFile(dir)).equals(origPage), fs.readdirSync(path.join(dir, 'webview'))],
+    ['patched', true, ['index.html']],
+    'a page backup the disk could not hold leaves Codex\'s page exactly as it was, with nothing beside it, and the host patch in');
+  host.restore(dir);
+  eq([fs.readFileSync(host.targetFile(dir)).equals(origHost), fs.readdirSync(path.join(dir, 'out'))], [true, ['extension.js']],
+    'and the host\'s own backup puts Codex\'s bundle back byte for byte');
 
   /* ── a backup that cannot be Codex's file is not put back ── */
   for (const [t, label, bad] of [[host, 'an empty host backup', ''], [host, 'a host backup that does not parse', 'function ('],
