@@ -1315,8 +1315,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
           return { results: [{ sessionId: ids[0], outcome: 'done' }] };
         }
         if (action === 'close') {
-          /* This window's editor tabs on each conversation are closed; the conversation stays and opens again from the
-             list. A New tab's URI names no conversation, so the patch says which one it shows. */
+          /* Closes this window's editor tabs on each conversation; the conversation stays and opens again from the list.
+             A New tab's URI names no conversation, so the patch says which one it shows. */
           const results = [];
           for (const id of ids) {
             const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => {
