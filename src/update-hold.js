@@ -4,21 +4,21 @@
 
 'use strict';
 /*
- * With the user's consent, keeps the extension this one patches (the target) at the version it has, and updates it
- * only to a version the patches fit.
+ * The target is the extension this one patches. With the user's consent, this file keeps the target at its installed
+ * version and updates it only to a version the patches fit.
  *
  * VS Code pins an extension installed through workbench.extensions.installExtension with "<id>@<version>": its
  * automatic updates pass that extension over, and the user can still update it by hand. For the version already
  * installed VS Code only writes the pin into the install's metadata, without downloading anything. The user removes
- * the pin by checking "Auto Update" in the extension's context menu; no command does that for another extension, so
- * turning this off can only say where to do it.
+ * the pin by checking "Auto Update" in the extension's context menu. No command does that for another extension, so
+ * when the user turns this feature off, this extension can only tell them where to do it.
  *
  * A check asks the Marketplace for the newest version of the target. When it is newer than the one installed, the
  * check reads the files the patches change out of its package, with byte ranges where the server allows them and from
  * a temporary copy of the whole package where it does not, and passes them to the caller's trial. A version that
- * passes is installed the same way, so it stays pinned; one that does not is reported once and tried again after this
- * extension changes version. All windows on the machine share one state file in this extension's global storage, and
- * the lock beside it, so the machine checks once per interval.
+ * passes is installed the same way and stays pinned. One that does not is reported once and tried again after this
+ * extension changes version. All windows on the machine share one state file in this extension's global storage and
+ * the lock beside it; one of them checks in each interval.
  *
  * Everything the user reads is built from the target's name and this extension's name, through vscode.l10n.t, so a
  * second extension using this file shows the same words with its own names and can share the translations.
@@ -32,8 +32,9 @@ const lock = require('./file-lock');
 const GALLERY = 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery';
 const EVERY_MS = 4 * 60 * 60 * 1000;
 const FIRST_MS = 20 * 1000;
-// IncludeVersions, IncludeFiles, IncludeVersionProperties, IncludeAssetUri; LATEST adds IncludeLatestVersionOnly.
+// IncludeVersions, IncludeFiles, IncludeVersionProperties, IncludeAssetUri.
 const ALL_FLAGS = 0x1 | 0x2 | 0x10 | 0x80;
+// IncludeFiles, IncludeVersionProperties, IncludeAssetUri, IncludeLatestVersionOnly.
 const LATEST_FLAGS = 0x2 | 0x10 | 0x80 | 0x200;
 const QUERY_MAX = 32 * 1024 * 1024;
 const FILE_MAX = 64 * 1024 * 1024;
@@ -45,29 +46,28 @@ const INSTALL_POLL_MS = 5000;
 
 /* The words. {0} is this extension's name, {1} the target's; versions and the error follow. */
 const T = {
-  ask: 'Let {0} manage updates for {1}? VS Code will stop updating {1} automatically, and {0} will install each new '
-    + 'version once it checks that its patches work with it. You can still update manually; if you uninstall {0}, {1} '
-    + 'stays at its installed version until you right-click {1} in the Extensions view and check "Auto Update".',
+  ask: 'Let {0} manage updates for {1}? VS Code will stop updating {1} automatically, and {0} will check each new '
+    + 'version against its patches and install it if they fit. You can still update manually. If you uninstall {0}, '
+    + '{1} stays at its installed version until you right-click {1} in the Extensions view and check "Auto Update".',
   yes: 'Manage Updates',
   no: 'Keep Automatic Updates',
-  updated: '{1} was updated from {2} to {3}, which {0} supports. Reload the window to use {3}.',
+  updated: '{1} was updated from {2} to {3}, which {0} supports. Reload the window to use the new version.',
   reload: 'Reload Window',
-  waiting: '{1} {3} is available, but {0} does not support it yet. {1} stays at {2} until you install a {0} release that '
-    + 'supports {3}, then {0} updates it. You can still update manually.',
-  off: '{0} no longer manages updates for {1}. {1} stays at {2}. To have VS Code update it again, right-click {1} in the '
-    + 'Extensions view and check "Auto Update".',
+  waiting: '{1} {3} is available, but {0} does not support it yet. {1} stays at {2} and will be updated once you '
+    + 'install a {0} release that does. You can still update manually.',
+  off: '{0} no longer manages updates for {1}, which stays at {2}. To have VS Code update it again, right-click {1} in '
+    + 'the Extensions view and check "Auto Update".',
   open: 'Show in Extensions',
-  unpinned: '{0} detected that you checked "Auto Update" for {1}. {0} stopped managing updates for {1} and turned the '
-    + 'setting off. VS Code now updates {1} automatically.',
+  unpinned: '{0} detected that you checked "Auto Update" for {1}. It stopped managing updates for {1} and turned the '
+    + 'setting off.',
   failed: '{0} could not install {1} {3}: {4}. {1} stays at {2}, and {0} will try again at its next check.',
   statusOff: 'Managed {1} updates: Off',
   statusLatest: 'Managed {1} updates: On, {2} is the latest version',
   statusChecking: 'Managed {1} updates: On, checking {3}',
-  statusWaiting: 'Managed {1} updates: On, staying at {2} until a {0} release that supports {3} is installed',
+  statusWaiting: 'Managed {1} updates: On, staying at {2} until {0} supports {3}',
   statusReload: 'Managed {1} updates: On, {3} installed; reload the window',
 };
 
-/** Semantic order of two dotted versions; a pre-release suffix sorts before the release it precedes. */
 function cmp(a, b) {
   const [ma, pa = ''] = String(a).split('-');
   const [mb, pb = ''] = String(b).split('-');
@@ -83,8 +83,8 @@ function cmp(a, b) {
 }
 
 /*
- * Whether an engine range from a package's manifest admits this VS Code. The Marketplace's ranges are "^x.y.z",
- * ">=x.y.z", "x.y.z" or "*"; one of another form is admitted, and VS Code itself refuses the install if it disagrees.
+ * The Marketplace's ranges are "^x.y.z", ">=x.y.z", "x.y.z" or "*". Any other form is let through: VS Code refuses the
+ * install itself if the range does not admit it.
  */
 function engineAdmits(range, version) {
   const r = String(range || '*').trim();
@@ -99,7 +99,7 @@ function engineAdmits(range, version) {
   return cmp(have.join('.'), want.join('.')) === 0;
 }
 
-/** VS Code's name for the platform this extension host runs on, used when the install's metadata does not say. */
+/** VS Code's name for the platform this extension host runs on. */
 function hostPlatform(platform = process.platform, arch = process.arch) {
   const a = arch === 'arm' ? 'armhf' : arch;
   if (platform === 'win32') return `win32-${a}`;
@@ -112,11 +112,6 @@ function hostPlatform(platform = process.platform, arch = process.arch) {
   return 'universal';
 }
 
-/*
- * The newest version in a Marketplace answer that this machine can take: built for `platform` or for every platform
- * (a version the Marketplace lists with no platform), a release unless `preRelease`, and admitting VS Code `vscode`.
- * Returns { version, vsix, preRelease } or null.
- */
 function choose(versions, { platform, preRelease, vscode }) {
   let best = null;
   for (const v of versions || []) {
@@ -130,7 +125,6 @@ function choose(versions, { platform, preRelease, vscode }) {
     const file = (v.files || []).find((f) => f.assetType === 'Microsoft.VisualStudio.Services.VSIXPackage');
     const vsix = file ? file.source : (v.assetUri ? `${v.assetUri}/Microsoft.VisualStudio.Services.VSIXPackage` : '');
     if (!vsix) continue;
-    // Of two packages of one version, the one built for this platform.
     if (!best || cmp(v.version, best.version) > 0 || (cmp(v.version, best.version) === 0 && v.targetPlatform === platform)) {
       best = { version: v.version, vsix, preRelease: pre };
     }
@@ -138,7 +132,6 @@ function choose(versions, { platform, preRelease, vscode }) {
   return best;
 }
 
-/* One HTTP request. Follows up to three redirects; `range` asks for bytes; `toFile` streams the body to a file. */
 function request(url, { method = 'GET', headers = {}, body, range, toFile, max = QUERY_MAX } = {}, hops = 0) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
@@ -153,7 +146,7 @@ function request(url, { method = 'GET', headers = {}, body, range, toFile, max =
         return;
       }
       const out = { status: res.statusCode, headers: res.headers };
-      // A server that ignores the range sends the whole package; the caller downloads that to a file instead.
+      // A server that ignores the range sends the whole package.
       if (range && res.statusCode === 200) { res.destroy(); resolve(Object.assign(out, { body: null })); return; }
       if (toFile && res.statusCode === 200) {
         const w = fs.createWriteStream(toFile, { mode: 0o600 });
@@ -182,7 +175,6 @@ function request(url, { method = 'GET', headers = {}, body, range, toFile, max =
   });
 }
 
-/** The Marketplace's versions of `id`, newest only (each platform's) or all of them. */
 async function query(http, gallery, id, flags) {
   const body = JSON.stringify({
     filters: [{ criteria: [{ filterType: 8, value: 'Microsoft.VisualStudio.Code' }, { filterType: 7, value: id }], pageNumber: 1, pageSize: 1 }],
@@ -197,9 +189,9 @@ async function query(http, gallery, id, flags) {
 }
 
 /*
- * The newest version of `id` this machine can take, as choose() picks it. The answer with each platform's newest
- * version is small; only when that one does not suit (a pre-release for someone on releases, or a newer VS Code
- * needed) is every version asked for, as VS Code does.
+ * The first query asks only for each platform's newest version, which keeps the answer small; only when that version
+ * does not suit (a pre-release for someone on releases, or one that needs a newer VS Code) are all versions asked for,
+ * as VS Code does.
  */
 async function newest(http, gallery, id, want) {
   const latest = await query(http, gallery, id, LATEST_FLAGS);
@@ -209,7 +201,7 @@ async function newest(http, gallery, id, want) {
   return choose(await query(http, gallery, id, ALL_FLAGS), want) || pick;
 }
 
-/* A package read through `read(start, length)` returning a Buffer: its central directory, then the files asked for. */
+/* Only the records at the end of the package and the zip directory itself are read. */
 async function zipEntries(read, size) {
   const tailStart = Math.max(0, size - TAIL);
   const tail = await read(tailStart, size - tailStart);
@@ -269,9 +261,7 @@ async function zipFile(read, entry) {
 
 /*
  * Reads files out of the package at `url`. `pick` is a list of paths inside the extension folder, or a function given
- * [{ path, size }] for every file in the package that returns the paths to read. Returns a Map from path to text; a
- * path the package does not have is left out. With byte ranges only the directory and those files are downloaded;
- * a server that sends the whole package instead gets it written to a temporary file, read and removed.
+ * [{ path, size }] for every file in the package that returns the paths to read.
  */
 async function readPackage(http, url, pick, tmpDir) {
   const first = await http(url, { range: `bytes=-${TAIL}`, max: TAIL + 1024 });
@@ -323,7 +313,7 @@ async function readPackage(http, url, pick, tmpDir) {
   }
 }
 
-/* The metadata VS Code keeps for the install in `dir` (extensions.json beside it), or null when there is none. */
+/* The metadata VS Code keeps for the install in `dir` (extensions.json beside it). */
 function installMeta(dir) {
   try {
     const list = JSON.parse(fs.readFileSync(path.join(path.dirname(dir), 'extensions.json'), 'utf8'));
@@ -336,7 +326,7 @@ function installMeta(dir) {
   }
 }
 
-/* The metadata of the install of `id` at `version` among those beside `dir`, or null when it is not there. */
+/* VS Code puts a new version in a folder of its own. */
 function versionMeta(dir, id, version) {
   try {
     const list = JSON.parse(fs.readFileSync(path.join(path.dirname(dir), 'extensions.json'), 'utf8'));
@@ -349,7 +339,7 @@ function versionMeta(dir, id, version) {
 }
 
 /*
- * The feature for one target. See the top of this file; the options are:
+ * The options:
  *   vscode, context    the API and the extension's context; the state lives in context.globalStorageUri
  *   target             { id, name } of the extension to manage
  *   plusName           this extension's name
@@ -358,8 +348,8 @@ function versionMeta(dir, id, version) {
  *   trial              (files: Map of path to text) => { ok, problems }
  *   envPrefix          tests set <envPrefix>_GALLERY_URL, _UPDATE_EVERY_MS, _UPDATE_FIRST_MS and _UPDATE_POLL_MS
  *   info               shows a notice: (text, ...buttons) => Promise of the button picked
- *   log                writes a log line (optional)
- *   listen             false when the caller's own settings listener calls settingChanged() for the setting
+ *   log                (line) => void; optional
+ *   listen             false when the caller calls settingChanged() from its own configuration listener
  */
 function create(opts) {
   const { vscode, context, target, plusName, setting, files, trial } = opts;
@@ -380,7 +370,6 @@ function create(opts) {
   const key = rest.join('.');
   const t = (text, ...args) => vscode.l10n.t(text, plusName, target.name, ...args);
   let timer = null, first = null, checking = '', offByUs = false, disposed = false, subs = [];
-  // Whether the setting was on at the last change seen here: only turning it off from on has anything to report.
   let wasOn = false;
   // A check runs in this window: a second one waits for the next turn.
   let busy = false;
@@ -412,11 +401,9 @@ function create(opts) {
     }
   };
   /*
-   * Installs the target at `version` through VS Code, which pins it. Resolves to null once that version is installed
-   * and pinned, or to the reason it is not. The command can throw after the install itself is done: in a remote window
-   * VS Code goes on to install the extension's UI members on the local machine, and an error there is the command's
-   * error. It can also not come back at all. So what decides is the install's metadata, read after the command ends,
-   * or after INSTALL_WAIT_MS without an answer.
+   * Installs the target at `version` through VS Code, which pins it. The command can throw after the install itself is
+   * done, when in a remote window VS Code goes on to install the extension's UI members on the local machine and that
+   * fails. It can also not come back at all.
    */
   const install = async (inst, version) => {
     let said = '', done = false;
@@ -462,7 +449,6 @@ function create(opts) {
     }
   };
 
-  /* The question, and the answer written to the setting; dismissed, the setting stays as it is. */
   async function question() {
     const yes = t(T.yes), no = t(T.no);
     const pick = await info(t(T.ask), yes, no);
@@ -470,7 +456,6 @@ function create(opts) {
     else if (pick === no) await vscode.workspace.getConfiguration(section).update(key, false, vscode.ConfigurationTarget.Global);
   }
 
-  /* Asked once per machine at the start: the first window to create the marker file asks. */
   async function ask() {
     if (decided()) return;
     try {
@@ -480,7 +465,6 @@ function create(opts) {
     await question();
   }
 
-  /* Pins the installed version unless it already is, once per version; true when it is pinned or cannot be told. */
   async function pin(inst, meta) {
     if (meta && meta.pinned === true) return true;
     log(`update hold: pinning ${target.id} at ${inst.version}`);
@@ -493,10 +477,6 @@ function create(opts) {
     return pinned;
   }
 
-  /*
-   * One check: the pin, then, when one is due, the Marketplace and a trial. `force` checks even when another window
-   * did within the interval. Resolves to the status line.
-   */
   async function cycle({ force = false } = {}) {
     if (disposed || !on() || busy) return statusLine();
     // The lock keeps other windows out for the start of a check; an install can outlast its STALE_MS, and the record
@@ -513,8 +493,8 @@ function create(opts) {
       // A newer version installed and waiting for a reload: until then this window runs the older one, whose entry the
       // install took out of the metadata, and pinning it would install it again over the newer one.
       if (newerInstalled(inst) || (s.installed && cmp(s.installed.version, inst.version) > 0)) return statusLine();
-      // The user checked Auto Update after this extension pinned the version: theirs is the later decision. The other
-      // windows see the setting go off too, and the time written here keeps them from saying so a second time.
+      // The user checked Auto Update after this extension pinned the version. The other windows see the setting go off
+      // too, and the time written here keeps them from showing a second notice.
       if (s.pinned && s.pinned.confirmed && meta && meta.pinned === false && cmp(inst.version, s.pinned.version) >= 0) {
         offByUs = true;
         change((x) => { delete x.pinned; x.offByUsAt = Date.now(); });
@@ -599,9 +579,7 @@ function create(opts) {
     first = timer = null;
   }
 
-  /* The setting changed: on, the pin and a check follow in the window with the focus and on schedule in the others;
-     from on to off, the window with the focus says where Auto Update is, unless this extension turned it off itself.
-     An answer of no to the question writes off where nothing was set, which changes nothing to report. */
+  /* Answering no to the question writes false where nothing was set. */
   function settingChanged() {
     if (disposed) return;
     const before = wasOn;
@@ -621,7 +599,8 @@ function create(opts) {
     const inst = installed();
     const open = t(T.open);
     Promise.resolve(info(t(T.off, inst ? inst.version : ''), open)).then((p) => {
-      // The Extensions view listing the target, where its context menu has Auto Update. Its page would need the Marketplace.
+      // The Extensions view listing the target, where its context menu has Auto Update. The target's page would need
+      // the Marketplace.
       if (p === open) vscode.commands.executeCommand('workbench.extensions.search', `@id:${target.id}`);
     }, () => {});
   }
@@ -635,7 +614,6 @@ function create(opts) {
     else ask().catch((e) => log(`update hold: ${e.stack || e.message}`));
   }
 
-  /* The command: a check now while on; while off, the question the first start asks. */
   async function checkNow() {
     if (!on()) {
       await question();

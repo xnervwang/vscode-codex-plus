@@ -671,7 +671,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     const updateQuestion = () => page.locator('.notification-list-item').filter({ hasText: UPDATE_QUESTION }).first();
     await look('manage-updates-question', {
       expect: 'A notification at the bottom right asks "Let Codex Plus manage updates for Codex?". It says that VS Code will stop updating Codex '
-        + 'automatically, that Codex Plus will install each new version once it checks that its patches work with it, that you can still update '
+        + 'automatically, that Codex Plus will check each new version against its patches and install it if they fit, that you can still update '
         + 'manually, and that if you uninstall Codex Plus, Codex stays at its installed version until you check "Auto Update" in its context menu '
         + 'in the Extensions view. It has two buttons, Manage Updates and Keep Automatic Updates, and the whole text is shown. ' + NOTICE_TIME,
     }, async () => {

@@ -192,7 +192,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await c.cycle({ force: true });
     const waiting = notices.filter(([text]) => /^Codex 26\.1210\.10000 is available, but Codex Plus does not support it yet\. Codex stays at 26\.1209\.22210/.test(text));
     eq([queried, waiting.length, commands.length, c.statusLine()], [0, 1, 0,
-      'Managed Codex updates: On, staying at 26.1209.22210 until a Codex Plus release that supports 26.1210.10000 is installed'],
+      'Managed Codex updates: On, staying at 26.1209.22210 until Codex Plus supports 26.1210.10000'],
     'within the interval another window\'s check is not repeated; a newer version that does not fit is not installed, is told of once, and the status says it waits');
     fits = true; notices.length = 0;
     const d = make('1.23.1');
@@ -218,7 +218,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await new Promise((r) => setTimeout(r, 30));
     await vs.workspace.getConfiguration('codexPlus').update('manageCodexUpdates', false);
     await new Promise((r) => setTimeout(r, 30));
-    const off = notices.find(([text]) => /^Codex Plus no longer manages updates for Codex\. Codex stays at 26\.1210\.10000\. To have VS Code update it again, right-click Codex/.test(text));
+    const off = notices.find(([text]) => /^Codex Plus no longer manages updates for Codex, which stays at 26\.1210\.10000\. To have VS Code update it again, right-click Codex/.test(text));
     eq([!!off, off && off[1], commands.filter(([cmd]) => cmd === 'workbench.extensions.search').map(([, x]) => x), e.statusLine()],
       [true, ['Show in Extensions'], [`@id:${ID}`], 'Managed Codex updates: Off'],
       'turning it off says where to check Auto Update, and its button lists Codex in the Extensions view');

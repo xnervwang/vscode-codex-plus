@@ -7810,7 +7810,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (!await until(() => focused(), 5000, 500)) note('this window does not have the focus, so turning managed updates off says nothing here');
       else {
         await setting('manageCodexUpdates', false);
-        const off = `Codex Plus no longer manages updates for Codex. Codex stays at ${installed}.`;
+        const off = `Codex Plus no longer manages updates for Codex, which stays at ${installed}.`;
         if (check(!!await shown(off, 15000), 'turning it off says that Codex stays at its version, and where to check Auto Update', await toasts())) {
           await click(off, 'Show in Extensions');
           const listed = await until(() => page.evaluate(() => {
