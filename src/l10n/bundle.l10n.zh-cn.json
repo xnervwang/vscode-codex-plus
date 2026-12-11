@@ -19,6 +19,7 @@
   "Managed {1} updates: On, {2} is the latest version": "{1} 更新管理: 开启，{2} 已是最新版本",
   "Managed {1} updates: On, checking {3}": "{1} 更新管理: 开启，正在检查 {3}",
   "Managed {1} updates: On, {3} installed; reload the window": "{1} 更新管理: 开启，已安装 {3}，需要重新加载窗口",
+  "Managed {1} updates: On, staying at {2}, which you installed yourself": "{1} 更新管理: 开启，停在你自己安装的 {2}",
   "Show in Extensions": "在扩展视图中显示",
   "Let {0} manage updates for {1}? VS Code will stop updating {1} automatically, and {0} will check each new version against its patches and install it if they fit. You can still update manually. If you uninstall {0}, VS Code resumes automatic updates for {1}.": "要让 {0} 管理 {1} 的更新吗？VS Code 会停止自动更新 {1}，之后每次有新版本，{0} 都会先确认自己的补丁兼容，再安装。你还是可以手动更新。如果卸载 {0}，VS Code 会恢复自动更新 {1}。",
   "{1} was updated from {2} to {3}, which {0} supports. Reload the window to use the new version.": "{1} 已从 {2} 更新到 {3}，{0} 支持这个版本。重新加载窗口后就能用上新版本。",

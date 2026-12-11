@@ -267,12 +267,24 @@ module.exports = async ({ eq, tmp, root }) => {
     waitingReload.dispose();
     eq([commands.length, gallerySeen.length], [0, 0], 'while a newer version waits for the reload, the older one running is not installed again and the Marketplace is not asked');
     installFails = '';
+    // Back on 26.1212.10000 by hand instead, with no newer version installed: it stays, and only a release newer than the
+    // 26.1213.10000 the user left is installed.
+    codex = '26.1212.10000'; pinned = true; writeMeta(); commands.length = 0; marketList = [ver('26.1213.10000', 'linux-x64')]; fits = true;
+    const back = make('1.23.5');
+    await back.cycle({ force: true });
+    const installs = () => commands.filter(([cmd]) => cmd === 'workbench.extensions.installExtension').map(([, x]) => x);
+    eq([installs(), back.statusLine()], [[], 'Managed Codex updates: On, staying at 26.1212.10000, which you installed yourself'],
+      'a version the user went back to by hand stays, the version left is not installed again, and the status line says so');
+    marketList = [ver('26.1214.10000', 'linux-x64')];
+    await back.cycle({ force: true });
+    eq(installs(), [`${ID}@26.1214.10000`], 'a release newer than the one the user left is installed');
+    back.dispose();
     // A Codex pinned already when management starts has no record.
     const pinStore = tmp('update-store-pins');
     const pinsCtx = { globalStorageUri: { fsPath: pinStore }, extension: { id: PLUS, packageJSON: { version: '1.23.6' } } };
     const makeIn = () => uh.create(Object.assign(codexUpdates.options({ vscode: vs, context: pinsCtx, codexDir, log: () => {}, info: async () => undefined }),
       { trial: () => ({ ok: false, problems: [] }), http: async () => answer([]), envPrefix: 'CODEX_PLUS_TEST_NOPE', listen: true }));
-    eq(recorded(), [ID, '26.1213.10000'], 'turned on again after the user took the pin off, Codex Plus records the pin it puts on again, '
+    eq(recorded(), [ID, '26.1214.10000'], 'turned on again after the user took the pin off, Codex Plus records the pin it puts on again, '
       + 'and the record follows the versions installed after it');
     pins.forget(exts, PLUS);
     codex = '26.1213.10000'; pinned = true; writeMeta(); commands.length = 0;
