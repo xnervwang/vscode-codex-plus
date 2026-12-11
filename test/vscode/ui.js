@@ -100,6 +100,7 @@ const win = require('./lib/window');
 const { baselines } = require('./lib/baseline');
 const pixels = require('./lib/pixels');
 const fakeHome = require('./lib/fake-home');
+const fakeGallery = require('./lib/fake-gallery');
 const { codexBinary } = require('../../src/appserver');
 const steps = require('./lib/steps');
 
@@ -160,6 +161,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
   fs.mkdirSync(shotsDir, { recursive: true });
   const base = baselines({ out, check, note });
   let shotNo = 0;
+  /* The Marketplace that Codex Plus asks about newer Codex builds, on loopback, and the first check two seconds after
+     the setting is turned on in a window without the focus (src/update-hold.js). */
+  const gallery = await fakeGallery.start({ exts: profile.exts });
+  env.CODEX_PLUS_GALLERY_URL = gallery.url;
+  env.CODEX_PLUS_UPDATE_FIRST_MS = '2000';
   const w = await win.open({ exe, profile, env, playwright, log: path.join(out, 'vscode-window.log') });
   const { page, call } = w;
   /* The start of a call that reads the extension's own copy of one of its modules: own('patching'). On Windows the host
@@ -7761,7 +7767,50 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!again && again.outcome === 'notShown', 'a second call, with no window showing it, returns notShown', again);
     });
 
+    await step('Codex\'s updates managed by Codex Plus', async () => {
+      const KEY = 'codexPlus.manageCodexUpdates';
+      const value = () => call(`return vscode.workspace.getConfiguration('codexPlus').get('manageCodexUpdates');`);
+      const installed = await call(`return vscode.extensions.getExtension('openai.chatgpt').packageJSON.version;`);
+      const toastWith = (text) => page.locator('.notification-list-item').filter({ hasText: text }).first();
+      const click = (text, button) => toastWith(text).locator('.monaco-button').filter({ hasText: button }).first().dispatchEvent('click');
+      const shown = (text, ms) => until(() => toastWith(text).isVisible().catch(() => false), ms, 500);
+      await exec('notifications.clearAll');
+      check(await value() === false, `${KEY} starts off, as the window test's settings have it`, await value());
+      /* Off, the command says so and offers to turn it on. */
+      await start('codexPlus.checkCodexUpdate');
+      if (!check(!!await shown('Managed Codex updates: Off', 15000), 'Check for Codex Updates, while off, says that managed updates are off')) return;
+      const logFrom = Date.now();
+      await click('Managed Codex updates: Off', 'Manage Updates');
+      check(!!await until(async () => (await value()) === true, 10000, 500), 'its Manage Updates button turns the setting on', await value());
+      /* The check that follows asks the stand-in Marketplace, which has a newer Codex none of the patches fit. */
+      const waiting = `Codex ${gallery.VERSION} is available, but Codex Plus does not support it yet. Codex stays at ${installed}`;
+      check(!!await shown(waiting, 90000), 'a newer Codex the patches do not fit is told of, with Codex staying at its version',
+        { toasts: await toasts(), seen: gallery.seen });
+      const own = () => ownLog().split('\n').filter((l) => Date.parse(l.slice(0, 24)) >= logFrom - 1000 && /update hold: /.test(l));
+      check(own().some((l) => l.includes(`update hold: pinning openai.chatgpt at ${installed}`)), 'turning it on pins the installed Codex at its version first', own());
+      check(own().some((l) => l.includes(`openai.chatgpt ${gallery.VERSION} does not fit: host:`)), 'and the log says which patch target does not fit the newer one', own());
+      const pkg = gallery.seen.filter((r) => r.url === '/codex.vsix');
+      check(gallery.seen.some((r) => r.method === 'POST') && pkg.length > 0 && pkg.every((r) => /^bytes=/.test(r.range)),
+        'the Marketplace is asked, and the package is read by byte range only, never downloaded whole', gallery.seen);
+      /* Off again, in the window with the focus: where to check Auto Update, and a button to Codex's page. */
+      await page.bringToFront().catch(() => {});
+      if (!await until(() => focused(), 5000, 500)) note('this window does not have the focus, so turning managed updates off says nothing here');
+      else {
+        await setting('manageCodexUpdates', false);
+        const off = `Codex Plus no longer manages updates for Codex. Codex stays at ${installed}.`;
+        if (check(!!await shown(off, 15000), 'turning it off says that Codex stays at its version, and where to check Auto Update', await toasts())) {
+          await click(off, 'Open Extension Page');
+          check(!!await until(async () => (await tabs()).some((g) => g.tabs.some((t) => /^Extension: Codex/.test(t.label))), 15000, 500),
+            'its Open Extension Page button opens Codex\'s page in the Extensions view', await tabs());
+        }
+      }
+      await setting('manageCodexUpdates', false);
+      await exec('workbench.action.closeActiveEditor').catch(() => {});
+      await exec('notifications.clearAll');
+    });
+
   } finally {
+    await gallery.close().catch(() => {});
     clearInterval(snagWatch);
     watchingTrust = false;
     await trustWatch;

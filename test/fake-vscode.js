@@ -143,7 +143,12 @@ function create() {
         state.config[section && section !== 'codexPlus' ? `${section}.${k}` : k] = v;
         (state.configWrites = state.configWrites || []).push([section ? `${section}.${k}` : k, v]);
       },
-      inspect: (k) => ({ key: section ? `${section}.${k}` : k }) }),
+      /* A value in state.config reads as one the user set. */
+      inspect: (k) => {
+        const full = section ? `${section}.${k}` : k;
+        const set = state.config && (full in state.config ? state.config[full] : state.config[k]);
+        return { key: full, globalValue: set };
+      } }),
       onDidChangeConfiguration: () => ({ dispose() {} }), onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
       registerTextDocumentContentProvider: (scheme, p) => { state.providers[scheme] = p; return { dispose() { delete state.providers[scheme]; } }; },
       openTextDocument: async (u) => {

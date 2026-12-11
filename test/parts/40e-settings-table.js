@@ -19,7 +19,7 @@ const fixture = require('../fixture');
    (src/token-mode.js), and those read where they are used. */
 const NOT_ROWS = ['workPlan', 'tabBarButton', 'deleteArchivedAfterDays', 'reopenClosedSessionShortcut', 'loadRestoredTabs',
   'conversationBrief', 'tellCodexYourTimeZone', 'wakeUps', 'detachedEndNotices', 'skillsListBudget', 'disabledSkills',
-  'contextWindow', 'workPlanOfferMinTurns', 'workPlanOfferMinToolCalls', 'workPlanQuietWhenReplyMatches'];
+  'contextWindow', 'workPlanOfferMinTurns', 'workPlanOfferMinToolCalls', 'workPlanQuietWhenReplyMatches', 'manageCodexUpdates'];
 
 const sorted = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

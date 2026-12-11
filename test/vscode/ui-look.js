@@ -662,9 +662,37 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       return union([await tabsBox(), await boxIn(null, '.monaco-hover, .workbench-hover')]);
     });
 
+    /* Codex Plus asks once per machine whether it should manage Codex's updates. run.js decides the setting for every
+       window, so for this reload it is taken out of the user's settings; no earlier question has left its marker in the
+       extension's storage. */
+    const userSettings = path.join(profile.user, 'User', 'settings.json');
+    {
+      const s = JSON.parse(fs.readFileSync(userSettings, 'utf8'));
+      delete s['codexPlus.manageCodexUpdates'];
+      fs.writeFileSync(userSettings, JSON.stringify(s, null, 2));
+    }
     await exec('notifications.clearAll');
     await w.reload();
     await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
+
+    /* ═══ the question about Codex's updates ═══ */
+    const UPDATE_QUESTION = 'Let Codex Plus manage updates for Codex?';
+    const updateQuestion = () => page.locator('.notification-list-item').filter({ hasText: UPDATE_QUESTION }).first();
+    await look('manage-updates-question', {
+      expect: 'A notification at the bottom right asks "Let Codex Plus manage updates for Codex?". It says that VS Code will stop updating Codex '
+        + 'automatically, that Codex Plus will install each new version once it checks that its patches work with it, that you can still update '
+        + 'manually, and that if you uninstall Codex Plus, Codex stays at its installed version until you check "Auto Update" in its context menu '
+        + 'in the Extensions view. It has two buttons, Manage Updates and Keep Automatic Updates, and the whole text is shown. ' + NOTICE_TIME,
+    }, async () => {
+      if (!await until(() => updateQuestion().isVisible().catch(() => false), 30000, 500)) throw new Error('no question about Codex\'s updates in 30 s');
+      await expandToast();
+      return toastsBox();
+    });
+    /* Kept automatic: managing would have Codex reinstalled from the Marketplace, which this window cannot reach. */
+    await updateQuestion().locator('.monaco-button').filter({ hasText: 'Keep Automatic Updates' }).first().dispatchEvent('click').catch(() => {});
+    if (!await until(() => { try { return JSON.parse(fs.readFileSync(userSettings, 'utf8'))['codexPlus.manageCodexUpdates'] === false; } catch (_) { return false; } }, 10000, 500)) {
+      note('Keep Automatic Updates did not write codexPlus.manageCodexUpdates as false in 10 s');
+    }
 
     /* ═══ the tab bar ═══ */
     await look('tab-bar-button-hover', {

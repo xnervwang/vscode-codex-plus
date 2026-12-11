@@ -39,6 +39,8 @@ const patching = require('./src/patching');
 const supported = require('./src/supported');
 const pythonRuntime = require('./src/python-runtime');
 const pythonOffer = require('./src/python-offer');
+const updateHold = require('./src/update-hold');
+const codexUpdates = require('./src/codex-updates');
 const { folderTest } = require('./src/folders');
 const { worktreesOf } = require('./src/git-worktrees');
 const openTimes = require('./src/open-times');
@@ -408,6 +410,13 @@ async function activate(context) {
     }));
   }
 
+  /* With the user's consent, Codex stays at its version until the patches fit a newer one (src/update-hold.js). */
+  const hold = context.globalStorageUri ? updateHold.create(codexUpdates.options({
+    vscode, context, log: say, info: (text, ...buttons) => noticeTime.info(vscode, text, ...buttons),
+    codexDir: () => { const c = vscode.extensions.getExtension(codexUpdates.TARGET.id); return c ? c.extensionPath : ''; },
+  })) : null;
+  if (hold) { context.subscriptions.push(hold); hold.start(); }
+
   reader = new CodexReader({ log: say, replies: () => runs('workPlan') });
   context.subscriptions.push(reader);
   /* A conversation is shown as working while something it started is still running (src/left-running.js). A window
@@ -571,6 +580,7 @@ async function activate(context) {
     if (e.affectsConfiguration(`${CONFIG}.planBar`) || e.affectsConfiguration(`${CONFIG}.enabled`)) planBars.sync();
     if (modeChanged || e.affectsConfiguration(`${CONFIG}.conversationBrief`) || e.affectsConfiguration(`${CONFIG}.workPlan`)) source.featuresChanged();
     if (e.affectsConfiguration(`${CONFIG}.enabled`)) ownTabBar();
+    if (hold && e.affectsConfiguration(codexUpdates.SETTING)) hold.settingChanged();
     if (e.affectsConfiguration(`${CONFIG}.skillsListBudget`) || e.affectsConfiguration(`${CONFIG}.disabledSkills`)) applySkillSettings(context, say);
     if (e.affectsConfiguration(`${CONFIG}.contextWindow`)) {
       applyContextWindow(context, say);
@@ -604,7 +614,7 @@ async function activate(context) {
   const userTimes = (id) => reader.request('userTimes', { home: files.codexHome(), id });
   /* How long Codex's pages took to open, from Codex's own log; read only when Show Status or its command asks. */
   const opens = openTimes.createOpenTimes(openTimes.whereLogs(context.logUri && context.logUri.fsPath));
-  registerCommands(context, { source, memory, say, link, opens, account, temp });
+  registerCommands(context, { source, memory, say, link, opens, account, temp, hold });
 
   /* Wake-ups the model set with the work plan's set_wakeup, queued for this window's conversations when due
      (src/wakeup.js). Only over Codex's own connection: hostRequest answers 'unavailable' until the patch hands it over,
@@ -771,7 +781,7 @@ function ownTabBar() {
     settings().enabled !== false && !!codex && codexManifest.carries(codex.packageJSON));
 }
 
-function registerCommands(context, { source, memory, say, link, opens, account, temp = temporary.createTemporary() }) {
+function registerCommands(context, { source, memory, say, link, opens, account, temp = temporary.createTemporary(), hold = null }) {
   const reg = (name, fn) => context.subscriptions.push(vscode.commands.registerCommand(`${CONFIG}.${name}`, fn));
   /* A conversation as a command is given it: its id, the context of a session list row, or Agent Plus's. */
   const threadArg = (arg) => (typeof arg === 'string' ? arg : arg && typeof arg.threadId === 'string' ? arg.threadId
@@ -840,6 +850,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       `Workspace trusted: ${trusted() ? 'yes' : 'no (Restricted Mode: nothing is written)'}`,
       ...patching.statusLines(),
       ...supported.statusLines(codexVersion()),
+      ...(hold ? [hold.statusLine()] : []),
       ...openTimes.reportLines(await opens.read().catch(() => []), { zone: context.globalState.get('codexPlus.clientTimeZone') || '', last: 3 }),
       /* What Codex's own page makes of the conversation in front. A window with no patch, or none with a Codex tab in
          front, answers with the one line saying so rather than holding this command up. */
@@ -892,6 +903,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     log.show(true);
   });
   reg('openSettings', () => vscode.commands.executeCommand('workbench.action.openSettings', '@ext:xnervwang.codex-plus'));
+  reg('checkCodexUpdate', () => (hold ? hold.checkNow() : undefined));
   /* The command is also the way back after "Stop Loading": it tells Codex to load the plugin again, as Claude Code Plus's
      install command registers its plugin again. */
   reg('installWorkPlanPlugin', () => (restricted() ? undefined : installPlugin(context, say, { interactive: true })));

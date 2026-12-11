@@ -50,6 +50,9 @@ const WINDOW_SETTINGS = {
   'workbench.editor.wrapTabs': true,
   /* Agent Plus would otherwise offer to edit VS Code's own files, which are what is under test here. */
   'agentPlus.webviewRequestLimit': 'leave',
+  /* Decided, so that Codex Plus does not ask at start-up whether it should manage Codex's updates; the steps about that
+     question take this out. */
+  'codexPlus.manageCodexUpdates': false,
   /* Draw modal dialogs, such as Delete's confirmation, inside the window so Playwright can read them and click their
      buttons. VS Code's default is the system dialog on every platform. */
   'window.dialogStyle': 'custom',

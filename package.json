@@ -57,6 +57,10 @@
         "title": "Codex Plus: Settings"
       },
       {
+        "command": "codexPlus.checkCodexUpdate",
+        "title": "Codex Plus: Check for Codex Updates"
+      },
+      {
         "command": "codexPlus.toggle",
         "title": "Codex Plus: Toggle On/Off"
       },
@@ -431,6 +435,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "With the patch: Codex Plus shows a one-line bar just above Codex's message box with counts for the work plan's open rows in each state and a separate count of questions awaiting your answer. Clicking it opens the plan in Agent Plus."
+        },
+        "codexPlus.manageCodexUpdates": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Let Codex Plus manage updates for Codex. When enabled, VS Code stops updating Codex automatically. Codex Plus checks the VS Code Marketplace when a window starts and every 4 hours. To check compatibility, it downloads only the parts of the newer version that it patches. It sends no other data. If the patches fit, Codex Plus installs the update and asks you to reload the window. Otherwise, Codex stays at its installed version until you install a Codex Plus release that supports the update. You can update Codex manually at any time; Codex Plus won't roll it back. Turning this setting off or uninstalling Codex Plus leaves the installed version in place. To restore automatic updates, right-click Codex in the Extensions view and check **Auto Update**."
         }
       }
     }

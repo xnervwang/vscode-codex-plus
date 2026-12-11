@@ -35,7 +35,8 @@ async function run(root, tmp, { core = 'accept', trusted = true, config = {}, ta
   fixture.codexHome(home, [{ title: 'One', cwd: home, turns: [{}] }]);
   if (configToml) fs.writeFileSync(path.join(home, 'config.toml'), configToml);
   process.env.CODEX_HOME = home;
-  control.state.config = { reopenDroppedTabs: false, ...config };
+  /* Decided, so that activating does not ask whether Codex Plus should manage Codex's updates (50g-update-hold.js). */
+  control.state.config = { reopenDroppedTabs: false, manageCodexUpdates: false, ...config };
   const registered = [];
   if (core) {
     const registerSource = (s) => {

@@ -36,12 +36,15 @@ function trial(files) {
   return problems.length ? { ok: false, problems } : { ok: true };
 }
 
-/* `codexDir` returns the folder of the installed Codex, or '' when there is none. */
-function options({ vscode, context, codexDir, log }) {
+/*
+ * The options of src/update-hold.js create(). `codexDir` returns the folder of the installed Codex, or '' when there is
+ * none; `info` shows a notice. The caller's own settings listener calls settingChanged() for SETTING.
+ */
+function options({ vscode, context, codexDir, info, log }) {
   return {
     vscode, context, target: TARGET, plusName: 'Codex Plus', setting: SETTING,
     files: (entries) => build.filesToFetch(entries, foldSize(codexDir())),
-    trial, log,
+    trial, envPrefix: 'CODEX_PLUS', info, log, listen: false,
   };
 }
 
