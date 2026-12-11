@@ -41,6 +41,7 @@ const PACKAGE_MAX = 1024 * 1024 * 1024;
 const TAIL = 22 + 0xffff + 20;
 const TIMEOUT_MS = 60 * 1000;
 const INSTALL_WAIT_MS = 10 * 60 * 1000;
+const INSTALL_POLL_MS = 5000;
 
 /* The words. {0} is this extension's name, {1} the target's; versions and the error follow. */
 const T = {
@@ -355,7 +356,7 @@ function versionMeta(dir, id, version) {
  *   setting            the full key of the boolean setting that turns this on
  *   files              the paths to read for the trial, or a function of [{ path, size }] returning them
  *   trial              (files: Map of path to text) => { ok, problems }
- *   envPrefix          tests set <envPrefix>_GALLERY_URL, _UPDATE_EVERY_MS and _UPDATE_FIRST_MS
+ *   envPrefix          tests set <envPrefix>_GALLERY_URL, _UPDATE_EVERY_MS, _UPDATE_FIRST_MS and _UPDATE_POLL_MS
  *   info               shows a notice: (text, ...buttons) => Promise of the button picked
  *   log                writes a log line (optional)
  *   listen             false when the caller's own settings listener calls settingChanged() for the setting
@@ -370,6 +371,7 @@ function create(opts) {
   const every = Number(env('UPDATE_EVERY_MS')) > 0 ? Number(env('UPDATE_EVERY_MS')) : EVERY_MS;
   const firstMs = Number(env('UPDATE_FIRST_MS')) >= 0 && env('UPDATE_FIRST_MS') !== undefined ? Number(env('UPDATE_FIRST_MS')) : FIRST_MS;
   const http = opts.http || request;
+  const pollMs = Number(env('UPDATE_POLL_MS')) > 0 ? Number(env('UPDATE_POLL_MS')) : INSTALL_POLL_MS;
   const plusVersion = String((context.extension && context.extension.packageJSON && context.extension.packageJSON.version) || '');
   const home = context.globalStorageUri.fsPath;
   const stateFile = path.join(home, 'update-hold.json');
@@ -380,6 +382,8 @@ function create(opts) {
   let timer = null, first = null, checking = '', offByUs = false, disposed = false, subs = [];
   // Whether the setting was on at the last change seen here: only turning it off from on has anything to report.
   let wasOn = false;
+  // A check runs in this window: a second one waits for the next turn.
+  let busy = false;
 
   const on = () => vscode.workspace.getConfiguration(section).get(key) === true;
   const decided = () => {
@@ -415,12 +419,32 @@ function create(opts) {
    * or after INSTALL_WAIT_MS without an answer.
    */
   const install = async (inst, version) => {
-    let said = '';
+    let said = '', done = false;
+    change((x) => { x.installing = { version, at: Date.now() }; });
+    const pinnedNow = () => { const m = versionMeta(inst.dir, target.id, version); return !!m && m.pinned === true; };
+    // In a remote window the command can wait until the extension host restarts, long after the new version is in
+    // place; the metadata is read every few seconds meanwhile.
+    const watch = new Promise((r) => {
+      const started = Date.now();
+      const tick = () => {
+        if (done) return r();
+        if (version !== inst.version && pinnedNow()) return r();
+        if (Date.now() - started >= INSTALL_WAIT_MS) {
+          said = said || `VS Code did not finish within ${Math.round(INSTALL_WAIT_MS / 60000)} minutes`;
+          return r();
+        }
+        const tm = setTimeout(tick, pollMs);
+        if (tm.unref) tm.unref();
+      };
+      tick();
+    });
     await Promise.race([
       Promise.resolve(vscode.commands.executeCommand('workbench.extensions.installExtension', `${target.id}@${version}`))
-        .catch((e) => { said = e && e.message ? e.message : String(e); }),
-      new Promise((r) => { const tm = setTimeout(() => { said = said || `VS Code did not finish within ${Math.round(INSTALL_WAIT_MS / 60000)} minutes`; r(); }, INSTALL_WAIT_MS); if (tm.unref) tm.unref(); }),
+        .catch((e) => { said = e && e.message ? e.message : String(e); }).finally(() => { done = true; }),
+      watch,
     ]);
+    done = true;
+    change((x) => { delete x.installing; });
     const meta = versionMeta(inst.dir, target.id, version);
     if (meta && meta.pinned === true) {
       if (said) log(`update hold: the install of ${target.id} ${version} said "${said}", and it is installed and pinned`);
@@ -429,6 +453,15 @@ function create(opts) {
     return said || (meta ? `${target.id} ${version} is installed but not pinned` : `${target.id} ${version} is not installed`);
   };
   const focused = () => !vscode.window.state || vscode.window.state.focused !== false;
+  const newerInstalled = (inst) => {
+    try {
+      const list = JSON.parse(fs.readFileSync(path.join(path.dirname(inst.dir), 'extensions.json'), 'utf8'));
+      return (Array.isArray(list) ? list : []).some((x) => x && x.identifier && String(x.identifier.id).toLowerCase() === target.id.toLowerCase()
+        && typeof x.version === 'string' && cmp(x.version, inst.version) > 0);
+    } catch (_) {
+      return false;
+    }
+  };
 
   /* The question, and the answer written to the setting; dismissed, the setting stays as it is. */
   async function question() {
@@ -466,14 +499,21 @@ function create(opts) {
    * did within the interval. Resolves to the status line.
    */
   async function cycle({ force = false } = {}) {
-    if (disposed || !on()) return statusLine();
+    if (disposed || !on() || busy) return statusLine();
+    // The lock keeps other windows out for the start of a check; an install can outlast its STALE_MS, and the record
+    // of the install in the state file keeps them out after that.
     const release = lock.tryLock(stateFile + '.check', { log });
     if (!release) return statusLine();
+    busy = true;
     try {
       const inst = installed();
       if (!inst) return statusLine();
       const meta = installMeta(inst.dir);
       let s = read();
+      if (s.installing && Date.now() - s.installing.at < INSTALL_WAIT_MS + 60 * 1000) return statusLine();
+      // A newer version installed and waiting for a reload: until then this window runs the older one, whose entry the
+      // install took out of the metadata, and pinning it would install it again over the newer one.
+      if (newerInstalled(inst) || (s.installed && cmp(s.installed.version, inst.version) > 0)) return statusLine();
       // The user checked Auto Update after this extension pinned the version: theirs is the later decision. The other
       // windows see the setting go off too, and the time written here keeps them from saying so a second time.
       if (s.pinned && s.pinned.confirmed && meta && meta.pinned === false && cmp(inst.version, s.pinned.version) >= 0) {
@@ -533,6 +573,7 @@ function create(opts) {
       }
       return statusLine();
     } finally {
+      busy = false;
       release();
     }
   }

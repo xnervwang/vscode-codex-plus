@@ -6,9 +6,8 @@
 /*
  * Codex's updates managed by Codex Plus (src/update-hold.js, the same file as in Claude Code Plus, with what is Codex's
  * in src/codex-updates.js): versions and engine ranges, the choice of a version from the Marketplace's answer, reading
- * a few files out of a package by byte range or from a temporary copy, and the feature in a stand-in editor with a
- * stand-in Marketplace: the question, the pin, an update that fits, one that waits, the user checking Auto Update,
- * turning it off and an install that fails. Nothing here goes out to the network.
+ * a few files out of a package by byte range or from a temporary copy, and the feature from the first question to
+ * turning it off, in a stand-in editor against a stand-in Marketplace.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -26,7 +25,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(['^1.94.0', '^1.151.0', '^2.0.0', '>=1.90.0', '1.150.0', '1.149.0', '*', 'odd'].map((r) => uh.engineAdmits(r, '1.150.0')),
     [true, false, false, true, true, false, true, true], 'an engine range admits VS Code 1.150 as the Marketplace writes ranges; one it cannot read is left to VS Code');
   eq([uh.hostPlatform('win32', 'x64'), uh.hostPlatform('darwin', 'arm64'), uh.hostPlatform('freebsd', 'x64')], ['win32-x64', 'darwin-arm64', 'universal'],
-    'without the install\'s own platform, the platform is named as VS Code names it');
+    'without the install\'s own platform, VS Code\'s name for this platform is used');
   const ver = (version, targetPlatform, props = {}) => ({ version, targetPlatform, assetUri: `https://cdn.example/${version}/${targetPlatform || 'all'}`,
     properties: Object.entries(Object.assign({ 'Microsoft.VisualStudio.Code.Engine': '^1.94.0' }, props)).map(([key, value]) => ({ key, value })),
     files: [{ assetType: 'Microsoft.VisualStudio.Services.VSIXPackage', source: `https://cdn.example/${version}/${targetPlatform || 'all'}.vsix` }] });
@@ -41,8 +40,8 @@ module.exports = async ({ eq, tmp, root }) => {
   'the newest version for this platform is picked, a release unless the install takes pre-releases, one built for every platform when there is none '
     + 'for this one, and none that needs a newer VS Code');
 
-  /* A package as a zip: deflated and stored entries, with a folder entry, read by byte range. Its page code has a file
-     about the size of Codex's fold, which the files Codex Plus picks include, and one far smaller, which they leave. */
+  /* A package as a zip: deflated and stored entries, with a folder entry, read by byte range. Of its page code, a file
+     about the size of Codex's fold is read and a much smaller one is not. */
   const crc = (b) => (typeof zlib.crc32 === 'function' ? zlib.crc32(b) : 0);
   const zipOf = (entries) => {
     const locals = [], centrals = [];
@@ -75,7 +74,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const short = Object.assign({}, one, { full: one.full + 1 });
   eq(await uh.zipFile(fromBuf(pkg), short).then(() => 'read', (e) => /came out/.test(e.message)), true, 'an entry that does not inflate to the size its directory gives is refused');
 
-  /* The package's server: one that honours byte ranges, and one that sends the whole file. */
+  /* Two servers for the package: one honours byte ranges, the other sends the whole file. */
   const served = (ranges) => {
     const seen = [];
     const http = async (url, o = {}) => {
@@ -140,6 +139,11 @@ module.exports = async ({ eq, tmp, root }) => {
     commands: { executeCommand: async (c, arg) => {
       commands.push([c, arg]);
       if (c === 'workbench.extensions.installExtension') {
+        if (installFails === 'hang') {
+          const v = String(arg).split('@')[1], keep = codex;
+          setTimeout(() => { codex = v; pinned = true; writeMeta(); codex = keep; }, 20);
+          return new Promise(() => {});
+        }
         if (installFails && !installFails.startsWith('after: ')) throw new Error(installFails);
         const v = String(arg).split('@')[1];
         if (v === codex) { pinned = true; writeMeta(); } else { const keep = codex; codex = v; pinned = true; writeMeta(); codex = keep; }
@@ -162,6 +166,7 @@ module.exports = async ({ eq, tmp, root }) => {
   };
   process.env.CODEX_PLUS_TEST_NOPE_GALLERY_URL = 'https://gallery.example';
   process.env.CODEX_PLUS_TEST_NOPE_UPDATE_FIRST_MS = '600000';
+  process.env.CODEX_PLUS_TEST_NOPE_UPDATE_POLL_MS = '10';
   try {
     const a = make(), b = make();
     answerWith = (text, buttons) => (/^Let Codex Plus manage updates/.test(text) ? buttons[0] : undefined);
@@ -169,14 +174,14 @@ module.exports = async ({ eq, tmp, root }) => {
     await new Promise((r) => setTimeout(r, 30));
     const question = notices.filter(([text]) => /^Let Codex Plus manage updates for Codex\? VS Code will stop updating Codex automatically/.test(text));
     eq([question.length, question[0] && question[0][1], setting], [1, ['Manage Updates', 'Keep Automatic Updates'], true],
-      'two windows start without the setting decided: one of them asks, once, with the two buttons, and the answer turns the setting on');
+      'of two windows started with the setting undecided, only one asks, and Manage Updates turns the setting on');
     await new Promise((r) => setTimeout(r, 300));
     eq([commands.filter(([c]) => c === 'workbench.extensions.installExtension').map(([, x]) => x)[0], pinned],
-      [`${ID}@26.1209.21055`, true], 'once on, the installed Codex is installed again at its own version, which pins it');
+      [`${ID}@26.1209.21055`, true], 'turning it on pins the installed Codex by installing its own version again');
     const updated = notices.find(([text]) => /^Codex was updated from 26\.1209\.21055 to 26\.1209\.22210, which Codex Plus supports/.test(text));
     eq([commands.map(([, x]) => x).includes(`${ID}@26.1209.22210`), !!updated, updated && updated[1], a.statusLine()],
       [true, true, ['Reload Window'], 'Managed Codex updates: On, 26.1209.22210 installed; reload the window'],
-      'a newer version the patches fit is installed pinned, with a notice to reload the window, and the status says the reload is due');
+      'a newer version the patches fit is installed pinned, and a notice and the status line ask for a reload');
     eq(gallerySeen.every((u) => u === 'https://gallery.example' || u.startsWith('https://cdn.example/')), true, 'nothing is fetched but the Marketplace\'s answer and the package');
     // Reloaded onto 26.1209.22210; then 26.1210.10000 comes out, which does not fit.
     codex = '26.1209.22210'; pinned = true; writeMeta(); notices.length = 0; commands.length = 0; gallerySeen.length = 0;
@@ -204,7 +209,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await e.cycle();
     eq([setting, notices.map(([text]) => text.slice(0, 50)), commands.length],
       [false, ['Codex Plus detected that you checked "Auto Update"'], 0],
-      'when the user checks Auto Update after the pin, the setting is turned off with that one notice in one window, and Codex is not pinned again');
+      'checking Auto Update after the pin turns the setting off, with one notice in one window, and Codex is not pinned again');
     // Turned on again by the user, then off, in the one window left.
     other.dispose();
     notices.length = 0; commands.length = 0;
@@ -216,13 +221,13 @@ module.exports = async ({ eq, tmp, root }) => {
     const off = notices.find(([text]) => /^Codex Plus no longer manages updates for Codex\. Codex stays at 26\.1210\.10000\. To have VS Code update it again, right-click Codex/.test(text));
     eq([!!off, off && off[1], commands.filter(([cmd]) => cmd === 'workbench.extensions.search').map(([, x]) => x), e.statusLine()],
       [true, ['Show in Extensions'], [`@id:${ID}`], 'Managed Codex updates: Off'],
-      'turning it off says that Codex stays at its version and where to check Auto Update, and the button lists Codex in the Extensions view');
+      'turning it off says where to check Auto Update, and its button lists Codex in the Extensions view');
     // An install that fails.
     setting = true; codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1211.10000', 'linux-x64')]; notices.length = 0; installFails = 'network is down';
     const f = make('1.23.2');
     await f.cycle();
     eq(notices.map(([text]) => text), ['Codex Plus could not install Codex 26.1211.10000: network is down. Codex stays at 26.1210.10000, and Codex Plus will try again at its next check.'],
-      'an install that fails says so with its error, and that Codex stays where it is');
+      'a failed install is reported with its error, and Codex stays at its version');
     // VS Code says the install failed after it was done, as when it goes on to install the extension's UI members on the
     // local machine of a remote window and that fails.
     codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1212.10000', 'linux-x64')]; notices.length = 0;
@@ -230,8 +235,34 @@ module.exports = async ({ eq, tmp, root }) => {
     const f2 = make('1.23.3');
     await f2.cycle();
     eq(notices.map(([text]) => text.slice(0, 55)), ['Codex was updated from 26.1210.10000 to 26.1212.10000, '],
-      'an install VS Code says failed after the version it asked for was installed and pinned counts as done, the error kept for the log');
+      'an install VS Code reports as failed counts as done when the version it asked for is installed and pinned');
     f2.dispose();
+    // In a remote window the command can wait for the extension host to restart: the new version counts as installed
+    // once its metadata says so, and meanwhile a second check in the same window does nothing.
+    codex = '26.1212.10000'; pinned = true; writeMeta(); marketList = [ver('26.1213.10000', 'linux-x64')]; notices.length = 0; commands.length = 0;
+    installFails = 'hang';
+    /* update-hold.js's metadata polls do not keep Node running, and the command here never comes back. */
+    const awake = setInterval(() => {}, 1000);
+    const hung = make('1.23.4');
+    const first = hung.cycle();
+    await new Promise((r) => setTimeout(r, 5));
+    await hung.cycle({ force: true });
+    await first;
+    clearInterval(awake);
+    eq([notices.map(([text]) => text.slice(0, 54)), commands.filter(([c]) => c === 'workbench.extensions.installExtension').map(([, x]) => x)],
+      [['Codex was updated from 26.1212.10000 to 26.1213.10000,'], [`${ID}@26.1213.10000`]],
+      'a hung install counts as done once the metadata has the new version pinned, and a second check meanwhile installs nothing');
+    hung.dispose();
+    // Before the reload the window still runs 26.1212.10000, whose entry the update took out of the metadata; nothing is
+    // pinned again, nor checked, until the reload.
+    codex = '26.1212.10000';
+    fs.writeFileSync(path.join(exts, 'extensions.json'), JSON.stringify([{ identifier: { id: ID }, version: '26.1213.10000',
+      relativeLocation: `${ID}-26.1213.10000-linux-x64`, metadata: { pinned: true, targetPlatform: 'linux-x64' } }]));
+    commands.length = 0; gallerySeen.length = 0;
+    const waitingReload = make('1.23.5');
+    await waitingReload.cycle({ force: true });
+    waitingReload.dispose();
+    eq([commands.length, gallerySeen.length], [0, 0], 'while a newer version waits for the reload, the older one running is not installed again and the Marketplace is not asked');
     installFails = '';
     // Asked at a first start and answered no: only the question, and the setting is off.
     const asked2 = tmp('update-store-no');
@@ -244,7 +275,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await new Promise((r) => setTimeout(r, 50));
     h.dispose();
     eq([notices.map(([text]) => text.slice(0, 45)), setting], [['Let Codex Plus manage updates for Codex? VS C'], false],
-      'Keep Automatic Updates leaves the setting off and says nothing more: the notice of turning it off is for a setting that was on');
+      'Keep Automatic Updates leaves the setting off and shows nothing more');
     // Decided already: no question.
     const fresh = tmp('update-store-2');
     setting = false; notices.length = 0;
@@ -252,7 +283,7 @@ module.exports = async ({ eq, tmp, root }) => {
       plusName: 'Codex Plus', setting: codexUpdates.SETTING, files: [], trial: () => ({ ok: true }), info: async (text) => { notices.push([text]); } });
     g.start();
     await new Promise((r) => setTimeout(r, 30));
-    eq(notices.length, 0, 'a setting the user already set is not asked about');
+    eq(notices.length, 0, 'once the user has chosen, nothing is asked');
     const asking = g.checkNow();
     await new Promise((r) => setTimeout(r, 10));
     eq(notices.map(([text]) => text.slice(0, 50)), ['Let Codex Plus manage updates for Codex? VS Code w'], 'while it is off, the command asks the same question');
@@ -261,6 +292,7 @@ module.exports = async ({ eq, tmp, root }) => {
   } finally {
     delete process.env.CODEX_PLUS_TEST_NOPE_GALLERY_URL;
     delete process.env.CODEX_PLUS_TEST_NOPE_UPDATE_FIRST_MS;
+    delete process.env.CODEX_PLUS_TEST_NOPE_UPDATE_POLL_MS;
   }
 
   /* What Codex Plus passes: Codex, its own setting, and the checks of src/build-check.js as the trial. */

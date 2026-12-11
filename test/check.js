@@ -52,6 +52,14 @@ process.env.AGENT_WORK_PLAN_HOME = tmp('default-shared-home');
 process.env.CLAUDE_CONFIG_DIR = tmp('default-claude-home');
 
 const only = process.argv[2] || '';
+/* A part that awaits something nothing is left to settle lets Node run out of work and exit with 0 in the middle of the
+   suite, which would read as a pass. */
+let finished = false;
+process.on('beforeExit', () => {
+  if (finished) return;
+  console.log('\n  FAIL  the suite stopped before its end: a part awaited something that nothing was left to settle');
+  process.exit(1);
+});
 (async () => {
   const dir = path.join(__dirname, 'parts');
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort()) {
@@ -65,5 +73,6 @@ const only = process.argv[2] || '';
   }
   try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (_) { /* left for the OS */ }
   console.log(`\n${passed} passed, ${failures} failed, ${skipped} could not run here`);
+  finished = true;
   process.exit(failures ? 1 : 0);
 })();
