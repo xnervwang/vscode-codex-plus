@@ -7784,11 +7784,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const pinnedBefore = codexMeta().pinned === true;
       await exec('notifications.clearAll');
       check(await value() === false, `${KEY} starts off, as the window test's settings have it`, await value());
-      /* Off, the command says so and offers to turn it on. */
+      /* Off, the command asks the question of the first start. */
+      const QUESTION = 'Let Codex Plus manage updates for Codex?';
       await start('codexPlus.checkCodexUpdate');
-      if (!check(!!await shown('Managed Codex updates: Off', 15000), 'Check for Codex Updates, while off, says that managed updates are off')) return;
+      if (!check(!!await shown(QUESTION, 15000), 'Check for Codex Updates, while off, asks whether Codex Plus should manage Codex\'s updates')) return;
       const logFrom = Date.now();
-      await click('Managed Codex updates: Off', 'Manage Updates');
+      await click(QUESTION, 'Manage Updates');
       check(!!await until(async () => (await value()) === true, 10000, 500), 'its Manage Updates button turns the setting on', await value());
       /* The check that follows asks the stand-in Marketplace, which has a newer Codex none of the patches fit. */
       const waiting = `Codex ${gallery.VERSION} is available, but Codex Plus does not support it yet. Codex stays at ${installed}`;

@@ -223,6 +223,18 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(notices.map(([text]) => text), ['Codex Plus could not install Codex 26.1211.10000: network is down. Codex stays at 26.1210.10000, and Codex Plus will try again at its next check.'],
       'an install that fails says so with its error, and that Codex stays where it is');
     installFails = '';
+    // Asked at a first start and answered no: only the question, and the setting is off.
+    const asked2 = tmp('update-store-no');
+    setting = undefined; notices.length = 0;
+    answerWith = (text, buttons) => (/^Let Codex Plus manage updates/.test(text) ? buttons[1] : undefined);
+    const h = uh.create({ vscode: vs, context: { globalStorageUri: { fsPath: asked2 }, extension: { packageJSON: { version: '1.23.0' } } }, target: codexUpdates.TARGET,
+      plusName: 'Codex Plus', setting: codexUpdates.SETTING, files: [], trial: () => ({ ok: true }), listen: true,
+      info: async (text, ...buttons) => { notices.push([text, buttons]); return answerWith(text, buttons); } });
+    h.start();
+    await new Promise((r) => setTimeout(r, 50));
+    h.dispose();
+    eq([notices.map(([text]) => text.slice(0, 45)), setting], [['Let Codex Plus manage updates for Codex? VS C'], false],
+      'Keep Automatic Updates leaves the setting off and says nothing more: the notice of turning it off is for a setting that was on');
     // Decided already: no question.
     const fresh = tmp('update-store-2');
     setting = false; notices.length = 0;
@@ -231,6 +243,10 @@ module.exports = async ({ eq, tmp, root }) => {
     g.start();
     await new Promise((r) => setTimeout(r, 30));
     eq(notices.length, 0, 'a setting the user already set is not asked about');
+    const asking = g.checkNow();
+    await new Promise((r) => setTimeout(r, 10));
+    eq(notices.map(([text]) => text.slice(0, 50)), ['Let Codex Plus manage updates for Codex? VS Code w'], 'while it is off, the command asks the same question');
+    await asking;
     for (const x of [c, d, e, f, g]) x.dispose();
   } finally {
     delete process.env.CODEX_PLUS_TEST_NOPE_GALLERY_URL;
@@ -249,7 +265,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const prop = [].concat(manifest.contributes.configuration).map((x) => x.properties[codexUpdates.SETTING]).find(Boolean);
   const extSrc = fs.readFileSync(path.join(root, 'extension.js'), 'utf8');
   eq([prop && prop.type, prop && prop.default, manifest.contributes.commands.some((x) => x.command === codexUpdates.COMMAND),
-    /reg\('checkCodexUpdate', \(\) => \(hold \? hold\.checkNow\(\) : undefined\)\)/.test(extSrc), /hold\.statusLine\(\)/.test(extSrc), /hold\.start\(\)/.test(extSrc),
+    /reg\('checkCodexUpdate', \(\) => \{ if \(hold\) hold\.checkNow\(\)/.test(extSrc), /hold\.statusLine\(\)/.test(extSrc), /hold\.start\(\)/.test(extSrc),
     /e\.affectsConfiguration\(codexUpdates\.SETTING\)\) hold\.settingChanged\(\)/.test(extSrc)],
   ['boolean', false, true, true, true, true, true],
   'the setting is a checkbox, off until the user agrees; the command checks now, Show Status has the line, and the settings listener passes a change on');

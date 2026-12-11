@@ -365,6 +365,8 @@ function create(opts) {
   const key = rest.join('.');
   const t = (text, ...args) => vscode.l10n.t(text, plusName, target.name, ...args);
   let timer = null, first = null, checking = '', offByUs = false, disposed = false, subs = [];
+  // Whether the setting was on at the last change seen here: only turning it off from on has anything to report.
+  let wasOn = false;
 
   const on = () => vscode.workspace.getConfiguration(section).get(key) === true;
   const decided = () => {
@@ -395,17 +397,22 @@ function create(opts) {
   const install = (version) => vscode.commands.executeCommand('workbench.extensions.installExtension', `${target.id}@${version}`);
   const focused = () => !vscode.window.state || vscode.window.state.focused !== false;
 
-  /* Asked once per machine: the first window to create the marker file asks. */
+  /* The question, and the answer written to the setting; dismissed, the setting stays as it is. */
+  async function question() {
+    const yes = t(T.yes), no = t(T.no);
+    const pick = await info(t(T.ask), yes, no);
+    if (pick === yes) await vscode.workspace.getConfiguration(section).update(key, true, vscode.ConfigurationTarget.Global);
+    else if (pick === no) await vscode.workspace.getConfiguration(section).update(key, false, vscode.ConfigurationTarget.Global);
+  }
+
+  /* Asked once per machine at the start: the first window to create the marker file asks. */
   async function ask() {
     if (decided()) return;
     try {
       fs.mkdirSync(home, { recursive: true });
       fs.closeSync(fs.openSync(askedFile, 'wx', 0o600));
     } catch (_) { return; }
-    const yes = t(T.yes), no = t(T.no);
-    const pick = await info(t(T.ask), yes, no);
-    if (pick === yes) await vscode.workspace.getConfiguration(section).update(key, true, vscode.ConfigurationTarget.Global);
-    else if (pick === no) await vscode.workspace.getConfiguration(section).update(key, false, vscode.ConfigurationTarget.Global);
+    await question();
   }
 
   /* Pins the installed version unless it already is, once per version; true when it is pinned or cannot be told. */
@@ -520,10 +527,14 @@ function create(opts) {
   }
 
   /* The setting changed: on, the pin and a check follow in the window with the focus and on schedule in the others;
-     off, the window with the focus says where Auto Update is, unless this extension turned it off itself. */
+     from on to off, the window with the focus says where Auto Update is, unless this extension turned it off itself.
+     An answer of no to the question writes off where nothing was set, which changes nothing to report. */
   function settingChanged() {
     if (disposed) return;
-    if (on()) {
+    const before = wasOn;
+    wasOn = on();
+    if (wasOn === before) return;
+    if (wasOn) {
       if (read().offByUsAt) change((x) => { delete x.offByUsAt; });
       schedule();
       if (focused()) cycle().catch((err) => log(`update hold: ${err.stack || err.message}`));
@@ -542,6 +553,7 @@ function create(opts) {
   }
 
   function start() {
+    wasOn = on();
     if (opts.listen !== false) {
       subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(setting)) settingChanged(); }));
     }
@@ -549,11 +561,10 @@ function create(opts) {
     else ask().catch((e) => log(`update hold: ${e.stack || e.message}`));
   }
 
+  /* The command: a check now while on; while off, the question the first start asks. */
   async function checkNow() {
     if (!on()) {
-      const yes = t(T.yes);
-      const pick = await info(t(T.statusOff), yes);
-      if (pick === yes) await vscode.workspace.getConfiguration(section).update(key, true, vscode.ConfigurationTarget.Global);
+      await question();
       return statusLine();
     }
     const line = await cycle({ force: true });
