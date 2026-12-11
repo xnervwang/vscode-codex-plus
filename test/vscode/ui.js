@@ -2453,9 +2453,13 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
             if (sc) sc.scrollTop = sc.scrollHeight;
             const root = [...document.querySelectorAll('[data-codex-extras-hook="fold"] [data-codex-extras-hook-line]')]
               .find((e) => e.getAttribute('data-codex-extras-hook-line').includes(name));
+            /* Up to 26.1204 Codex draws a lone "-" as an empty list, which the page script turns back into a dash; from
+               26.1209 it draws the dash as text. */
             const dashes = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style] > ul:only-child > li:only-child:empty')];
+            const texts = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style]')].filter((e) => !e.querySelector('ul') && e.textContent.trim() === '-');
             const imgs = [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 0);
-            return root ? { line: root.getAttribute('data-codex-extras-hook-line'), dash: dashes.length ? getComputedStyle(dashes[dashes.length - 1], '::before').content : '',
+            return root ? { line: root.getAttribute('data-codex-extras-hook-line'),
+              dash: dashes.length ? getComputedStyle(dashes[dashes.length - 1], '::before').content : texts.length ? '"-"' : '',
               imgs: imgs.map((i) => ({ alt: i.alt, w: Math.round(i.getBoundingClientRect().width) })) } : null;
           }, other.title).catch(() => null);
           if (d && d.dash) return d;

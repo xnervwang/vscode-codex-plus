@@ -903,6 +903,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
         listShown: !!(root && root.querySelector('ul') && root.querySelector('ul').getBoundingClientRect().height > 0),
         otherFolded: !!(other && other.hasAttribute('data-codex-extras-hook')),
         marker: ul && getComputedStyle(ul).listStyleType, dash: li && getComputedStyle(li, '::before').content,
+        text: reply && reply.textContent.trim(),
         replyLines: reply && Math.round(reply.getBoundingClientRect().height / lh(reply) * 10) / 10 };
     })()`);
     const folded = await read();
@@ -913,7 +914,9 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       'notices: the folded line of a supervisor notice has who sent it and then the news after the notice\'s opening, without the conversation key', folded);
     check(folded.lines !== null && folded.lines <= 1.5 && !folded.listShown, 'notices: and it takes one line, with Codex\'s own nodes for the notice hidden', folded);
     check(!folded.otherFolded, 'notices: the user\'s own message is not folded', folded);
-    check(folded.marker === 'none' && folded.dash === '"-"' && folded.replyLines <= 1.5,
+    /* Up to 26.1204 Codex draws a lone "-" as an empty list, which the page script turns back into a dash; from 26.1209
+       it draws the dash as text. */
+    check((folded.marker === 'none' && folded.dash === '"-"' || folded.marker === null && folded.text === '-') && folded.replyLines <= 1.5,
       'notices: a reply that is a lone "-" shows a dash on one line, not an empty bullet', folded);
     const at = await centre(s, '[data-codex-extras-hook="fold"]');
     if (at) { await s.b.click(at[0], at[1]); await sleep(500); }

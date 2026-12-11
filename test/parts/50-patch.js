@@ -74,16 +74,16 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   }
 
   {
-    const r = applyEdits('class S{retainActiveConversation(t,r){let n=this.seen;return n.push(t),()=>{}}}', host.EDITS.filter((e) => e.name === 'window broadcasts'), 'Codex');
+    const r = applyEdits('class S{retainActiveConversation(t,r){let n=this.seen.get(t);return this.seen.set(t,1),()=>{}}}', host.EDITS.filter((e) => e.name === 'window broadcasts'), 'Codex');
     const got = [];
     let seen = [];
     if (!r.error) {
-      const box = vm.createContext({ globalThis: null });
+      const box = vm.createContext({ globalThis: null, Map });
       box.globalThis = box;
       box.__codexExtrasBroadcast = (method, params) => got.push([method, params.conversationId, params.following]);
-      const s = vm.runInContext(`${r.out};const s=new S();s.seen=[];s`, box);
+      const s = vm.runInContext(`${r.out};const s=new S();s.seen=new Map();s`, box);
       s.retainActiveConversation('t-1', () => {});
-      seen = s.seen;
+      seen = [...s.seen.keys()];
     }
     eq([r.error || '', got, seen], ['', [['thread-stream-following-changed', 't-1', true]], ['t-1']],
       'window broadcasts, 26.1117\'s shape: a conversation a page retains is handed over as followed, and Codex still keeps it');
@@ -109,6 +109,36 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     eq([r.error || '', got, heard], ['', [['t-1', true], ['t-1', true], 'one let go', ['t-1', false]], [true, false]],
       'window broadcasts, 26.1117\'s shape: once the last page showing a conversation lets go of it, that is handed over as no longer followed, '
       + 'and Codex\'s own callback still hears both');
+  }
+
+  {
+    /* From 26.1209 a second method of that name wraps the store's and takes options; only the store's is patched. */
+    const wrapper = 'class W{retainActiveConversation(t,r){this.assertActive();let n=this.store.retainActiveConversation(t,(on)=>{});return n}}';
+    const r = applyEdits(`${wrapper}class S{retainActiveConversation(t,r){let n=this.interests.get(t)??new Set;this.interests.set(t,n);return r(!0),()=>{}}}`,
+      host.EDITS.filter((e) => e.name === 'window broadcasts'), 'Codex');
+    eq([r.error || '', !!r.out && r.out.startsWith(wrapper), !!r.out && r.out.slice(wrapper.length).includes('__codexExtrasBroadcast')],
+      ['', true, true], 'window broadcasts, 26.1209\'s shape: of the two methods of that name, the store\'s is the one patched');
+  }
+  {
+    /* From 26.1209 a test ahead of the switch drops the messages the host ignores, "ready" among them. */
+    const src = 'const IGNORED=new Set(["ready","request-app-server-state"]);function skip(e){return IGNORED.has(e.type)}'
+      + 'class P{async handleMessage(e,r){if(!skip(r))switch(r.type){case"persisted-atom-sync-request":{this.syncs++;break}case"persisted-atom-reset":{await this.reset();break}}}reset(){this.resets++}}';
+    const r = applyEdits(src, pageMessages, 'Codex');
+    const got = [];
+    let counts = null;
+    if (!r.error) {
+      const box = vm.createContext({ globalThis: null, Set });
+      box.globalThis = box;
+      box.__codexExtrasMessage = (webview, msg) => got.push([webview, msg.type]);
+      const p = vm.runInContext(`${r.out};const p=new P();p.resets=0;p.syncs=0;p`, box);
+      await p.handleMessage('w', { type: 'codex-extras' });
+      await p.handleMessage('w', { type: 'ready' });
+      await p.handleMessage('w', { type: 'persisted-atom-sync-request' });
+      await p.handleMessage('w', { type: 'persisted-atom-reset' });
+      counts = [p.syncs, p.resets];
+    }
+    eq([r.error || '', got, counts], ['', [['w', 'codex-extras']], [1, 1]],
+      '26.1209\'s shape: the page messages edit gets this extension\'s messages past the test that drops "ready", and Codex\'s own cases still run');
   }
 
   /* Apply and restore on a copy, never on the installed files. */

@@ -25,7 +25,7 @@ const BUNDLE = [
     + 'this.pendingMcpRequests.set(String(q),e),this.codexMcpConnection.sendRequest(r.request);break}'
     + 'case"thread-prewarm-start":{let q=r.request.id;this.pendingMcpRequests.set(String(q),e),this.codexMcpConnection.prewarmThreadStart(r.request);break}}}',
   'deliverMcpResponseToOrigin(s){let k=String(s.id),w=this.pendingMcpRequests.get(k);return w}',
-  'retainActiveConversation(t,c){return c}',
+  'retainActiveConversation(t,c){let n=this.interests.get(t);return c}',
   'route(m){if(this.isMcpRequestMessage(m)){return{routeKind:"request",method:m.method}}if(this.isMcpNotificationMessage(m)){return{routeKind:"notification"}}return null}',
   'sendResponse(i,x){return i}',
   'async createNewPanel(){let t=Y0("/extension/panel/new");return t}}',

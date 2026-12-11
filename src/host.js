@@ -163,14 +163,16 @@ const EDITS = [
    * From 26.1117 Codex's host keeps the conversations itself and has no broadcasts between windows. A page that starts
    * showing a conversation retains it in that store instead, at the moment the older builds broadcast that the window
    * started following it. Codex calls the retain's callback with false once the last page showing the conversation has
-   * let go of it; that is passed on as the window no longer following the conversation.
+   * let go of it; that is passed on as the window no longer following the conversation. From 26.1209 a second method of
+   * the same name wraps the store's and takes options rather than a callback; the store's is the one that first looks
+   * the conversation up in its map.
    */
   {
     name: 'window broadcasts',
     optional: SIDEBAR,
     shapes: [
       {
-        re: /retainActiveConversation\(([\w$]+),([\w$]+)\)\{/g,
+        re: /retainActiveConversation\(([\w$]+),([\w$]+)\)\{(?=let [\w$]+=this\.[\w$]+\.get\(\1\))/g,
         to: (m, id, cb) => `${m}${call('__codexExtrasBroadcast', `"thread-stream-following-changed",{conversationId:${id},following:!0}`)};`
           + `if(typeof ${cb}==="function"){let cxpKeep=${cb};${cb}=(cxpOn)=>{if(cxpOn===!1)`
           + `${call('__codexExtrasBroadcast', `"thread-stream-following-changed",{conversationId:${id},following:!1}`)};return cxpKeep(cxpOn)}}`,
@@ -183,12 +185,26 @@ const EDITS = [
       },
     ],
   },
-  /* "ready" opens the switch; in 26.1106 it shares its break with "request-app-server-state". */
+  /*
+   * The page's messages to the host. Up to 26.1204 "ready" opens the switch, from 26.1106 sharing its break with
+   * "request-app-server-state"; from 26.1209 a test ahead of the switch drops those and the other messages the host
+   * ignores, and this extension's type is not among them.
+   */
   {
     name: 'page messages',
     optional: PAGE_MESSAGES,
-    re: /async handleMessage\(([\w$]+),([\w$]+)\)\{switch\(\2\.type\)\{(case"ready":(?:case"[\w-]+":)*break;)/g,
-    to: (m, webview, msg, ready) => `async handleMessage(${webview},${msg}){switch(${msg}.type){case"codex-extras":{${call('__codexExtrasMessage', `${webview},${msg},this`)};break}${ready}`,
+    shapes: [
+      {
+        re: /async handleMessage\(([\w$]+),([\w$]+)\)\{if\(!([\w$]+)\(\2\)\)switch\(\2\.type\)\{/g,
+        to: (m, webview, msg, ignored) => `async handleMessage(${webview},${msg}){if(!${ignored}(${msg}))switch(${msg}.type){case"codex-extras":{${call('__codexExtrasMessage', `${webview},${msg},this`)};break}`,
+        note: 'the messages the host ignores dropped ahead of the switch (26.1209 on)',
+      },
+      {
+        re: /async handleMessage\(([\w$]+),([\w$]+)\)\{switch\(\2\.type\)\{(case"ready":(?:case"[\w-]+":)*break;)/g,
+        to: (m, webview, msg, ready) => `async handleMessage(${webview},${msg}){switch(${msg}.type){case"codex-extras":{${call('__codexExtrasMessage', `${webview},${msg},this`)};break}${ready}`,
+        note: '"ready" opening the switch (before 26.1209)',
+      },
+    ],
   },
   /*
    * Incoming app-server messages, where the request branch and the notification branch sit next to each other, so one
