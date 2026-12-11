@@ -255,16 +255,21 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(host.targetFile(stale), origHost);
     fs.writeFileSync(manifest.targetFile(stale), origMan);
     const bundles = fs.readdirSync(path.join(root, 'src', 'l10n')).sort();
-    const keys = [...patching.L10N_KEYS].sort();
+    /* The words of managed Codex updates are those of Claude Code Plus's copy of src/update-hold.js, names left as {0} and {1}.
+       A translation may name one twice or once less, so only which placeholders it has is compared. */
+    const held = Object.values(require('../../src/update-hold').T);
+    const keys = [...patching.L10N_KEYS, ...held].sort();
+    const marks = (t) => [...new Set(String(t).match(/\{\d\}/g) || [])].sort().join();
     const off = bundles.filter((f) => {
       const b = JSON.parse(fs.readFileSync(path.join(root, 'src', 'l10n', f), 'utf8'));
       return JSON.stringify(Object.keys(b).sort()) !== JSON.stringify(keys) || !b[patching.NOT_SUPPORTED_MESSAGE].includes('{0}')
         || !b[patching.PARTIAL_MESSAGE].includes('{0}') || !b[patching.PARTIAL_MESSAGE].includes('{1}')
+        || held.some((k) => marks(b[k]) !== marks(k))
         || Object.entries(b).some(([k, v]) => typeof v !== 'string' || !v || v === k);
     });
     eq([require(path.join(root, 'package.json')).l10n, bundles, off], ['./src/l10n', ['bundle.l10n.zh-cn.json', 'bundle.l10n.zh-tw.json'], []],
-      'the warnings are translated for Simplified and Traditional Chinese, each bundle carrying exactly their strings and the group '
-      + 'titles, with the version and list placeholders');
+      'the warnings and the words of managed Codex updates are translated for Simplified and Traditional Chinese, each bundle carrying '
+      + 'exactly their strings and the group titles, with the same placeholders');
 
     /*
      * The uninstall hook puts back the Codex beside the copy of this extension being uninstalled, and the Codex of any
