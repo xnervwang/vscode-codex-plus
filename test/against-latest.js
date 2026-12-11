@@ -81,8 +81,8 @@ async function newest() {
       execFileSync('unzip', ['-q', vsix, 'extension/webview/assets/*.js', 'extension/bin/*/codex', 'extension/bin/*/codex.exe', '-d', work], { stdio: 'ignore' });
     } catch (_) { /* a pattern matching nothing, the .exe on any platform but Windows, is not an error here */ }
     const dir = path.join(work, 'extension');
-    /* The same checks the managed updates of Codex run on a new build before installing it, given every file the fold
-       can be in rather than a few picked by size. */
+    /* src/build-check.js, as a managed update runs it, but given every file the fold can be in rather than a few picked
+       by size. */
     const files = new Map([build.HOST, build.PAGE, build.MANIFEST].map((p) => [p, fs.readFileSync(path.join(dir, p), 'utf8')]));
     for (const f of await pageCode.holders(dir)) files.set(path.relative(dir, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8'));
     for (const l of build.check(files)) { if (!l.ok) failed++; console.log(`${l.ok ? 'ok    ' : 'FAIL  '}${l.text}`); }

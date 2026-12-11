@@ -64,8 +64,9 @@ function quick(dir) {
   return null;
 }
 
-/* Of [{ file, text }], the files with the fold. When more than one draws the label, only those with the edit's anchor
-   count. A single file counts even without it, so that a fold Codex has rewritten is reported as not supported yet. */
+/* The files with the fold among [{ file, text }]. When more than one draws the label, only those with the edit's
+   anchor count. A single file counts even without it, so that a fold Codex has rewritten is reported as not supported
+   yet. */
 function holdersAmong(list) {
   const out = list.filter((f) => f.text.includes(KEY))
     /* A file this extension patched no longer has the shape the edit anchors on, but it is still the one with the fold. */

@@ -903,7 +903,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
     log.show(true);
   });
   reg('openSettings', () => vscode.commands.executeCommand('workbench.action.openSettings', '@ext:xnervwang.codex-plus'));
-  /* Returns at once: the question it may ask stays open until answered, and a command that waited would hold up whoever ran it. */
+  /* Returns at once, since the question it may ask waits for the user. */
   reg('checkCodexUpdate', () => { if (hold) hold.checkNow().catch((e) => say(`update hold: ${e.stack || e.message}`)); });
   /* The command is also the way back after "Stop Loading": it tells Codex to load the plugin again, as Claude Code Plus's
      install command registers its plugin again. */

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Checks this extension's patches against a Codex build that is not installed: each patch target is run through its
- * own patchSource on the build's files, as it would be on that build once installed. test/against-latest.js runs these
+ * Checks this extension's patches against a Codex build that is not installed: each patch target's patchSource runs on
+ * the build's files. test/against-latest.js runs these
  * on the build the marketplace ships now, and the managed updates of Codex (src/update-hold.js) run them on a newer
  * build before installing it, with only the files named here fetched from its package.
  *
@@ -22,7 +22,7 @@ const HOST = 'out/extension.js';
 const PAGE = 'webview/index.html';
 const MANIFEST = 'package.json';
 const ASSETS = /^webview\/assets\/(?:async\/)?([^/]+)\.js$/;
-/* The size of the file with the fold when none is known, close to its size in 26.1201 to 26.1209. */
+/* Used when the installed Codex gives no size to go by; the fold's file was close to it in 26.1201 to 26.1209. */
 const FOLD_SIZE = 1000000;
 /* How far a candidate's size may be from the fold's size in the installed build, and how many are fetched at most. */
 const FOLD_SPREAD = 0.25;
@@ -32,8 +32,9 @@ const base = (p) => p.slice(p.lastIndexOf('/') + 1);
 
 /*
  * The paths of the page code files in [{ path, size }] that may hold the fold: those whose number is in
- * src/page-code.js KNOWN, then, nearest first, those whose size is within FOLD_SPREAD of `reference`, the size of the
- * file with the fold in the installed build. Each build gives that file a new number but has kept its size.
+ * src/page-code.js KNOWN, then those whose size is within FOLD_SPREAD of `reference`, nearest first; `reference` is
+ * the size of the file with the fold in the installed build. Each build gives that file a new number but has kept its
+ * size.
  */
 function foldCandidates(entries, reference = FOLD_SIZE) {
   const scripts = entries.filter((e) => ASSETS.test(e.path));
@@ -43,14 +44,14 @@ function foldCandidates(entries, reference = FOLD_SIZE) {
   return [...known, ...near].slice(0, FOLD_MAX).map((e) => e.path);
 }
 
-/* Every file a check of a package fetches. */
+/* The paths a check reads from a package. */
 function filesToFetch(entries, reference) {
   return [HOST, PAGE, MANIFEST, ...foldCandidates(entries, reference)];
 }
 
 /*
- * Runs every patch target on `files`. Returns [{ ok, text }]: one line for each target, `ok` false when the target
- * would not go in whole, and `text` saying which target and why. A missing file fails its target.
+ * One line for each patch target, { ok, text }: `ok` false when the target would not go in whole on `files`, and
+ * `text` naming the target and why. A file the package lacks fails its target.
  */
 function check(files) {
   const lines = [];

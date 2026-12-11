@@ -256,7 +256,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.writeFileSync(manifest.targetFile(stale), origMan);
     const bundles = fs.readdirSync(path.join(root, 'src', 'l10n')).sort();
     /* The words of managed Codex updates are those of Claude Code Plus's copy of src/update-hold.js, names left as {0} and {1}.
-       A translation may name one twice or once less, so only which placeholders it has is compared. */
+       A translation may use a name more or fewer times than the English, so only the set of placeholders is compared. */
     const held = Object.values(require('../../src/update-hold').T);
     const keys = [...patching.L10N_KEYS, ...held].sort();
     const marks = (t) => [...new Set(String(t).match(/\{\d\}/g) || [])].sort().join();

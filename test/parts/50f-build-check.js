@@ -59,7 +59,7 @@ module.exports = async ({ eq, note }) => {
   const pageLine = (files) => build.check(new Map(files)).find((l) => l.text.startsWith('page code:'));
   const two = pageLine([['webview/assets/async/1.a.js', LABEL_ONLY], ['webview/assets/async/2.b.js', FOLD], ['webview/assets/async/3.c.js', 'x']]);
   eq([two.ok, two.text.includes('2.b.js'), two.text.includes('does not list yet')], [true, true, true],
-    'of two files with the label the one with the edit\'s anchor is the fold, and a number not in KNOWN is said');
+    'of two files with the label the one with the edit\'s anchor is the fold, and the line says when its number is not in KNOWN');
   const rewritten = pageLine([['webview/assets/async/1.a.js', LABEL_ONLY]]);
   eq(rewritten.ok, false, 'a single file with the label but without the anchor fails: Codex has rewritten the fold');
 

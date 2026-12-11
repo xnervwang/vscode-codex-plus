@@ -666,7 +666,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await w.reload();
     await until(async () => { const s = await patchState(); return s && s.active; }, 60000, 1000);
 
-    /* ═══ the question about Codex's updates, asked by Check for Codex Updates while managing them is off ═══ */
+    /* ═══ the question about Codex's updates ═══ */
     const UPDATE_QUESTION = 'Let Codex Plus manage updates for Codex?';
     const updateQuestion = () => page.locator('.notification-list-item').filter({ hasText: UPDATE_QUESTION }).first();
     await look('manage-updates-question', {
@@ -675,13 +675,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'manually, and that if you uninstall Codex Plus, Codex stays at its installed version until you check "Auto Update" in its context menu '
         + 'in the Extensions view. It has two buttons, Manage Updates and Keep Automatic Updates, and the whole text is shown. ' + NOTICE_TIME,
     }, async () => {
-      /* The command asks the question the first start asks once; run.js answers that one beforehand. */
+      /* run.js sets the setting beforehand, so the question here comes from Check for Codex Updates. */
       await exec('codexPlus.checkCodexUpdate');
       if (!await until(() => updateQuestion().isVisible().catch(() => false), 15000, 500)) throw new Error('no question about Codex\'s updates in 15 s');
       await expandToast();
       return toastsBox();
     });
-    /* Kept automatic: the setting stays off, and nothing more is said. */
+    /* Keep Automatic Updates leaves the setting off and shows nothing more. */
     await updateQuestion().locator('.monaco-button').filter({ hasText: 'Keep Automatic Updates' }).first().dispatchEvent('click').catch(() => {});
     await sleep(1000);
 

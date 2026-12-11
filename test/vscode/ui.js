@@ -7784,26 +7784,26 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const pinnedBefore = codexMeta().pinned === true;
       await exec('notifications.clearAll');
       check(await value() === false, `${KEY} starts off, as the window test's settings have it`, await value());
-      /* Off, the command asks the question of the first start. */
+      /* While managed updates are off, Check for Codex Updates asks the first start's question. */
       const QUESTION = 'Let Codex Plus manage updates for Codex?';
       await start('codexPlus.checkCodexUpdate');
       if (!check(!!await shown(QUESTION, 15000), 'Check for Codex Updates, while off, asks whether Codex Plus should manage Codex\'s updates')) return;
       const logFrom = Date.now();
       await click(QUESTION, 'Manage Updates');
       check(!!await until(async () => (await value()) === true, 10000, 500), 'its Manage Updates button turns the setting on', await value());
-      /* The check that follows asks the stand-in Marketplace, which has a newer Codex none of the patches fit. */
+      /* The check that follows finds a newer Codex in the stand-in Marketplace, one the patches do not fit. */
       const waiting = `Codex ${gallery.VERSION} is available, but Codex Plus does not support it yet. Codex stays at ${installed}`;
-      check(!!await shown(waiting, 90000), 'a newer Codex the patches do not fit is told of, with Codex staying at its version',
+      check(!!await shown(waiting, 90000), 'a notice says that a newer Codex waits for support, and Codex stays at its version',
         { toasts: await toasts(), seen: gallery.seen });
       const own = () => ownLog().split('\n').filter((l) => Date.parse(l.slice(0, 24)) >= logFrom - 1000 && /update hold: /.test(l));
       const pinning = own().some((l) => l.includes(`update hold: pinning openai.chatgpt at ${installed}`));
       check(pinnedBefore ? !pinning && codexMeta().pinned === true : pinning,
-        pinnedBefore ? 'Codex, pinned already by its install from a package file, is not installed again to pin it'
+        pinnedBefore ? 'a Codex installed from a package file is pinned already, and is not installed again'
           : 'turning it on pins the installed Codex at its version first', { pinnedBefore, log: own() });
       check(own().some((l) => l.includes(`openai.chatgpt ${gallery.VERSION} does not fit: host:`)), 'and the log says which patch target does not fit the newer one', own());
       const pkg = gallery.seen.filter((r) => r.url === '/codex.vsix');
       check(gallery.seen.some((r) => r.method === 'POST') && pkg.length > 0 && pkg.every((r) => /^bytes=/.test(r.range)),
-        'the Marketplace is asked, and the package is read by byte range only, never downloaded whole', gallery.seen);
+        'only the Marketplace\'s answer and byte ranges of the package are fetched', gallery.seen);
       /* Off again, in the window with the focus: where to check Auto Update, and a button to Codex's row in the Extensions
          view, whose context menu has Auto Update. */
       await page.bringToFront().catch(() => {});
@@ -7818,7 +7818,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
             const rows = v && v.offsetParent ? [...v.querySelectorAll('.extension-list-item .name')].map((n) => n.textContent.trim()) : [];
             return rows.some((r) => /^Codex\b/.test(r)) && rows;
           }), 15000, 300);
-          check(!!listed, 'its Show in Extensions button opens the Extensions view with Codex listed, where its context menu has Auto Update', listed);
+          check(!!listed, 'Show in Extensions lists Codex in the Extensions view', listed);
           await exec('workbench.action.closeSidebar').catch(() => {});
         }
       }

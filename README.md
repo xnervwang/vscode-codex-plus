@@ -133,21 +133,21 @@ On each turn, Codex puts a [list of installed skills](docs/token-costs.md#codexs
 
 ### Codex's updates
 
-`codexPlus.manageCodexUpdates` lets Codex Plus manage Codex's updates and is off by default. The first time Codex Plus starts on a machine with this feature, including after an update from an earlier Codex Plus release, a notification asks you to choose "Manage Updates" or "Keep Automatic Updates". If you close it without choosing, the setting stays off and Codex Plus does not ask again on that machine.
+`codexPlus.manageCodexUpdates` is off by default. On each machine, the first time you start a version of Codex Plus that has this feature, a notification asks you to choose "Manage Updates" or "Keep Automatic Updates". This also happens when you update from an earlier release. If you close it without choosing, the setting stays off and Codex Plus does not ask again on that machine.
 
 When you turn the setting on, Codex Plus reinstalls the current version of Codex. VS Code marks that version as pinned and skips Codex during automatic updates.
 
-Codex Plus checks the VS Code Marketplace when a window starts and every 4 hours. Windows on the same machine share the check, so the machine checks once every 4 hours. Codex Plus considers only versions that your VS Code can run and that match the platform of your installed Codex; it includes pre-releases only if your installed version is a pre-release.
+Codex Plus checks the VS Code Marketplace when a window starts and every 4 hours. Windows on the same machine share a single check. Codex Plus considers only versions that your VS Code can run and that match the platform of your installed Codex; it includes pre-releases only if your installed version is a pre-release.
 
 For a newer version, Codex Plus uses byte ranges to download only the package files its patches change. For Codex 26.1209.22210, that was about 6 MB of a 452 MB package. The only requests Codex Plus sends for this feature are the Marketplace extension query and the package download.
 
-Codex Plus checks whether each patch would apply to the newer version once installed. If all patches fit, Codex Plus installs the newer version the same way, keeping it pinned, and asks you to reload the window. If a patch does not fit, Codex stays at its installed version; Codex Plus notifies you once that the newer version is waiting for a Codex Plus release that supports it and retries that version as soon as Codex Plus itself is updated.
+Before installing the newer version, Codex Plus tries each patch on that version's files the same way it would apply the patch after installation. If all patches fit, Codex Plus installs the newer version, keeping it pinned, and asks you to reload the window. If a patch does not fit, Codex stays at its installed version. A one-time notification says the newer version is waiting for a Codex Plus release that supports it. Codex Plus retries that version as soon as it is updated.
 
 You can update Codex manually at any time, and Codex Plus will not roll it back. If you check "Auto Update" for Codex in the Extensions view, Codex Plus turns off `codexPlus.manageCodexUpdates` and notifies you.
 
 Turning the setting off or uninstalling Codex Plus leaves Codex at its installed version. To resume VS Code's automatic updates, right-click Codex in the Extensions view and check "Auto Update". When you turn the setting off, the notification has a button that shows Codex in the Extensions view.
 
-`Codex Plus: Check for Codex Updates` checks immediately and offers to turn the setting on if it is off. `Show Status` has a line that shows whether the setting is on. When it is on, the same line shows the installed Codex version and whether a newer version is waiting.
+`Codex Plus: Check for Codex Updates` checks immediately and offers to turn the setting on if it is off. A line in `Codex Plus: Show Status` says whether the setting is off or, if enabled, gives the installed Codex version and says whether a newer version is waiting.
 
 ### Show Status
 

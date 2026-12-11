@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A stand-in for the Marketplace on loopback, for the window test of Codex's updates managed by Codex Plus
- * (src/update-hold.js), which the extension host is pointed at with CODEX_PLUS_GALLERY_URL. Its extension query
+ * A stand-in Marketplace on loopback for the window test of managed Codex updates (src/update-hold.js); the extension
+ * host is pointed at it with CODEX_PLUS_GALLERY_URL. Its extension query
  * answers with one version of openai.chatgpt, built for the platform of the Codex installed in the test's extensions
  * folder, and its package is a zip of Codex's three patched files that none of the patches fit. The package is served
  * by byte range, as the Marketplace's CDN serves it. Every request is recorded in `seen`.
