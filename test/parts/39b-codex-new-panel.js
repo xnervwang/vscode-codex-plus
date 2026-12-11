@@ -34,6 +34,7 @@ const SHIPPED = {
   '26.1201.41126': 'async createNewPanel(){let t=EF("/extension/panel/new"),r=ct.window.activeTextEditor?.viewColumn??ct.ViewColumn.Active;await ct.commands.executeCommand("vscode.openWith",t,e.customEditorViewType,{viewColumn:r,preserveFocus:!1,preview:!1})}',
   '26.1204.51411': 'async createNewPanel(){let t=YU("/extension/panel/new"),r=pt.window.activeTextEditor?.viewColumn??pt.ViewColumn.Active;await pt.commands.executeCommand("vscode.openWith",t,e.customEditorViewType,{viewColumn:r,preserveFocus:!1,preview:!1})}',
   '26.1209.21055': 'async createNewPanel(){let t=I1("/extension/panel/new"),r=mt.window.activeTextEditor?.viewColumn??mt.ViewColumn.Active;await mt.commands.executeCommand("vscode.openWith",t,e.customEditorViewType,{viewColumn:r,preserveFocus:!1,preview:!1})}',
+  '26.1209.22210': 'async createNewPanel(){let t=E1("/extension/panel/new"),r=mt.window.activeTextEditor?.viewColumn??mt.ViewColumn.Active;await mt.commands.executeCommand("vscode.openWith",t,e.customEditorViewType,{viewColumn:r,preserveFocus:!1,preview:!1})}',
 };
 const FRAGMENT = /^new-[0-9a-z]+-[0-9a-z]+$/;
 
