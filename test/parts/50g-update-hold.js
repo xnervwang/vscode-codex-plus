@@ -117,10 +117,11 @@ module.exports = async ({ eq, tmp, root }) => {
   const plusStore = tmp('update-store');
   let codex = '26.1209.21055', pinned = false, setting, focusedNow = true, installFails = '';
   const codexDir = () => path.join(exts, `${ID}-${codex}-linux-x64`);
+  /* VS Code writes an unpinned install without the pinned key: it turns pinned: false into no key when it saves. */
   const writeMeta = () => {
     fs.mkdirSync(codexDir(), { recursive: true });
     fs.writeFileSync(path.join(exts, 'extensions.json'), JSON.stringify([{ identifier: { id: ID }, version: codex,
-      relativeLocation: path.basename(codexDir()), metadata: { pinned, targetPlatform: 'linux-x64', isPreReleaseVersion: false } }]));
+      relativeLocation: path.basename(codexDir()), metadata: { ...(pinned ? { pinned: true } : {}), targetPlatform: 'linux-x64', isPreReleaseVersion: false } }]));
   };
   writeMeta();
   const listeners = [], notices = [], commands = [];

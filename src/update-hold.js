@@ -514,9 +514,10 @@ function create(opts) {
         change((x) => { delete x.left; });
         s = read();
       }
-      // The user checked Auto Update after this extension pinned the version. The other windows see the setting go off
-      // too, and the time written here keeps them from showing a second notice.
-      if (s.pinned && s.pinned.confirmed && meta && meta.pinned === false && cmp(inst.version, s.pinned.version) >= 0) {
+      // The user checked Auto Update after this extension pinned the version. VS Code takes the pin off by removing the
+      // key, so a pin that is not there any more counts. The other windows see the setting go off too, and the time
+      // written here keeps them from showing a second notice.
+      if (s.pinned && s.pinned.confirmed && meta && meta.pinned !== true && cmp(inst.version, s.pinned.version) >= 0) {
         offByUs = true;
         change((x) => { delete x.pinned; x.offByUsAt = Date.now(); });
         record(inst, (dir) => pins.forget(dir, plusId));
@@ -610,7 +611,10 @@ function create(opts) {
     wasOn = on();
     if (wasOn === before) return;
     if (wasOn) {
-      if (read().offByUsAt) change((x) => { delete x.offByUsAt; });
+      // A pin taken off while this was off is the user's: the first check pins the target again, rather than reading the
+      // missing pin as Auto Update checked just now.
+      const s0 = read();
+      if (s0.offByUsAt || s0.pinned) change((x) => { delete x.offByUsAt; delete x.pinned; });
       schedule();
       if (focused()) cycle().catch((err) => log(`update hold: ${err.stack || err.message}`));
       return;

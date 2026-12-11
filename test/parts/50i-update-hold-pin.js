@@ -91,9 +91,15 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.symlinkSync(path.join(root, 'src'), path.join(own, 'src'), process.platform === 'win32' ? 'junction' : 'dir');
   fs.writeFileSync(path.join(exts, 'extensions.json'), JSON.stringify([entry('26.1209.22210', { pinned: true, source: 'gallery' })]));
   pins.remember(exts, PLUS, ID, '26.1209.22210');
+  /* A bare environment, so the hook reaches nothing of this machine's: VSCODE_EXTENSIONS would add a real extensions
+     folder to the ones it puts Codex back in. */
   const home = tmp('pin-hook-home');
+  const bare = { PATH: path.dirname(process.execPath), HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude'), AGENT_WORK_PLAN_HOME: path.join(home, 'plans'), TMPDIR: home, TEMP: home, TMP: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local', 'share'),
+    ...(process.platform === 'win32' && process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) };
   const r = cp.spawnSync(process.execPath, [path.join(own, 'uninstall.js'), '--type=extension-post-uninstall'],
-    { encoding: 'utf8', timeout: 30000, env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') } });
+    { encoding: 'utf8', timeout: 30000, env: bare });
   eq([r.status, /unpinned openai\.chatgpt 26\.1209\.22210/.test(r.stdout), codexMeta(exts), pins.read(exts, PLUS)],
     [0, true, { source: 'gallery' }, null], 'the uninstall hook takes off the recorded pin in its own extensions folder', r.stdout + r.stderr);
 };
