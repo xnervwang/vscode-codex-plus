@@ -7774,6 +7774,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const toastWith = (text) => page.locator('.notification-list-item').filter({ hasText: text }).first();
       const click = (text, button) => toastWith(text).locator('.monaco-button').filter({ hasText: button }).first().dispatchEvent('click');
       const shown = (text, ms) => until(() => toastWith(text).isVisible().catch(() => false), ms, 500);
+      /* VS Code pins an extension installed from a package file, as the window test installs Codex. */
+      const codexMeta = () => {
+        try {
+          const e = JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).find((x) => x.identifier && x.identifier.id === 'openai.chatgpt');
+          return (e && e.metadata) || {};
+        } catch (_) { return {}; }
+      };
+      const pinnedBefore = codexMeta().pinned === true;
       await exec('notifications.clearAll');
       check(await value() === false, `${KEY} starts off, as the window test's settings have it`, await value());
       /* Off, the command says so and offers to turn it on. */
@@ -7787,7 +7795,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!await shown(waiting, 90000), 'a newer Codex the patches do not fit is told of, with Codex staying at its version',
         { toasts: await toasts(), seen: gallery.seen });
       const own = () => ownLog().split('\n').filter((l) => Date.parse(l.slice(0, 24)) >= logFrom - 1000 && /update hold: /.test(l));
-      check(own().some((l) => l.includes(`update hold: pinning openai.chatgpt at ${installed}`)), 'turning it on pins the installed Codex at its version first', own());
+      const pinning = own().some((l) => l.includes(`update hold: pinning openai.chatgpt at ${installed}`));
+      check(pinnedBefore ? !pinning && codexMeta().pinned === true : pinning,
+        pinnedBefore ? 'Codex, pinned already by its install from a package file, is not installed again to pin it'
+          : 'turning it on pins the installed Codex at its version first', { pinnedBefore, log: own() });
       check(own().some((l) => l.includes(`openai.chatgpt ${gallery.VERSION} does not fit: host:`)), 'and the log says which patch target does not fit the newer one', own());
       const pkg = gallery.seen.filter((r) => r.url === '/codex.vsix');
       check(gallery.seen.some((r) => r.method === 'POST') && pkg.length > 0 && pkg.every((r) => /^bytes=/.test(r.range)),
@@ -7800,8 +7811,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const off = `Codex Plus no longer manages updates for Codex. Codex stays at ${installed}.`;
         if (check(!!await shown(off, 15000), 'turning it off says that Codex stays at its version, and where to check Auto Update', await toasts())) {
           await click(off, 'Open Extension Page');
-          check(!!await until(async () => (await tabs()).some((g) => g.tabs.some((t) => /^Extension: Codex/.test(t.label))), 15000, 500),
-            'its Open Extension Page button opens Codex\'s page in the Extensions view', await tabs());
+          /* extension.open looks the extension up in the Marketplace before it opens the page, and this window cannot reach
+             the Marketplace. */
+          if (!await until(async () => (await tabs()).some((g) => g.tabs.some((t) => /^Extension: Codex/.test(t.label))), 30000, 500)) {
+            note('Open Extension Page opened no page in 30 s: VS Code looks Codex up in the Marketplace first, which this window cannot reach');
+          } else check(true, 'its Open Extension Page button opens Codex\'s page in the Extensions view');
+          check(!await toastWith(off).isVisible().catch(() => false), 'and the button closes the notification');
         }
       }
       await setting('manageCodexUpdates', false);
