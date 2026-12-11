@@ -241,14 +241,11 @@ module.exports = async ({ eq, tmp, root }) => {
     // once its metadata says so, and meanwhile a second check in the same window does nothing.
     codex = '26.1212.10000'; pinned = true; writeMeta(); marketList = [ver('26.1213.10000', 'linux-x64')]; notices.length = 0; commands.length = 0;
     installFails = 'hang';
-    /* update-hold.js's metadata polls do not keep Node running, and the command here never comes back. */
-    const awake = setInterval(() => {}, 1000);
     const hung = make('1.23.4');
     const first = hung.cycle();
     await new Promise((r) => setTimeout(r, 5));
     await hung.cycle({ force: true });
     await first;
-    clearInterval(awake);
     eq([notices.map(([text]) => text.slice(0, 54)), commands.filter(([c]) => c === 'workbench.extensions.installExtension').map(([, x]) => x)],
       [['Codex was updated from 26.1212.10000 to 26.1213.10000,'], [`${ID}@26.1213.10000`]],
       'a hung install counts as done once the metadata has the new version pinned, and a second check meanwhile installs nothing');

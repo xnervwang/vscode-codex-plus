@@ -433,8 +433,7 @@ function create(opts) {
           said = said || `VS Code did not finish within ${Math.round(INSTALL_WAIT_MS / 60000)} minutes`;
           return r();
         }
-        const tm = setTimeout(tick, pollMs);
-        if (tm.unref) tm.unref();
+        setTimeout(tick, pollMs);
       };
       tick();
     });
