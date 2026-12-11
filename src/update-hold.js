@@ -40,6 +40,7 @@ const FILE_MAX = 64 * 1024 * 1024;
 const PACKAGE_MAX = 1024 * 1024 * 1024;
 const TAIL = 22 + 0xffff + 20;
 const TIMEOUT_MS = 60 * 1000;
+const INSTALL_WAIT_MS = 10 * 60 * 1000;
 
 /* The words. {0} is this extension's name, {1} the target's; versions and the error follow. */
 const T = {
@@ -334,6 +335,18 @@ function installMeta(dir) {
   }
 }
 
+/* The metadata of the install of `id` at `version` among those beside `dir`, or null when it is not there. */
+function versionMeta(dir, id, version) {
+  try {
+    const list = JSON.parse(fs.readFileSync(path.join(path.dirname(dir), 'extensions.json'), 'utf8'));
+    const e = (Array.isArray(list) ? list : []).find((x) => x && x.identifier && String(x.identifier.id).toLowerCase() === id.toLowerCase()
+      && x.version === version);
+    return e ? (e.metadata || {}) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /*
  * The feature for one target. See the top of this file; the options are:
  *   vscode, context    the API and the extension's context; the state lives in context.globalStorageUri
@@ -394,7 +407,27 @@ function create(opts) {
       return undefined;
     }
   };
-  const install = (version) => vscode.commands.executeCommand('workbench.extensions.installExtension', `${target.id}@${version}`);
+  /*
+   * Installs the target at `version` through VS Code, which pins it. Resolves to null once that version is installed
+   * and pinned, or to the reason it is not. The command can throw after the install itself is done: in a remote window
+   * VS Code goes on to install the extension's UI members on the local machine, and an error there is the command's
+   * error. It can also not come back at all. So what decides is the install's metadata, read after the command ends,
+   * or after INSTALL_WAIT_MS without an answer.
+   */
+  const install = async (inst, version) => {
+    let said = '';
+    await Promise.race([
+      Promise.resolve(vscode.commands.executeCommand('workbench.extensions.installExtension', `${target.id}@${version}`))
+        .catch((e) => { said = e && e.message ? e.message : String(e); }),
+      new Promise((r) => { const tm = setTimeout(() => { said = said || `VS Code did not finish within ${Math.round(INSTALL_WAIT_MS / 60000)} minutes`; r(); }, INSTALL_WAIT_MS); if (tm.unref) tm.unref(); }),
+    ]);
+    const meta = versionMeta(inst.dir, target.id, version);
+    if (meta && meta.pinned === true) {
+      if (said) log(`update hold: the install of ${target.id} ${version} said "${said}", and it is installed and pinned`);
+      return null;
+    }
+    return said || (meta ? `${target.id} ${version} is installed but not pinned` : `${target.id} ${version} is not installed`);
+  };
   const focused = () => !vscode.window.state || vscode.window.state.focused !== false;
 
   /* The question, and the answer written to the setting; dismissed, the setting stays as it is. */
@@ -419,7 +452,8 @@ function create(opts) {
   async function pin(inst, meta) {
     if (meta && meta.pinned === true) return true;
     log(`update hold: pinning ${target.id} at ${inst.version}`);
-    await install(inst.version);
+    const failed = await install(inst, inst.version);
+    if (failed) log(`update hold: pinning ${target.id} ${inst.version}: ${failed}`);
     const after = installMeta(inst.dir);
     const pinned = !after || after.pinned === true;
     change((s) => { s.pinned = { version: inst.version, at: Date.now(), confirmed: !!after && after.pinned === true }; });
@@ -483,10 +517,9 @@ function create(opts) {
       }
       change((x) => { x.checkedAt = Date.now(); x.checkedWith = plusVersion; x.newest = verdict; });
       if (verdict.ok) {
-        try {
-          await install(next.version);
-        } catch (e) {
-          info(t(T.failed, inst.version, next.version, e && e.message ? e.message : String(e)));
+        const failed = await install(inst, next.version);
+        if (failed) {
+          info(t(T.failed, inst.version, next.version, failed));
           return statusLine();
         }
         change((x) => { x.installed = { version: next.version, at: Date.now() }; x.pinned = { version: next.version, at: Date.now(), confirmed: true }; });
@@ -583,4 +616,4 @@ function create(opts) {
   return { start, checkNow, statusLine, settingChanged, dispose, cycle };
 }
 
-module.exports = { create, choose, engineAdmits, hostPlatform, cmp, zipEntries, zipFile, readPackage, installMeta, request, newest, T, EVERY_MS };
+module.exports = { create, choose, engineAdmits, hostPlatform, cmp, zipEntries, zipFile, readPackage, installMeta, versionMeta, request, newest, T, EVERY_MS };

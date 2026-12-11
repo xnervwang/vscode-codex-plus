@@ -140,9 +140,10 @@ module.exports = async ({ eq, tmp, root }) => {
     commands: { executeCommand: async (c, arg) => {
       commands.push([c, arg]);
       if (c === 'workbench.extensions.installExtension') {
-        if (installFails) throw new Error(installFails);
+        if (installFails && !installFails.startsWith('after: ')) throw new Error(installFails);
         const v = String(arg).split('@')[1];
         if (v === codex) { pinned = true; writeMeta(); } else { const keep = codex; codex = v; pinned = true; writeMeta(); codex = keep; }
+        if (installFails) throw new Error(installFails.slice('after: '.length));
       }
     } },
   };
@@ -222,6 +223,15 @@ module.exports = async ({ eq, tmp, root }) => {
     await f.cycle();
     eq(notices.map(([text]) => text), ['Codex Plus could not install Codex 26.1211.10000: network is down. Codex stays at 26.1210.10000, and Codex Plus will try again at its next check.'],
       'an install that fails says so with its error, and that Codex stays where it is');
+    // VS Code says the install failed after it was done, as when it goes on to install the extension's UI members on the
+    // local machine of a remote window and that fails.
+    codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1212.10000', 'linux-x64')]; notices.length = 0;
+    installFails = 'after: Signature verification failed for openai.codex-audio';
+    const f2 = make('1.23.3');
+    await f2.cycle();
+    eq(notices.map(([text]) => text.slice(0, 55)), ['Codex was updated from 26.1210.10000 to 26.1212.10000, '],
+      'an install VS Code says failed after the version it asked for was installed and pinned counts as done, the error kept for the log');
+    f2.dispose();
     installFails = '';
     // Asked at a first start and answered no: only the question, and the setting is off.
     const asked2 = tmp('update-store-no');
