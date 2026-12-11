@@ -145,7 +145,7 @@ Codex Plus checks whether each patch would apply to the newer version once insta
 
 You can update Codex manually at any time, and Codex Plus will not roll it back. If you check "Auto Update" for Codex in the Extensions view, Codex Plus turns off `codexPlus.manageCodexUpdates` and notifies you.
 
-Turning the setting off or uninstalling Codex Plus leaves Codex at its installed version. To resume VS Code's automatic updates, right-click Codex in the Extensions view and check "Auto Update". When you turn the setting off, the notification has a button that opens Codex's page in the Extensions view.
+Turning the setting off or uninstalling Codex Plus leaves Codex at its installed version. To resume VS Code's automatic updates, right-click Codex in the Extensions view and check "Auto Update". When you turn the setting off, the notification has a button that shows Codex in the Extensions view.
 
 `Codex Plus: Check for Codex Updates` checks immediately and offers to turn the setting on if it is off. `Show Status` has a line that shows whether the setting is on. When it is on, the same line shows the installed Codex version and whether a newer version is waiting.
 

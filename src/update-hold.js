@@ -54,7 +54,7 @@ const T = {
     + 'supports {3}, then {0} updates it. You can still update manually.',
   off: '{0} no longer manages updates for {1}. {1} stays at {2}. To have VS Code update it again, right-click {1} in the '
     + 'Extensions view and check "Auto Update".',
-  open: 'Open Extension Page',
+  open: 'Show in Extensions',
   unpinned: '{0} detected that you checked "Auto Update" for {1}. {0} stopped managing updates for {1} and turned the '
     + 'setting off. VS Code now updates {1} automatically.',
   failed: '{0} could not install {1} {3}: {4}. {1} stays at {2}, and {0} will try again at its next check.',
@@ -548,7 +548,8 @@ function create(opts) {
     const inst = installed();
     const open = t(T.open);
     Promise.resolve(info(t(T.off, inst ? inst.version : ''), open)).then((p) => {
-      if (p === open) vscode.commands.executeCommand('extension.open', target.id);
+      // The Extensions view listing the target, where its context menu has Auto Update. Its page would need the Marketplace.
+      if (p === open) vscode.commands.executeCommand('workbench.extensions.search', `@id:${target.id}`);
     }, () => {});
   }
 

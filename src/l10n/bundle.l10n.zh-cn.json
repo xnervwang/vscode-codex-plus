@@ -18,12 +18,12 @@
   "Reload Window": "重新加载窗口",
   "{1} {3} is available, but {0} does not support it yet. {1} stays at {2} until you install a {0} release that supports {3}, then {0} updates it. You can still update manually.": "{1} 有新版本 {3}，但 {0} 还不支持。{1} 会先停在 {2}，等你安装支持 {3} 的 {0} 版本后，再由 {0} 来更新。你还是可以手动更新。",
   "{0} no longer manages updates for {1}. {1} stays at {2}. To have VS Code update it again, right-click {1} in the Extensions view and check \"Auto Update\".": "{0} 不再管理 {1} 的更新。{1} 会停在 {2}。想让 VS Code 重新自动更新 {1}，请在「扩展」视图中右键点击 {1} 并勾选「自动更新」。",
-  "Open Extension Page": "打开扩展页面",
   "{0} detected that you checked \"Auto Update\" for {1}. {0} stopped managing updates for {1} and turned the setting off. VS Code now updates {1} automatically.": "{0} 检测到你为 {1} 勾选了「自动更新」，已停止管理 {1} 的更新并关闭了对应的设置。现在由 VS Code 自动更新 {1}。",
   "{0} could not install {1} {3}: {4}. {1} stays at {2}, and {0} will try again at its next check.": "{0} 安装 {1} {3} 失败：{4}。{1} 会停在 {2}，{0} 下次检查时会重试。",
   "Managed {1} updates: Off": "{1} 更新管理: 关闭",
   "Managed {1} updates: On, {2} is the latest version": "{1} 更新管理: 开启，{2} 已是最新版本",
   "Managed {1} updates: On, checking {3}": "{1} 更新管理: 开启，正在检查 {3}",
   "Managed {1} updates: On, staying at {2} until a {0} release that supports {3} is installed": "{1} 更新管理: 开启，停在 {2}，直到安装支持 {3} 的 {0} 版本",
-  "Managed {1} updates: On, {3} installed; reload the window": "{1} 更新管理: 开启，已安装 {3}，需要重新加载窗口"
+  "Managed {1} updates: On, {3} installed; reload the window": "{1} 更新管理: 开启，已安装 {3}，需要重新加载窗口",
+  "Show in Extensions": "在扩展视图中显示"
 }

@@ -213,9 +213,9 @@ module.exports = async ({ eq, tmp, root }) => {
     await vs.workspace.getConfiguration('codexPlus').update('manageCodexUpdates', false);
     await new Promise((r) => setTimeout(r, 30));
     const off = notices.find(([text]) => /^Codex Plus no longer manages updates for Codex\. Codex stays at 26\.1210\.10000\. To have VS Code update it again, right-click Codex/.test(text));
-    eq([!!off, off && off[1], commands.filter(([cmd]) => cmd === 'extension.open').map(([, x]) => x), e.statusLine()],
-      [true, ['Open Extension Page'], [ID], 'Managed Codex updates: Off'],
-      'turning it off says that Codex stays at its version and where to check Auto Update, and the button opens Codex\'s page');
+    eq([!!off, off && off[1], commands.filter(([cmd]) => cmd === 'workbench.extensions.search').map(([, x]) => x), e.statusLine()],
+      [true, ['Show in Extensions'], [`@id:${ID}`], 'Managed Codex updates: Off'],
+      'turning it off says that Codex stays at its version and where to check Auto Update, and the button lists Codex in the Extensions view');
     // An install that fails.
     setting = true; codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1211.10000', 'linux-x64')]; notices.length = 0; installFails = 'network is down';
     const f = make('1.23.2');

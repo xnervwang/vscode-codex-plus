@@ -7804,20 +7804,22 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const pkg = gallery.seen.filter((r) => r.url === '/codex.vsix');
       check(gallery.seen.some((r) => r.method === 'POST') && pkg.length > 0 && pkg.every((r) => /^bytes=/.test(r.range)),
         'the Marketplace is asked, and the package is read by byte range only, never downloaded whole', gallery.seen);
-      /* Off again, in the window with the focus: where to check Auto Update, and a button to Codex's page. */
+      /* Off again, in the window with the focus: where to check Auto Update, and a button to Codex's row in the Extensions
+         view, whose context menu has Auto Update. */
       await page.bringToFront().catch(() => {});
       if (!await until(() => focused(), 5000, 500)) note('this window does not have the focus, so turning managed updates off says nothing here');
       else {
         await setting('manageCodexUpdates', false);
         const off = `Codex Plus no longer manages updates for Codex. Codex stays at ${installed}.`;
         if (check(!!await shown(off, 15000), 'turning it off says that Codex stays at its version, and where to check Auto Update', await toasts())) {
-          await click(off, 'Open Extension Page');
-          /* extension.open looks the extension up in the Marketplace before it opens the page, and this window cannot reach
-             the Marketplace. */
-          if (!await until(async () => (await tabs()).some((g) => g.tabs.some((t) => /^Extension: Codex/.test(t.label))), 30000, 500)) {
-            note('Open Extension Page opened no page in 30 s: VS Code looks Codex up in the Marketplace first, which this window cannot reach');
-          } else check(true, 'its Open Extension Page button opens Codex\'s page in the Extensions view');
-          check(!await toastWith(off).isVisible().catch(() => false), 'and the button closes the notification');
+          await click(off, 'Show in Extensions');
+          const listed = await until(() => page.evaluate(() => {
+            const v = document.querySelector('.extensions-viewlet');
+            const rows = v && v.offsetParent ? [...v.querySelectorAll('.extension-list-item .name')].map((n) => n.textContent.trim()) : [];
+            return rows.some((r) => /^Codex\b/.test(r)) && rows;
+          }), 15000, 300);
+          check(!!listed, 'its Show in Extensions button opens the Extensions view with Codex listed, where its context menu has Auto Update', listed);
+          await exec('workbench.action.closeSidebar').catch(() => {});
         }
       }
       await setting('manageCodexUpdates', false);
