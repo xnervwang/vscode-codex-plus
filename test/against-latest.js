@@ -22,9 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const host = require('../src/host');
-const page = require('../src/webview-inject');
-const manifest = require('../src/manifest');
+const build = require('../src/build-check');
 const pageCode = require('../src/page-code');
 const supported = require('../src/supported');
 const known = require('../src/protocol-known');
@@ -79,34 +77,17 @@ async function newest() {
     const vsix = path.join(work, 'codex.vsix');
     fs.writeFileSync(vsix, Buffer.from(await res.arrayBuffer()));
     execFileSync('unzip', ['-q', vsix, 'extension/out/extension.js', 'extension/webview/index.html', 'extension/package.json', '-d', work], { stdio: 'ignore' });
-    const dir = path.join(work, 'extension');
-    const hostText = fs.readFileSync(host.targetFile(dir), 'utf8');
-    const h = host.patchSource(hostText);
-    if (h.error) { failed++; console.log(`FAIL  host: ${h.error}`); }
-    else if (!h.skipped.length) console.log(`ok    host: every edit matches once (${h.chosen.map((c) => c.name).join(', ')}) and parses`);
-    /* Users would get the patch without an optional group that does not fit, with only a line in the log to say so. */
-    for (const s of (h.skipped || [])) { failed++; console.log(`FAIL  host: the optional group "${s.name}" would be left out: ${s.error}`); }
-    const taken = [...new Set([...hostText.matchAll(new RegExp(`(?:^|[^\\w$])(${host.LOCAL_PREFIX}[A-Z][\\w$]*)`, 'g'))].map((x) => x[1]))];
-    if (taken.length) { failed++; console.log(`FAIL  names: this build has its own ${taken.join(', ')}, which the host edits' prefix ${host.LOCAL_PREFIX} was to keep clear of`); }
-    else console.log(`ok    names: no name in this build starts with ${host.LOCAL_PREFIX}, the prefix of the names the host edits declare`);
-    const p = page.patchSource(fs.readFileSync(page.targetFile(dir), 'utf8'));
-    if (p.error) { failed++; console.log(`FAIL  page: ${p.error}`); } else console.log('ok    page: the script tag goes in ahead of the entry script');
-    const m = manifest.patchSource(fs.readFileSync(manifest.targetFile(dir), 'utf8'));
-    if (m.error) { failed++; console.log(`FAIL  manifest: ${m.error}`); } else console.log('ok    manifest: the tab bar button gets its "when", and the result is JSON');
-    /* What it can wait on. A name in neither list fails, printed so that it can be looked up and added to one. */
     try {
       execFileSync('unzip', ['-q', vsix, 'extension/webview/assets/*.js', 'extension/bin/*/codex', 'extension/bin/*/codex.exe', '-d', work], { stdio: 'ignore' });
     } catch (_) { /* a pattern matching nothing, the .exe on any platform but Windows, is not an error here */ }
-    const folds = await pageCode.holders(dir);
-    if (folds.length !== 1) { failed++; console.log(`FAIL  page code: the fold of a user message is in ${folds.length} files, expected one`); }
-    else {
-      const pc = pageCode.patchSource(fs.readFileSync(folds[0], 'utf8'));
-      const at = path.basename(folds[0]);
-      const listed = pageCode.KNOWN.some((k) => at.startsWith(`${k}.`));
-      if (pc.error) { failed++; console.log(`FAIL  page code: ${pc.error}`); }
-      else console.log(`ok    page code: the fold of a user message is in ${at}${listed ? '' : ', a number KNOWN in src/page-code.js does not list yet'}`);
-    }
-    /* Codex keeps its question tool names in the page code under assets/async. */
+    const dir = path.join(work, 'extension');
+    /* The same checks the managed updates of Codex run on a new build before installing it, given every file the fold
+       can be in rather than a few picked by size. */
+    const files = new Map([build.HOST, build.PAGE, build.MANIFEST].map((p) => [p, fs.readFileSync(path.join(dir, p), 'utf8')]));
+    for (const f of await pageCode.holders(dir)) files.set(path.relative(dir, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8'));
+    for (const l of build.check(files)) { if (!l.ok) failed++; console.log(`${l.ok ? 'ok    ' : 'FAIL  '}${l.text}`); }
+    /* What it can wait on. A name in neither list fails, printed so that it can be looked up and added to one. Codex
+       keeps its question tool names in the page code under assets/async. */
     const text = [path.join(dir, 'webview', 'assets'), path.join(dir, 'webview', 'assets', 'async')]
       .flatMap((d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((n) => n.endsWith('.js')).map((n) => fs.readFileSync(path.join(d, n), 'utf8')) : []))
       .join('\n');

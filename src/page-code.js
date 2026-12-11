@@ -64,8 +64,15 @@ function quick(dir) {
   return null;
 }
 
-/* When more than one file draws the label, only those with the edit's anchor count. A single file counts even without
-   it, so that a fold Codex has rewritten is reported as not supported yet. */
+/* Of [{ file, text }], the files with the fold. When more than one draws the label, only those with the edit's anchor
+   count. A single file counts even without it, so that a fold Codex has rewritten is reported as not supported yet. */
+function holdersAmong(list) {
+  const out = list.filter((f) => f.text.includes(KEY))
+    /* A file this extension patched no longer has the shape the edit anchors on, but it is still the one with the fold. */
+    .map((f) => ({ file: f.file, anchored: f.text.includes(ANY_MARK) || new RegExp(EDITS[0].re.source).test(f.text) }));
+  return (out.length > 1 ? out.filter((h) => h.anchored) : out).map((h) => h.file);
+}
+
 async function holders(dir) {
   const out = [];
   for (const d of folders(dir)) {
@@ -75,11 +82,11 @@ async function holders(dir) {
       if (!n.endsWith('.js')) continue;
       let text = '';
       try { text = await fs.promises.readFile(path.join(d, n), 'utf8'); } catch (_) { continue; }
-      /* A file this extension patched no longer has the shape the edit anchors on, but it is still the one with the fold. */
-      if (text.includes(KEY)) out.push({ file: path.join(d, n), anchored: text.includes(ANY_MARK) || new RegExp(EDITS[0].re.source).test(text) });
+      /* Only the files with the label are kept, so that the whole page code is not held in memory at once. */
+      if (text.includes(KEY)) out.push({ file: path.join(d, n), text });
     }
   }
-  return (out.length > 1 ? out.filter((h) => h.anchored) : out).map((h) => h.file);
+  return holdersAmong(out);
 }
 
 /** Whether prepare() would answer without reading every file. */
@@ -130,5 +137,5 @@ const target = patchTarget({
 
 module.exports = {
   id: 'openai.chatgpt', name: 'Codex page code', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, KEY, KNOWN, EDITS,
-  patchSource, usableBackup, located, prepare, holders, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
+  patchSource, usableBackup, located, prepare, holders, holdersAmong, quick, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
 };
