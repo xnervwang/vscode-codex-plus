@@ -154,7 +154,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const gallerySeen = [];
   let marketList = [ver('26.1209.22210', 'linux-x64')];
   let fits = true;
-  const ctx = (version) => ({ globalStorageUri: { fsPath: plusStore }, extension: { packageJSON: { version } } });
+  const PLUS = 'xnervwang.codex-plus';
+  const pins = require('../../src/update-hold-pin');
+  const ctx = (version) => ({ globalStorageUri: { fsPath: plusStore }, extension: { id: PLUS, packageJSON: { version } } });
+  const recorded = () => { const r = pins.read(exts, PLUS); return r && [r.target, r.version]; };
   const make = (version = '1.23.0') => {
     const o = codexUpdates.options({ vscode: vs, context: ctx(version), codexDir, log: () => {},
       info: async (text, ...buttons) => { notices.push([text, buttons]); return answerWith(text, buttons); } });
@@ -183,6 +186,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [true, true, ['Reload Window'], 'Managed Codex updates: On, 26.1209.22210 installed; reload the window'],
       'a newer version the patches fit is installed pinned, and a notice and the status line ask for a reload');
     eq(gallerySeen.every((u) => u === 'https://gallery.example' || u.startsWith('https://cdn.example/')), true, 'nothing is fetched but the Marketplace\'s answer and the package');
+    eq(recorded(), [ID, '26.1209.22210'], 'the pin put on a Codex that had none is recorded beside extensions.json, with the version installed after it');
     // Reloaded onto 26.1209.22210; then 26.1210.10000 comes out, which does not fit.
     codex = '26.1209.22210'; pinned = true; writeMeta(); notices.length = 0; commands.length = 0; gallerySeen.length = 0;
     marketList = [ver('26.1210.10000', 'linux-x64')]; fits = false;
@@ -199,6 +203,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await d.cycle();
     eq([commands.map(([, x]) => x), notices.some(([text]) => /updated from 26\.1209\.22210 to 26\.1210\.10000/.test(text))], [[`${ID}@26.1210.10000`], true],
       'once Codex Plus itself changes version, the waiting version is tried again at once, and installed when it fits');
+    eq(recorded(), [ID, '26.1210.10000'], 'the record follows each version installed');
     // The user checks Auto Update on 26.1210.10000, with two windows open.
     a.dispose(); b.dispose();
     codex = '26.1210.10000'; pinned = false; writeMeta(); notices.length = 0; commands.length = 0;
@@ -210,6 +215,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([setting, notices.map(([text]) => text.slice(0, 50)), commands.length],
       [false, ['Codex Plus detected that you checked "Auto Update"'], 0],
       'checking Auto Update after the pin turns the setting off, with one notice in one window, and Codex is not pinned again');
+    eq(recorded(), null, 'and the record of the pin is deleted, since the user took the pin off');
     // Turned on again by the user, then off, in the one window left.
     other.dispose();
     notices.length = 0; commands.length = 0;
@@ -261,6 +267,27 @@ module.exports = async ({ eq, tmp, root }) => {
     waitingReload.dispose();
     eq([commands.length, gallerySeen.length], [0, 0], 'while a newer version waits for the reload, the older one running is not installed again and the Marketplace is not asked');
     installFails = '';
+    // A Codex pinned already when management starts has no record; one updated by hand, which keeps its pin, moves the
+    // record along; one put back to an older version by hand is the user's pin.
+    const pinStore = tmp('update-store-pins');
+    const pinsCtx = { globalStorageUri: { fsPath: pinStore }, extension: { id: PLUS, packageJSON: { version: '1.23.6' } } };
+    const makeIn = () => uh.create(Object.assign(codexUpdates.options({ vscode: vs, context: pinsCtx, codexDir, log: () => {}, info: async () => undefined }),
+      { trial: () => ({ ok: false, problems: [] }), http: async () => answer([]), envPrefix: 'CODEX_PLUS_TEST_NOPE', listen: true }));
+    eq(recorded(), [ID, '26.1213.10000'], 'turned on again after the user took the pin off, Codex Plus records the pin it puts on again, '
+      + 'and the record follows the versions installed after it');
+    pins.forget(exts, PLUS);
+    codex = '26.1213.10000'; pinned = true; writeMeta(); commands.length = 0;
+    const p1 = makeIn();
+    await p1.cycle({ force: true });
+    eq([recorded(), commands.length], [null, 0], 'a Codex pinned before management starts is not installed again and gets no record');
+    pins.remember(exts, PLUS, ID, '26.1213.10000');
+    codex = '26.1214.10000'; pinned = true; writeMeta();
+    await p1.cycle({ force: true });
+    eq(recorded(), [ID, '26.1214.10000'], 'a newer version installed by hand, pinned as Update keeps it, moves the record to it');
+    codex = '26.1213.10000'; pinned = true; writeMeta();
+    await p1.cycle({ force: true });
+    eq(recorded(), null, 'an older version installed by hand is the user\'s pin, and the record is deleted');
+    p1.dispose();
     // Asked at a first start and answered no: only the question, and the setting is off.
     const asked2 = tmp('update-store-no');
     setting = undefined; notices.length = 0;

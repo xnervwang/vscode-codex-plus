@@ -11,7 +11,8 @@
  * automatic updates pass that extension over, and the user can still update it by hand. For the version already
  * installed VS Code only writes the pin into the install's metadata, without downloading anything. The user removes
  * the pin by checking "Auto Update" in the extension's context menu. No command does that for another extension, so
- * when the user turns this feature off, this extension can only tell them where to do it.
+ * when the user turns this feature off, this extension can only tell them where to do it. A pin this extension put on a
+ * target that had none is recorded, and this extension's uninstall hook takes it off (src/update-hold-pin.js).
  *
  * A check asks the Marketplace for the newest version of the target. When it is newer than the one installed, the
  * check reads the files the patches change out of its package, with byte ranges where the server allows them and from
@@ -28,6 +29,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const lock = require('./file-lock');
+const pins = require('./update-hold-pin');
 
 const GALLERY = 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery';
 const EVERY_MS = 4 * 60 * 60 * 1000;
@@ -364,6 +366,12 @@ function create(opts) {
   const pollMs = Number(env('UPDATE_POLL_MS')) > 0 ? Number(env('UPDATE_POLL_MS')) : INSTALL_POLL_MS;
   const plusVersion = String((context.extension && context.extension.packageJSON && context.extension.packageJSON.version) || '');
   const home = context.globalStorageUri.fsPath;
+  const plusId = String((context.extension && context.extension.id) || '');
+  /* The record of the pin (src/update-hold-pin.js), in the extensions folder the target is installed in. */
+  const record = (inst, fn) => {
+    if (!plusId) return;
+    try { fn(path.dirname(inst.dir)); } catch (e) { log(`update hold: the record of the pin was not written: ${e.message}`); }
+  };
   const stateFile = path.join(home, 'update-hold.json');
   const askedFile = path.join(home, 'update-hold.asked');
   const [section, ...rest] = setting.split('.');
@@ -472,6 +480,7 @@ function create(opts) {
     if (failed) log(`update hold: pinning ${target.id} ${inst.version}: ${failed}`);
     const after = installMeta(inst.dir);
     const pinned = !after || after.pinned === true;
+    if (meta && after && after.pinned === true) record(inst, (dir) => pins.remember(dir, plusId, target.id, inst.version));
     change((s) => { s.pinned = { version: inst.version, at: Date.now(), confirmed: !!after && after.pinned === true }; });
     if (!pinned) log(`update hold: ${target.id} ${inst.version} is still not pinned after the install`);
     return pinned;
@@ -498,9 +507,16 @@ function create(opts) {
       if (s.pinned && s.pinned.confirmed && meta && meta.pinned === false && cmp(inst.version, s.pinned.version) >= 0) {
         offByUs = true;
         change((x) => { delete x.pinned; x.offByUsAt = Date.now(); });
+        record(inst, (dir) => pins.forget(dir, plusId));
         await vscode.workspace.getConfiguration(section).update(key, false, vscode.ConfigurationTarget.Global);
         info(t(T.unpinned));
         return statusLine();
+      }
+      // Another version, still pinned, was installed by hand: a newer one through Update, which keeps the pin it had, an
+      // older one picked by the user, whose pin is theirs.
+      const rec = plusId ? pins.read(path.dirname(inst.dir), plusId) : null;
+      if (rec && meta && meta.pinned === true && rec.version !== inst.version) {
+        record(inst, (dir) => (cmp(inst.version, rec.version) > 0 ? pins.moved(dir, plusId, inst.version) : pins.forget(dir, plusId)));
       }
       if (!meta || meta.pinned !== true) {
         try { await pin(inst, meta); } catch (e) { log(`update hold: pinning failed: ${e.message}`); }
@@ -542,6 +558,7 @@ function create(opts) {
           return statusLine();
         }
         change((x) => { x.installed = { version: next.version, at: Date.now() }; x.pinned = { version: next.version, at: Date.now(), confirmed: true }; });
+        record(inst, (dir) => pins.moved(dir, plusId, next.version));
         const reload = t(T.reload);
         Promise.resolve(info(t(T.updated, inst.version, next.version), reload)).then((p) => {
           if (p === reload) vscode.commands.executeCommand('workbench.action.reloadWindow');
