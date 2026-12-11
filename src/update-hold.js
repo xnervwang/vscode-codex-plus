@@ -50,7 +50,7 @@ const INSTALL_POLL_MS = 5000;
 const T = {
   ask: 'Let {0} manage updates for {1}? VS Code will stop updating {1} automatically, and {0} will check each new '
     + 'version against its patches and install it if they fit. You can still update manually. If you uninstall {0}, '
-    + '{1} stays at its installed version until you right-click {1} in the Extensions view and check "Auto Update".',
+    + 'VS Code resumes automatic updates for {1}.',
   yes: 'Manage Updates',
   no: 'Keep Automatic Updates',
   updated: '{1} was updated from {2} to {3}, which {0} supports. Reload the window to use the new version.',
