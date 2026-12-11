@@ -97,6 +97,8 @@ jobs:
   # earlier steps they rely on. A run by hand that gives `steps` has one job per system instead, as shard 0.
   run:
     needs: package
+    # A run by hand for the uninstall check alone (the unpin job below) skips the window test.
+    if: ${{ inputs.steps != 'unpin' }}
     strategy:
       fail-fast: false
       matrix:
@@ -153,4 +155,42 @@ jobs:
         with:
           name: vscode-${{ runner.os }}-${{ matrix.shard }}
           path: vscode-results
+          if-no-files-found: warn
+
+  # Uninstalling Codex Plus gives Codex back to VS Code's automatic updates (test/vscode/unpin.js). It needs the real
+  # Marketplace, so unlike the window test it runs with the network on, and it starts VS Code nine times on each system.
+  # It runs whenever the window test runs them all, and by hand when `steps` mentions unpin.
+  unpin:
+    needs: package
+    if: ${{ !inputs.steps || contains(inputs.steps, 'unpin') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os && inputs.os != 'all' && format('["{0}"]', inputs.os) || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+      - name: Install the test runner
+        shell: bash
+        run: npm install --no-save --no-package-lock @vscode/test-electron@3
+      - name: Uninstall and check Codex's updates
+        if: runner.os == 'Linux'
+        shell: bash
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' node test/vscode/unpin.js extension.vsix core.vsix --out unpin-results
+      - name: Uninstall and check Codex's updates
+        if: runner.os != 'Linux'
+        shell: bash
+        run: node test/vscode/unpin.js extension.vsix core.vsix --out unpin-results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unpin-${{ runner.os }}
+          path: unpin-results
           if-no-files-found: warn
