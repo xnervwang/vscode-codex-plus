@@ -7689,7 +7689,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const dir = vscode.extensions.getExtension('openai.chatgpt').extensionPath, file = host.targetFile(dir);
         host.restore(dir);
         const pristine = fs.readFileSync(file, 'utf8');
-        const deaf = pristine.replace(/(async handleMessage\\([\\w$]+,[\\w$]+\\)\\{)switch\\(/, '$1;switch(');
+        const deaf = pristine.replace(/(async handleMessage\\([\\w$]+,[\\w$]+\\)\\{)(switch\\(|if\\(!)/, '$1;$2');
         if (deaf === pristine) return { error: 'no page message switch of the shape the edit knows' };
         fs.writeFileSync(file + '.ui-pristine', pristine);
         fs.writeFileSync(file, deaf);
