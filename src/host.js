@@ -186,9 +186,9 @@ const EDITS = [
     ],
   },
   /*
-   * The page's messages to the host. Up to 26.1204 "ready" opens the switch, from 26.1106 sharing its break with
-   * "request-app-server-state"; from 26.1209 a test ahead of the switch drops those and the other messages the host
-   * ignores, and this extension's type is not among them.
+   * The page's messages to the host. Up to 26.1204 the switch opens with "ready", which from 26.1106 shares its break
+   * with "request-app-server-state". 26.1209 added a test ahead of the switch that drops those and the other messages
+   * the host ignores; this extension's type is not among them.
    */
   {
     name: 'page messages',

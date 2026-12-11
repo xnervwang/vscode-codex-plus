@@ -112,15 +112,15 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   }
 
   {
-    /* From 26.1209 a second method of that name wraps the store's and takes options; only the store's is patched. */
+    /* 26.1209 added a wrapper of the same name that takes options. */
     const wrapper = 'class W{retainActiveConversation(t,r){this.assertActive();let n=this.store.retainActiveConversation(t,(on)=>{});return n}}';
     const r = applyEdits(`${wrapper}class S{retainActiveConversation(t,r){let n=this.interests.get(t)??new Set;this.interests.set(t,n);return r(!0),()=>{}}}`,
       host.EDITS.filter((e) => e.name === 'window broadcasts'), 'Codex');
     eq([r.error || '', !!r.out && r.out.startsWith(wrapper), !!r.out && r.out.slice(wrapper.length).includes('__codexExtrasBroadcast')],
-      ['', true, true], 'window broadcasts, 26.1209\'s shape: of the two methods of that name, the store\'s is the one patched');
+      ['', true, true], 'window broadcasts, 26.1209\'s shape: only the store\'s retainActiveConversation is patched');
   }
   {
-    /* From 26.1209 a test ahead of the switch drops the messages the host ignores, "ready" among them. */
+    /* In 26.1209 a test ahead of the switch drops "ready" and the other messages the host ignores. */
     const src = 'const IGNORED=new Set(["ready","request-app-server-state"]);function skip(e){return IGNORED.has(e.type)}'
       + 'class P{async handleMessage(e,r){if(!skip(r))switch(r.type){case"persisted-atom-sync-request":{this.syncs++;break}case"persisted-atom-reset":{await this.reset();break}}}reset(){this.resets++}}';
     const r = applyEdits(src, pageMessages, 'Codex');
@@ -138,7 +138,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       counts = [p.syncs, p.resets];
     }
     eq([r.error || '', got, counts], ['', [['w', 'codex-extras']], [1, 1]],
-      '26.1209\'s shape: the page messages edit gets this extension\'s messages past the test that drops "ready", and Codex\'s own cases still run');
+      '26.1209\'s shape: the edit\'s case is reached past the test that drops "ready", and Codex\'s own cases still run');
   }
 
   /* Apply and restore on a copy, never on the installed files. */
