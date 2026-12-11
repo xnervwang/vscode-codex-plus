@@ -16,8 +16,9 @@
  * from this extension's folder in that same extensions folder, and VS Code deletes the extension's global storage after
  * the hook has run, so the record is not kept there.
  *
- * restore() takes the pin off only while the installed version is the recorded one and is still pinned. Otherwise the
- * user installed another version or checked Auto Update, and the pin, if there is one, is theirs. VS Code stores an
+ * restore() takes the pin off while the installed version is still pinned and is not older than the recorded one. A newer
+ * one was installed by hand through Update, which keeps the pin the version before had. An older one is a version the
+ * user went back to, and its pin is theirs; so is the lack of one after the user checked Auto Update. VS Code stores an
  * unpinned extension without the pinned key, and restore() removes the key the same way.
  */
 const fs = require('fs');
@@ -25,6 +26,12 @@ const path = require('path');
 
 const fileOf = (extensionsDir, plusId) => path.join(extensionsDir, `.update-hold-${String(plusId).toLowerCase()}.json`);
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+/* Release versions only: the target's own versions are x.y.z. */
+const older = (a, b) => {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+};
 
 function read(extensionsDir, plusId) {
   try {
@@ -82,14 +89,15 @@ function restore({ extensionsDir, plusId, targetId }) {
     const file = path.join(extensionsDir, 'extensions.json');
     const list = JSON.parse(fs.readFileSync(file, 'utf8'));
     const mine = (Array.isArray(list) ? list : []).filter((e) => e && e.identifier && same(e.identifier.id, r.target));
-    const e = mine.find((x) => x.version === r.version);
-    if (!e) said = mine.length ? `${r.target} is at ${mine.map((x) => x.version).join(', ')}, not the ${r.version} recorded; its pin is left`
-      : `${r.target} is not installed`;
-    else if (!e.metadata || e.metadata.pinned !== true) said = `${r.target} ${r.version} is not pinned any more`;
+    const pinned = mine.filter((x) => x.metadata && x.metadata.pinned === true);
+    const e = pinned.find((x) => !older(x.version, r.version));
+    if (!mine.length) said = `${r.target} is not installed`;
+    else if (!pinned.length) said = `${r.target} ${mine.map((x) => x.version).join(', ')} is not pinned any more`;
+    else if (!e) said = `${r.target} is at ${pinned.map((x) => x.version).join(', ')}, older than the ${r.version} recorded; its pin is left`;
     else {
       delete e.metadata.pinned;
       replace(file, JSON.stringify(list));
-      said = `unpinned ${r.target} ${r.version}, so VS Code updates it automatically again`;
+      said = `unpinned ${r.target} ${e.version}, so VS Code updates it automatically again`;
     }
   } catch (err) {
     return `${r.target} could not be unpinned: ${(err && err.message) || err}`;

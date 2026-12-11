@@ -512,12 +512,6 @@ function create(opts) {
         info(t(T.unpinned));
         return statusLine();
       }
-      // Another version, still pinned, was installed by hand: a newer one through Update, which keeps the pin it had, an
-      // older one picked by the user, whose pin is theirs.
-      const rec = plusId ? pins.read(path.dirname(inst.dir), plusId) : null;
-      if (rec && meta && meta.pinned === true && rec.version !== inst.version) {
-        record(inst, (dir) => (cmp(inst.version, rec.version) > 0 ? pins.moved(dir, plusId, inst.version) : pins.forget(dir, plusId)));
-      }
       if (!meta || meta.pinned !== true) {
         try { await pin(inst, meta); } catch (e) { log(`update hold: pinning failed: ${e.message}`); }
       }

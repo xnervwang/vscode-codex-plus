@@ -42,10 +42,15 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const d2 = setup([entry('26.1210.10000', { pinned: true })]);
   pins.remember(d2, PLUS, ID, '26.1209.22210');
-  const before2 = fs.readFileSync(path.join(d2, 'extensions.json'), 'utf8');
-  eq([pins.restore({ extensionsDir: d2, plusId: PLUS, targetId: ID }), fs.readFileSync(path.join(d2, 'extensions.json'), 'utf8') === before2, pins.read(d2, PLUS)],
-    ['openai.chatgpt is at 26.1210.10000, not the 26.1209.22210 recorded; its pin is left', true, null],
-    'another version installed since is the user\'s, and its pin is left alone; the record is deleted');
+  eq([pins.restore({ extensionsDir: d2, plusId: PLUS, targetId: ID }), codexMeta(d2), pins.read(d2, PLUS)],
+    ['unpinned openai.chatgpt 26.1210.10000, so VS Code updates it automatically again', {}, null],
+    'a newer version installed by hand through Update, which keeps the pin the version before had, is unpinned too');
+  const d2b = setup([entry('26.1209.22210', { pinned: true })]);
+  pins.remember(d2b, PLUS, ID, '26.1210.10000');
+  const before2 = fs.readFileSync(path.join(d2b, 'extensions.json'), 'utf8');
+  eq([pins.restore({ extensionsDir: d2b, plusId: PLUS, targetId: ID }), fs.readFileSync(path.join(d2b, 'extensions.json'), 'utf8') === before2, pins.read(d2b, PLUS)],
+    ['openai.chatgpt is at 26.1209.22210, older than the 26.1210.10000 recorded; its pin is left', true, null],
+    'an older version the user went back to keeps its pin; the record is deleted');
 
   const d3 = setup([entry('26.1209.22210', { source: 'gallery' })]);
   pins.remember(d3, PLUS, ID, '26.1209.22210');

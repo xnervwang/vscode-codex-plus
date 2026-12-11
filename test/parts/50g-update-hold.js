@@ -267,8 +267,7 @@ module.exports = async ({ eq, tmp, root }) => {
     waitingReload.dispose();
     eq([commands.length, gallerySeen.length], [0, 0], 'while a newer version waits for the reload, the older one running is not installed again and the Marketplace is not asked');
     installFails = '';
-    // A Codex pinned already when management starts has no record; one updated by hand, which keeps its pin, moves the
-    // record along; one put back to an older version by hand is the user's pin.
+    // A Codex pinned already when management starts has no record.
     const pinStore = tmp('update-store-pins');
     const pinsCtx = { globalStorageUri: { fsPath: pinStore }, extension: { id: PLUS, packageJSON: { version: '1.23.6' } } };
     const makeIn = () => uh.create(Object.assign(codexUpdates.options({ vscode: vs, context: pinsCtx, codexDir, log: () => {}, info: async () => undefined }),
@@ -280,13 +279,6 @@ module.exports = async ({ eq, tmp, root }) => {
     const p1 = makeIn();
     await p1.cycle({ force: true });
     eq([recorded(), commands.length], [null, 0], 'a Codex pinned before management starts is not installed again and gets no record');
-    pins.remember(exts, PLUS, ID, '26.1213.10000');
-    codex = '26.1214.10000'; pinned = true; writeMeta();
-    await p1.cycle({ force: true });
-    eq(recorded(), [ID, '26.1214.10000'], 'a newer version installed by hand, pinned as Update keeps it, moves the record to it');
-    codex = '26.1213.10000'; pinned = true; writeMeta();
-    await p1.cycle({ force: true });
-    eq(recorded(), null, 'an older version installed by hand is the user\'s pin, and the record is deleted');
     p1.dispose();
     // Asked at a first start and answered no: only the question, and the setting is off.
     const asked2 = tmp('update-store-no');
