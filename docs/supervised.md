@@ -30,15 +30,15 @@ The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enable
 
 ## Model and effort
 
-For each Codex conversation a window shows, Codex Plus writes a model file beside the conversation's work plan. The file records the model and effort for the conversation's next message, the models it can switch to and the efforts available for each, and the last change a supervisor made. Supervisors can see the model and effort in their list of conversations and with `supervise_peek`.
+While a window shows a Codex conversation, Codex Plus writes a model file beside the conversation's work plan. The file records which model and effort the conversation will use for its next message. It also lists the other models the conversation can switch to, with the available efforts for each, and records the last change a supervisor made. Supervisors can see the model and effort in their list of conversations and with `supervise_peek`.
 
-When you ask, the supervisor leading the conversation can change its model and effort. Codex Plus changes the conversation's own settings in Codex, the same ones Codex's model picker changes, so the picker shows the new model. The change applies from the conversation's next message; a turn already running keeps the model it started with.
+When you ask, the supervisor leading the conversation can change its model and effort. Codex Plus updates the conversation's own settings in Codex, so the model picker shows the new model just as it does when you select one there yourself. The change applies from the conversation's next message; a turn already running keeps the model it started with.
 
 The window showing the conversation displays a notice, for example: Supervisor "Night desk" changed the model of "Port the importer" to GPT-6.3-Astra, effort low, as you asked. Codex Plus also writes a line to its output channel.
 
-If no window shows the conversation, Codex Plus keeps the choice and applies it when a window opens the conversation. That window then displays the notice.
+If no window shows the conversation, Codex Plus keeps the choice. When a window opens the conversation, Codex Plus applies the change and displays the notice there.
 
-If you then pick another model or effort yourself, Codex Plus removes the record of the supervisor's change from the model file.
+Picking another model or effort yourself clears the record of the supervisor's change from the model file.
 
 ## Closing the conversation's tabs
 

@@ -756,7 +756,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
         trusted() && enabled() && pluginLoaded() ? ['supervise'] : [], trusted() && enabled() && modelSetter ? ['setModel'] : []);
     },
-    /* A conversation's model and effort, changed at a supervisor's request at the user's word (src/model-file.js):
+    /* A conversation's model and effort, changed when a supervisor asks on the user's behalf (src/model-file.js):
        Agent Plus's setModel(sessionId, { model, effort, by, shown }). */
     setModel(sessionId, opts) {
       if (!modelSetter || !trusted() || !enabled()) return Promise.resolve({ outcome: 'refused', reason: 'this window does not change Codex models', model: '', effort: '', label: '', from: { model: '', effort: '' } });

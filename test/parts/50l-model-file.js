@@ -36,16 +36,15 @@ module.exports = async ({ eq, tmp }) => {
     'a model named with a provider\'s prefix is found by its name without it');
 
   const now = { model: 'gpt-6.1-sol', effort: 'ultra' };
-  eq([mf.decide(now, { model: 'gpt-6.3-astra', effort: 'high' }, choices), mf.decide(now, { effort: 'medium' }, choices),
-    mf.decide(now, { model: 'gpt-6.3-astra' }, choices), mf.decide(now, { model: 'gpt-6.1-sol', effort: 'ultra' }, choices).outcome,
-    mf.decide(now, { model: 'gpt-9' }, choices).outcome, mf.decide(now, { effort: 'low' }, choices).outcome, mf.decide(now, {}, choices).outcome,
-    mf.decide(now, { model: 'gpt-9', effort: 'x' }, null)],
-  [{ outcome: 'set', model: 'gpt-6.3-astra', effort: 'high' }, { outcome: 'set', model: 'gpt-6.1-sol', effort: 'medium' },
-    { outcome: 'set', model: 'gpt-6.3-astra', effort: 'low' }, 'unchanged', 'refused', 'refused', 'refused',
-    { outcome: 'set', model: 'gpt-9', effort: 'x' }],
-  'a request sets a model and an effort Codex lists for it; an effort alone keeps the model; a model alone keeps the effort, or takes the model\'s default '
-    + 'when it does not have that effort; the same settings are unchanged; a model or effort Codex does not list is refused, and so is a request for nothing; '
-    + 'with no list from Codex anything is taken');
+  eq(mf.decide(now, { model: 'gpt-6.3-astra', effort: 'high' }, choices), { outcome: 'set', model: 'gpt-6.3-astra', effort: 'high' },
+    'a request for a model and an effort Codex lists for it is set');
+  eq(mf.decide(now, { effort: 'medium' }, choices), { outcome: 'set', model: 'gpt-6.1-sol', effort: 'medium' }, 'an effort on its own keeps the model');
+  eq(mf.decide(now, { model: 'gpt-6.3-astra' }, choices), { outcome: 'set', model: 'gpt-6.3-astra', effort: 'low' },
+    'a model on its own takes its default effort when it lacks the current one');
+  eq([mf.decide(now, { model: 'gpt-6.1-sol', effort: 'ultra' }, choices).outcome, mf.decide(now, { model: 'gpt-9' }, choices).outcome,
+    mf.decide(now, { effort: 'low' }, choices).outcome, mf.decide(now, {}, choices).outcome], ['unchanged', 'refused', 'refused', 'refused'],
+  'asking for the current settings changes nothing, and a model or effort Codex does not list is refused, as is an empty request');
+  eq(mf.decide(now, { model: 'gpt-9', effort: 'x' }, null), { outcome: 'set', model: 'gpt-9', effort: 'x' }, 'with no list from Codex, any model and effort are taken');
   eq(/takes the efforts medium, ultra, not low/.test(mf.decide(now, { effort: 'low' }, choices).reason), true, 'a refusal names the efforts the model takes');
 
   /* A window's model files, with a stand-in app-server. */
@@ -87,7 +86,7 @@ module.exports = async ({ eq, tmp }) => {
   const set1 = read();
   eq([r1.outcome, r1.model, r1.effort, r1.label, r1.from, sent.filter(([m]) => m === 'thread/settings/update').map(([, p]) => p)],
     ['set', 'gpt-6.1-sol', 'medium', 'GPT-6.1-Sol', { model: 'gpt-6.3-astra', effort: 'medium' }, [{ threadId: id, model: 'gpt-6.1-sol', effort: 'medium' }]],
-    'setModel on a shown conversation sends thread/settings/update and answers set, with what it changed from');
+    'setModel on a shown conversation sends thread/settings/update, answers set and reports the settings before');
   eq([set1.model, set1.effort, set1.change && set1.change.by, set1.change && set1.change.byTitle, set1.change && set1.change.from],
     ['gpt-6.1-sol', 'medium', by.key, 'Plus supervisor', { model: 'gpt-6.3-astra', effort: 'medium' }],
     'and the model file has the change: who asked, and the model and effort before');
@@ -115,5 +114,5 @@ module.exports = async ({ eq, tmp }) => {
   await files.pass(true);
   eq([fs.existsSync(pending), sent.filter(([m]) => m === 'thread/settings/update').map(([, p]) => p), told.length, read().change && read().change.by],
     [false, [{ threadId: id, model: 'gpt-6.1-sol', effort: 'ultra' }], 1, by.key],
-    'once a window here shows it, the choice is sent, the kept file goes, and that window is told');
+    'once a window here shows it, the kept choice is sent and its file deleted, and that window shows the notice');
 };
