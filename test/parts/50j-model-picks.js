@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A model picked in a conversation kept to that conversation (src/model-picks.js): which config/batchWrite requests are
- * the page's write of the picked model as config.toml's default, that only those lose their edits, and that the write
+ * Codex's write of the picked model as config.toml's default, that only those lose their edits, and that the write
  * each Codex installed here builds has that shape. Codex's installed files are only read.
  */
 const fs = require('fs');
@@ -22,10 +22,22 @@ function codexInstalls() {
   return out;
 }
 
-/* The function in Codex's page code that builds the write of a default model: (model, effort, profile) => params. */
-const WRITER = /function\(([\w$]+),([\w$]+),([\w$]+)\)\{let ([\w$]+)=\3\?`profiles\.\$\{\3\}\.`:"";return\{edits:\[\{keyPath:`\$\{\4\}model`,value:\1,mergeStrategy:"upsert"\},\{keyPath:`\$\{\4\}model_reasoning_effort`,value:\2,mergeStrategy:"upsert"\}\],filePath:null,expectedVersion:null,reloadUserConfig:!0\}\}/;
+/* The function that builds the write of a default model, (model, effort, profile) => params: Codex's host has one, which
+   it sends, and its page code another. */
+const WRITER = /function(?:\s+[\w$]+)?\(([\w$]+),([\w$]+),([\w$]+)\)\{let ([\w$]+)=\3\?`profiles\.\$\{\3\}\.`:"";return\{edits:\[\{keyPath:`\$\{\4\}model`,value:\1,mergeStrategy:"upsert"\},\{keyPath:`\$\{\4\}model_reasoning_effort`,value:\2,mergeStrategy:"upsert"\}\],filePath:null,expectedVersion:null,reloadUserConfig:!0\}\}/;
 
-function writerIn(dir) {
+function writerOf(text) {
+  const m = WRITER.exec(text);
+  return m ? new Function(`return (${m[0].replace(/^function\s+[\w$]+/, 'function')})`)() : null;
+}
+function hostWriterIn(dir) {
+  const file = path.join(dir, 'out', 'extension.js');
+  for (const f of [`${file}.codex-extras-host.bak`, file]) {
+    try { return writerOf(fs.readFileSync(f, 'utf8')); } catch (_) { /* the next one */ }
+  }
+  return null;
+}
+function pageWriterIn(dir) {
   for (const d of [path.join(dir, 'webview', 'assets', 'async'), path.join(dir, 'webview', 'assets')]) {
     let names = [];
     try { names = fs.readdirSync(d); } catch (_) { continue; }
@@ -34,8 +46,8 @@ function writerIn(dir) {
       let text = '';
       try { text = fs.readFileSync(path.join(d, n), 'utf8'); } catch (_) { continue; }
       if (!text.includes('model_reasoning_effort`')) continue;
-      const m = WRITER.exec(text);
-      if (m) return new Function(`return (${m[0]})`)();
+      const w = writerOf(text);
+      if (w) return w;
     }
   }
   return null;
@@ -49,7 +61,7 @@ module.exports = async ({ eq, note }) => {
 
   const plain = write([edit('model', 'gpt-6.1-terra'), edit('model_reasoning_effort', 'medium')]);
   eq(picks.keepInConversation(plain), { model: 'gpt-6.1-terra', effort: 'medium', profile: null },
-    'the page\'s write of a picked model and effort as config.toml\'s default is recognised, with what it held');
+    'Codex\'s write of a picked model and effort as config.toml\'s default is recognised, with what it held');
   eq(plain.params, { edits: [], filePath: null, expectedVersion: null, reloadUserConfig: true },
     'and its edits are emptied, the rest of the request left as Codex sent it');
   eq([plain.id, plain.method], [7, 'config/batchWrite'], 'and the request keeps its id and method, so Codex still gets its answer');
@@ -82,12 +94,13 @@ module.exports = async ({ eq, note }) => {
   if (!installs.length) note('no Codex is installed here, so the shape of the write Codex builds was not read from its code');
   for (const dir of installs) {
     const name = path.basename(dir);
-    const build = writerIn(dir);
-    eq(typeof build, 'function', `${name}: its page code has the function that builds the write of a picked model as the default`);
-    if (typeof build !== 'function') continue;
-    const req = { id: 1, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', null) };
-    eq(picks.keepInConversation(req), { model: 'gpt-6.1-terra', effort: 'high', profile: null }, `${name}: the write it builds is recognised and emptied`);
-    const withProfile = { id: 2, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', 'work') };
-    eq(picks.writesDefault(withProfile), true, `${name}: and so is the one it builds under a profile`);
+    for (const [where, build] of [['host', hostWriterIn(dir)], ['page code', pageWriterIn(dir)]]) {
+      eq(typeof build, 'function', `${name}: its ${where} has the function that builds the write of a picked model as the default`);
+      if (typeof build !== 'function') continue;
+      const req = { id: 1, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', null) };
+      eq(picks.keepInConversation(req), { model: 'gpt-6.1-terra', effort: 'high', profile: null }, `${name}: the write its ${where} builds is recognised and emptied`);
+      const withProfile = { id: 2, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', 'work') };
+      eq(picks.writesDefault(withProfile), true, `${name}: and so is the one it builds under a profile`);
+    }
   }
 };
