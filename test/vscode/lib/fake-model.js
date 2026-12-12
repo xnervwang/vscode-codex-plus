@@ -39,11 +39,12 @@ function threadOf(body) {
 const BODIES_KEPT = 40;
 
 /* Patterns for the notes the work plan plugin's hooks add, matched by how each starts or what it asks for: the plan (inject-work-plan.py), the
-   brief's request for a status (plan_agent.py status_ahead), the time zone (tell-time-zone.py) and the images in replies
-   (tell-reply-images.py). `skill` looks for the work plan's entry in Codex's skill list anywhere in the request: its
-   description, or its name alone where Codex 26.1209 lists the skills without their descriptions. */
+   brief's request for a status (plan_agent.py status_ahead), the time zone (tell-time-zone.py), the images in replies
+   (tell-reply-images.py) and how to search the skills (tell-skill-search.py). `skill` looks for the work plan's entry in
+   Codex's skill list anywhere in the request: its description, or its name alone where Codex 26.1209 lists the skills
+   without their descriptions. */
 const CONTEXT = { plan: /This conversation's work plan/, brief: /call set_status/, zone: /The user is in [A-Za-z_]+\/[A-Za-z_]+ \(/,
-  images: /This panel shows images in your replies/ };
+  images: /This panel shows images in your replies/, skillSearch: /To find a skill for a new task/ };
 const SKILL = /Keep this conversation's work plan up to date|- agent-work-plan:maintain: /;
 const textsOf = (items) => items.flatMap((it) => (it && Array.isArray(it.content) ? it.content : []))
   .map((c) => (c && typeof c.text === 'string' ? c.text : '')).filter(Boolean);

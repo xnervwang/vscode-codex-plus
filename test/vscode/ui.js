@@ -7882,6 +7882,123 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
     });
 
+    /*
+     * Agent Plus's skill search, checked by what reaches the made-up model: with agentPlus.skillSearch at its default,
+     * auto, a conversation is told how to search the skills once Codex Plus has written its skill list, which says
+     * Codex's own list does not fit with Codex's default config; the command in that note searches them; on tells a new
+     * conversation at its first message, before it has a list; off tells nothing, even once a conversation has a list.
+     * It trusts the work plan plugin's hooks, as the step before does.
+     */
+    await step('the model told how to search the skills', async () => {
+      const hooksFile = path.join(PLANS_DIR, 'config.json');
+      const searchSetting = () => { try { return JSON.parse(fs.readFileSync(hooksFile, 'utf8')).skillSearch; } catch (_) { return null; } };
+      const trust = await call(`${OWN} const install = own('plugin-install'), files = own('codex-files');
+        const binary = own('appserver').codexBinary(vscode.extensions.getExtension('openai.chatgpt').extensionPath);
+        const home = files.codexHome(), cwds = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath);
+        const st = await install.hookStatus({ binary, home, cwds });
+        const r = await install.trustHooks({ binary, home, cwds, shown: st.review.map((h) => ({ key: h.key, currentHash: h.currentHash })) });
+        const after = await install.hookStatus({ binary, home, cwds });
+        return { total: st.total, trusted: r.trusted, left: after.review.length };`, null, 180000).catch((e) => ({ error: String(e) }));
+      if (!trust || !trust.total) { note(`the work plan plugin has no hooks here (${JSON.stringify(trust)}), so skill search was not checked`); return; }
+      check(!trust.left, 'the work plan plugin\'s hooks are trusted, for this step', trust);
+      /* The quiet after a turn: no request for 4 s. */
+      const quiet = async () => {
+        let n = model.seen.length, at = Date.now();
+        await until(() => { if (model.seen.length !== n) { n = model.seen.length; at = Date.now(); } return Date.now() - at > 4000; }, 90000, 300);
+      };
+      /* Types `text` into `frame` and, once the turn is over, resolves to the context of that turn's first request. */
+      const turnIn = async (frame, text) => {
+        const before = model.seen.length;
+        await clearToasts();
+        await intoComposer(frame);
+        await intoBox(frame, text);
+        await page.keyboard.press('Enter');
+        const got = await until(() => model.seen.slice(before).find((x) => x.context && x.context.tools > 0 && x.context.said.includes(text)), 60000, 300);
+        await quiet();
+        return got ? got.context : null;
+      };
+      const freshPage = async () => {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          await newTabPage();
+          const shown = await until(async () => { const f = await frontPage(); return f && await f.evaluate(() => !document.querySelector('[data-turn-key]')).catch(() => false) && f; }, 30000, 500);
+          if (shown) return shown;
+          note(`skill search: the new conversation's page was not in front within 30 s on try ${attempt}`);
+          await exec('workbench.action.closeActiveEditor').catch(() => {});
+        }
+        return null;
+      };
+      /* A conversation begun in a new tab with `opening`, its id and its page. */
+      const begin = async (opening) => {
+        const f = await freshPage();
+        if (!f) return null;
+        await emptyBox(f);
+        const first = await turnIn(f, opening);
+        const id = await until(() => rolloutWith(opening), 30000, 500);
+        return id ? { f, id, first } : null;
+      };
+      const listOf = async (id) => until(() => { try { const l = JSON.parse(fs.readFileSync(path.join(PLANS_DIR, `${id}.skills`), 'utf8')); return l.fits === false && l; } catch (_) { return null; } }, 45000, 1000);
+      await exec('workbench.action.closeAuxiliaryBar');
+      await exec('workbench.action.closeAllEditors');
+      try {
+        await agentSetting('skillSearch', undefined);
+        check(await until(() => searchSetting() === 'auto', 15000, 300) === true, 'with agentPlus.skillSearch unset, the hooks\' settings say auto', searchSetting());
+
+        /* auto: the conversation's first message comes before its skill list, so the note comes with the first message after
+           the list is written, or with the first one if the list was there in time. */
+        const a = await begin('Skill search checks begin here.');
+        if (!a) throw new Error('the conversation the checks run in did not begin');
+        const listed = await listOf(a.id);
+        check(!!listed, 'auto: the conversation gets a skill list that says Codex\'s own list does not fit', listed);
+        const second = await turnIn(a.f, 'Skill search check, the message after the skill list.');
+        const third = await turnIn(a.f, 'Skill search check, one message more.');
+        const told = [a.first, second].filter((c) => c && c.skillSearch).length;
+        check(told === 1 && !!third && !third.skillSearch,
+          'auto: the conversation is told how to search the skills once, by the first message that finds its list, and not again',
+          { first: a.first && a.first.skillSearch, second: second && second.skillSearch, third: third && third.skillSearch });
+        /* The note's text, from the request that carried it. */
+        const MARK = 'To find a skill for a new task';
+        const texts = [];
+        const walk = (v) => { if (typeof v === 'string') { if (v.includes(MARK)) texts.push(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+        try { walk(JSON.parse(model.bodyWith(MARK))); } catch (_) { /* no such request */ }
+        const command = (/run `(.+?) <keywords>`/.exec(texts[0] || '') || [])[1] || '';
+        /* The hook quotes each word for a POSIX shell (tell-skill-search.py command_for). */
+        const words = [];
+        for (const m of command.matchAll(/'([^']*)'|(\S+)/g)) words.push(m[1] !== undefined ? m[1] : m[2]);
+        const script = words[1] || '';
+        check(words.length === 3 && path.isAbsolute(script) && /skill-search\.py$/.test(script) && fs.existsSync(script) && words[2] === a.id,
+          'the note gives the whole command: the hook\'s Python, the absolute path of skill-search.py in the installed plugin and the conversation\'s id', command);
+        if (words.length === 3) {
+          const r = require('child_process').spawnSync(words[0], [script, a.id, 'work', 'plan'],
+            { encoding: 'utf8', timeout: 60000, env: { ...process.env, SKILLFIND_NO_LOG: '1' } });
+          check(r.status === 0 && /^Best matches for work plan among the \d+ skills? this conversation can use:/.test(r.stdout || '')
+            && /maintain/.test(r.stdout || '') && /SKILL\.md/i.test(r.stdout || ''),
+          'that command run with the keywords "work plan" lists the work plan plugin\'s skill among its best matches, with its SKILL.md',
+          { status: r.status, out: (r.stdout || '').slice(0, 1500), err: (r.stderr || '').slice(0, 800), error: r.error && String(r.error) });
+        }
+        await exec('workbench.action.closeActiveEditor');
+
+        /* on: a new conversation is told at its first message, before it has a skill list. */
+        await agentSetting('skillSearch', 'on');
+        check(await until(() => searchSetting() === 'on', 15000, 300) === true, 'with agentPlus.skillSearch on, the hooks\' settings say on', searchSetting());
+        const b = await begin('Skill search check, a new conversation with it on.');
+        check(!!b && !!b.first && b.first.skillSearch === true, 'on: a new conversation is told how to search the skills with its first message', b && b.first);
+        if (b) await exec('workbench.action.closeActiveEditor');
+
+        /* off: nothing is said, even once the conversation's list does not fit. */
+        await agentSetting('skillSearch', 'off');
+        check(await until(() => searchSetting() === 'off', 15000, 300) === true, 'with agentPlus.skillSearch off, the hooks\' settings say off', searchSetting());
+        const c = await begin('Skill search check, a new conversation with it off.');
+        const cListed = c && await listOf(c.id);
+        const cNext = cListed && await turnIn(c.f, 'Skill search check, off, the message after the skill list.');
+        check(!!c && !!c.first && !c.first.skillSearch && !!cListed && !!cNext && !cNext.skillSearch,
+          'off: a conversation is not told, not even by the first message after its list says Codex\'s own list does not fit',
+          { first: c && c.first, listed: !!cListed, next: cNext });
+        if (c) await exec('workbench.action.closeActiveEditor');
+      } finally {
+        await agentSetting('skillSearch', undefined);
+      }
+    });
+
     /* A Codex build that the edit of the "page messages" group does not fit (src/host.js): the patch goes in without that
        group, one warning says what is paused, and Codex's page draws no control that waits for an answer from this
        extension. The test's copy of Codex is changed for this step and put back after it. */
