@@ -6985,6 +6985,13 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const sent2 = await sendOne('Model check, after a supervisor changed it.');
       check(!!sent2 && sent2.model === (b && b.model) && sent2.effort === bEffort, 'and the next message goes with the model and effort the supervisor set', { sent2, want: [b && b.model, bEffort] });
     });
+    /* The step above leaves its conversation open in a tab, and of the three made-up ones the step after next needs one this
+       window has not opened, so it is closed again. */
+    {
+      const id = threads[2].id;
+      await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
+        if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, id).catch(() => 0);
+    }
 
     /*
      * A conversation whose writer lock another process holds, as the app-server of a window that lost its connection
