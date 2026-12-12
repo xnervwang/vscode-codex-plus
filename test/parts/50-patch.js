@@ -258,7 +258,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     /* The words of managed Codex updates are those of Claude Code Plus's copy of src/update-hold.js, names left as {0} and {1}.
        A translation may use a name more or fewer times than the English, so only the set of placeholders is compared. */
     const held = Object.values(require('../../src/update-hold').T);
-    const keys = [...patching.L10N_KEYS, ...held].sort();
+    const keys = [...patching.L10N_KEYS, ...held, ...Object.values(require('../../src/model-file').NOTICE)].sort();
     const marks = (t) => [...new Set(String(t).match(/\{\d\}/g) || [])].sort().join();
     const off = bundles.filter((f) => {
       const b = JSON.parse(fs.readFileSync(path.join(root, 'src', 'l10n', f), 'utf8'));

@@ -27,5 +27,7 @@
   "{1} {3} is available, but {0} does not support it yet. {1} stays at {2} and will be updated once you install a {0} release that does. You can still update manually.": "{1} 有新版本 {3}，但 {0} 还不支持。{1} 会先停在 {2}，等你安装支持 {3} 的 {0} 版本后再自动更新。你还是可以手动更新。",
   "{0} no longer manages updates for {1}, which stays at {2}. To have VS Code update it again, right-click {1} in the Extensions view and check \"Auto Update\".": "{0} 不再管理 {1} 的更新。{1} 会停在 {2}。想让 VS Code 重新自动更新 {1}，请在「扩展」视图中右键点击 {1} 并勾选「自动更新」。",
   "{0} detected that you checked \"Auto Update\" for {1}. It stopped managing updates for {1} and turned the setting off.": "{0} 检测到你为 {1} 勾选了「自动更新」，已停止管理 {1} 的更新，并关闭了对应的设置。",
-  "Managed {1} updates: On, staying at {2} until {0} supports {3}": "{1} 更新管理: 开启，停在 {2}，等 {0} 支持 {3}"
+  "Managed {1} updates: On, staying at {2} until {0} supports {3}": "{1} 更新管理: 开启，停在 {2}，等 {0} 支持 {3}",
+  "Supervisor \"{0}\" changed the model of \"{1}\" to {2}, effort {3}, as you asked.": "主管「{0}」照你的要求把「{1}」的模型改成了 {2}，思考档位 {3}。",
+  "Supervisor \"{0}\" changed the model of \"{1}\" to {2}, as you asked.": "主管「{0}」照你的要求把「{1}」的模型改成了 {2}。"
 }

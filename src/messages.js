@@ -35,6 +35,7 @@ const SUPERVISE = {
   manage: { tool: 'supervise_manage', text: false, params: { op: '', key: '', value: '' } },
   'take-lead': { tool: 'supervise_take_lead', text: false, params: { key: '', ask: false } },
   'hand-over': { tool: 'supervise_hand_over', text: true, params: { key: '' } },
+  model: { tool: 'supervise_model', text: false, params: { key: '', model: '', effort: '' } },
 };
 const VERIFY_MS = 8000;
 const VERIFY_EVERY_MS = 500;

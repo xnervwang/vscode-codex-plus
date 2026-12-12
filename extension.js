@@ -49,6 +49,7 @@ const uninstallPlan = require('./src/uninstall-plan');
 const wakeup = require('./src/wakeup');
 const retitle = require('./src/retitle');
 const skillList = require('./src/skill-list');
+const modelFile = require('./src/model-file');
 const threadRename = require('./src/thread-rename');
 const detachedEnds = require('./src/detached-ends');
 const titleRecord = require('./src/title-record');
@@ -650,9 +651,21 @@ async function activate(context) {
     threadOf: (id) => reader.thread(id), stateOf: (id) => reader.state(id), log: say, shownHere,
     rolloutOf: (id) => { const t = reader.thread(id); return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id); },
     enabled: () => runs('workPlan') && trusted() && keepsShared() });
-  context.subscriptions.push(wakes.start(), skillLists.start(), patching.onAppServerNotification((m, p) => {
+  /* Each shown conversation's model and effort for a supervisor, and setModel, which a supervisor's request at the
+     user's word reaches through Agent Plus (src/model-file.js). */
+  const models = modelFile.createModelFiles({ dir: () => install.planDir(files.codexHome()), ask: (m, p) => patching.hostRequest(m, p),
+    shownHere, log: say, enabled: () => runs('workPlan') && trusted() && keepsShared(),
+    rolloutOf: (id) => { const t = reader.thread(id); return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id); },
+    titleOf: (id) => { const t = reader.thread(id); return (t && t.title) || ''; },
+    notify: ({ supervisor, title, label, effort }) => {
+      const text = effort ? vscode.l10n.t(modelFile.NOTICE.effort, supervisor, title, label, effort) : vscode.l10n.t(modelFile.NOTICE.model, supervisor, title, label);
+      Promise.resolve(noticeTime.info(vscode, text)).catch(() => { /* dismissed */ });
+    } });
+  source.useModelSetter((id, o) => models.setModel(id, o));
+  context.subscriptions.push(wakes.start(), skillLists.start(), models.start(), patching.onAppServerNotification((m, p) => {
     wakes.heard(m, p).catch(() => { /* asked again next time */ });
     skillLists.heard(m);
+    models.heard(m, p);
     /* A goal changed, by a command here, by the model or by Codex itself: the list reads the goals database again. */
     if (m.startsWith('thread/goal/')) source._poll();
   }));

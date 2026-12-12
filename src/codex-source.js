@@ -286,6 +286,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
   const noticeChanged = new vscode.EventEmitter();
   let notice = null;
   let timer = null;
+  let modelSetter = null;
   /* An answer handed over twice under one delivery id is typed once, including a second request that arrives while the
      first is still running (src/core-link.js). */
   const deliverOnce = oncePerDelivery(async (sessionId, text) => {
@@ -753,8 +754,15 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
        work plan runs from a plugin Codex loads. */
     get features() {
       return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
-        trusted() && enabled() && pluginLoaded() ? ['supervise'] : []);
+        trusted() && enabled() && pluginLoaded() ? ['supervise'] : [], trusted() && enabled() && modelSetter ? ['setModel'] : []);
     },
+    /* A conversation's model and effort, changed at a supervisor's request at the user's word (src/model-file.js):
+       Agent Plus's setModel(sessionId, { model, effort, by, shown }). */
+    setModel(sessionId, opts) {
+      if (!modelSetter || !trusted() || !enabled()) return Promise.resolve({ outcome: 'refused', reason: 'this window does not change Codex models', model: '', effort: '', label: '', from: { model: '', effort: '' } });
+      return modelSetter(String(sessionId || ''), opts || {}).catch((e) => ({ outcome: 'failed', reason: String((e && e.message) || e).slice(0, 200), model: '', effort: '', label: '', from: { model: '', effort: '' } }));
+    },
+    useModelSetter(fn) { modelSetter = typeof fn === 'function' ? fn : null; changed.fire(); },
     messaging: { generic: true, channels: [] },
     madeRequest(sessionId, kind, text, details) { return checks.madeRequest(sessionId, kind, text, details); },
     id: 'codex',

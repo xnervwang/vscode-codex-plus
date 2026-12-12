@@ -6922,6 +6922,70 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /*
+     * A conversation's model and effort for a supervisor (src/model-file.js): Codex Plus writes <session id>.model.json
+     * beside the conversation's plan, with what its next message uses and what it can switch to. A change Codex reports
+     * (thread/settings/update, which Codex's own picker sends) reaches the file and the page's picker; a change through
+     * Agent Plus's setModel, when the Agent Plus installed has it, also leaves the supervisor's name in the file and a
+     * notice in this window. Either way the next message goes with the new model and effort.
+     */
+    await step('a conversation\'s model for a supervisor', async () => {
+      const { threadOf } = require('./lib/fake-model');
+      const t = threads[2];
+      const f = await openShown(t);
+      if (!f) throw new Error('the conversation did not open');
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${t.id}.model.json`);
+      const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+      const pickerText = () => f.evaluate(() => [...document.querySelectorAll('[data-codex-composer-root] button[aria-haspopup="menu"]')]
+        .map((x) => x.innerText.replace(/\s+/g, ' ').trim()).join(' | ')).catch(() => '');
+      const first = await until(read, 45000, 1000);
+      note(`${stepNow}: ${JSON.stringify(first).slice(0, 1500)}`);
+      check(!!first && first.format === 1 && first.agent === 'codex' && !!first.model && !!first.label && Array.isArray(first.choices) && first.choices.length > 0
+        && first.choices.every((c) => c.model && c.label && Array.isArray(c.efforts)),
+      'a conversation shown in a tab gets <session id>.model.json with its model, label, effort and the models it can switch to', first);
+      if (!first) return;
+      const other = (m) => first.choices.find((c) => c.model !== m && c.efforts.length) || null;
+      /* Sends a message; the model and effort its request carried. */
+      const sendOne = async (text) => {
+        const turns = model.turns();
+        await intoComposer(f);
+        await intoBox(f, text);
+        await page.keyboard.press('Enter');
+        const body = await until(() => model.turns() > turns && model.lastBodies(20).reverse().find((x) => threadOf(x) === t.id && x.includes(text)), 30000, 300);
+        try { return body ? { model: JSON.parse(body).model, effort: (JSON.parse(body).reasoning || {}).effort } : null; } catch (_) { return null; }
+      };
+      const a = other(first.model);
+      const aEffort = a && a.efforts[0];
+      const before = await pickerText();
+      const set = await call(`${OWN} return own('patching').hostRequest('thread/settings/update', arg);`, { threadId: t.id, model: a && a.model, effort: aEffort }, 30000).catch((e) => ({ error: String(e) }));
+      const picked = await until(() => { const x = read(); return x && x.model === (a && a.model) && x.effort === aEffort && x; }, 15000, 500);
+      check(!!set && set.outcome === 'done' && !!picked && !picked.change, 'a change Codex reports reaches the model file at once, with no supervisor\'s change in it',
+        { set, file: read() });
+      check(await until(async () => (await pickerText()) !== before, 10000, 300) === true, 'and the page\'s model picker follows it', { before, after: await pickerText() });
+      const sent = await sendOne('Model check, after Codex changed the settings.');
+      check(!!sent && sent.model === (a && a.model) && sent.effort === aEffort, 'and the next message goes with that model and effort', { sent, want: [a && a.model, aEffort] });
+
+      const AP = "const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;";
+      const hasSet = await call(`${AP} return typeof ap.setModel === 'function' && (ap.features || []).includes('setModel');`).catch(() => false);
+      if (!hasSet) { note(`${stepNow}: the Agent Plus installed has no setModel, so a change at a supervisor's request was not checked`); return; }
+      const b = other(a.model);
+      const bEffort = b && b.efforts[b.efforts.length - 1];
+      /* The toast log keeps what came and went; it starts when first read, and its times are the page's. */
+      await toastLog();
+      const mark = await page.evaluate(() => Date.now());
+      const r = await call(`${AP} return ap.setModel(arg);`, { sourceId: 'codex', sessionId: t.id, model: b && b.model, effort: bEffort,
+        by: { key: 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a59', title: 'Test supervisor' } }, 40000).catch((e) => ({ error: String(e) }));
+      const changed = await until(() => { const x = read(); return x && x.model === (b && b.model) && x.change && x; }, 15000, 500);
+      check(!!r && r.outcome === 'set' && r.model === (b && b.model) && r.effort === bEffort && !!r.from && r.from.model === a.model,
+        'Agent Plus\'s setModel on a conversation shown here answers set, with what it changed from', r);
+      check(!!changed && changed.effort === bEffort && changed.change.byTitle === 'Test supervisor' && changed.change.from.model === a.model,
+        'and the model file has the change, the supervisor\'s title and the model before', read());
+      const notices = await until(async () => { const n = (await toastLog()).log.filter((x) => x.at >= mark && /changed the model of/.test(x.text)); return n.length && n; }, 10000, 300);
+      check(!!notices && notices.some((x) => x.text.includes('Test supervisor') && x.text.includes(b.label)), 'and this window shows a notice of it', notices);
+      const sent2 = await sendOne('Model check, after a supervisor changed it.');
+      check(!!sent2 && sent2.model === (b && b.model) && sent2.effort === bEffort, 'and the next message goes with the model and effort the supervisor set', { sent2, want: [b && b.model, bEffort] });
+    });
+
+    /*
      * A conversation whose writer lock another process holds, as the app-server of a window that lost its connection
      * holds it until VS Code's server closes that window's extension host, up to 5 minutes after another client
      * connects. Codex's page shows its notice that the conversation is open in another app, and Codex Plus's page script

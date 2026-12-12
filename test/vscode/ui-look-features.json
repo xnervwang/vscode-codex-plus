@@ -184,6 +184,8 @@
     { "id": "skill-search", "what": "The skill list Codex Plus keeps beside each conversation's work plan for Agent Plus's skill search, whether Codex's own list fits, and the note that tells the model how to search",
       "steps": [], "checks": ["the skill list kept for a conversation", "the model told how to search the skills"], "settings": [], "commands": [],
       "agentPlus": { "settings": ["agentPlus.skillSearch"], "commands": [] } },
+    { "id": "supervisor-models", "what": "The model file Codex Plus keeps beside each shown conversation's work plan for a supervisor, with the model and effort its next message uses and what it can switch to, and Agent Plus's setModel changing them at the user's word",
+      "steps": [], "checks": ["a conversation's model for a supervisor"], "settings": [], "commands": [] },
     { "id": "show-status", "what": "Show Status writing what is installed, patched and running to the Codex Plus output channel",
       "steps": ["show-status"], "settings": [], "commands": ["codexPlus.status"] },
     { "id": "open-times", "what": "Show How Long Opening a Codex Page Took, from Codex's own log",
