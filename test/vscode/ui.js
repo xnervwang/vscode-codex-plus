@@ -7883,11 +7883,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /*
-     * Agent Plus's skill search, checked by what reaches the made-up model: with agentPlus.skillSearch at its default,
-     * auto, a conversation is told how to search the skills once Codex Plus has written its skill list, which says
-     * Codex's own list does not fit with Codex's default config; the command in that note searches them; on tells a new
-     * conversation at its first message, before it has a list; off tells nothing, even once a conversation has a list.
-     * It trusts the work plan plugin's hooks, as the step before does.
+     * Agent Plus's skill search, checked by what reaches the made-up model under each value of agentPlus.skillSearch,
+     * and by running the command the note gives. With Codex's default config a conversation's skill list never fits, so
+     * auto behaves as on once the list is written. It trusts the work plan plugin's hooks, as the step before does.
      */
     await step('the model told how to search the skills', async () => {
       const hooksFile = path.join(PLANS_DIR, 'config.json');
@@ -7953,7 +7951,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const third = await turnIn(a.f, 'Skill search check, one message more.');
         const told = [a.first, second].filter((c) => c && c.skillSearch).length;
         check(told === 1 && !!third && !third.skillSearch,
-          'auto: the conversation is told how to search the skills once, by the first message that finds its list, and not again',
+          'auto: one message tells the conversation how to search the skills, the first after its list is written, and no later one does',
           { first: a.first && a.first.skillSearch, second: second && second.skillSearch, third: third && third.skillSearch });
         /* The note's text, from the request that carried it. */
         const MARK = 'To find a skill for a new task';
@@ -7977,14 +7975,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         }
         await exec('workbench.action.closeActiveEditor');
 
-        /* on: a new conversation is told at its first message, before it has a skill list. */
         await agentSetting('skillSearch', 'on');
         check(await until(() => searchSetting() === 'on', 15000, 300) === true, 'with agentPlus.skillSearch on, the hooks\' settings say on', searchSetting());
         const b = await begin('Skill search check, a new conversation with it on.');
         check(!!b && !!b.first && b.first.skillSearch === true, 'on: a new conversation is told how to search the skills with its first message', b && b.first);
         if (b) await exec('workbench.action.closeActiveEditor');
 
-        /* off: nothing is said, even once the conversation's list does not fit. */
         await agentSetting('skillSearch', 'off');
         check(await until(() => searchSetting() === 'off', 15000, 300) === true, 'with agentPlus.skillSearch off, the hooks\' settings say off', searchSetting());
         const c = await begin('Skill search check, a new conversation with it off.');

@@ -24,15 +24,15 @@ For `gpt-6.1-sol`, Codex uses a 475k-token window, so the default budget is abou
 
 Codex Plus installs Agent Plus, which provides skill search. When Codex leaves descriptions out of its list or cuts them, the model can search all skills available to the conversation, including their descriptions.
 
-The Agent Plus setting `agentPlus.skillSearch` defaults to `auto`, which turns search on in conversations where Codex's list does not fit. Set it to `on` to turn search on in every conversation or `off` to turn it off. The Interface features token mode turns search off regardless of this setting.
+The Agent Plus setting `agentPlus.skillSearch` defaults to `auto`, which turns search on in conversations where Codex's list does not fit. Use `on` for search in every conversation or `off` to disable it. The Interface features token mode turns search off regardless of this setting.
 
-For each conversation shown in a tab or in Codex's sidebar, Codex Plus writes a skill list to a file beside the conversation's work plan. The file lists the skills Codex reports for the conversation's folder that are turned on and have a `SKILL.md` file. It also records whether Codex's own list fits: a list fits if it names each of those skills and includes its full description.
+For each conversation shown in a tab or in Codex's sidebar, Codex Plus writes a skill list to a file beside the conversation's work plan. Of the skills Codex reports for the conversation's folder, the file lists the enabled ones that have a `SKILL.md` file. The file also records whether Codex's own list fits by checking it for the name and full description of each of those skills.
 
-To check whether the list fits, Codex Plus reads the last skill list Codex gave the model from the conversation's log. Before the first turn, it uses Codex's config. It checks again every minute and when Codex reports that skills changed.
+Codex Plus reads the last skill list Codex gave the model from the conversation's log. Before the first turn, it uses Codex's config. It checks again every minute and when Codex reports that skills changed.
 
 With Codex's default config, the list never fits because Codex leaves out every description. In `auto`, search turns on for each conversation once Codex Plus writes its list. A new conversation's first message usually arrives before its list exists, so in `auto` the model gets the search instructions with a later message.
 
-The work plan plugin tells the model how to search with the first message for which search is on. It repeats the instructions after each compaction while search is on because the summary drops them. The instructions give the full command, including the Python interpreter that runs the plugin's hooks, the path to the search script and the conversation's ID.
+Once skill search is on, the work plan plugin includes search instructions for the model with the next message. It repeats the instructions after each compaction while search is on because the summary drops them. The instructions give the full command, including the Python interpreter that runs the plugin's hooks, the path to the search script and the conversation's ID.
 
 Turning search off sends no message to the model. Earlier instructions stay in the conversation.
 
