@@ -24,7 +24,7 @@
  * numbers printed here get compared against what the list shows, and a script with its own idea of "working" would
  * disagree with the list for reasons that have nothing to do with the plans.
  *
- * The claude-code-extras counterpart has to ask a 241 MB binary (`claude agents --json`) and leaves these counts out
+ * Claude Code Plus's counterpart has to ask a 241 MB binary (`claude agents --json`) and leaves these counts out
  * when it is not there. Codex writes the same fact to a file, so the only conversation that cannot be judged here is
  * one whose rollout has been deleted, or compressed by a Codex older than this Node's zstd. Those are counted on
  * their own line rather than assumed idle.

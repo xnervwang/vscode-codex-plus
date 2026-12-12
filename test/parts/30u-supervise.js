@@ -176,9 +176,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
      another Codex conversation and leads all three, and observes another OpenCode conversation a Claude Code supervisor
      leads, for supervise_take_lead. */
   const config = tmp('sup-config');
-  const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
+  const data = fixture.claudeData(config);
   const relayDir = path.join(data, 'relay');
-  fs.mkdirSync(data, { recursive: true });
   const ocPlans = tmp('sup-oc-plans');
   const codexHome = tmp('sup-codex');
   const plans = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
@@ -226,8 +225,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([led.includes('Your lead supervisor is "Release desk" (codex:'), led.includes('Sent by the supervisor "<title>" (<source id>:<session id>) for the user:')],
       [true, true], 'a Codex conversation a supervisor leads is told which one, and the first line that supervisor\'s messages start with');
     const older = tmp('sup-config-v4');
-    fs.mkdirSync(path.join(older, 'plugins', 'data', 'agent-work-plan-claude-code-extras'), { recursive: true });
-    fs.writeFileSync(path.join(older, 'plugins', 'data', 'agent-work-plan-claude-code-extras', 'stewards.json'),
+    fs.writeFileSync(path.join(fixture.claudeData(older), 'stewards.json'),
       JSON.stringify({ version: 4, stewards: { [CC]: { manages: [], all: true, at: 1, title: 'Night desk' } }, leads: {}, tickets: {} }));
     eq([run(THREAD3), run(THREAD3, older), run(THREAD3, tmp('sup-config-none')), run('not-a-thread'), run(THREAD, null, 'SessionStart')], ['', '', '', '', ''],
       'nothing is said to a conversation the table does not name, even when a version 4 table has All on, and nothing is said with no table '

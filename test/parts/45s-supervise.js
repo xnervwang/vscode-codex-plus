@@ -98,9 +98,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const TITLES = { [SUP]: 'Release desk', [OCSK]: 'OpenCode desk', [CCS]: 'Night desk' };
 
   /* Claude Code Plus's data folder and the table it writes: each supervisor leads its conversations. */
-  const data = path.join(config, 'plugins', 'data', 'agent-work-plan-claude-code-extras');
+  const data = fixture.claudeData(config);
   const relayDir = path.join(data, 'relay');
-  fs.mkdirSync(data, { recursive: true });
   const ocPlans = tmp('sup-x-oc-plans');
   const table = { version: 5, stewards: {
     [SUP]: { manages: [CC1, OCK], at: 1, title: TITLES[SUP], names: { [CC1]: 'Fix the build', [OCK]: 'Docs pass' }, paths: { [OCK]: path.join(ocPlans, `${OC1}.json`) } },

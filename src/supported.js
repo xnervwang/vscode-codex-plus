@@ -30,7 +30,7 @@
  * half-applies, which already covers the cost of being on an unrecorded build; all that is left to say is that nobody
  * has checked this one, and the log and the status command are where it says so.
  *
- * Dates are kept per entry, unlike the same record in claude-code-extras, which has none: there the file was rewritten
+ * Dates are kept per entry, unlike the same record in Claude Code Plus, which has none: there the file was rewritten
  * from the machine on every run, so a timestamp produced a diff on every commit and nobody read them. This one is
  * written by hand when somebody checks a build.
  */

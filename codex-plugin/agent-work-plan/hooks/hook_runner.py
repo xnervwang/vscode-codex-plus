@@ -43,6 +43,8 @@ import re
 import sys
 import time
 
+import claude_data
+
 # Per host, the events where a block carries no additionalContext beside it, so the contexts go into the reason.
 # Claude Code reads both on every event; Codex reads only decision and reason on Stop.
 HOSTS = {"claude": {"context_in_reason": ()}, "codex": {"context_in_reason": ("Stop",)}}
@@ -197,7 +199,7 @@ def main(table, host, argv=None, budget=None, folder=HOOKS):
     if not scripts:
         return 0
     if args:
-        use_bytecode_cache(args[0])
+        use_bytecode_cache(claude_data.followed(args[0]))
     out = run(payload, event, scripts, host, args, budget, folder)
     if out:
         print(json.dumps(out))

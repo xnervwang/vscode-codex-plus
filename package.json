@@ -46,6 +46,7 @@
   "agentPlus": {
     "protocol": 1
   },
+  "agentWorkPlanDataFolder": 2,
   "contributes": {
     "commands": [
       {

@@ -30,6 +30,7 @@ const run = require('./run');
 const { rolloutState } = require('../../src/codex-files');
 const line = require('../../src/message-line');
 const supervisorLine = require('../../src/supervisor-line');
+const { claudeData } = require('../fixture');
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); if (i < 0) return ''; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
@@ -187,9 +188,8 @@ async function testStage() {
     });
     await step('supervise', async () => {
       const ida = a.slice('codex:'.length), idb = b.slice('codex:'.length);
-      const data = path.join(p.home, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras');
+      const data = claudeData(path.join(p.home, '.claude'));
       const relayDir = path.join(data, 'relay');
-      fs.mkdirSync(data, { recursive: true });
       fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
         stewards: { [a]: { manages: [b], at: 1, title: A, names: { [b]: B }, paths: { [b]: path.join(handle.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${idb}.json`) } } },
         leads: { [b]: { lead: a, term: 1, at: 1, why: 'first' } }, tickets: {} }));

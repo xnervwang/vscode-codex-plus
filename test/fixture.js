@@ -122,4 +122,15 @@ function codexHome(dir, threads) {
   return out;
 }
 
-module.exports = { codexHome, threadId, rolloutLines, userMessageRows };
+/** Claude Code Plus's plugin data folder under Claude Code's configuration folder `config`, made the folder in use by the
+    rule of the work plan plugin's claude_data.py: the folder of the new name, holding the mark. The names are the ones
+    src/supervisor-marks.js reads from that file. Returns the folder. */
+function claudeData(config) {
+  const { NAME, MARK } = require('../src/supervisor-marks').dataNames();
+  const dir = path.join(config, 'plugins', 'data', NAME);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, MARK), '{}\n');
+  return dir;
+}
+
+module.exports = { codexHome, threadId, rolloutLines, userMessageRows, claudeData };

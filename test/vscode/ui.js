@@ -102,6 +102,7 @@ const pixels = require('./lib/pixels');
 const fakeHome = require('./lib/fake-home');
 const fakeGallery = require('./lib/fake-gallery');
 const { codexBinary } = require('../../src/appserver');
+const { claudeData } = require('../fixture');
 const steps = require('./lib/steps');
 
 const { sleep, until } = win;
@@ -2400,8 +2401,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const sup = threads[0], other = threads[1];
       const supKey = `codex:${sup.id}`, otherKey = `codex:${other.id}`;
       const plansDir = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
-      const data = path.join(profile.home, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-extras');
-      fs.mkdirSync(data, { recursive: true });
+      const data = claudeData(path.join(profile.home, '.claude'));
       fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
         stewards: { [supKey]: { manages: [otherKey], at: 1, title: 'Release desk', names: { [otherKey]: other.title }, paths: { [otherKey]: path.join(plansDir, `${other.id}.json`) } } },
         leads: { [otherKey]: { lead: supKey, term: 1, at: 1, why: 'first' } }, tickets: {} }));
