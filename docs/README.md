@@ -28,7 +28,7 @@
 - [Your time zone](time-zone.md): how Codex gets your time zone when it runs in a different one
 - [Messages between conversations](messages.md): Codex's tools for messaging other conversations, and how a message from one arrives and looks
 - [A Codex conversation as supervisor](supervisor.md): what a Codex supervisor receives each turn, its tools, notices, and handoffs
-- [A Codex conversation with a supervisor](supervised.md): the badge on a supervisor's messages, and which tabs close when a supervisor closes the conversation
+- [A Codex conversation with a supervisor](supervised.md): the badge on a supervisor's messages, a supervisor changing the model at your request, and which tabs close when a supervisor closes the conversation
 - [Codex's list of skills](skills.md): how many tokens the list may use each turn, turning skills off, and skill search
 - [Codex's updates](codex-updates.md): how Codex Plus limits Codex updates to versions the patch applies to
 - ["ChatGPT hit a snag"](hit-a-snag.md): when Codex Plus reloads a Codex page after part of it fails to load

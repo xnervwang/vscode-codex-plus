@@ -238,12 +238,20 @@ TOOLS += [
      "inputSchema": {"type": "object", "required": ["thread", "key", "text"], "additionalProperties": False, "properties": {
          "thread": THREAD, "key": SUPERVISE_KEY,
          "text": {"type": "string", "description": "The note for that conversation."}}}},
+    {"name": "supervise_model", "description": "Change the model or the effort of a conversation you lead, from its next "
+     "message, when the user asked for that model or effort; the supervisor skill says when. An empty model keeps the "
+     "model, an empty effort keeps the effort when the new model takes it." + SUPERVISE_ANSWER % 40,
+     "annotations": dict(ANNOTATIONS, title="Change a conversation's model"),
+     "inputSchema": {"type": "object", "required": ["thread", "key"], "additionalProperties": False, "properties": {
+         "thread": THREAD, "key": SUPERVISE_KEY,
+         "model": {"type": "string", "description": "The model id, as supervise_peek lists it, or \"\"."},
+         "effort": {"type": "string", "description": "The effort, one the model lists, or \"\"."}}}},
 ]
 SEND_HOW = 'message_conversation with to "%s"'
 # Outcomes that mean the message was not delivered, or a supervisor's request not carried out.
 NOT_SENT = ("refused", "notReceived", "untaken", "failed")
 WAITING = ("list_conversations", "message_conversation", "supervise_list", "supervise_peek", "supervise_relay",
-           "supervise_manage", "supervise_take_lead", "supervise_hand_over")
+           "supervise_manage", "supervise_take_lead", "supervise_hand_over", "supervise_model")
 # How long supervise_list lets steward.py run.
 LIST_SECONDS = 30
 
@@ -460,6 +468,10 @@ def supervise_request(name, args):
     elif name == "supervise_take_lead":
         kind = "take-lead"
         got = supervising.request_take_lead(me, text_arg(args, "key"), ask=flag_arg(args, "ask"), via="tool")
+    elif name == "supervise_model":
+        kind = "model"
+        got = supervising.request_model(me, text_arg(args, "key"), model=text_arg(args, "model", ""), effort=text_arg(args, "effort", ""),
+                                        via="tool")
     else:
         kind = "hand-over"
         got = supervising.request_hand_over(me, text_arg(args, "key"), text_arg(args, "text"), via="tool")
@@ -476,7 +488,7 @@ def call(name, args):
         return supervise_list(args)
     if name == "supervise_peek":
         return supervise_peek(args)
-    if name in ("supervise_relay", "supervise_manage", "supervise_take_lead", "supervise_hand_over"):
+    if name in ("supervise_relay", "supervise_manage", "supervise_take_lead", "supervise_hand_over", "supervise_model"):
         return supervise_request(name, args)
     if name == "list_conversations":
         return list_conversations(args)

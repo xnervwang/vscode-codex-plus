@@ -28,6 +28,18 @@ Use `codexPlus.supervisorBadgeLanguage` to set the language of the badge and lin
 
 The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enabled`). Neither has a separate off switch.
 
+## Model and effort
+
+For each Codex conversation a window shows, Codex Plus writes a model file beside the conversation's work plan. The file records the model and effort for the conversation's next message, the models it can switch to and the efforts available for each, and the last change a supervisor made. Supervisors can see the model and effort in their list of conversations and with `supervise_peek`.
+
+When you ask, the supervisor leading the conversation can change its model and effort. Codex Plus changes the conversation's own settings in Codex, the same ones Codex's model picker changes, so the picker shows the new model. The change applies from the conversation's next message; a turn already running keeps the model it started with.
+
+The window showing the conversation displays a notice, for example: Supervisor "Night desk" changed the model of "Port the importer" to GPT-6.3-Astra, effort low, as you asked. Codex Plus also writes a line to its output channel.
+
+If no window shows the conversation, Codex Plus keeps the choice and applies it when a window opens the conversation. That window then displays the notice.
+
+If you then pick another model or effort yourself, Codex Plus removes the record of the supervisor's change from the model file.
+
 ## Closing the conversation's tabs
 
 When a Claude Code supervisor closes a Codex conversation it looks after, Agent Plus passes the request to Codex Plus. Codex Plus closes the editor tabs for the conversation in its window. The conversation stays in the session list, where you can open it again. Codex Plus can close only editor tabs, so it refuses the request if the conversation appears only in Codex's sidebar or is not open in that window.

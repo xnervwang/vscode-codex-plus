@@ -20,3 +20,4 @@ To set the defaults for new conversations, edit `model` and `model_reasoning_eff
 
 - [Times and turn figures](times.md): the model and effort beside each reply
 - [The context meter](context-meter.md): the context window of each model
+- [Model and effort](supervised.md#model-and-effort), in A Codex conversation with a supervisor: a supervisor changing them at your request

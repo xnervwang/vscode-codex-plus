@@ -150,8 +150,8 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   eq(replies.map((x) => x.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'the MCP server answers every request and no notification');
   eq(replies[1].result.tools.map((t) => t.name), ['set_row', 'add_row', 'set_summary', 'set_status', 'set_wakeup', 'clear_wakeup', 'set_title',
     'list_conversations', 'message_conversation', 'supervise_list', 'supervise_peek', 'supervise_relay', 'supervise_manage', 'supervise_take_lead',
-    'supervise_hand_over'],
-    'it offers set_row, add_row, set_summary, set_status, set_wakeup, clear_wakeup, set_title, list_conversations, message_conversation and the six supervise_* tools');
+    'supervise_hand_over', 'supervise_model'],
+    'it offers set_row, add_row, set_summary, set_status, set_wakeup, clear_wakeup, set_title, list_conversations, message_conversation and the seven supervise_* tools');
   eq(replies[2].result.isError, false, 'add_row creates the plan');
   eq(JSON.parse(fs.readFileSync(plan, 'utf8')).nodes[0].state, 'doing', 'with the row in it');
   eq(replies[3].result.isError, true, 'a move to waiting without waiting_on is refused, as by the row command');

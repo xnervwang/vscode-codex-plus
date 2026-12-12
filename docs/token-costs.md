@@ -62,7 +62,7 @@ For other mode changes, the work plan and its reminders, conversation brief requ
 | What | When | At most | Turned off by |
 | --- | --- | --- | --- |
 | The work plan plugin's five skills in Codex's list of skills | Every call | Their names and paths. Their descriptions only with Codex's `omit_skill_descriptions` feature off: 573 characters (`maintain`, the work plan skill), 168 (`messages`), 94 (`retitle`, for renaming the conversation), 233 (`skill-search`) and 907 (`supervisor`), which Codex shortens to fit the list's budget (see [Codex's list of skills](skills.md)) | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
-| The `work_plan` MCP server's fifteen tools | Codex 26.1209.22210 finds MCP tools through its tool search, so their definitions join the context once a search returns them. With a model missing from Codex's own list of models, the definitions come with every call | About 18,400 characters for all fifteen, as JSON | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
+| The `work_plan` MCP server's sixteen tools | Codex 26.1209.22210 finds MCP tools through its tool search, so their definitions join the context once a search returns them. With a model missing from Codex's own list of models, the definitions come with every call | About 19,700 characters for all sixteen, as JSON | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
 | Codex's own list of skills, when `codexPlus.skillsListBudget` is not 0 | Every call | That many tokens | `codexPlus.skillsListBudget` at 0, the default |
 
 ## Costing nothing
