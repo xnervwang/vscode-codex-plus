@@ -116,7 +116,7 @@
    * An outline round the context meter in the message box - this script's own while it is drawn, Codex's donut otherwise
    * - once LOW_AT percent or more of the window is used; Codex's own only fades its label past half. Codex compacts at 90% of the model's full window and the meter
    * counts against the window Codex reports, 95% of the full one, so on the meter compaction falls at 0.9 / 0.95, about
-   * 94.7%; LOW_AT is 15 points before that, which is when Claude Code Extras outlines its own meter. Codex draws it only while its own setting is on. It is the
+   * 94.7%; LOW_AT is 15 points before that, which is when Claude Code Plus outlines its own meter. Codex draws it only while its own setting is on. It is the
    * image in the composer whose accessible label carries a percentage; the label is localised, so only the number is
    * read. Checked on the approval watcher's pass, which already sees the composer change, and on the marks' pass. Only a
    * class goes on Codex's element.
@@ -2600,7 +2600,7 @@
     if (css !== sheetText) { sheet.textContent = css; sheetText = css; }
   }
 
-  /* Sized as Claude Code Extras sizes its own rail, so the two read as one control. Codex's stylesheet makes every
+  /* Sized as Claude Code Plus sizes its own rail, so the two read as one control. Codex's stylesheet makes every
      element border-box and Claude Code's page does not, so the buttons say content-box: otherwise each comes out a
      pixel narrower and two shorter here, the border taken out of the size instead of added to it. */
   var NAV_CSS = '.codex-extras-rail{position:fixed;right:0;top:0;z-index:' + Z_RAIL + ';'

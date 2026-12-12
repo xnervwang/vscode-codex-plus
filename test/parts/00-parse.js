@@ -44,6 +44,7 @@ module.exports = ({ ok, bad, eq, root }) => {
     'restoreWebviewRequestLimit'].map((n) => 'codexPlus.' + n);
   eq(gone.filter((g) => commands.includes(g) || JSON.stringify(c).includes(`"${g}"`)), [], 'the commands of the views Agent Plus draws are gone');
   eq(['codexPlus.conversations', 'codexPlus.webviewRequestLimit'].filter((k) => k in c.configuration.properties), [], 'and so are their settings');
+  /* claudeCodeExtras is the view container Codex Plus once put its list in, under Claude Code Plus's earlier name. */
   eq(/claudeCodeExtras|codexPlus\.(standalone|hosted|answer"|sessionsHosted|conversations")/.test(JSON.stringify(c)), false, 'nothing names the old host or the standalone views');
   const icons = ['codexPlus.tabBarNewInTab', 'codexPlus.tabBarOpenSidebar'].map((id) => (c.commands.find((x) => x.command === id) || {}).icon);
   eq([c.menus['editor/title'], icons, ['codex-light.svg', 'codex-dark.svg'].every((f) => fs.existsSync(path.join(root, 'images', f)))],

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The things brought in line with Claude Code Extras before the first release: the tab's dot and title, the three
+ * The things brought in line with Claude Code Plus before the first release: the tab's dot and title, the three
  * chimes, the strip in the corner, the layer everything of this script's sits on under Codex's overlays, the list kept
  * above the message box, and the outline on Codex's context meter. The conversation is built from the attributes the
  * real layout sample in test/fixtures/ has (scroller, turn, user anchor, bubble), and the message box as Codex
@@ -45,7 +45,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const logo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0h16v16H0z"/></svg>';
   eq([/<circle cx="18.5" cy="5.5" r="5.5" fill="#3b82f6"\/>/.test(withDot(logo, '#3b82f6', { r: 5.5, gap: 1 })),
     /r="6.5" fill="black"/.test(withDot(logo, '#3b82f6', { r: 5.5, gap: 1 })), /r="4.2" fill="#3b82f6"/.test(withDot(logo, '#3b82f6'))],
-  [true, true, true], 'a tab\'s dot is Claude Code Extras\' size, radius 5.5 at (18.5, 5.5) in a gap of 1, while a Conversations icon keeps its own');
+  [true, true, true], 'a tab\'s dot is Claude Code Plus\' size, radius 5.5 at (18.5, 5.5) in a gap of 1, while a Conversations icon keeps its own');
 
   /* ── the tab's title ── */
   {
@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(panel.title, 'Fix the flaky retry test', 'a Codex tab is titled by its conversation rather than staying "Codex"');
     conversations = [{ ...conversations[0], title: 'x'.repeat(250) }];
     await patching.refreshPanels();
-    eq(panel.title.length, 200, 'and follows a rename, up to 200 characters as Claude Code Extras allows');
+    eq(panel.title.length, 200, 'and follows a rename, up to 200 characters as Claude Code Plus allows');
     conversations = [{ ...conversations[0], title: '(untitled)' }];
     await patching.refreshPanels();
     eq(panel.title.length, 200, 'a conversation with no title yet leaves the tab\'s title as it was');
@@ -77,7 +77,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const p = page(root, { meter: 'Context usage: 82%' });
   const at = (kind) => { p.tones.length = 0; p.tones.peak = 0; p.send({ type: 'codex-extras-chime', kind }); return p.tones.map((t) => t.f); };
   eq([at('done'), at('approval'), at('question'), p.tones.peak], [[880, 1174], [880, 880, 880], [1174, 880], 0.05],
-    'the three chimes are Claude Code Extras\' own: rising when a turn ends, three equal notes for a permission, falling for a question, at its volume');
+    'the three chimes are Claude Code Plus\' own: rising when a turn ends, three equal notes for a permission, falling for a question, at its volume');
 
   p.send({ type: 'codex-extras-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 65000 });
   const strip = p.q('[data-codex-extras="figures"]')[0];
@@ -94,7 +94,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'the list, once opened, stops above the message box, measured at that moment');
 
   eq([/\.codex-extras-ctx-low\{outline:1px solid [^}]*border-radius:4px;/.test(css), p.q('.codex-extras-ctx-low').length], [true, 1],
-    'at 82% used the meter is outlined, 1px with rounded corners as Claude Code Extras draws it');
+    'at 82% used the meter is outlined, 1px with rounded corners as Claude Code Plus draws it');
   const below = page(root, { meter: 'Context usage: 79%' });
   eq(below.q('.codex-extras-ctx-low').length, 0, 'and at 79% it is not: the threshold is 15 points before Codex compacts, at about 94.7% on that meter');
 };

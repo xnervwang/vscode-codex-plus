@@ -26,7 +26,8 @@ const { writeAtomic, moveBack } = require('./files');
  * spec:
  *   file(dir)                 the patched file
  *   mark                      this version's mark, or a function returning it
- *   anyMark                   what every version's mark starts with
+ *   anyMark                   what every version's mark starts with, or a list of those: a target whose mark changed
+ *                             lists its earlier one too, so that a patch an earlier build wrote is still recognised
  *   backupSuffix              appended to the file's name for its backup
  *   tmpTag, tries             passed to writeAtomic for every write (src/files.js)
  *   transform(original)       { out, chosen } or { error }; never writes
@@ -49,6 +50,8 @@ function patchTarget(spec) {
     ...spec.say,
   };
   const at = (text, file) => (typeof text === 'function' ? text(file) : text);
+  const marks = [].concat(spec.anyMark);
+  const marked = (text) => marks.some((m) => text.includes(m));
 
   function status(dir) {
     const file = spec.file(dir);
@@ -56,7 +59,7 @@ function patchTarget(spec) {
     if (spec.quickPatched && spec.quickPatched(dir, file) === true && (!spec.ready || spec.ready(dir))) return 'patched';
     const text = fs.readFileSync(file, 'utf8');
     if (text.includes(mark()) && (!spec.ready || spec.ready(dir))) return 'patched';
-    if (text.includes(spec.anyMark)) return 'outdated';
+    if (marked(text)) return 'outdated';
     return 'clean';
   }
 
@@ -72,7 +75,7 @@ function patchTarget(spec) {
     if (state === 'outdated') {
       if (!fs.existsSync(backup)) return no(say.noBackup);
       original = fs.readFileSync(backup, 'utf8');
-      if (original.includes(spec.anyMark)) return no(say.markedBackup);
+      if (marked(original)) return no(say.markedBackup);
     } else {
       original = fs.readFileSync(file, 'utf8');
     }
@@ -92,7 +95,7 @@ function patchTarget(spec) {
     const backup = file + spec.backupSuffix;
     if (!fs.existsSync(backup)) return { changed: false, message: 'nothing to restore' };
     const original = fs.readFileSync(backup, 'utf8');
-    if (original.includes(spec.anyMark)) return { changed: false, message: 'backup is itself patched; not restored' };
+    if (marked(original)) return { changed: false, message: 'backup is itself patched; not restored' };
     if (!spec.usableBackup(original)) return { changed: false, message: say.badBackup };
     const r = moveBack(backup, file);
     if (spec.afterRestore) spec.afterRestore(dir, r);

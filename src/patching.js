@@ -68,7 +68,7 @@ const { safeColor } = settingsTable;
    working, a green ring with only background work left, red waiting for the user, and none stopped. */
 const TAB_DOTS = { working: '#22c55e', background: { ring: '#22c55e' }, waiting: '#ef4444' };
 const TAB_DOT_SIZE = { r: 5.5, gap: 1 };
-/* As long a tab title as Claude Code Extras gives one; the tab bar cuts what does not fit. */
+/* As long a tab title as Claude Code Plus gives one; the tab bar cuts what does not fit. */
 const TITLE_MAX = 200;
 /* Set by "Remove the Patch from Codex" and cleared by Turn On or Toggle: while it is set nothing patches Codex. */
 const PATCH_REMOVED_KEY = 'codexPlus.patchRemoved';
