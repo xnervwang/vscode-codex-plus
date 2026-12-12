@@ -35,14 +35,14 @@ In the background, Codex Plus checks every 3 seconds whether Codex's files have 
 
 A window accepts a shared scan up to 57 seconds old if no VS Code window has focus and no conversation log has changed for a minute. Codex Plus then reads `/proc` about once a minute instead of every 12 seconds.
 
-The table below shows single operations measured in isolated runs on one machine on 2026-11-15. Each result is the median of 12 runs.
+The table below shows single operations measured in isolated runs on one machine on 2026-12-12. Each result is the median of 12 runs.
 
 | What | How often | CPU | Read |
 | --- | --- | --- | --- |
-| Checking whether Codex's files changed, when none did | Every 3 seconds | 0.23 ms | 105 bytes |
-| Scanning processes for work left running | About every 12 seconds | 38.5 ms; 45 ms when it also writes the shared result | 0.49 MB |
-| Using the scan another window wrote | In place of a scan | 0.07 ms | 258 bytes |
-| Reading the conversations, with the five largest open in tabs | When a file changed | 92 ms the first time, then 0.6 to 1.5 ms while those files do not change | 28.8 MB the first time, then about 100 bytes |
+| Checking whether Codex's files changed, when none did | Every 3 seconds | 0.40 ms | 106 bytes |
+| Scanning processes for work left running | About every 12 seconds | About 60 ms, whether or not it also writes the shared result | 0.89 MB |
+| Using the scan another window wrote | In place of a scan | 0.40 ms | 2.9 KB |
+| Reading the conversations, with the five largest open in tabs | When a file changed | 130 ms the first time, then about 3 ms while those files do not change | 21.3 MB the first time, then about 110 bytes |
 
 Turning `codexPlus.enabled` off stops the process scan in that window unless Agent Plus's session list is on there. The list uses the scan to find which other processes have a conversation open. The 3-second check keeps running because Agent Plus's session list and its other views use it. To stop that check too, disable Codex Plus in VS Code's Extensions view.
 
