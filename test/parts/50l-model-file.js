@@ -31,7 +31,7 @@ module.exports = async ({ eq, tmp }) => {
   ] };
   const choices = mf.choicesOf(listed);
   eq(choices.map((c) => [c.model, c.label, c.efforts.join('/')]), [['gpt-6.3-astra', 'GPT-6.3-Astra', 'low/medium/high'], ['gpt-6.1-sol', 'GPT-6.1-Sol', 'medium/ultra']],
-    'the choices are model/list\'s models less the hidden ones, labelled by displayName, with their efforts in its order');
+    'the choices are the models model/list does not hide, with displayName as the label and the efforts in model/list\'s order');
   eq([(mf.choiceFor(choices, 'global.openai.gpt-6.1-sol') || {}).model, mf.choiceFor(choices, 'gpt-9')], ['gpt-6.1-sol', null],
     'a model named with a provider\'s prefix is found by its name without it');
 
@@ -93,13 +93,13 @@ module.exports = async ({ eq, tmp }) => {
   eq(told, [{ supervisor: 'Plus supervisor', title: 'Port the importer', label: 'GPT-6.1-Sol', effort: 'medium' }], 'and the window is told');
   eq((await files.setModel(id, { model: 'gpt-6.1-sol', effort: 'medium', by, shown: true })).outcome, 'unchanged', 'the same again is unchanged');
   const refused = await files.setModel(id, { model: 'gpt-9', by, shown: true });
-  eq([refused.outcome, /can switch to gpt-6\.3-astra, gpt-6\.1-sol/.test(refused.reason)], ['refused', true], 'a model Codex does not list is refused with the ones it has');
+  eq([refused.outcome, /can switch to gpt-6\.3-astra, gpt-6\.1-sol/.test(refused.reason)], ['refused', true], 'a model Codex does not list is refused, and the refusal names the models Codex lists');
 
   files.heard('thread/settings/updated', { threadId: id, threadSettings: { model: 'gpt-6.3-astra', effort: 'low' } });
   await new Promise((r) => setTimeout(r, 50));
   eq([read().model, read().change], ['gpt-6.3-astra', undefined], 'once the user picks something else the change is dropped from the file');
 
-  /* A conversation no window shows: the choice is kept and sent when one does. */
+  /* A conversation no window shows. */
   shown = [];
   told.length = 0;
   updateFails = true;
@@ -108,7 +108,7 @@ module.exports = async ({ eq, tmp }) => {
   const pending = path.join(dir, `${id}.model-pending.json`);
   eq([r2.outcome, fs.existsSync(pending), sent.filter(([m]) => m === 'thread/settings/update').length, read().model, read().effort, told.length],
     ['set', true, 0, 'gpt-6.1-sol', 'ultra', 0],
-    'setModel on a conversation no window shows keeps the choice beside its plan, answers set, writes it into the model file, and tells no window yet');
+    'setModel on a conversation no window shows answers set and keeps the choice beside its plan, with no notice yet');
   shown = [id];
   updateFails = false;
   await files.pass(true);

@@ -62,7 +62,7 @@ function lastSettings(raw) {
   return null;
 }
 
-/* The models of a model/list answer a conversation can switch to: { model, label, efforts, defaultEffort }. */
+/* The models a conversation can switch to, from a model/list answer. */
 function choicesOf(result) {
   const data = result && Array.isArray(result.data) ? result.data : [];
   return data.filter((m) => m && !m.hidden && typeof m.model === 'string' && m.model).slice(0, MAX_CHOICES).map((m) => ({
@@ -149,7 +149,7 @@ function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf =
     return list;
   }
 
-  /* The settings the conversation's next message uses: those heard of, else the rollout's last ones. */
+  /* The last settings Codex reported for the conversation, or else the last ones in its rollout. */
   function settingsOf(id) {
     if (heard.has(id)) return heard.get(id);
     const file = rolloutOf(id);
@@ -187,7 +187,6 @@ function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf =
     return { file, written: true };
   }
 
-  /* Shows the notice of a change in this window, which shows the conversation. */
   function said(id, by, set) {
     notify({ supervisor: (by && by.title) || '', title: titleOf(id) || id, label: set.label, effort: set.effort || '' });
   }
