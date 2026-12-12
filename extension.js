@@ -651,8 +651,6 @@ async function activate(context) {
     threadOf: (id) => reader.thread(id), stateOf: (id) => reader.state(id), log: say, shownHere,
     rolloutOf: (id) => { const t = reader.thread(id); return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id); },
     enabled: () => runs('workPlan') && trusted() && keepsShared() });
-  /* Each shown conversation's model and effort for a supervisor, and setModel, which Agent Plus calls when a supervisor
-     asks for a change on the user's behalf (src/model-file.js). */
   const models = modelFile.createModelFiles({ dir: () => install.planDir(files.codexHome()), ask: (m, p) => patching.hostRequest(m, p),
     shownHere, log: say, enabled: () => runs('workPlan') && trusted() && keepsShared(),
     rolloutOf: (id) => { const t = reader.thread(id); return t && t.rollout && files.existingRollout(t.rollout) ? t.rollout : files.rolloutOf(id); },

@@ -756,7 +756,6 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
         trusted() && enabled() && pluginLoaded() ? ['supervise'] : [], trusted() && enabled() && modelSetter ? ['setModel'] : []);
     },
-    /* Agent Plus's setModel(sessionId, { model, effort, by, shown }), which src/model-file.js carries out. */
     setModel(sessionId, opts) {
       if (!modelSetter || !trusted() || !enabled()) return Promise.resolve({ outcome: 'refused', reason: 'this window does not change Codex models', model: '', effort: '', label: '', from: { model: '', effort: '' } });
       return modelSetter(String(sessionId || ''), opts || {}).catch((e) => ({ outcome: 'failed', reason: String((e && e.message) || e).slice(0, 200), model: '', effort: '', label: '', from: { model: '', effort: '' } }));

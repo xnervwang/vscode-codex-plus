@@ -43,7 +43,7 @@ module.exports = async ({ eq, tmp }) => {
     'a model on its own takes its default effort when it lacks the current one');
   eq([mf.decide(now, { model: 'gpt-6.1-sol', effort: 'ultra' }, choices).outcome, mf.decide(now, { model: 'gpt-9' }, choices).outcome,
     mf.decide(now, { effort: 'low' }, choices).outcome, mf.decide(now, {}, choices).outcome], ['unchanged', 'refused', 'refused', 'refused'],
-  'asking for the current settings changes nothing, and a model or effort Codex does not list is refused, as is an empty request');
+  'asking for the current settings changes nothing, and a model or effort Codex does not list is refused');
   eq(mf.decide(now, { model: 'gpt-9', effort: 'x' }, null), { outcome: 'set', model: 'gpt-9', effort: 'x' }, 'with no list from Codex, any model and effort are taken');
   eq(/takes the efforts medium, ultra, not low/.test(mf.decide(now, { effort: 'low' }, choices).reason), true, 'a refusal names the efforts the model takes');
 

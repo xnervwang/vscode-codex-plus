@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The model file of each Codex conversation this window shows, for a supervisor: <session id>.model.json beside the
- * conversation's work plan (Agent Plus's interface for supervisors and models, version 1). It holds the model and
- * effort the conversation's next message uses, the models it can switch to with their efforts, and the last change a
- * supervisor made at the user's request. setModel makes such a change.
+ * A supervisor reads a Codex conversation's model from <session id>.model.json, which this window writes beside the
+ * plan of each conversation it shows (Agent Plus's interface for supervisors and models, version 1). It holds the model
+ * and effort the conversation's next message uses, the models it can switch to with their efforts, and the last change
+ * a supervisor made at the user's request. setModel makes such a change.
  *
  * Codex keeps a conversation's model and effort in its settings. The app-server changes them with
  * thread/settings/update, which Codex's own model picker sends too, and then tells its clients with
@@ -62,7 +62,6 @@ function lastSettings(raw) {
   return null;
 }
 
-/* The models a conversation can switch to, from a model/list answer. */
 function choicesOf(result) {
   const data = result && Array.isArray(result.data) ? result.data : [];
   return data.filter((m) => m && !m.hidden && typeof m.model === 'string' && m.model).slice(0, MAX_CHOICES).map((m) => ({
