@@ -8,7 +8,7 @@
 - Whether this release was checked against the installed Codex build.
 - Any part of the patch that Codex Plus left out because it did not recognize the code it edits in this Codex build, and what stops working without it. Codex Plus also writes this to the output channel when it starts.
 - Whether Python is missing, and which commands were tried to find it (see [Python](work-plan.md#python)).
-- The wake-ups that are set.
+- The [wake-ups](wake-ups.md) that are set.
 - Commands Codex started that are still running, when each started, and which conversation it belongs to.
 - The last three times a Codex page opened and how long each took.
 - At the end, what the page script found in the Codex page in front, explained in [CONTRIBUTING.md](../CONTRIBUTING.md#checking-what-the-page-found).
@@ -21,7 +21,7 @@ Codex logs these stages only when a setting it fetches from OpenAI allows it. Wh
 
 ## A yellow ! in a conversation
 
-When a Codex page shows turns and the script has recognised none of the messages in those turns on three checks in a row and for five seconds, one line goes to the Codex Plus output channel and stays in `Codex Plus: Show Status`. The line gives the number of turns and says whether the script found the element the conversation scrolls in. The script sends the line to the output channel once and sends it again only if it finds the messages and later loses track of them.
+When a Codex page shows turns and the script Codex Plus adds to Codex's page has recognised none of the messages in those turns on three checks in a row and for five seconds, one line goes to the Codex Plus output channel and stays in `Codex Plus: Show Status`. The line gives the number of turns and says whether the script found the element the conversation scrolls in. The script sends the line to the output channel once and sends it again only if it finds the messages and later loses track of them.
 
 The script also writes a line to the output channel when it finds the message box container (`data-thread-find-composer`) without a message box inside. In both cases, the page shows a yellow 16 px "!" at the top right of the conversation. Hovering over it explains the warning, and it goes away when the script finds the missing messages or message box.
 
@@ -31,7 +31,7 @@ A sub-agent page opened from the [Agent map](agent-map.md) and a conversation ar
 
 In the background, Codex Plus checks every 3 seconds whether Codex's files have changed. About every 12 seconds, it scans the machine's processes (`/proc`, so on Linux) for work a conversation started that is still running after its turn. VS Code windows on one machine share a scan: a window uses one another window wrote less than 9 seconds ago instead of scanning itself. If a conversation log has not changed since the last read, it is skipped.
 
-While no VS Code window has focus and no conversation has written to its rollout (Codex's record of the conversation) for a minute, a window accepts a shared scan up to 57 seconds old. Codex Plus then reads `/proc` about once a minute instead of every 12 seconds.
+A window accepts a shared scan up to 57 seconds old if no VS Code window has focus and no conversation log has changed for a minute. Codex Plus then reads `/proc` about once a minute instead of every 12 seconds.
 
 The table below shows single operations measured in isolated runs on one machine on 2026-11-15. Each result is the median of 12 runs.
 

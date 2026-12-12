@@ -45,7 +45,7 @@
 | --- | --- | --- |
 | Codex Plus: Show Status | Command Palette | [Show Status and what runs in the background](status.md) |
 | Codex Plus: Settings | Command Palette | [Getting started](getting-started.md#where-you-see-codex-plus) |
-| Codex Plus: Check for Codex Updates | Command Palette | [Codex's updates](codex-updates.md#checking-now) |
+| Codex Plus: Check for Codex Updates | Command Palette | [Codex's updates](codex-updates.md#updating-or-checking-yourself) |
 | Codex Plus: Toggle On/Off | Command Palette | [Patching Codex](patch.md#turning-the-additions-off) |
 | Codex Plus: Turn On | Command Palette | [Patching Codex](patch.md#turning-the-additions-off) |
 | Codex Plus: Turn Off | Command Palette | [Patching Codex](patch.md#turning-the-additions-off) |

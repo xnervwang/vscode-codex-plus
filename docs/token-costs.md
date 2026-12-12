@@ -13,13 +13,13 @@ A request at the end of a turn (an end-of-turn reminder or one of the brief's re
 | Detached command notices | Off | Off | On | `codexPlus.detachedEndNotices` |
 | `claude --bg` session notices | Off | Off | On | `codexPlus.detachedEndNotices` |
 
-Codex Plus follows Agent Plus's [`agentPlus.tokenMode` setting](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md), which defaults to All features. Outside Custom, the five settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
-
-![Agent Plus's list of the four token modes](../images/shots/token-mode.png)
-
 The tables below show the text Codex Plus adds to what Codex sends the model. All of it comes from the work plan plugin Codex Plus installs into Codex; what Codex Plus draws in VS Code sends nothing to the model. Text added to a conversation stays in context and goes with every later model call until compaction replaces the conversation with a summary. A token is about four characters of English.
 
 ## Changing the mode
+
+Codex Plus follows Agent Plus's [`agentPlus.tokenMode` setting](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md), which defaults to All features. Outside Custom, the five settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
+
+![Agent Plus's list of the four token modes](../images/shots/token-mode.png)
 
 In Interface features, Codex does not load the work plan plugin, just as when you run `Codex Plus: Stop Loading the Work Plan Plugin`. Choosing another mode loads it again unless you stopped loading it yourself. Only conversations started in other modes include the work plan skill (the instructions that tell Codex how to use the work plan) and the `work_plan` tools; changing modes does not add or remove them in open conversations (see Sent with every call).
 

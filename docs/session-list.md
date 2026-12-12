@@ -1,6 +1,6 @@
 # Codex conversations in the session list
 
-VS Code installs Agent Plus with Codex Plus, and its [Conversations sidebar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) in the activity bar lists this workspace's conversations from all your installed agent extensions. Codex Plus decides which Codex conversations appear and shows what each one is doing and where else it is open. When you open, rename or delete a Codex conversation from the list, Codex Plus carries out the action through Codex.
+VS Code installs Agent Plus with Codex Plus, and Agent Plus's [Conversations sidebar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) in the activity bar lists this workspace's conversations from all your installed agent extensions. Codex Plus decides which Codex conversations appear and shows what each one is doing and where else it is open. Opening, renaming or deleting a Codex conversation from the list goes through Codex.
 
 ## Which conversations
 
@@ -20,13 +20,13 @@ Agent Plus uses a dot or ring on each Codex conversation's row to show the statu
 - Red ring: after your last message, a turn added a question for you to the work plan. The conversation is still running.
 - No dot: the conversation has stopped.
 
-Hover over a row with a green ring to see what's running. It can be a sub-agent, a Codex background command, a shell detached with `setsid` or `nohup`, a `codex exec` or `claude -p` run started from a command line, or a `claude --bg` session (Claude Code running in the background). Codex Plus finds detached shells and command-line runs through `/proc`, so it detects those only on Linux.
+Hover over a row with a green ring to see what's running. It can be a sub-agent, a Codex background command, a shell detached with `setsid` or `nohup`, a `codex exec` or `claude -p` run started from a command line, or a `claude --bg` session (Claude Code running in the background). Codex Plus finds detached shells and command-line runs through `/proc` (Linux's view of running processes), so it detects those only on Linux.
 
 Codex Plus shows a detached program under the conversation whose ID is in the program's environment variables. If the program is not a shell and leads its own process session, Codex Plus checks the commands that conversation ran in the half hour before the program started. It shows the program only if one of those commands names it. So a helper that a tool starts on its own is hidden.
 
 A reply is unread if its turn ended after you last viewed the conversation in a focused window, either in its tab or in Codex's visible sidebar. Codex Plus keeps its own read record because nothing inside VS Code clears Codex's unread marks. Mark as Read and Mark as Unread update that record.
 
-Codex Plus notifies a conversation when a command it left running detached stops. If your conversation starts a `claude --bg` session, it gets a notice when the session finishes, fails, waits for an answer or is stopped, unless the conversation itself stops the session with `claude stop`. It also gets a notice if Claude Code lists the session as working or waiting but no process has run it for 2 minutes. These notices require the All features token mode, or Custom with `codexPlus.detachedEndNotices` on. See [Token costs](token-costs.md).
+Codex Plus notifies a conversation when a command it left running detached stops. If your conversation starts a `claude --bg` session, it gets a notice when the session finishes, fails, waits for an answer or is stopped. It gets no notice if it ran `claude stop` on that session itself. It also gets a notice if Claude Code lists the session as working or waiting but no process has run it for 2 minutes. These notices require the All features token mode, or Custom with `codexPlus.detachedEndNotices` on. See [Token costs](token-costs.md).
 
 ## Opening, renaming and deleting
 
@@ -38,11 +38,11 @@ Rename, Delete and the [goal actions](goals.md) send requests over the connectio
 
 Delete is available only for conversations archived in the list and asks for confirmation. Codex Plus then checks the conversation and its sub-agents itself. It skips deletion if this window has any of them open or running, or if another VS Code window or Codex process has any of them open. The list shows which conversation or sub-agent prevented deletion.
 
-Codex deletes the conversation's log and its sub-agents' logs. For each deleted conversation, Codex Plus removes its work plan, wake-ups, title colour and entry in this window's recently closed tabs. The Codex Plus output channel lists each deleted conversation on its own line.
+Codex deletes the conversation's log and its sub-agents' logs. For each deleted conversation, Codex Plus removes its work plan, [wake-ups](wake-ups.md), title colour and entry in this window's recently closed tabs. The Codex Plus output channel lists each deleted conversation on its own line.
 
 ## Temporary conversations
 
-[Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) decides which conversations are temporary and deletes each one a set number of minutes after you close it.
+[Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) tracks which conversations are temporary and deletes each one a set number of minutes after you close it.
 
 When you start a temporary Codex conversation in a tab from the session list (with the hourglass beside New, or Agent Plus's New Temporary Conversation command), its tab title starts with ⏳ before you type anything. Codex adds the conversation to its own list once you send your first message, and Codex Plus then registers it as temporary with Agent Plus. If New opens Codex's sidebar while the hourglass is on, the next conversation you start in that sidebar is temporary.
 
@@ -64,7 +64,7 @@ When Codex conversations first appear in the list, it imports the ones Codex arc
 
 After this one-time import, Agent Plus keeps groups, pins and archive status. Changing them in the list does not move conversations between Codex sections or archive them in Codex.
 
-In each window where Agent Plus's session list runs, it handles archiving and deletes archived conversations after `agentPlus.sessions.deleteAfterDays` days (90 by default). Only in a window without the list does Codex Plus run its daily check and delete conversations Codex archived at least `codexPlus.deleteArchivedAfterDays` days ago (30 by default).
+In each window where Agent Plus's session list runs, it handles archiving and deletes archived conversations after `agentPlus.sessions.deleteAfterDays` days (90 by default). Codex Plus runs its daily check only in windows without the list. It deletes conversations Codex archived at least `codexPlus.deleteArchivedAfterDays` days ago (30 by default).
 
 ## Settings
 
@@ -76,7 +76,7 @@ In each window where Agent Plus's session list runs, it handles archiving and de
 ## See also
 
 - [Conversations](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md), in Agent Plus
-- [A conversation open in another place](open-elsewhere.md), for the list's mark on a conversation open elsewhere
+- [A conversation open elsewhere](open-elsewhere.md), for the list's mark on a conversation open elsewhere
 - [Tabs](tabs.md)
 - [Goals](goals.md)
 - [Show Status and what runs in the background](status.md)

@@ -6,33 +6,33 @@
 
 ## Features
 
-- [Patching Codex](patch.md): when patching happens, reloads after updates, unchecked Codex builds, turning the additions off, removing the patch
+- [Patching Codex](patch.md): when patching happens, reloads after updates, Codex versions not supported yet, turning the additions off, removing the patch
 - [Codex conversations in the session list](session-list.md): listed conversations, status dots, unread replies, opening, renaming, deleting, temporary conversations, Account & usage
-- [A conversation open in another place](open-elsewhere.md): the list's mark for a conversation another process has open, and Retry clicked for you
+- [A conversation open elsewhere](open-elsewhere.md): the list's mark for a conversation another process has open, and the Retry Codex Plus clicks on Codex's "This is open in another app"
 - [Tabs](tabs.md): how to open and reopen conversation tabs, read dots and titles, and use the menu
-- [Times and turn figures](times.md): message times, a reply's context share, model, effort and duration, and the row below the message box
+- [Times and turn figures](times.md): the time above messages and replies, the share of the context window in use beside each reply, model, effort and duration, and the row below the message box
 - [Model and effort per conversation](model-and-effort.md): your model and effort choices stay in the conversation without changing defaults in `config.toml`
 - [The rail of your messages](message-rail.md): how to jump between your messages using the rail on the right
 - [Your messages](your-messages.md): bars and colour on your messages, folding long messages, and folded hook prompts and notices
 - [Links to your other conversations](conversation-links.md): how to open another conversation from a link in a reply
 - [Images in replies](reply-images.md): how the model saves and links images, and Codex Plus shows them at their own size
-- [The Agent map](agent-map.md): where Codex Plus's controls sit in the message box, and the information button
+- [The message box's toolbar](message-box-toolbar.md): Codex Plus's controls in the message box, where they move when it is full, and the information button
 - [The context meter](context-meter.md): context used, details on hover, compacting from the meter, and each model's context window
-- [The Agent map](agent-map.md): how the pill and dialog show sub-agents, work left running, wake-up and goal
+- [The Agent map](agent-map.md): how the Agent map's pill and dialog show sub-agents, work left running, wake-up and goal
 - [Chimes and waiting for your permission](waiting-and-chimes.md): what the three chimes mean and how to spot conversations waiting for your permission
-- [The work plan in Codex](work-plan.md): the work plan plugin, trusting its hooks, reminders, the brief, plan questions, and Python
-- [The plan bar](plan-bar.md): where the plan bar sits above the message box, and its settings
+- [The work plan in Codex](work-plan.md): the plugin that keeps the plan for Codex: trusting its hooks, its reminders, the brief, answering plan questions, and the Python it needs
+- [The plan bar](plan-bar.md): where the bar sits in Codex's page, and its settings
 - [Wake-ups](wake-ups.md): how the model schedules a prompt for its idle conversation every few minutes
 - [Goals](goals.md): where to find Codex goals in the session list and Command Palette
 - [Codex renaming its conversation](renaming.md): when Codex renames a conversation with `set_title` and which requests the tool refuses
 - [Your time zone](time-zone.md): how Codex gets your time zone when it runs in a different one
 - [Messages between conversations](messages.md): tools for messaging other conversations and how incoming messages arrive and appear
 - [A Codex conversation as supervisor](supervisor.md): what a Codex supervisor receives each turn, its tools, notices, and handoffs
-- [A Codex conversation with a supervisor](supervised.md): how a supervisor's messages appear in your Codex conversation, and a supervisor closing its tabs
-- [Codex's list of skills](skills.md): the budget for Codex's list of skills and how to turn skills off
+- [A Codex conversation with a supervisor](supervised.md): the badge on a supervisor's messages, and what a supervisor closing the conversation does to its tabs
+- [Codex's list of skills](skills.md): how many tokens the list may use each turn, and turning skills off
 - [Codex's updates](codex-updates.md): how Codex Plus limits Codex updates to versions the patch applies to
 - ["ChatGPT hit a snag"](hit-a-snag.md): when Codex Plus reloads a Codex page after part of it fails to load
-- [Show Status and what runs in the background](status.md): `Show Status`, page opening times, the yellow "!", and CPU and disk use
+- [Show Status and what runs in the background](status.md): `Show Status`, page opening times, the yellow "!" in a conversation page, and CPU and disk use
 
 ## Reference
 

@@ -1,6 +1,8 @@
 # Your time zone
 
-When your time zone differs from the time zone of the machine running Codex, as can happen with Remote SSH, the plugin tells Codex both zones and the current time. It sends no note when the zones match. It says nothing when Codex's own page (the web page Codex draws its conversation in, in the sidebar or a tab) has told Codex the same zone since the last compaction through `<codex_apps_client_time_context>`. This needs the plugin and the patch. With `agentPlus.tokenMode` set to Custom, `codexPlus.tellCodexYourTimeZone` controls the note. Essential features and All features enable it; Interface features disables it.
+When your time zone differs from the time zone of the machine running Codex, as can happen with Remote SSH, the plugin tells Codex both zones and the current time. The plugin skips the note if the zones match or if Codex's own page (the web page Codex draws its conversation in, in the sidebar or a tab) has already sent Codex your time zone through `<codex_apps_client_time_context>` since the last compaction.
+
+The note needs the [work plan plugin](work-plan.md) and the [patch](patch.md).
 
 ## Settings
 

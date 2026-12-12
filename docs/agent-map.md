@@ -30,4 +30,4 @@ A wake-up card shows the first line of its prompt above its interval, next wake-
 
 - [Wake-ups](wake-ups.md)
 - [Goals](goals.md)
-- [The Agent map](agent-map.md)
+- [The message box's toolbar](message-box-toolbar.md)

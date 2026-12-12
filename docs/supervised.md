@@ -1,6 +1,6 @@
 # A Codex conversation with a supervisor
 
-Your Codex conversation can have a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) from Claude Code, Codex or OpenCode Agent Plus. Codex Plus marks messages the supervisor sends for you with a badge and a purple bar. The work plan plugin tells Codex which supervisor leads your conversation; other supervisors may only observe it.
+Your Codex conversation can have a [supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) from Claude Code, Codex or OpenCode Agent Plus. Codex Plus marks messages the supervisor sends for you with a badge and a purple bar. The [work plan plugin](work-plan.md) tells Codex which supervisor leads your conversation; other supervisors may only observe it.
 
 ## What Codex is told
 
@@ -30,13 +30,13 @@ The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enable
 
 ## Closing the conversation's tabs
 
-A Claude Code supervisor can close a conversation it looks after. Agent Plus then asks that conversation's extension to close it. For a Codex conversation, Codex Plus closes the editor tabs in that window that show the conversation. The conversation stays in the session list, where you can open it again. Codex Plus refuses the request if the window shows the conversation only in Codex's sidebar, because only an editor tab can be closed. It also refuses if the window doesn't show the conversation.
+When a Claude Code supervisor closes a Codex conversation it looks after, Agent Plus passes the request to Codex Plus. Codex Plus closes the editor tabs for the conversation in its window. The conversation stays in the session list, where you can open it again. Codex Plus can close only editor tabs, so it refuses the request if the conversation appears only in Codex's sidebar or is not open in that window.
 
 ## Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `codexPlus.supervisorBadgeLanguage` | `auto` | English or Chinese for the badge, the labels on messages from other conversations, and the plan bar's words: `auto`, `chinese` or `english` |
+| `codexPlus.supervisorBadgeLanguage` | `auto` | English or Chinese for the badge, the labels on messages from other conversations, and the words of [the plan bar](plan-bar.md): `auto`, `chinese` or `english` |
 
 ## See also
 

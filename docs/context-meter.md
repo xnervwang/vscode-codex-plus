@@ -34,5 +34,5 @@ Codex compacts at 90% of the model's full window, or at `model_auto_compact_toke
 
 ## See also
 
-- [The Agent map](agent-map.md)
+- [The message box's toolbar](message-box-toolbar.md)
 - [Times and turn figures](times.md)

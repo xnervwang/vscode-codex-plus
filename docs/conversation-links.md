@@ -14,7 +14,7 @@ Hover over a link to see the conversation's title, its agent, the first 8 charac
 
 Clicking a link opens the conversation through Agent Plus. A VS Code window already showing the conversation brings it to the front; otherwise, Agent Plus follows its usual rule for that agent, which for Codex offers "Open it here".
 
-`codexPlus.conversationLinks` is on by default. The links add nothing to what Codex sends the model.
+The links add nothing to what Codex sends the model.
 
 ## Settings
 

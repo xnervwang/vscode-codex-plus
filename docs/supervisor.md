@@ -1,6 +1,6 @@
 # A Codex conversation as supervisor
 
-In Claude Code Plus's [Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md), you can pick a Codex conversation to supervise Claude Code, Codex and OpenCode Agent Plus conversations for you. At the start of each of the Codex supervisor's turns, the work plan plugin gives it the list of conversations it supervises. The supervisor's tools to read those conversations and pass your words on are available throughout the turn. Claude Code Plus must be on the machine where Codex runs.
+In Claude Code Plus's [Supervisor panel](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md), you can choose a Codex conversation as supervisor for conversations in Claude Code, Codex and OpenCode Agent Plus. At the start of each of its turns, the [work plan plugin](work-plan.md) gives the Codex supervisor a list of the conversations it looks after. The supervisor's tools to read those conversations and pass your words on are available throughout the turn. Claude Code Plus must be on the machine where Codex runs.
 
 ## Making a Codex conversation a supervisor
 
@@ -10,7 +10,7 @@ Codex Plus offers conversations to Agent Plus as supervisors when the window is 
 
 At the start of each of its turns, a supervisor gets a list of the conversations it looks after, saying whether it leads or observes each. Each entry includes the conversation's state, the plan rows in progress and the number of questions it has for you. If nothing changed since the previous turn, the plugin says so in one sentence instead.
 
-The list marks each conversation added by the `New conversations` switch as "joined through New conversations". On the supervisor's first turn after a conversation it leads joins this way, the list also names the other supervisors in the Supervisor panel and gives each one's plan summary. The supervisor can then check whether the new conversation belongs to one of them. If there are no other supervisors, the list says the new conversations stay with this one.
+The list marks each conversation added by the [`New conversations` switch](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md) as "joined through New conversations". The first time one of these conversations that the supervisor leads appears, the list also names the other supervisors in the Supervisor panel and gives their plan summaries so the supervisor can check whether the conversation belongs to one of them. If there are no others, the list says the conversation stays with this supervisor.
 
 ## The supervisor's tools
 
@@ -23,7 +23,7 @@ The plugin's `supervisor` skill tells Codex how to act as a supervisor. The plug
 - `supervise_take_lead` lets the supervisor take the lead of a conversation it observes.
 - `supervise_hand_over` hands a conversation the supervisor leads to another supervisor.
 
-Before taking the lead, the supervisor asks you and takes the lead only if you clearly say yes. It hands a conversation over only when a notice asks it to. The notice comes after you agree to let another supervisor take over or move the conversation to that supervisor in the Supervisor panel. The supervisor handing over the conversation writes a short note, which Claude Code Plus passes to the conversation being handed over.
+Before taking the lead, the supervisor asks you and takes the lead only if you clearly say yes. It hands a conversation over only when a notice from Claude Code Plus asks it to. The notice comes after you agree to let another supervisor take over or move the conversation to that supervisor in the Supervisor panel. The supervisor handing over the conversation writes a short note, which Claude Code Plus passes to the conversation being handed over.
 
 The first two tools read only files on the machine Codex runs on and need no VS Code window. `supervise_list` reads Claude Code Plus's table of supervisors. It reads each conversation's state from Claude Code's session records for Claude Code conversations and from Agent Plus's files for other agents' conversations. `supervise_peek` reads Claude Code's transcript for a Claude Code conversation. For a Codex or OpenCode Agent Plus conversation, it reads the `.reply.json` file that Codex Plus or OpenCode Agent Plus writes beside the plan.
 

@@ -1,6 +1,6 @@
 # Your messages
 
-Codex Plus marks each of your messages with a light fill and a bar in the theme's focus colour along the leading edge, and sets how many lines of a long message you see before Codex folds it. A Stop hook's prompt and Codex Plus's own notices also appear on your side of the conversation; Codex Plus folds each to one dim line.
+Codex Plus marks each of your messages with a light fill and a bar along the leading edge in the theme's focus colour. It sets how many lines of a long message you see before Codex folds it. Codex Plus also folds a Stop hook's prompt and its own [notices](#hook-prompts-and-notices), which appear on your side of the conversation, to one dim line each.
 
 ## The bar and colour of your messages
 
@@ -20,7 +20,7 @@ The setting accepts 2 to 50 lines and defaults to 8, as in Claude Code Plus and 
 
 A Stop hook can prompt Codex to continue a turn. Its bubble appears on your side with "Hook feedback" underneath. Codex Plus folds it to one dim line. It drops the bubble background and skips your message bar and text colour. Folding has no separate setting. Click the line to show the whole prompt, then click it again to fold it.
 
-Codex Plus queues a notice in your conversation when a command the conversation left running detached (with `nohup` or `setsid`) stops, or when a background Claude Code session it started (`claude --bg`) changes state as described in [Status dots and unread replies](session-list.md#status-dots-and-unread-replies). In both cases, Codex receives the notice as a user message. The notice starts with "Codex Plus notice, not a message from the user" and folds and expands like a Stop hook's prompt.
+Codex receives Codex Plus's [notices about detached commands and `claude --bg` sessions](session-list.md#status-dots-and-unread-replies) as user messages. The notice starts with "Codex Plus notice, not a message from the user" and folds and expands like a Stop hook's prompt.
 
 ## Settings
 

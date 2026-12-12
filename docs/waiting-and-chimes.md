@@ -1,14 +1,14 @@
 # Chimes and waiting for your permission
 
-Codex Plus plays a short sound in the conversation page when a turn finishes, when the model asks a question and waits for your answer, or when Codex stops to ask your permission. Codex Plus reports permission requests to Agent Plus, which marks the conversation as waiting in its Conversations view, puts a red dot on its tab and shows a notification. Agent Plus's [Notifications chapter](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/notifications.md) explains how notifications work across agents.
+Codex Plus plays a short sound in the conversation page at the end of a turn or when the model waits for your answer to a question or Codex stops to ask your permission. Codex Plus reports permission requests to Agent Plus, which marks the conversation as waiting in its Conversations view, puts a red dot on the conversation's tab and shows [a notification](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/notifications.md).
 
 ## Chimes
 
-Codex Plus chimes when a turn finishes, when the model asks you something and waits for your answer (a blocking input request), and when Codex stops for your permission. A turn that a wake-up or a supervisor's own notice started ends without the finished-turn sound unless you sent a message during it, the same rule Agent Plus uses for its unread-reply notification.
+Codex Plus chimes when a turn finishes, when the model asks you something and waits for your answer (a blocking input request), and when Codex stops for your permission. A turn that a [wake-up](wake-ups.md) or a supervisor's own notice started ends without the finished-turn sound unless you sent a message during it, the same rule Agent Plus uses for its unread-reply notification.
 
 The three sounds are Claude Code Plus's own: rising for a finished turn, falling for a question, and three equal notes for permission. The sound plays in the page showing the conversation: a Codex tab in this window or Codex's sidebar while it shows the conversation. If both show it, only the tab rings.
 
-The note button beside the information button in the message box's toolbar turns chimes on and off. It is struck through while chimes are off. `codexPlus.chime` turns chimes off; `codexPlus.chimeButton` hides the note button without changing `codexPlus.chime`. Chimes need the patch.
+The note button beside the information button in the message box's toolbar turns chimes on and off. It is struck through while chimes are off. `codexPlus.chime` turns chimes off; `codexPlus.chimeButton` hides the note button without changing `codexPlus.chime`. Chimes need the [patch](patch.md).
 
 ## Waiting for your permission
 
@@ -20,7 +20,7 @@ A wait ends when this window sends the answer or a notification says somebody el
 
 ### Approvals in another window or the terminal
 
-Each VS Code window runs its own Codex app-server. Approval requests from another window or from Codex's terminal interface do not pass through this window. Just before Codex asks for approval, the work plan plugin's `PermissionRequest` hook leaves a mark in `waiting/` beside the plans. The conversation then shows as waiting here too. This requires trust in the plugin's hooks.
+Each VS Code window runs its own Codex app-server. Approval requests from another window or from Codex's terminal interface do not pass through this window. Just before Codex asks for approval, the [work plan plugin](work-plan.md)'s `PermissionRequest` hook leaves a mark in `waiting/` beside the plans. The conversation then shows as waiting here too. This requires [trust in the plugin's hooks](work-plan.md#trusting-the-plugins-hooks).
 
 The mark clears when the tool has run, when the window whose app-server sent the approval request receives the answer, or when the turn ends. When you approve a request in the terminal interface, the mark stays until the command finishes. After a refusal there, the mark clears when the turn ends or the next message arrives.
 
