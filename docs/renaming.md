@@ -1,6 +1,6 @@
 # Codex renaming its conversation
 
-A Codex conversation can rename itself with `set_title`, a tool from the [work plan plugin](work-plan.md), when you ask for a new title or when the work has moved on and the title no longer fits. From a VS Code window, Codex Plus asks Codex to rename the conversation.
+A Codex conversation can rename itself with `set_title`, a tool from the [work plan plugin](work-plan.md), when you ask for a new title or when the work has moved on and the title no longer fits.
 
 ## When Codex renames it
 

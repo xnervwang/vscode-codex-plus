@@ -9,7 +9,7 @@ These limits affect more than one feature, and each links to the chapter that ex
 
 ## Remote machines and windows
 
-- In a Remote-SSH window, Codex runs on the remote machine, so you need both Codex Plus and Agent Plus installed there. The [patch](patch.md), the work plan plugin and your plans are on that machine. [Getting started](getting-started.md)
+- In a Remote-SSH window, Codex runs on the remote machine, so you need both Codex Plus and Agent Plus installed there. The [patch](patch.md), the [work plan plugin](work-plan.md) and your plans are on that machine. [Getting started](getting-started.md)
 - Each VS Code window runs its own Codex app-server, so Codex Plus counts only commands started by Codex in your window. An approval request from another window or from Codex's terminal interface reaches your window only through a mark left by the work plan plugin's hook, which requires you to trust the plugin's hooks. [Chimes and waiting for your permission](waiting-and-chimes.md#waiting-for-your-permission)
 - A wake-up reaches your conversation only while a tab or Codex's sidebar in a VS Code window shows it. When VS Code restores a tab in the background, it builds the page only when you show the tab, so until then the conversation gets no wake-ups or notices. [Wake-ups](wake-ups.md), [Tabs](tabs.md#reopening-tabs)
 - In Restricted Mode, Codex Plus installs nothing into Codex, does not patch Codex and writes no files. You can only open conversations from the session list. [Patching Codex](patch.md#when-codex-plus-patches-codex)

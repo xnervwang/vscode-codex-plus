@@ -32,7 +32,7 @@ If a conversation has no plan, Codex is offered one once, after your third messa
 
 The brief is the conversation's summary and status. The work plan text sent with each message ends with a sentence asking Codex to write the status before its final reply. If a turn did work without writing the status, Codex is asked for it once at the end of that turn.
 
-Codex is also asked for a summary when there is none, after a top-level plan row is added, removed or closed, and after compaction. All features keeps both the brief and these requests on, while Essential features and Interface features turn both off. If you choose Custom for `agentPlus.tokenMode`, `codexPlus.conversationBrief` controls both.
+Codex is also asked for a summary when there is none, after a top-level plan row is added, removed or closed, and after compaction.
 
 ## Answering a plan question
 

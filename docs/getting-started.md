@@ -6,7 +6,7 @@ Install Codex Plus, trust its work plan hooks and reload the VS Code window, as 
 
 You need VS Code 1.96 or later on Linux, macOS or Windows. A few features work only on Linux, such as finding the commands a conversation left running detached; see [Known limits](known-limits.md).
 
-Codex Plus requires Codex, OpenAI's VS Code extension (`openai.chatgpt`). Codex ships a build about every week. Each Codex Plus release is checked against particular Codex builds. Codex Plus can patch an untested build too, as long as it finds the one place in Codex's code that the patch needs. See [Patching Codex](patch.md#a-codex-version-not-supported-yet).
+Codex Plus requires Codex, OpenAI's VS Code extension (`openai.chatgpt`). Codex ships a build about every week, and each Codex Plus release is checked against specific builds. Codex Plus can patch an untested build too, as long as it finds the one place in Codex's code that the patch needs. See [Patching Codex](patch.md#a-codex-version-not-supported-yet).
 
 Agent Plus (`xnervwang.agent-plus`) is the companion extension that provides the session list, the Work plan view and the Conversations view.
 
@@ -44,11 +44,11 @@ Open a new Codex conversation in a tab using the Codex button on the editor's ta
 
 ![A Codex conversation beside its work plan in Agent Plus](../images/shots/codex-plus-work-plan.png)
 
-In Agent Plus, your conversation appears in the [session list](session-list.md) in the Conversations sidebar and in the Conversations view in the panel. Once Codex keeps a work plan for the conversation, the Work plan view shows it. See [The work plan in Codex](work-plan.md).
+In Agent Plus, your conversation appears in the [session list](session-list.md) in the Conversations sidebar and in the Conversations view in the panel. If the conversation has a plan, you can see it in the Work plan view. See [The work plan in Codex](work-plan.md).
 
 In the conversation, each message and reply has its [time](times.md) above it. [The rail of your messages](message-rail.md) runs along the right edge. [The message box's toolbar](message-box-toolbar.md) has an information button, a note button and a context meter. Once the conversation has a plan, [the plan bar](plan-bar.md) appears just above the message box.
 
-On the conversation's tab, a dot on Codex's logo is green while a turn runs. It becomes a green ring while only work the conversation started is still running. The dot is red while Codex waits for your permission or an answer. An envelope appears after the tab title while a reply is unread. See [Tabs](tabs.md).
+On the conversation's tab, the dot on Codex's logo is green during a turn and becomes a green ring when only work the conversation started is still running. The dot is red when Codex waits for your permission or an answer. An envelope appears after the tab title while a reply is unread. See [Tabs](tabs.md).
 
 ### Commands
 

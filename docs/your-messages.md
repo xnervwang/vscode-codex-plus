@@ -1,6 +1,6 @@
 # Your messages
 
-Codex Plus marks each of your messages with a light fill and a bar along the leading edge in the theme's focus colour. It sets how many lines of a long message you see before Codex folds it. Codex Plus also folds a Stop hook's prompt and its own [notices](#hook-prompts-and-notices), which appear on your side of the conversation, to one dim line each.
+Codex Plus marks each of your messages with a light fill and a bar along the leading edge in the theme's focus colour. It sets how many lines of a long message you see before Codex folds it.
 
 ## The bar and colour of your messages
 

@@ -2,11 +2,11 @@
 
 ### Why does Codex Plus ask me to reload the window?
 
-Codex Plus offers to reload the window after it writes its patch to Codex's installed files. It writes the patch at start-up when those files have no patch or still have one from an older Codex Plus build. An open Codex page keeps running the script it was built with, so the Codex Plus additions appear only after you reload the window. See [Patching Codex](patch.md).
+Codex Plus offers to reload the window after it writes its patch to Codex's installed files. An open Codex page keeps running the script it was built with, so the Codex Plus additions appear only after you reload the window. See [Patching Codex](patch.md).
 
 ### A Codex conversation shows no times and no rail. What is wrong?
 
-The times and the [rail of your messages](message-rail.md) need the patch and a window reload after it. Running `Codex Plus: Turn Off` or turning off `codexPlus.enabled` also stops them from appearing. Codex Plus may leave out parts of the patch on a Codex version it does not support yet; see [Patching Codex](patch.md#a-codex-version-not-supported-yet). Run `Codex Plus: Show Status` to see what Codex Plus patched and what it left out, as described in [Show Status and what runs in the background](status.md).
+The times and the [rail of your messages](message-rail.md) appear only once Codex is patched and the window has been reloaded. Running `Codex Plus: Turn Off` or turning off `codexPlus.enabled` also stops them from appearing. Codex Plus may leave out parts of the patch on a Codex version it does not support yet; see [Patching Codex](patch.md#a-codex-version-not-supported-yet). [`Codex Plus: Show Status`](status.md) shows which parts of the patch Codex Plus applied and which it left out.
 
 ### How do I get Codex's own files back?
 
@@ -14,7 +14,7 @@ Run `Codex Plus: Remove the Patch from Codex`, then reload the window. Codex Plu
 
 ### How do I stop Codex Plus from adding text to what Codex sends the model?
 
-Set Agent Plus's token mode (`agentPlus.tokenMode`) to `Interface features`. In `Interface features` mode, Codex skips loading the work plan plugin that Codex Plus installs, so new conversations have none of the text the plugin adds. If you switch to this mode during a conversation started in another mode, Codex keeps sending the plugin's skills and tools for that conversation, but the hooks stop adding text from your next message. Codex sends nothing that Codex Plus shows in VS Code to the model. See [What it costs in tokens](token-costs.md).
+Set Agent Plus's token mode (`agentPlus.tokenMode`) to `Interface features`. Codex then skips loading the work plan plugin that Codex Plus installs, so new conversations have none of the text the plugin adds. If you switch to this mode during a conversation started in another mode, Codex keeps sending the plugin's skills and tools for that conversation, but the [hooks](work-plan.md#the-work-plan-plugin) stop adding text from your next message. See [What it costs in tokens](token-costs.md).
 
 ### Why doesn't the model I pick become the default for new conversations?
 
@@ -30,11 +30,11 @@ The work plan plugin's hooks and MCP server need Python 3.7 or later on the mach
 
 ### Why does Ctrl+Shift+T reopen another agent's conversation?
 
-Where Agent Plus's session list runs, Ctrl+Shift+T (Cmd+Shift+T on a Mac) is Agent Plus's shortcut. It reopens whichever conversation you closed last, regardless of the agent. See [Tabs](tabs.md#reopening-tabs).
+Agent Plus handles Ctrl+Shift+T (Cmd+Shift+T on a Mac) in any window with its [session list](session-list.md). It reopens whichever conversation you closed last, regardless of the agent. See [Tabs](tabs.md#reopening-tabs).
 
 ### What is the time in brackets at the start of a notification?
 
-Each Codex Plus notification starts with the time it appeared, such as `[14:05]`, in the time zone of the machine displaying your VS Code window. For a notification from another day, the month and day come first. Until Codex Plus knows the display machine's time zone, it uses the time zone of the machine running the extension and adds the zone's name after the time. Claude Code Plus and OpenCode Agent Plus use the same format; see Agent Plus's [Notifications](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/notifications.md).
+Each Codex Plus notification starts with the time it appeared, such as `[14:05]`, in the time zone of the machine displaying your VS Code window. For a notification from another day, the month and day come first. Until Codex Plus knows your display machine's time zone, it shows the local time on the machine where it runs, followed by the zone's name. Claude Code Plus and OpenCode Agent Plus use the same format; see Agent Plus's [Notifications](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/notifications.md).
 
 ### Does Codex Plus work on macOS and Windows?
 
