@@ -3993,6 +3993,24 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const toRow = await linkFor('[data-row="1"]');
         check(!!toRow, 'the hover list has a link to the row the second row waits for', null);
         if (toRow) {
+          /* Text widths come from ranges: a grid cell is as wide as its column, so its own width would always match. */
+          const fit = await codex.evaluate(() => {
+            const l = document.querySelector('[data-agent-plus-plan-bar-list]');
+            if (!l) return null;
+            const px = (v) => parseFloat(v) || 0;
+            const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+            const ls = getComputedStyle(l);
+            const inner = l.getBoundingClientRect().width - px(ls.paddingLeft) - px(ls.paddingRight) - px(ls.borderLeftWidth) - px(ls.borderRightWidth);
+            let widest = 0;
+            for (const el of l.children) {
+              if (!el.classList.contains('apb-li')) { widest = Math.max(widest, text(el)); continue; }
+              const st = getComputedStyle(el);
+              const cells = [...el.querySelectorAll('.apb-text, .apb-wait')].map(text);
+              widest = Math.max(widest, px(st.paddingLeft) + el.querySelector('.apb-icon').getBoundingClientRect().width + px(st.columnGap) + Math.max(...cells));
+            }
+            return { inner: Math.round(inner), widest: Math.round(widest) };
+          }).catch(() => null);
+          check(!!fit && fit.inner - fit.widest <= 4, 'the hover list is no wider than its widest line, with a waiting line under a row\'s title', fit);
           await toRow.click({ timeout: 10000 });
           const selected = await until(() => page.evaluate(() => {
             const bar = document.getElementById('workbench.parts.sidebar');
