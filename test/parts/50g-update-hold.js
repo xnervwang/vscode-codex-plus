@@ -115,8 +115,8 @@ module.exports = async ({ eq, tmp, root }) => {
   const n3 = await uh.newest(market([preNewest, ver('26.1209.30000', 'linux-x64', { 'Microsoft.VisualStudio.Code.Engine': '^1.160.0' })], list), 'https://gallery.example', ID, want);
   eq([n1.version, flags1.length, n2.version, flags2.length, n3.version, asked.length, (asked[1] & 0x10000) === 0],
     ['26.1209.22210', 1, '26.1209.22210', 1, '26.1209.22210', 2, true],
-    'one small query, for each platform\'s newest release and pre-release, finds the version when the newest the user takes suits, a newer pre-release '
-    + 'beside it or not; a newest release that needs a newer VS Code has every version asked for');
+    'one small query finds the newest release when it suits, with or without a newer pre-release; when that release needs a newer VS Code, '
+    + 'every version is asked for');
 
   /* The feature in a stand-in editor. */
   const exts = tmp('update-exts');

@@ -193,10 +193,9 @@ async function query(http, gallery, id, flags) {
 }
 
 /*
- * The first query asks only for each platform's newest release and newest pre-release, which keeps the answer small;
- * only when the newest of those the user takes does not suit (one that needs a newer VS Code) are all versions asked for,
- * as VS Code does. Codex publishes a pre-release more often than a release, and every version with its files is a
- * reply of several megabytes.
+ * The first query asks for each platform's newest release and newest pre-release only, which keeps the answer small.
+ * All versions are asked for, as VS Code does, only when the newest one the user takes needs a newer VS Code: Codex
+ * publishes pre-releases more often than releases, and every version with its files is a reply of several megabytes.
  */
 async function newest(http, gallery, id, want) {
   const latest = await query(http, gallery, id, LATEST_FLAGS);

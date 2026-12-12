@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * The skill list of each Codex conversation this window shows, written for skill search (Agent Plus's agentPlus.
- * skillSearch) as <session id>.skills beside the conversation's work plan: the skills the model can load in it, and
- * whether the list Codex itself puts in front of the model names every one of them with its whole description.
+ * For skill search (Agent Plus's agentPlus.skillSearch), each Codex conversation this window shows gets a file
+ * <session id>.skills beside its work plan: the skills the model can load in it, and whether Codex's own list gives the
+ * model each of them with its whole description.
  *
  * The skills come from this window's app-server (skills/list for the conversation's folder): the host skills the
- * running session loads, with the same config, plugin skill roots and extra roots, less those config disables. Skills
+ * running session loads from the same config and skill folders, without those the config turns off. Skills
  * Codex serves from a remote environment or from the cloud are not in that answer and are not listed.
  *
- * Whether the list fits is read from the list Codex last gave the model, the developer message between
+ * Codex Plus judges the fit from the list Codex last gave the model, the developer message between
  * <skills_instructions> and </skills_instructions> in the conversation's rollout, one line per skill:
  * "- name: description (file: path)", or "- name: (file: path)" without one. It fits when every usable skill has a line
  * with its whole description. Before the conversation's first turn there is no such message, and the judgement
@@ -32,13 +32,12 @@ const MAX_CONFIGURED_TOKENS = 10000;
 const WINDOW_PERCENT = 2;
 const MAX_DESCRIPTION_CHARS = 1024;
 const BYTES_PER_TOKEN = 4;
-/* How often a conversation shown here is checked again, and how often the shown ones are looked over. */
 const RECHECK_MS = 60000;
 const TICK_MS = 15000;
-/* A rollout is read again from a little before where the last read ended, so a line cut at the end is read whole. */
+/* A grown rollout is read from 64 KB before the end of the last read, so a line cut off there comes in whole. */
 const OVERLAP = 64 * 1024;
 
-/* Codex's budget for the list's lines, in tokens, or null when it cannot be known. */
+/* Codex's budget for the list's lines, in tokens, or null. */
 function budgetOf({ maxContextTokens, contextWindow }) {
   const set = +maxContextTokens;
   if (Number.isFinite(set) && set > 0) return Math.min(Math.floor(set), MAX_CONFIGURED_TOKENS);
@@ -132,7 +131,6 @@ function judgeFromCatalog(skills, catalog) {
   return { fits: true, why: `the list Codex last gave the model has all ${n} skill(s) with whole descriptions` };
 }
 
-/** The file's content, as an object, for the usable skills and the judgement. */
 function content(skills, verdict, now = new Date()) {
   return { format: 1, agent: 'codex', writtenAt: now.toISOString(), fits: verdict.fits, why: verdict.why,
     skills: skills.map((s) => (s.invoke && s.invoke !== s.name ? { name: s.name, path: s.path, invoke: s.invoke } : { name: s.name, path: s.path })) };
@@ -151,7 +149,7 @@ const sameAs = (file, next) => {
 /**
  * Keeps the .skills file of each conversation shown in this window. `ask(method, params)` sends a request to this
  * window's app-server and resolves to { outcome, result }; `threadOf(id)` gives the conversation's record with its cwd,
- * `stateOf(id)` its state with the context window Codex last reported, `shownHere()` the conversations shown here.
+ * `stateOf(id)` its state with the context window Codex last reported.
  */
 function createSkillLists({ dir, ask, threadOf, stateOf, shownHere, rolloutOf = () => '', log = () => {}, enabled = () => true, exists, now = () => new Date() }) {
   const checked = new Map();
@@ -165,7 +163,6 @@ function createSkillLists({ dir, ask, threadOf, stateOf, shownHere, rolloutOf = 
     try { size = fs.statSync(file).size; } catch (_) { return null; }
     const was = lastList.get(id);
     if (was && was.file === file && was.size === size) return was.catalog;
-    /* A grown rollout is read from a little before the last read's end; any other is read whole. */
     const grown = !!was && was.file === file && was.size < size;
     const from = grown ? Math.max(0, was.size - OVERLAP) : 0;
     let text = '';

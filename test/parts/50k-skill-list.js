@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * The skill list of a conversation written for skill search (src/skill-list.js): Codex's budget and line cost, which
- * skills count, the judgement of whether Codex's own list fits, and the file written beside the work plan.
+ * The skill list of a conversation written for skill search (src/skill-list.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -46,7 +45,7 @@ module.exports = async ({ eq, tmp }) => {
   const tight = sl.judge(usable, { ...off, skills: { max_context_tokens: 5 } }, 272000);
   eq([tight.fits, /over Codex's budget of 5/.test(tight.why)], [false, true], 'with lines over skills.max_context_tokens, it does not');
   eq(sl.judge([{ name: 'l', description: long, path: '/k/l/SKILL.md' }], off, 272000).fits, false,
-    'a description over 1024 characters means a cut one, so it does not fit');
+    'a description over 1024 characters is cut, so the list does not fit');
   eq(sl.judge(usable, off, 0), null, 'with descriptions on and neither a window nor skills.max_context_tokens, it cannot be judged');
 
   const c = sl.content([{ name: 'a', path: '/k/a/SKILL.md' }, { name: 'b', path: '/k/b/SKILL.md', invoke: 'p:b' }, { name: 'c', path: '/k/c/SKILL.md', invoke: 'c' }],
@@ -102,10 +101,10 @@ module.exports = async ({ eq, tmp }) => {
   await fromRollout.update(id);
   const r1 = JSON.parse(fs.readFileSync(sl.fileOf(dir2, id), 'utf8'));
   eq([r1.fits, /last gave the model names/.test(r1.why)], [false, true],
-    'with a list in the rollout it is judged by that list, even where config has descriptions on and no window is known');
+    'a list in the rollout decides, whatever the config says and with no window known');
   fs.appendFileSync(rollout, [dev(whole), user, ''].join('\n'));
   await fromRollout.update(id);
-  eq(JSON.parse(fs.readFileSync(sl.fileOf(dir2, id), 'utf8')).fits, true, 'and a later list in the grown rollout replaces it');
+  eq(JSON.parse(fs.readFileSync(sl.fileOf(dir2, id), 'utf8')).fits, true, 'and a later list, once the rollout has grown, replaces it');
   fs.appendFileSync(rollout, [user, user, ''].join('\n'));
   await fromRollout.update(id);
   eq(JSON.parse(fs.readFileSync(sl.fileOf(dir2, id), 'utf8')).fits, true, 'lines after it without a list leave the last one standing');

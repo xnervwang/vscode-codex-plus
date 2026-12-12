@@ -30,6 +30,6 @@ The bar uses the plan summary from Agent Plus and stays hidden if your release o
 
 ## See also
 
-- [Plan bar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/plan-bar.md), in Agent Plus, for what the bar shows and what its parts do
+- [Plan bar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/plan-bar.md), in Agent Plus
 - [The work plan in Codex](work-plan.md)
 - [The rail of your messages](message-rail.md)

@@ -1517,11 +1517,6 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       else check(false, 'the plan written for the conversation draws the plan bar in its tab', await endOf(codex));
     });
 
-    /*
-     * The skill list Codex Plus keeps beside the work plan of a conversation shown here, for Agent Plus's skill search
-     * (src/skill-list.js): written within a pass of its tab opening, from this window's app-server. With Codex's default
-     * config (omit_skill_descriptions on) Codex lists skills by name and path only, so the list does not fit.
-     */
     await step('the skill list kept for a conversation', async () => {
       const id = threads[0].id;
       const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${id}.skills`);
