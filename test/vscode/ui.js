@@ -411,7 +411,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     return names.flatMap((n) => { try { return JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')).items || []; } catch (_) { return []; } })
       .filter((it) => it && it.sessionId === id).map((it) => ({ activity: it.activity, waitingFor: it.waitingFor || null }));
   };
-  const waitsOn = (id, why) => attentionOf(id).some((x) => x.activity === 'waiting' && JSON.stringify(x.waitingFor) === JSON.stringify(why));
+  /* Agent Plus adds what it learns to a reason (a plan question's time and text), so only the fields named here count. */
+  const waitsOn = (id, why) => attentionOf(id).some((x) => x.activity === 'waiting' && x.waitingFor
+    && Object.keys(why).every((k) => JSON.stringify(x.waitingFor[k]) === JSON.stringify(why[k])));
   /* Every toast window `p` has shown since its log was started, as { text, at } in the page's clock, so a notice that came
      and went between two reads is still there. */
   const toastLogOf = (p) => p.evaluate(() => {
