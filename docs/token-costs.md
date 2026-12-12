@@ -13,13 +13,19 @@ A request at the end of a turn (an end-of-turn reminder or one of the brief's re
 | Detached command notices | Off | Off | On | `codexPlus.detachedEndNotices` |
 | `claude --bg` session notices | Off | Off | On | `codexPlus.detachedEndNotices` |
 
-Codex Plus follows Agent Plus's `agentPlus.tokenMode` setting, which defaults to All features. Outside Custom, the five settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
+Codex Plus follows Agent Plus's [`agentPlus.tokenMode` setting](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md), which defaults to All features. Outside Custom, the five settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
 
-In Interface features, Codex does not load the work plan plugin, just as when you run `Codex Plus: Stop Loading the Work Plan Plugin`. Choosing another mode loads it again unless you stopped loading it yourself. Only conversations started in other modes include the work plan skill (the instructions that tell Codex how to use the work plan) and the `work_plan` tools; changing modes does not add or remove them in open conversations (see Sent with every call). When you switch to Interface features, Codex Plus tells the plugin's hooks (the scripts through which the plugin adds its text) that every feature is off. The hooks keep running in open conversations but stop adding text starting with the next message. After you leave Interface features, the hooks add no text to open conversations until a new conversation starts in Codex. They resume adding text with the next message in each open conversation.
-
-For other mode changes, the work plan and its reminders, conversation brief requests, and the time-zone note follow the new mode starting with the next message in each open conversation. Whenever a wake-up (a prompt the model set to be sent to its conversation later) comes due, Codex Plus checks the current mode to decide whether to send it. `Codex Plus: Show Status` shows the mode and which features run. The information button in a conversation's message box names the mode.
+![Agent Plus's list of the four token modes](../images/shots/token-mode.png)
 
 The tables below show the text Codex Plus adds to what Codex sends the model. All of it comes from the work plan plugin Codex Plus installs into Codex; what Codex Plus draws in VS Code sends nothing to the model. Text added to a conversation stays in context and goes with every later model call until compaction replaces the conversation with a summary. A token is about four characters of English.
+
+## Changing the mode
+
+In Interface features, Codex does not load the work plan plugin, just as when you run `Codex Plus: Stop Loading the Work Plan Plugin`. Choosing another mode loads it again unless you stopped loading it yourself. Only conversations started in other modes include the work plan skill (the instructions that tell Codex how to use the work plan) and the `work_plan` tools; changing modes does not add or remove them in open conversations (see Sent with every call).
+
+When you switch to Interface features, Codex Plus tells the plugin's hooks (the scripts through which the plugin adds its text) that every feature is off. The hooks keep running in open conversations but stop adding text starting with the next message. After you leave Interface features, the hooks add no text to open conversations until a new conversation starts in Codex. They resume adding text with the next message in each open conversation.
+
+For other mode changes, the work plan and its reminders, conversation brief requests, and the time-zone note follow the new mode starting with the next message in each open conversation. Whenever a wake-up (a prompt the model set to be sent to its conversation later) comes due, Codex Plus checks the current mode to decide whether to send it. `Codex Plus: Show Status` shows the mode and which features run. The information button in a conversation's message box names the mode.
 
 ## Added to every message
 
@@ -45,14 +51,15 @@ The tables below show the text Codex Plus adds to what Codex sends the model. Al
 | A `claude --bg` session has changed | When a conversation starts a `claude --bg` session and the session finishes, fails, stops, dies or waits for an answer: one notice groups session changes that happen within a minute of each other, in All features token mode or in Custom while `codexPlus.detachedEndNotices` is on. If the conversation is idle, the notice starts a turn | About 200 characters, and up to 440 more per session | `codexPlus.detachedEndNotices` |
 
 - The work plan and the wake-up prompt are cut or refused at those sizes by the plugin. The reminders have no cut: each is fixed text with at most six row titles of 60 characters.
+
 - Rows closed more than a day ago are moved out of the plan file to `closed/<thread id>.json` beside it, so reading the plan after a compaction costs less too; Agent Plus's views read both files.
 
 ## Sent with every call
 
 | What | When | At most | Turned off by |
 | --- | --- | --- | --- |
-| The work plan plugin's two skills in Codex's list of skills | Every call | Their names, and descriptions of 573 characters (the work plan skill) and 94 (`retitle`, for renaming the conversation); Codex shortens the descriptions to fit the list's budget (see [Codex's own list of skills](#codexs-own-list-of-skills)) | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
-| The `work_plan` MCP server's seven tools | Codex 0.167 finds MCP tools through its tool search, so their definitions join the context once a search returns them | 8,519 characters for all seven | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
+| The work plan plugin's four skills in Codex's list of skills | Every call | Their names, and descriptions of 573 characters (`maintain`, the work plan skill), 168 (`messages`), 94 (`retitle`, for renaming the conversation) and 907 (`supervisor`); Codex shortens the descriptions to fit the list's budget (see [Codex's list of skills](skills.md)) | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
+| The `work_plan` MCP server's fifteen tools | Codex 0.167 finds MCP tools through its tool search, so their definitions join the context once a search returns them | About 18,400 characters for all fifteen, as JSON | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
 | Codex's own list of skills, when `codexPlus.skillsListBudget` is not 0 | Every call | That many tokens | `codexPlus.skillsListBudget` at 0, the default |
 
 ## Costing nothing
@@ -68,19 +75,3 @@ The hook adds the open rows to the first message with an open plan and explains 
 Each open row shows its title, cut to 80 characters. The line for a doing row, or for a row that asks for your answer, also holds its note or question and is cut to 200 characters in all. If nothing but the time spent in each state has changed, the hook adds one line with the counts of `doing` and `waiting` rows and the plan file path, regardless of how many rows are open.
 
 The text stays within 6,000 characters, including the brief's summary and status. When not every open row fits, it says how many it left out.
-
-## Codex's own list of skills
-
-On each turn, Codex puts a list of installed skills in the model's context. Each skill gets one line with its name, description and the path to its `SKILL.md` file. The entries come from Codex's own skills folders and plugins.
-
-Codex budgets the list in tokens, counting about 4 bytes per token. If `skills.max_context_tokens` is set in `config.toml`, Codex uses that value up to a maximum of 10k tokens. Otherwise, the budget is 2% of the model's context window.
-
-When `codexPlus.skillsListBudget` is nonzero, Codex Plus writes its value to `skills.max_context_tokens` in Codex's `config.toml`. The default value of `0` leaves Codex's setting alone.
-
-If the list exceeds the budget, Codex keeps each skill's name and path first. It divides the remaining space among the descriptions, one character per description at a time, so long descriptions are cut to about the same length. If the names and paths alone exceed the budget, Codex drops all descriptions and leaves out skills from the end of the list.
-
-For `gpt-6.1-sol`, Codex uses a 475k-token window, so the default budget is about 9,500 tokens.
-
-Codex does not read `~/.claude/skills`, Claude Code's folder for personal skills. Codex Plus does not add skills from that folder to Codex's list.
-
-`codexPlus.disabledSkills` names skills to turn off. Codex Plus writes each as a `[[skills.config]]` entry with `enabled = false`. Codex leaves the skill out of its list and does not run it when you name it with `$name`. Name a plugin's skill with its plugin, as `Plugin-name:skill-name`. Removing a name removes only the entry this setting added. A value you wrote into `config.toml` yourself is never changed.

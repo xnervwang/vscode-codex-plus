@@ -221,7 +221,7 @@ function passAgainSoon() {
 }
 /* What the log and Show Status say when the host patch is in and Codex's page refused the script tag. */
 const PAGE_LEFT_OUT = 'Left out of the patch: the script tag in Codex\'s page, as this Codex build lays out its page in a way this extension '
-  + 'does not know. So nothing this extension draws inside Codex\'s pages shows, but the tab dots, the waits and the chimes still work.';
+  + 'does not know. So nothing this extension draws inside Codex\'s pages shows and no chime sounds, but the tab dots and the waits still work.';
 function pageLeftOut(dir) {
   try { return !!dir && hostTarget.status(dir) === 'patched' && pageTargets.some((t) => t.status(dir) !== 'patched'); } catch (_) { return false; }
 }
