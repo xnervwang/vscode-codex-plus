@@ -6732,15 +6732,25 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         try { return b ? { model: JSON.parse(b).model || null, effort: (JSON.parse(b).reasoning || {}).effort || null } : null; } catch (_) { return null; }
       };
       const settled = (f) => until(async () => !await f.locator('[data-codex-composer-root] button[aria-label="Stop"]').count().catch(() => 0), 20000, 300);
-      /* Sends `text` in `t`'s tab; the model and effort its request carried, or null. */
+      /* Sends `text` in `t`'s tab; the model and effort its request carried, or null. A question card Codex draws takes
+         the focus, and an Enter that reaches it sends nothing, so Enter goes to the message box itself and the text
+         counts as sent once the box is empty; otherwise the box gets the text again, at most three times in all. */
       const say = async (t, text) => {
         const f = await openShown(t);
         if (!f) return null;
         const turns = model.turns();
-        await intoComposer(f);
-        await intoBox(f, text);
-        await page.keyboard.press('Enter');
-        const sent = await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === t.id && x.includes(text)), 30000, 300);
+        const box = f.locator(`${COMPOSER}:not([data-codex-composer-request-navigation] *)`).first();
+        const boxSays = () => box.evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
+        let went = false;
+        for (let attempt = 1; attempt <= 3 && !went; attempt++) {
+          await intoComposer(f);
+          const held = attempt === 1 ? (await intoBox(f, text)).put : (await putText(boxSays, text)).put;
+          if (!held) continue;
+          await box.press('Enter');
+          went = !!await until(async () => (await boxSays()) === '', 5000, 100);
+          if (!went) note(`${stepNow}: the message to "${t.title}" was still in its box after Enter (try ${attempt})`);
+        }
+        const sent = went && await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === t.id && x.includes(text)), 30000, 300);
         await settled(f);
         return sent || null;
       };
