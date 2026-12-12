@@ -1,5 +1,5 @@
 {
-  "core": "bf1ea57dae2082ad4a47f940a5f09d2e0e53c53b",
+  "core": "f48140f5cd7307857e9e851d3bd35ee2d0d5d46b",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -129,7 +129,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_common.py",
       "from": "shared/plugin/hooks/plan_common.py",
-      "sha256": "243d3744354008fc55a1ed00ea80ffb959992b7451bbacec607eba58c520a303"
+      "sha256": "4074970bd14ad4c7c2a68c7f856ba771acecd51de4438fa7eee6774ba13e2631"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/hook_runner.py",
@@ -232,12 +232,12 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/supervising.py",
       "from": "shared/plugin/hooks/supervising.py",
-      "sha256": "0f3313513c1c03be636b1c28a0ddee7560da4a735fa9f87f98d733156a6f4c99"
+      "sha256": "3f82092e05fd4dca26c18d2f47f249476487cb43b7665133871167b4557712ad"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/peeking.py",
       "from": "shared/plugin/hooks/peeking.py",
-      "sha256": "83341dffbc4f35bc4bf8f7bc02c1aaa82ab72dcd7c9c1a790476bb6fc9f9fbc2"
+      "sha256": "2888506199f77b7ea27b1bc84bf867cb28b4ebc18ff5519b3d5c267ef7376289"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/steward_table.py",
@@ -257,13 +257,13 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/steward.py",
       "from": "shared/plugin/claude/steward.py",
-      "sha256": "7a7a620b874f1a32e81cdadb4ef6fb77f81f52877ed95e3466dec7c3ec6eb6ce"
+      "sha256": "d62d96656e70a66f452108fd0aefb34a4c19acfa0fc0c07c173df5568f6572ae"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/supervisor/SKILL.md",
       "from": "shared/plugin/skills/supervisor/SKILL.md",
       "fill": "shared/plugin/codex/supervisor-skill.txt",
-      "sha256": "b1463c9d1ecaf11ca7024309739a94813499d936967f5c3dfb38d3fd4148d776"
+      "sha256": "c220d79325be7bbd75d24c85262fecd868e34d7b614efa84efc10c5fcd9dbcd9"
     },
     {
       "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/__init__.py",
