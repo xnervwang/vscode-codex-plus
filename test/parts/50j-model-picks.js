@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * A model picked in a conversation kept to that conversation (src/model-picks.js): which config/batchWrite requests are
- * Codex's write of the picked model as config.toml's default, that only those lose their edits, and that the write
- * each Codex installed here builds has that shape. Codex's installed files are only read.
+ * Which config/batchWrite requests src/model-picks.js empties: only Codex's write of a picked model as config.toml's
+ * default. Codex's installed files are only read.
  */
 const fs = require('fs');
 const os = require('os');
@@ -22,8 +21,8 @@ function codexInstalls() {
   return out;
 }
 
-/* The function that builds the write of a default model, (model, effort, profile) => params: Codex's host has one, which
-   it sends, and its page code another. */
+/* Makes the params of that write from (model, effort, profile). Codex's host has one, which it sends, and its page code
+   another. */
 const WRITER = /function(?:\s+[\w$]+)?\(([\w$]+),([\w$]+),([\w$]+)\)\{let ([\w$]+)=\3\?`profiles\.\$\{\3\}\.`:"";return\{edits:\[\{keyPath:`\$\{\4\}model`,value:\1,mergeStrategy:"upsert"\},\{keyPath:`\$\{\4\}model_reasoning_effort`,value:\2,mergeStrategy:"upsert"\}\],filePath:null,expectedVersion:null,reloadUserConfig:!0\}\}/;
 
 function writerOf(text) {
@@ -61,10 +60,10 @@ module.exports = async ({ eq, note }) => {
 
   const plain = write([edit('model', 'gpt-6.1-terra'), edit('model_reasoning_effort', 'medium')]);
   eq(picks.keepInConversation(plain), { model: 'gpt-6.1-terra', effort: 'medium', profile: null },
-    'Codex\'s write of a picked model and effort as config.toml\'s default is recognised, with what it held');
+    'Codex\'s write of a picked model and effort as config.toml\'s default is recognised');
   eq(plain.params, { edits: [], filePath: null, expectedVersion: null, reloadUserConfig: true },
     'and its edits are emptied, the rest of the request left as Codex sent it');
-  eq([plain.id, plain.method], [7, 'config/batchWrite'], 'and the request keeps its id and method, so Codex still gets its answer');
+  eq([plain.id, plain.method], [7, 'config/batchWrite'], 'the request keeps its id and method');
 
   const profiled = write([edit('profiles.work.model_reasoning_effort', 'low'), edit('profiles.work.model', 'gpt-6.2-sol')]);
   eq(picks.keepInConversation(profiled), { model: 'gpt-6.2-sol', effort: 'low', profile: 'work' },
@@ -79,7 +78,7 @@ module.exports = async ({ eq, note }) => {
     'the same key twice': write([edit('model', 'gpt-6.1-sol'), edit('model', 'gpt-6.2-sol')]),
     'a write that replaces rather than upserts': write([edit('model', 'gpt-6.1-sol', 'replace'), edit('model_reasoning_effort', 'low', 'replace')]),
     'a write to a named file': write([edit('model', 'gpt-6.1-sol'), edit('model_reasoning_effort', 'low')], { filePath: '/x/config.toml' }),
-    'a third key beside the two': write([edit('model', 'gpt-6.1-sol'), edit('model_reasoning_effort', 'low'), edit('model_verbosity', 'low')]),
+    'a third key': write([edit('model', 'gpt-6.1-sol'), edit('model_reasoning_effort', 'low'), edit('model_verbosity', 'low')]),
     'a nested key that ends in model': write([edit('agents.model', 'gpt-6.1-sol'), edit('agents.model_reasoning_effort', 'low')]),
     'another method with the same edits': { id: 8, method: 'config/value/write', params: { edits: [edit('model', 'gpt-6.1-sol'), edit('model_reasoning_effort', 'low')] } },
   };
@@ -91,16 +90,16 @@ module.exports = async ({ eq, note }) => {
     [null, null, null], 'a request with no params or edits of the right kind is left alone');
 
   const installs = codexInstalls();
-  if (!installs.length) note('no Codex is installed here, so the shape of the write Codex builds was not read from its code');
+  if (!installs.length) note('no Codex is installed here, so only made-up requests were checked');
   for (const dir of installs) {
     const name = path.basename(dir);
     for (const [where, build] of [['host', hostWriterIn(dir)], ['page code', pageWriterIn(dir)]]) {
-      eq(typeof build, 'function', `${name}: its ${where} has the function that builds the write of a picked model as the default`);
+      eq(typeof build, 'function', `${name}: its ${where} has the builder of that write`);
       if (typeof build !== 'function') continue;
       const req = { id: 1, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', null) };
       eq(picks.keepInConversation(req), { model: 'gpt-6.1-terra', effort: 'high', profile: null }, `${name}: the write its ${where} builds is recognised and emptied`);
       const withProfile = { id: 2, method: 'config/batchWrite', params: build('gpt-6.1-terra', 'high', 'work') };
-      eq(picks.writesDefault(withProfile), true, `${name}: and so is the one it builds under a profile`);
+      eq(picks.writesDefault(withProfile), true, `${name}: the write its ${where} builds under a profile is recognised too`);
     }
   }
 };

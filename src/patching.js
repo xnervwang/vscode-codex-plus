@@ -1777,8 +1777,7 @@ function installHooks() {
     rec.starts.add(String(request.id));
     while (rec.starts.size > PAGE_KEEP) rec.starts.delete(rec.starts.values().next().value);
   };
-  /* The params of the write of a model picked in a conversation as config.toml's default, which deps.keepModelPick may
-     empty (src/model-picks.js) before Codex's host sends them. */
+  /* deps.keepModelPick may empty these params before Codex's host sends them to config.toml (src/model-picks.js). */
   globalThis.__codexExtrasModelDefault = (params) => {
     if (deps && typeof deps.keepModelPick === 'function') { try { deps.keepModelPick(params); } catch (_) { /* sent as it was */ } }
   };

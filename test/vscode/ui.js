@@ -6711,12 +6711,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /*
-     * A model and an effort picked in Codex's message box stay in the conversation they were picked in: the effort goes
-     * with that conversation's next turns and the other's keep their own, and so does a model, which Codex would also
-     * write to config.toml as the default for new conversations (src/model-picks.js keeps that write from happening).
-     * A new conversation's first turn goes with the model picked on its page, and after a reload each conversation still
-     * has its own. What is sent is read from the requests that reach the made-up model; Codex's menu has a Power slider
-     * for the effort, moved by the arrow keys, and a "Select model" row that turns the menu to the list of models.
+     * The made-up model's requests show which model and effort each next turn goes with, before and after a reload, and
+     * config.toml has to keep its default: Codex would write a picked model there, and src/model-picks.js stops that.
+     * In Codex's menu the effort is a Power slider moved with the arrow keys, and a "Select model" row turns the menu
+     * to the list of models.
      */
     await step('a model and an effort picked in one conversation', async () => {
       const { threadOf } = require('./lib/fake-model');
@@ -6734,7 +6732,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         try { return b ? { model: JSON.parse(b).model || null, effort: (JSON.parse(b).reasoning || {}).effort || null } : null; } catch (_) { return null; }
       };
       const settled = (f) => until(async () => !await f.locator('[data-codex-composer-root] button[aria-label="Stop"]').count().catch(() => 0), 20000, 300);
-      /* Sends `text` in `t`'s tab and resolves to the model and effort its request went with. */
+      /* Sends `text` in `t`'s tab; the model and effort its request carried, or null. */
       const say = async (t, text) => {
         const f = await openShown(t);
         if (!f) return null;
@@ -6760,7 +6758,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         return await f.locator('[role="menu"]').first().waitFor({ state: 'visible', timeout: 8000 }).then(() => btn, () => null);
       };
       const powerSays = (f) => f.evaluate(() => { const x = document.querySelector('[role="menu"] [role="status"]'); return x ? x.textContent : ''; }).catch(() => '');
-      /* Moves the Power slider of `f`'s menu one step with `key` and closes the menu; resolves to the slider's reading. */
+      /* Moves the Power slider of `f`'s menu one step with `key`, then closes the menu. */
       const moveEffort = async (f, key) => {
         const btn = await openMenu(f);
         if (!btn) return null;
@@ -6775,7 +6773,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await sleep(1500);
         return { was, now, button: (await btn.innerText().catch(() => '')).replace(/\s+/g, ' ').trim() };
       };
-      /* Picks the model named `name` from `f`'s menu; resolves to what the button says after, or null. */
+      /* Picks `name` from `f`'s menu; null when the menu or the model is missing. */
       const pickModel = async (f, name) => {
         const btn = await openMenu(f);
         if (!btn) return null;
@@ -6808,9 +6806,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           'a model picked in one conversation\'s message box goes with that conversation\'s next turn', { picked, before, afterModel });
         check(!!afterModel.a && afterModel.a.model === before.a.model, 'and the other conversation\'s next turn keeps its own model', { before, afterModel });
         check(afterModel.config.model === before.config.model && afterModel.config.effort === before.config.effort,
-          'and config.toml\'s default model and effort are left as they were, so new conversations do not start with it', { before: before.config, after: afterModel.config, log: ownLog().split('\n').filter((l) => /picked in a conversation/.test(l)).slice(-2) });
+          'and config.toml\'s default model and effort are left as they were', { before: before.config, after: afterModel.config, log: ownLog().split('\n').filter((l) => /picked in a conversation/.test(l)).slice(-2) });
 
-        /* A new conversation's page: the model picked there goes with its first turn and is not written as the default. */
+        /* On a new conversation's page. */
         const fresh = await newTabPage();
         if (fresh) {
           await emptyBox(fresh);

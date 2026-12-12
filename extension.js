@@ -337,8 +337,8 @@ function windowOverride(context, say) {
     say(`a context window of ${value} was added to ${kind === 'prewarm' ? 'a prewarmed thread/start' : request.method}`);
   };
 }
-/* What every request a Codex page sends the app-server goes through first: the context window added to a thread's
-   start, and the write of a model picked in a conversation as config.toml's default emptied (src/model-picks.js). */
+/* Runs on each request a Codex page sends the app-server: adds the context window to a thread's start, and empties a
+   picked model's write to config.toml (src/model-picks.js). */
 function adjustRequests(context, say) {
   const addWindow = windowOverride(context, say), keep = keepModelPick(say);
   return (request, kind) => {
@@ -346,8 +346,8 @@ function adjustRequests(context, say) {
     if (kind !== 'prewarm' && request && request.method === 'config/batchWrite') keep(request.params);
   };
 }
-/* Empties the write of a model picked in a conversation as config.toml's default, which Codex's host makes (src/host.js
-   "model picks") and, in some builds, the page asks for; the conversation keeps the pick in its own settings. */
+/* For src/model-picks.js: the write reaches it from Codex's host (src/host.js "model picks") or, in some builds, from
+   the page's requests. */
 function keepModelPick(say) {
   return (params) => {
     if (!params || settings().enabled === false) return;

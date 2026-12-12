@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * A model picked in Codex's message box stays in the conversation it was picked in. Codex keeps the pick in the
+ * A model picked in Codex's message box applies to that conversation only. Codex keeps the pick in the
  * conversation's own settings (thread/settings/update, recorded in its rollout), and also writes it to config.toml as
- * the model and effort every new conversation starts with: one config/batchWrite holding exactly the two keys, under
- * the active profile when there is one. Codex's host sends that write (src/host.js "model picks"); a build whose page
- * sends it goes through the page's requests instead. This empties the write's edits, so the app-server writes nothing
- * and answers as it does for any write that changes nothing. Every other write to config.toml goes through as Codex
- * sent it.
+ * the model and effort every new conversation starts with. That write is one config/batchWrite holding exactly the two
+ * keys, under the active profile when there is one. Codex's host sends it (src/host.js "model picks"); a build whose page
+ * sends it goes through the page's requests instead. This empties the write's edits, so the app-server writes nothing.
+ * Every other write to config.toml goes through as Codex sent it.
  */
 const KEYS = ['model', 'model_reasoning_effort'];
 
@@ -31,15 +30,15 @@ function defaultsPrefix(edits) {
   return prefix;
 }
 
-/** Whether `request` is Codex writing a picked model and effort to config.toml as the default. */
+/** True for Codex's config.toml write of a picked model and effort as the default. */
 function writesDefault(request) {
   const params = request && request.method === 'config/batchWrite' && request.params;
   return !!params && (params.filePath === null || params.filePath === undefined) && defaultsPrefix(params.edits) !== null;
 }
 
 /**
- * Empties the edits of Codex's write of a picked model to config.toml. Returns what it held, as
- * { model, effort, profile }, or null for any other request, which is left as it was.
+ * Clears the edits of the config.toml write Codex makes for a picked model. Returns what it held, as
+ * { model, effort, profile }, or null for any other request.
  */
 function keepInConversation(request) {
   if (!writesDefault(request)) return null;

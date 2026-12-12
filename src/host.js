@@ -232,9 +232,8 @@ const EDITS = [
     to: (m, id, result) => `sendResponse(${id},${result}){${call('__codexExtrasAppServer', `"answer",{id:${id}}`)};`,
   },
   /*
-   * Where Codex's host writes a model picked in a conversation to config.toml as the default for new conversations,
-   * along with its effort. The params are handed to __codexExtrasModelDefault first, which may empty their edits
-   * (src/model-picks.js), and Codex then sends them as they are; the conversation keeps the pick in its own settings.
+   * The config.toml write of a picked model (src/model-picks.js). __codexExtrasModelDefault gets its params first and
+   * may empty their edits; Codex then sends them.
    */
   {
     name: 'model picks',

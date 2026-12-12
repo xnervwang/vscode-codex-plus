@@ -77,13 +77,13 @@ Codex Plus reopens any Codex tabs that VS Code did not restore after VS Code rec
 
 ![A time above each message, and above a reply its context share, model and effort](images/shots/reply-figures.png)
 
-### The model and effort of each conversation
+### Model and effort per conversation
 
-You can pick the model and reasoning effort from the menu in Codex's message box. Your choices apply only to that conversation; your other conversations keep their own model and effort. Codex remembers both for each conversation when you reload the window or restart VS Code.
+You can pick the model and reasoning effort from the menu in Codex's message box. Both choices apply only to that conversation, and Codex remembers them when you reload the window or restart VS Code.
 
-On its own, Codex writes to `config.toml` when you pick a model: it saves the model in `model` and the effort shown beside it in `model_reasoning_effort` as the defaults for new conversations. Codex Plus stops that write. If you turn off `codexPlus.enabled`, Codex writes your choices to `config.toml` again.
+On its own, Codex writes to `config.toml` when you pick a model: it saves the model in `model` and the effort shown beside it in `model_reasoning_effort` as the defaults for new conversations. Codex Plus stops that write. To let Codex write to `config.toml` again, run `Codex Plus: Turn Off`, which disables the `codexPlus.enabled` setting in VS Code.
 
-New conversations start with the model and effort in `config.toml`. To change those defaults, edit `model` and `model_reasoning_effort` in that file. If you pick a model on a new conversation's page before you send its first message, that conversation uses the model you picked.
+To set the defaults for new conversations, edit `model` and `model_reasoning_effort` in Codex's `config.toml`. You can override the default model for a new conversation on its page before you send the first message.
 
 ### The rail of your messages
 
