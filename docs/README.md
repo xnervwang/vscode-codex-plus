@@ -44,8 +44,12 @@
 
 ## Shared with the other Plus extensions
 
-- [Work plan, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/work-plan.md): Work plan rows and states, plan questions, the Answer view, and the plan bar
-- [Conversations, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md): Conversations sidebar, New bar, Account & usage, temporary conversations, brief, Recently closed, archiving, deleting
+- [Work plan, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/work-plan.md): the plan's rows and states, and how you or the model change them
+- [Plan bar, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/plan-bar.md): the summary of the plan above the message box
+- [Conversations panel, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations-panel.md): the questions your plans ask, the Answer view, and each conversation's brief
+- [Conversations sidebar, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md): the conversations of every agent in this workspace, the New bar and Account & usage
+- [Archive and delete conversations, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/archive-and-delete.md): archiving, restoring and deleting, by hand and on a schedule
+- [Temporary conversations, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Notifications, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/notifications.md): the status bar count and notifications
 - [Messages, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/messages.md): how to send messages between conversations
 - [Token mode, in Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md): the four token modes, and which features each one turns on

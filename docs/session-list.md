@@ -42,7 +42,7 @@ Codex deletes the conversation's log and its sub-agents' logs. For each deleted 
 
 ## Temporary conversations
 
-[Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) tracks which conversations are temporary and deletes each one a set number of minutes after you close it.
+[Agent Plus](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/temporary-conversations.md) tracks which conversations are temporary and deletes each one a set number of minutes after you close it.
 
 When you start a temporary Codex conversation in a tab from the session list (with the hourglass beside New, or Agent Plus's New Temporary Conversation command), its tab title starts with ⏳ before you type anything. Codex adds the conversation to its own list once you send your first message, and Codex Plus then registers it as temporary with Agent Plus. If New opens Codex's sidebar while the hourglass is on, the next conversation you start in that sidebar is temporary.
 
@@ -75,7 +75,9 @@ In each window where Agent Plus's session list runs, it handles archiving and de
 
 ## See also
 
-- [Conversations](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md), in Agent Plus
+- [Conversations sidebar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md), in Agent Plus
+- [Archive and delete conversations](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/archive-and-delete.md), in Agent Plus
+- [Temporary conversations](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/temporary-conversations.md), in Agent Plus
 - [A conversation open elsewhere](open-elsewhere.md), for the list's mark on a conversation open elsewhere
 - [Tabs](tabs.md)
 - [Goals](goals.md)

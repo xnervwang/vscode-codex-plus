@@ -1,6 +1,6 @@
 # The plan bar
 
-On one line just above Codex's message box, the plan bar counts open work plan rows by state and questions waiting for your answer. Claude Code Plus and OpenCode Agent Plus use the same bar. Agent Plus's [Work plan chapter](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/work-plan.md) describes its parts and what each does when you click it.
+On one line just above Codex's message box, the plan bar counts open work plan rows by state and questions waiting for your answer. Claude Code Plus and OpenCode Agent Plus use the same bar. Agent Plus's [Plan bar chapter](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/plan-bar.md) describes its parts and what each does when you click it.
 
 ![The plan bar: a bubble for each state with open rows and one question to decide](../images/shots/plan-bar.png)
 
@@ -30,6 +30,6 @@ The bar uses the plan summary from Agent Plus and stays hidden if your release o
 
 ## See also
 
-- [Work plan](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/work-plan.md), in Agent Plus, for what the bar shows and what its parts do
+- [Plan bar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/plan-bar.md), in Agent Plus, for what the bar shows and what its parts do
 - [The work plan in Codex](work-plan.md)
 - [The rail of your messages](message-rail.md)
