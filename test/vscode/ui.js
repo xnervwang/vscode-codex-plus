@@ -1517,6 +1517,27 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       else check(false, 'the plan written for the conversation draws the plan bar in its tab', await endOf(codex));
     });
 
+    /*
+     * The skill list Codex Plus keeps beside the work plan of a conversation shown here, for Agent Plus's skill search
+     * (src/skill-list.js): written within a pass of its tab opening, from this window's app-server. With Codex's default
+     * config (omit_skill_descriptions on) Codex lists skills by name and path only, so the list does not fit.
+     */
+    await step('the skill list kept for a conversation', async () => {
+      const id = threads[0].id;
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${id}.skills`);
+      const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+      const got = await until(read, 45000, 1000);
+      note(`${stepNow}: ${JSON.stringify(got).slice(0, 1500)}`);
+      check(!!got && got.format === 1 && got.agent === 'codex' && typeof got.writtenAt === 'string' && Array.isArray(got.skills),
+        'a conversation shown in a tab gets <session id>.skills beside its work plan, in the interface\'s format', got);
+      if (!got) return;
+      check(got.fits === false && /omit_skill_descriptions/.test(String(got.why)),
+        'with Codex\'s default config it says the list does not fit, as Codex lists skills by name and path only', { fits: got.fits, why: got.why });
+      const bad = got.skills.filter((x) => !x || !x.name || !path.isAbsolute(String(x.path)) || !/SKILL\.md$/i.test(x.path) || !fs.existsSync(x.path));
+      check(got.skills.length > 0 && !bad.length, 'every skill in it has a name and the absolute path of an existing SKILL.md', { count: got.skills.length, bad });
+      check(got.skills.some((x) => /maintain/.test(x.name)), 'and the work plan plugin\'s own skill is among them', got.skills.map((x) => x.name));
+    });
+
     await step('Codex\'s page', async () => {
       if (!codex) throw new Error('the conversation did not open');
       await clearToasts();
@@ -6823,6 +6844,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const before = await both('before any pick', 'Which file holds the retry delay?', 'Which file holds the export filter?');
         check(!!before.a && !!before.b, 'a message sent in each of two conversations reaches the made-up model', before);
         if (!before.a || !before.b) return;
+
+        /* The skill list Codex gave the model is in the rollout once a turn has run, and Codex Plus judges the
+           conversation's .skills by it (src/skill-list.js). */
+        const sl = require('../../src/skill-list');
+        const given = sl.catalogTexts(supRollout(pair[0].id).map((r) => JSON.stringify(r)).join('\n')).map(sl.catalogOf).filter(Boolean);
+        check(given.length > 0, 'once a turn has run, the rollout holds the skill list Codex gave the model', { lists: given.length });
+        const skillsFile = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${pair[0].id}.skills`);
+        const judged = await until(() => { try { const j = JSON.parse(fs.readFileSync(skillsFile, 'utf8')); return /last gave the model/.test(j.why) && j; } catch (_) { return null; } }, 90000, 1000);
+        check(!!judged && judged.fits === false, 'and the conversation\'s skill list is then judged by it: names and paths only, so it does not fit',
+          judged || (() => { try { return fs.readFileSync(skillsFile, 'utf8'); } catch (e) { return String(e); } })());
 
         const fa = await pageOf(pair[0]);
         const moved = fa && await moveEffort(fa, 'ArrowLeft');
