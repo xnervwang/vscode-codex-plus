@@ -15,7 +15,7 @@
  * (a thread_settings_applied event, and the turn's turn_context). The models come from model/list, less the hidden ones;
  * a model's label is its displayName and its efforts are its supportedReasoningEfforts, in that order.
  *
- * A conversation no window shows is not loaded in this window's app-server, so its settings cannot be changed then. The
+ * While no window shows a conversation, this window's app-server has not loaded it and cannot change its settings. The
  * choice is kept beside its plan (PENDING) and sent once a window here shows the conversation, with the notice the
  * change would have had.
  */
@@ -73,14 +73,13 @@ function choicesOf(result) {
   }));
 }
 
-/* The entry of `choices` for `model`: the same name, or else the same name less a provider's prefix (Bedrock's
+/* The entry of `choices` for `model`, matched by name as given or without a provider's prefix (Bedrock's
    "global.openai.gpt-6.1-sol" is gpt-6.1-sol). */
 function choiceFor(choices, model) {
   if (!model || !Array.isArray(choices)) return null;
   return choices.find((c) => c.model === model) || choices.find((c) => baseName(c.model) === baseName(model)) || null;
 }
 
-/** The model file's contents for the settings `now`, with `choices` and `change` when there are any. */
 function content(now, choices, change, at) {
   const c = choiceFor(choices, now.model);
   const out = { format: 1, agent: 'codex', writtenAt: at, model: text(now.model), label: text(c ? c.label : now.model), effort: text(now.effort) };
@@ -123,9 +122,8 @@ function decide(now, want, choices) {
 }
 
 /**
- * Keeps the model files of the conversations this window shows and changes their models. `ask(method, params)` sends a
- * request to this window's app-server and resolves to { outcome, result, reason }; `shownHere()` gives the
- * conversations this window shows, `rolloutOf(id)` a conversation's rollout file, `titleOf(id)` its title, and
+ * Writes a model file for each conversation this window shows, and makes the changes supervisors ask for.
+ * `ask(method, params)` sends a request to this window's app-server and resolves to { outcome, result, reason };
  * `notify({ supervisor, title, label, effort })` shows the notice of a change in this window.
  */
 function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf = () => '', notify = () => {}, log = () => {},
@@ -168,7 +166,7 @@ function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf =
     return lastSettings(raw);
   }
 
-  /* A change made here stays in the file until the conversation's settings are something other than what it set. */
+  /* A change made here stays in the file until the conversation's settings differ from the ones it set. */
   function changeFor(id, settings) {
     const c = changes.get(id);
     if (!c) return null;

@@ -86,14 +86,14 @@ module.exports = async ({ eq, tmp }) => {
   const set1 = read();
   eq([r1.outcome, r1.model, r1.effort, r1.label, r1.from, sent.filter(([m]) => m === 'thread/settings/update').map(([, p]) => p)],
     ['set', 'gpt-6.1-sol', 'medium', 'GPT-6.1-Sol', { model: 'gpt-6.3-astra', effort: 'medium' }, [{ threadId: id, model: 'gpt-6.1-sol', effort: 'medium' }]],
-    'setModel on a shown conversation sends thread/settings/update, answers set and reports the settings before');
+    'setModel on a shown conversation sends thread/settings/update and answers set');
   eq([set1.model, set1.effort, set1.change && set1.change.by, set1.change && set1.change.byTitle, set1.change && set1.change.from],
     ['gpt-6.1-sol', 'medium', by.key, 'Plus supervisor', { model: 'gpt-6.3-astra', effort: 'medium' }],
     'and the model file has the change: who asked, and the model and effort before');
   eq(told, [{ supervisor: 'Plus supervisor', title: 'Port the importer', label: 'GPT-6.1-Sol', effort: 'medium' }], 'and the window is told');
   eq((await files.setModel(id, { model: 'gpt-6.1-sol', effort: 'medium', by, shown: true })).outcome, 'unchanged', 'the same again is unchanged');
   const refused = await files.setModel(id, { model: 'gpt-9', by, shown: true });
-  eq([refused.outcome, /can switch to gpt-6\.3-astra, gpt-6\.1-sol/.test(refused.reason)], ['refused', true], 'a model Codex does not list is refused, and the refusal names the models Codex lists');
+  eq([refused.outcome, /can switch to gpt-6\.3-astra, gpt-6\.1-sol/.test(refused.reason)], ['refused', true], 'a model Codex does not list is refused');
 
   files.heard('thread/settings/updated', { threadId: id, threadSettings: { model: 'gpt-6.3-astra', effort: 'low' } });
   await new Promise((r) => setTimeout(r, 50));

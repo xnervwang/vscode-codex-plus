@@ -34,7 +34,7 @@ While a window shows a Codex conversation, Codex Plus writes a model file beside
 
 When you ask, the supervisor leading the conversation can change its model and effort. Codex Plus updates the conversation's own settings in Codex, so the model picker shows the new model. The change applies from the conversation's next message; a turn already running keeps the model it started with.
 
-The window showing the conversation displays a notice, for example: Supervisor "Night desk" changed the model of "Port the importer" to GPT-6.3-Astra, effort low, as you asked. Codex Plus also writes a line to its output channel.
+A notice appears in the window that has the conversation open, for example: Supervisor "Night desk" changed the model of "Port the importer" to GPT-6.3-Astra, effort low, as you asked. Codex Plus also writes a line to its output channel.
 
 If no window shows the conversation, Codex Plus keeps the choice. When a window opens the conversation, Codex Plus applies the change and displays the notice there.
 
