@@ -13,6 +13,8 @@ At start-up, what happens depends on the state of Codex's files:
 
 The patch is written once, into the Codex that every window on this machine loads. Only the window that wrote it offers a reload. If Codex was already running in another window, that window offers a reload once, the next time it gets focus. Until then, it runs Codex's own code without this extension's additions.
 
+![The notification that Codex is patched, with its Reload Window button](../images/shots/patch-reload-prompt.png)
+
 In Restricted Mode nothing is installed into Codex, Codex is not patched, no file is written, and no archived conversation is deleted.
 
 ## After Codex Plus is updated

@@ -6,6 +6,8 @@ Codex Plus marks each of your messages with a light fill and a bar along the lea
 
 Your messages have a bar in the theme's focus colour along their leading edge. In high contrast themes, Codex's own bubble background shows through. In other themes, your messages also have a light fill in the theme's blue. `codexPlus.userMessageEdge` turns off the bar and the fill. `codexPlus.userMessageColor` sets the text colour of your messages to a CSS colour such as `#90EE90`, `lightgreen` or `rgb(144,238,144)`. An empty value, the default, keeps Codex's colour.
 
+![One of your messages, with the bar along its leading edge and the light fill](../images/shots/your-messages-bar.png)
+
 ## Long messages
 
 `codexPlus.foldedMessageLines` sets how many wrapped lines a message on your side of the conversation can show before Codex folds it. This applies to your own messages, [messages from a supervisor](supervised.md#a-supervisors-message), [messages a wake-up sent](wake-ups.md#the-badge-on-a-wake-ups-message) and [messages from other conversations](messages.md#how-a-message-from-another-conversation-looks).

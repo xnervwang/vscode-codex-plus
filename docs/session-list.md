@@ -2,6 +2,8 @@
 
 VS Code installs Agent Plus with Codex Plus, and Agent Plus's [Conversations sidebar](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/conversations.md) in the activity bar lists this workspace's conversations from all your installed agent extensions. Codex Plus decides which Codex conversations appear and shows what each one is doing and where else it is open. Opening, renaming or deleting a Codex conversation from the list goes through Codex.
 
+![Agent Plus's Conversations sidebar listing Codex conversations, with a bar beside the one open in a tab](../images/shots/session-list.png)
+
 ## Which conversations
 
 The list includes Codex conversations whose folders are at or below any workspace folder in this window. If you opened a workspace folder through a symbolic link, the list also finds conversations Codex recorded under the real path. Conversations started in another worktree (a linked checkout) of the folder's git repository are listed too, with the worktree's folder name on the row.

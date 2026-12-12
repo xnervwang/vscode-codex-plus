@@ -13,6 +13,8 @@
 - The last three times a Codex page opened and how long each took.
 - At the end, what the page script found in the Codex page in front, explained in [CONTRIBUTING.md](../CONTRIBUTING.md#checking-what-the-page-found).
 
+![The first lines Show Status writes to the Codex Plus output channel](../images/shots/status-output.png)
+
 ## How long a Codex page took to open
 
 `Codex Plus: Show How Long Opening a Codex Page Took` shows how long each Codex page, in the sidebar or a tab, took to open. It shows how long it took to run Codex's page script, show the first screen, show the conversation or home page, and restore the conversation. It also shows which pages gave up.

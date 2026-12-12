@@ -43,7 +43,7 @@ const { sleep, until } = win;
 const ROOT = path.join(os.tmpdir(), 'codex-plus-demo');
 const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-extras');
 const SHOTS = ['work-plan', 'images-in-replies', 'reply-figures', 'navigation', 'plan-bar', 'context-meter', 'session-info',
-  'agent-map', 'wake-up', 'tabs', 'session-list', 'token-mode', 'answer-view'];
+  'agent-map', 'wake-up', 'tabs', 'session-list', 'token-mode', 'answer-view', 'patch-reload-prompt', 'your-messages-bar', 'status-output'];
 
 const args = process.argv.slice(2);
 const flag = (name, dflt = '') => { const i = args.indexOf(name); if (i < 0) return dflt; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
@@ -185,6 +185,17 @@ async function main() {
     if (r.status !== 0) throw new Error(`installing ${file}: ${r.out}`);
   }
   log('installed', code(['--list-extensions', '--show-versions', ...profile], env).out.replace(/\n/g, ', '));
+  if (!ONLY.length || ONLY.includes('patch-reload-prompt')) {
+    /* A run before patched the cached Codex. Its own files are put back, so this start patches it and asks for a reload. */
+    const dirs = fs.readdirSync(p.exts);
+    const codexDir = dirs.find((d) => d.startsWith(`openai.chatgpt-${codexVersion()}`));
+    const plusDir = dirs.find((d) => d.startsWith('xnervwang.codex-plus-'));
+    if (codexDir && plusDir) {
+      for (const target of require(path.join(p.exts, plusDir, 'src', 'adapters'))) {
+        try { target.restore(path.join(p.exts, codexDir)); } catch (e) { log(`putting Codex's files back: ${e.message}`); }
+      }
+    }
+  }
 
   const model = await fakeModel.start();
   const tid = seed(PACK, manifest, p.codexHome, p.home, p.folder, model.url);
@@ -262,6 +273,27 @@ async function main() {
   try {
     await w.hostUp();
     if (!await until(patched, 120000, 1000)) throw new Error('Codex Plus did not patch Codex in 120 s');
+    if (want('patch-reload-prompt')) {
+      /* The notification that Codex is patched, alone: the question about Codex's updates may be on screen too. */
+      let toast = page.locator('.notification-toast').filter({ hasText: 'Codex is patched' }).first();
+      /* With other notifications at start-up it may be in the list rather than among the toasts. */
+      if (!await until(() => toast.isVisible().catch(() => false), 20000, 500)) {
+        await exec('notifications.showList').catch(() => {});
+        toast = page.locator('.notifications-list-container .notification-list-item').filter({ hasText: 'Codex is patched' }).first();
+      }
+      if (!await until(() => toast.isVisible().catch(() => false), 10000, 500)) {
+        const said = await page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].map((e) => e.innerText.replace(/\s+/g, ' ').slice(0, 120)));
+        log(`no notification said Codex is patched: patch-reload-prompt skipped; notifications: ${JSON.stringify(said)}`);
+      }
+      else {
+        await away();
+        await sleep(800);
+        const c = await around([await toast.boundingBox()], 3);
+        await page.screenshot({ path: path.join(OUT, 'patch-reload-prompt.png'), animations: 'disabled',
+          clip: { x: Math.round(c.x), y: Math.round(c.y), width: Math.round(c.width), height: Math.round(c.height) } });
+        log('shot', 'patch-reload-prompt');
+      }
+    }
     await w.reload();
     await sleep(5000);
     await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
@@ -340,6 +372,23 @@ async function main() {
       if (!await toMessage('Put those under')) throw new Error('the message "Put those under …" is not on the page');
       await away();
       await snap('reply-figures', await editor());
+    }
+    if (want('your-messages-bar')) {
+      /* One of your messages with its bar and fill, and the start of Codex's reply under it. */
+      if (!await toMessage('How would you detect a duplicate')) throw new Error('the message "How would you detect …" is not on the page');
+      await away();
+      /* The message's bubble and a little of the conversation above and below it, across the editor. */
+      const ed = await editor(), at = await (await conv.frameElement()).boundingBox();
+      const bubble = await conv.evaluate(() => {
+        const b = [...document.querySelectorAll('[data-user-message-bubble]')].find((e) => e.textContent.trim().startsWith('How would you detect a duplicate'));
+        const r = b && b.getBoundingClientRect();
+        return r ? { y: r.top, height: r.height } : null;
+      });
+      if (!bubble || !at) log('the message\'s bubble was not found: your-messages-bar skipped');
+      else {
+        const top = at.y + bubble.y - 50, bottom = at.y + bubble.y + bubble.height + 40;
+        await snap('your-messages-bar', { x: ed.x, y: Math.max(ed.y, top), width: ed.width, height: Math.min(ed.y + ed.height, bottom) - Math.max(ed.y, top) });
+      }
     }
     if (want('navigation')) {
       await toMessage('What should happen when a row matches no rule');
@@ -468,6 +517,44 @@ async function main() {
       const answer = await frameWhere(() => { const b = document.getElementById('brief'); return !!b && b.style.display === 'flex'; }, 30000);
       if (!answer) log('the Answer view did not show the brief: answer-view skipped');
       else { await sleep(1000); await away(); await snap('answer-view', await part('workbench.parts.panel')); }
+      await exec('workbench.action.closePanel').catch(() => {});
+    }
+    if (want('status-output')) {
+      /* Show Status in the Codex Plus output channel, in the panel, from its first line: the channel is cleared first, so
+         the lines Codex Plus logged before are not in the view. */
+      await exec('codexPlus.status');
+      await sleep(1500);
+      await exec('workbench.output.action.clearOutput').catch(() => {});
+      await exec('codexPlus.status');
+      /* The output channel draws its text in an editor inside the panel. */
+      const out = await until(() => page.evaluate(() => {
+        const p = document.getElementById('workbench.parts.panel');
+        const lines = p && p.querySelector('.view-lines');
+        return !!(p && p.offsetHeight && lines && lines.innerText.trim().length > 200);
+      }), 30000, 500);
+      if (!out) log('Show Status wrote nothing to the panel: status-output skipped');
+      else {
+        /* The output view follows the end of the channel; the wheel takes it back to the first line. */
+        const panel = await part('workbench.parts.panel');
+        await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
+        /* Show Status writes some of its lines a moment later, and each moves the view to the end again. */
+        await sleep(3000);
+        const atTop = () => page.evaluate(() => {
+          const s = document.querySelector('[id="workbench.parts.panel"] .monaco-editor .vertical .slider');
+          return !s || parseFloat(s.style.top || '0') <= 0.5;
+        });
+        for (let i = 0; i < 80 && !await atTop(); i++) { await page.mouse.wheel(0, -2000); await sleep(100); }
+        await sleep(1500);
+        await away();
+        /* The lines from the path of Codex's program on name the cache the run keeps VS Code in, so the shot ends above
+           them. */
+        const pn = await part('workbench.parts.panel');
+        const cut = await page.evaluate(() => {
+          const l = [...document.querySelectorAll('[id="workbench.parts.panel"] .view-lines .view-line')].find((e) => /^\s*codex\s+program:/.test(e.textContent));
+          return l ? l.getBoundingClientRect().top : null;
+        });
+        await snap('status-output', cut ? { ...pn, height: cut - pn.y } : pn);
+      }
       await exec('workbench.action.closePanel').catch(() => {});
     }
   } finally {
