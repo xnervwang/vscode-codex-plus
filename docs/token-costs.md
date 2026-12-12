@@ -12,12 +12,13 @@ A request at the end of a turn (an end-of-turn reminder or one of the brief's re
 | Wake-ups | Off | Off | On | `codexPlus.wakeUps` |
 | Detached command notices | Off | Off | On | `codexPlus.detachedEndNotices` |
 | `claude --bg` session notices | Off | Off | On | `codexPlus.detachedEndNotices` |
+| Skill search | Off | `agentPlus.skillSearch` | `agentPlus.skillSearch` | `agentPlus.skillSearch` |
 
 The tables below show the text Codex Plus adds to what Codex sends the model. All of it comes from the work plan plugin Codex Plus installs into Codex; what Codex Plus draws in VS Code sends nothing to the model. Text added to a conversation stays in context and goes with every later model call until compaction replaces the conversation with a summary. A token is about four characters of English.
 
 ## Changing the mode
 
-Codex Plus follows Agent Plus's [`agentPlus.tokenMode` setting](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md), which defaults to All features. Outside Custom, the five settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
+Codex Plus follows Agent Plus's [`agentPlus.tokenMode` setting](https://github.com/xnervwang/vscode-agent-plus/blob/main/docs/token-costs.md), which defaults to All features. Outside Custom, the five `codexPlus` settings in the table's Custom column have no effect. Changing modes does not change them. Changing one of those settings outside Custom shows a notice with a Switch to Custom button.
 
 ![Agent Plus's list of the four token modes](../images/shots/token-mode.png)
 
@@ -46,6 +47,8 @@ For other mode changes, the work plan and its reminders, conversation brief requ
 | A direct write to the plan, refused | When the model edits the plan file instead of using the tools | About 310 characters | `codexPlus.workPlan` |
 | Your time zone | When Codex runs on another machine and its page has not told it the same zone since the last compaction | About 310 characters | `codexPlus.tellCodexYourTimeZone` |
 | Images in replies | In Codex's VS Code panel, when a conversation starts and after each compaction, while `codexPlus.replyImages` is on and Codex Plus has been checked against the installed Codex; after it is turned off, once, on the next message of a conversation that was told about images | About 460 characters, the conversation's folder included; 68 characters for the sentence after it is turned off | `codexPlus.replyImages` |
+| How to search the skills | While [skill search](skills.md#skill-search) is on in the conversation: once, with the first message that finds it on, and again after each compaction | About 420 characters, the command's two paths and the conversation's id included; on Windows, 58 more for the sentence on PowerShell | `agentPlus.skillSearch` |
+| A skill search's results | Each time the model runs the search command | Up to five matches, each with its name, the path of its `SKILL.md` and its description cut to 300 characters | `agentPlus.skillSearch` |
 | A wake-up | Every interval while one is set, as a message of its own, so a whole turn | The prompt the model set, up to 4,000 characters, every 1 to 1,440 minutes, for 7 days | `codexPlus.wakeUps`; `clear_wakeup` |
 | A detached command has stopped | On Linux, when a conversation leaves a command running detached and that command stops: one notice for the commands that stopped within a minute of each other, in All features token mode or in Custom while `codexPlus.detachedEndNotices` is on. If the conversation is idle, the notice starts a turn | About 200 characters, and up to 370 more per command | `codexPlus.detachedEndNotices` |
 | A `claude --bg` session has changed | When a conversation starts a `claude --bg` session and the session finishes, fails, stops, dies or waits for an answer: one notice groups session changes that happen within a minute of each other, in All features token mode or in Custom while `codexPlus.detachedEndNotices` is on. If the conversation is idle, the notice starts a turn | About 200 characters, and up to 440 more per session | `codexPlus.detachedEndNotices` |
@@ -58,7 +61,7 @@ For other mode changes, the work plan and its reminders, conversation brief requ
 
 | What | When | At most | Turned off by |
 | --- | --- | --- | --- |
-| The work plan plugin's four skills in Codex's list of skills | Every call | Their names, and descriptions of 573 characters (`maintain`, the work plan skill), 168 (`messages`), 94 (`retitle`, for renaming the conversation) and 907 (`supervisor`); Codex shortens the descriptions to fit the list's budget (see [Codex's list of skills](skills.md)) | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
+| The work plan plugin's five skills in Codex's list of skills | Every call | Their names and paths. Their descriptions only with Codex's `omit_skill_descriptions` feature off: 573 characters (`maintain`, the work plan skill), 168 (`messages`), 94 (`retitle`, for renaming the conversation), 233 (`skill-search`) and 907 (`supervisor`), which Codex shortens to fit the list's budget (see [Codex's list of skills](skills.md)) | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
 | The `work_plan` MCP server's fifteen tools | Codex 26.1209.22210 finds MCP tools through its tool search, so their definitions join the context once a search returns them. With a model missing from Codex's own list of models, the definitions come with every call | About 18,400 characters for all fifteen, as JSON | `Codex Plus: Stop Loading the Work Plan Plugin`, or the Interface features token mode |
 | Codex's own list of skills, when `codexPlus.skillsListBudget` is not 0 | Every call | That many tokens | `codexPlus.skillsListBudget` at 0, the default |
 
