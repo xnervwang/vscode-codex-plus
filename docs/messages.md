@@ -12,7 +12,7 @@ A VS Code window running Agent Plus takes each request and asks Codex Plus to co
 
 ## How a message arrives
 
-The receiving conversation must be open in a tab or in Codex's sidebar, since Agent Plus does not queue messages.
+The receiving conversation must be open in a tab or in Codex's sidebar, since Agent Plus does not queue messages. Codex Plus refuses a message to a conversation that waits for you to approve a tool, make a choice or answer a question, including a question its work plan put to you.
 
 For a Codex conversation that has yet to run a turn or uses Full access (commands run outside the sandbox without asking for approval), the message stays in the message box for you to send or leave. Otherwise, the message starts a turn if the recipient is idle or joins the running turn. If the recipient's tab was restored behind another and has not been shown since, the message brings that tab to the front of its group without taking the focus, and goes in once Codex has loaded the conversation there.
 
