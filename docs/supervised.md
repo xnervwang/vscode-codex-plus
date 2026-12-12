@@ -30,7 +30,7 @@ The badge and purple styling appear whenever Codex Plus is on (`codexPlus.enable
 
 ## Model and effort
 
-While a window shows a Codex conversation, Codex Plus writes a model file beside the conversation's work plan. The file records which model and effort the conversation will use for its next message. It also lists the other models the conversation can switch to, with the available efforts for each, and records the last change a supervisor made. Supervisors can see the model and effort in their list of conversations and with `supervise_peek`.
+While a window shows a Codex conversation, Codex Plus writes a model file beside the conversation's work plan. The file records which model and effort the conversation will use for its next message. It also lists the other models the conversation can switch to, with the available efforts for each, and records the last change a supervisor made. Supervisors can see the model and effort in their list of conversations and with `supervise_peek` (see [The supervisor's tools](supervisor.md#the-supervisors-tools)).
 
 When you ask, the supervisor leading the conversation can change them. Codex Plus updates the conversation's own settings in Codex, so the model picker shows the new model. The change applies from the conversation's next message; a turn already running keeps the model it started with.
 
