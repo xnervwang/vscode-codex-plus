@@ -42,8 +42,8 @@ function dataNames() {
   return names;
 }
 
-/* The data folder in use in `parent`, a <config>/plugins/data folder: the one of the new name when it holds MARK,
-   otherwise the earlier one, as claude_data.folder_in decides. */
+/* The data folder in use in `parent` (a <config>/plugins/data folder), as claude_data.folder_in decides: the new folder
+   once it holds MARK, else the earlier one. */
 function folderIn(parent) {
   const { NAME, EARLIER_NAME, MARK } = dataNames();
   const next = path.join(parent, NAME);
