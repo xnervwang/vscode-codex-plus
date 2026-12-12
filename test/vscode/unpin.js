@@ -25,6 +25,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const run = require('./run');
+/* Secrets kept in memory, as the window test keeps them: HOME is a temporary folder with no keychain, and on macOS
+   VS Code would otherwise wait on one. */
+const { SECRETS } = require('./lib/window');
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); if (i < 0) return ''; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
@@ -114,16 +117,25 @@ async function versions() {
     p.settings(settings);
     const result = path.join(root, `${p.name}-${n}.json`);
     console.log(`\n${p.name}, start ${n}: ${what}`);
-    let code1 = 0;
+    let code1 = 0, timer;
+    /* The driver's own steps are bounded; a start that outlasts them by minutes is stuck, and is reported as such. */
+    const limit = waitMs + 8 * 60 * 1000;
     try {
-      code1 = await te.runTests({ vscodeExecutablePath: exe, extensionDevelopmentPath: DRIVER, extensionTestsPath: path.join(DRIVER, 'index.js'),
-        launchArgs: [p.folder, ...p.args, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes'],
-        extensionTestsEnv: { ...p.env, UNPIN_DO: what, UNPIN_OUT: result, UNPIN_EXTS: p.exts, UNPIN_OLD: old, UNPIN_WAIT_MS: String(waitMs) } });
-    } catch (e) { code1 = e && e.message ? e.message : String(e); }
+      code1 = await Promise.race([
+        te.runTests({ vscodeExecutablePath: exe, extensionDevelopmentPath: DRIVER, extensionTestsPath: path.join(DRIVER, 'index.js'),
+          launchArgs: [p.folder, ...p.args, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', ...SECRETS],
+          extensionTestsEnv: { ...p.env, UNPIN_DO: what, UNPIN_OUT: result, UNPIN_EXTS: p.exts, UNPIN_OLD: old, UNPIN_WAIT_MS: String(waitMs) } }),
+        new Promise((_, no) => { timer = setTimeout(() => no(new Error(`did not finish in ${Math.round(limit / 60000)} minutes`)), limit); }),
+      ]);
+    } catch (e) { code1 = e && e.message ? e.message : String(e); } finally { clearTimeout(timer); }
     let r = {};
     try { r = JSON.parse(fs.readFileSync(result, 'utf8')); } catch (_) { /* none */ }
     try { fs.cpSync(path.join(p.user, 'logs'), path.join(out, `${p.name}-${n}-logs`), { recursive: true }); } catch (_) { /* none */ }
     console.log(`  VS Code closed (${code1}); ${JSON.stringify(r.steps || [])}`);
+    if (/did not finish/.test(String(code1))) {
+      check(false, `${p.name}, start ${n} (${what}) finished`, code1);
+      process.exit(1);
+    }
     return r;
   };
   /* The hook that deactivate starts runs on in a process of its own after VS Code has closed. */
