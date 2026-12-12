@@ -123,7 +123,7 @@ function codexHome(dir, threads) {
 }
 
 /** Claude Code Plus's plugin data folder under Claude Code's configuration folder `config`: the new folder, with the
-    mark in it. Returns the folder. */
+    mark in it. */
 function claudeData(config) {
   const { NAME, MARK } = require('../src/supervisor-marks').dataNames();
   const dir = path.join(config, 'plugins', 'data', NAME);
