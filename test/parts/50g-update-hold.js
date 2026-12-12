@@ -102,15 +102,21 @@ module.exports = async ({ eq, tmp, root }) => {
   'the host bundle, the page, the manifest and the page code about the size of the fold are read by byte range, or from a temporary copy of a package '
     + 'whose server ignores ranges, which is removed after; the codex program and the smaller page code are not read');
 
-  /* The Marketplace: each platform's newest version first, every version only when that one does not suit. */
+  /* The Marketplace: each platform's newest release and pre-release first, every version only when the newest the user
+     takes does not suit. */
   const answer = (versions) => ({ status: 200, headers: {}, body: Buffer.from(JSON.stringify({ results: [{ extensions: [{ versions }] }] })) });
   const asked = [];
-  const market = (latest, all) => async (url, o) => { const b = JSON.parse(o.body); asked.push(b.flags); return answer(b.flags & 0x200 ? latest : all); };
+  const market = (latest, all) => async (url, o) => { const b = JSON.parse(o.body); asked.push(b.flags); return answer(b.flags & 0x10000 ? latest : all); };
   const n1 = await uh.newest(market([ver('26.1209.22210', 'linux-x64')], list), 'https://gallery.example', ID, want);
   const flags1 = asked.splice(0);
-  const n2 = await uh.newest(market([ver('26.5211.10000', 'linux-x64', { 'Microsoft.VisualStudio.Code.PreRelease': 'true' })], list), 'https://gallery.example', ID, want);
-  eq([n1.version, flags1.length, n2.version, asked.length, (asked[1] & 0x200) === 0], ['26.1209.22210', 1, '26.1209.22210', 2, true],
-    'one small query finds the newest version when it suits; a newest that does not suit, such as a pre-release, has every version asked for');
+  const preNewest = ver('26.5211.10000', 'linux-x64', { 'Microsoft.VisualStudio.Code.PreRelease': 'true' });
+  const n2 = await uh.newest(market([preNewest, ver('26.1209.22210', 'linux-x64')], list), 'https://gallery.example', ID, want);
+  const flags2 = asked.splice(0);
+  const n3 = await uh.newest(market([preNewest, ver('26.1209.30000', 'linux-x64', { 'Microsoft.VisualStudio.Code.Engine': '^1.160.0' })], list), 'https://gallery.example', ID, want);
+  eq([n1.version, flags1.length, n2.version, flags2.length, n3.version, asked.length, (asked[1] & 0x10000) === 0],
+    ['26.1209.22210', 1, '26.1209.22210', 1, '26.1209.22210', 2, true],
+    'one small query, for each platform\'s newest release and pre-release, finds the version when the newest the user takes suits, a newer pre-release '
+    + 'beside it or not; a newest release that needs a newer VS Code has every version asked for');
 
   /* The feature in a stand-in editor. */
   const exts = tmp('update-exts');

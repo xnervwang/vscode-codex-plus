@@ -36,8 +36,9 @@ const EVERY_MS = 4 * 60 * 60 * 1000;
 const FIRST_MS = 20 * 1000;
 // IncludeVersions, IncludeFiles, IncludeVersionProperties, IncludeAssetUri.
 const ALL_FLAGS = 0x1 | 0x2 | 0x10 | 0x80;
-// IncludeFiles, IncludeVersionProperties, IncludeAssetUri, IncludeLatestVersionOnly.
-const LATEST_FLAGS = 0x2 | 0x10 | 0x80 | 0x200;
+// IncludeFiles, IncludeVersionProperties, IncludeAssetUri, IncludeLatestPrereleaseAndStableVersionOnly: each platform's
+// newest release and newest pre-release.
+const LATEST_FLAGS = 0x2 | 0x10 | 0x80 | 0x10000;
 const QUERY_MAX = 32 * 1024 * 1024;
 const FILE_MAX = 64 * 1024 * 1024;
 const PACKAGE_MAX = 1024 * 1024 * 1024;
@@ -192,14 +193,18 @@ async function query(http, gallery, id, flags) {
 }
 
 /*
- * The first query asks only for each platform's newest version, which keeps the answer small; only when that version
- * does not suit (a pre-release for someone on releases, or one that needs a newer VS Code) are all versions asked for,
- * as VS Code does.
+ * The first query asks only for each platform's newest release and newest pre-release, which keeps the answer small;
+ * only when the newest of those the user takes does not suit (one that needs a newer VS Code) are all versions asked for,
+ * as VS Code does. Codex publishes a pre-release more often than a release, and every version with its files is a
+ * reply of several megabytes.
  */
 async function newest(http, gallery, id, want) {
   const latest = await query(http, gallery, id, LATEST_FLAGS);
   const pick = choose(latest, want);
-  const top = latest.reduce((m, v) => (v && v.version && (!m || cmp(v.version, m) > 0) ? v.version : m), '');
+  const takes = (v) => !!v && typeof v.version === 'string'
+    && (!v.targetPlatform || v.targetPlatform === want.platform || v.targetPlatform === 'universal')
+    && (want.preRelease || !(v.properties || []).some((p) => p.key === 'Microsoft.VisualStudio.Code.PreRelease' && p.value === 'true'));
+  const top = latest.filter(takes).reduce((m, v) => (!m || cmp(v.version, m) > 0 ? v.version : m), '');
   if (pick && cmp(pick.version, top) === 0) return pick;
   return choose(await query(http, gallery, id, ALL_FLAGS), want) || pick;
 }
