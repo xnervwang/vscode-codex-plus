@@ -9,7 +9,7 @@
  * effort the conversation's next message uses, the models it can switch to with their efforts, and the last change a
  * supervisor made at the user's request. setModel makes such a change.
  *
- * Codex keeps a conversation's model and effort in the conversation's own settings. The app-server changes them with
+ * Codex keeps a conversation's model and effort in its settings. The app-server changes them with
  * thread/settings/update, which Codex's own model picker sends too, and then tells its clients with
  * thread/settings/updated; the page's picker follows that. The rollout records the settings each turn starts with
  * (a thread_settings_applied event, and the turn's turn_context). The models come from model/list, less the hidden ones;
@@ -44,7 +44,7 @@ const NOTICE = Object.freeze({
 
 const text = (v) => String(v === null || v === undefined ? '' : v).slice(0, MAX);
 
-/* The model and effort recorded last in rollout lines `text`: a thread_settings_applied event or a turn_context. */
+/* The model and effort recorded last in the rollout lines `raw`: a thread_settings_applied event or a turn_context. */
 function lastSettings(raw) {
   const lines = String(raw || '').split('\n');
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -80,7 +80,7 @@ function choiceFor(choices, model) {
   return choices.find((c) => c.model === model) || choices.find((c) => baseName(c.model) === baseName(model)) || null;
 }
 
-/** The object of the model file for `now` ({ model, effort }), `choices` (or null) and `change` (or null). */
+/** The model file's contents for the settings `now`, with `choices` and `change` when there are any. */
 function content(now, choices, change, at) {
   const c = choiceFor(choices, now.model);
   const out = { format: 1, agent: 'codex', writtenAt: at, model: text(now.model), label: text(c ? c.label : now.model), effort: text(now.effort) };
@@ -97,8 +97,8 @@ function readJson(file) {
 }
 
 /**
- * What setModel decides for a request to change `now` ({ model, effort }) to `want` ({ model, effort }) against
- * `choices` (or null when Codex's list could not be read): { outcome: 'refused', reason } or { outcome: 'unchanged' }
+ * What setModel decides for a request to change the settings `now` to `want`, each { model, effort }, against
+ * `choices` (null when Codex's list could not be read): { outcome: 'refused', reason } or { outcome: 'unchanged' }
  * or { outcome: 'set', model, effort }.
  */
 function decide(now, want, choices) {
@@ -187,12 +187,12 @@ function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf =
     return { file, written: true };
   }
 
-    /* The notice in the window that shows the conversation: { supervisor, title, label, effort }. */
+  /* Shows the notice of a change in this window, which shows the conversation. */
   function said(id, by, set) {
     notify({ supervisor: (by && by.title) || '', title: titleOf(id) || id, label: set.label, effort: set.effort || '' });
   }
 
-  /* Sends a kept choice for a conversation a window here now shows. */
+  /* Sends the choice kept for a conversation, once this window shows it. */
   async function sendPending(id) {
     const pending = readJson(fileOf(id, PENDING));
     if (!pending || typeof pending.model !== 'string') return;

@@ -17,7 +17,7 @@ The list marks each conversation added by the [`New conversations` switch](https
 The plugin's `supervisor` skill tells Codex how to act as a supervisor. The plugin's MCP server gives Codex seven tools it can use without sandbox approval.
 
 - `supervise_list` reads the current start-of-turn list.
-- `supervise_peek` reads a conversation's title, state, model and effort with the models it can switch to, open plan rows with questions for you, and latest reply. It can read your latest messages in that conversation in place of the latest reply.
+- `supervise_peek` reads a conversation's title and state, its open plan rows with questions for you, and its latest reply. It also reads the current model and effort and lists the models the conversation can switch to. It can read your latest messages in that conversation in place of the latest reply.
 - `supervise_relay` sends your words as your own message to a conversation the supervisor leads, or renames that conversation.
 - `supervise_manage` ticks or unticks conversations or toggles "All, including new ones" or "New conversations" when you ask in the supervisor conversation.
 - `supervise_take_lead` lets the supervisor take the lead of a conversation it observes.
@@ -26,11 +26,11 @@ The plugin's `supervisor` skill tells Codex how to act as a supervisor. The plug
 
 Before taking the lead, the supervisor asks you and takes the lead only if you clearly say yes. It hands a conversation over only when a notice from Claude Code Plus asks it to. The notice comes after you agree to let another supervisor take over or move the conversation to that supervisor in the Supervisor panel. The supervisor handing over the conversation writes a short note, which Claude Code Plus passes to the conversation being handed over.
 
-A supervisor uses `supervise_model` to change a conversation's model or effort only when you ask for a specific model or effort in the supervisor conversation. If you ask for "a cheaper one", the supervisor names the model and effort it would use and waits for you to agree. If it thinks another model would work better, it suggests that model in its reply and leaves the setting alone.
+The supervisor uses `supervise_model` only when you specify the model or effort you want in the supervisor conversation. If you ask for "a cheaper one", the supervisor names the model and effort it would use and waits for you to agree. If it thinks another model would work better, it suggests that model in its reply and leaves the setting alone.
 
-`supervise_model` refuses the request unless you wrote in the supervisor conversation in the last 30 minutes. If the conversation cannot switch to the requested model or effort, `supervise_model` refuses the request and lists the available choices.
+`supervise_model` requires a message from you in the supervisor conversation within the last 30 minutes. If the requested model or effort is unavailable for that conversation, the tool refuses the change and lists the available choices.
 
-The first two tools read only files on the machine Codex runs on and need no VS Code window. `supervise_list` reads Claude Code Plus's table of supervisors. It reads each conversation's state from Claude Code's session records for Claude Code conversations and from Agent Plus's files for other agents' conversations. `supervise_peek` reads Claude Code's transcript for a Claude Code conversation. For a Codex or OpenCode Agent Plus conversation, it reads the `.reply.json` file that Codex Plus or OpenCode Agent Plus writes beside the plan.
+The first two tools read only files on the machine Codex runs on and need no VS Code window. `supervise_list` reads Claude Code Plus's table of supervisors. It reads each conversation's state from Claude Code's session records for Claude Code conversations and from Agent Plus's files for other agents' conversations. `supervise_peek` reads Claude Code's transcript for a Claude Code conversation. For a Codex or OpenCode Agent Plus conversation, it reads the `.reply.json` file that Codex Plus or OpenCode Agent Plus writes beside the plan. Both tools read a conversation's model and effort from the `.model.json` file that its agent's extension writes beside the plan.
 
 Only a Claude Code supervisor can open a new conversation or one that no window shows, close tabs, archive conversations, move conversations to another supervisor at your request, draft suggested answers in Agent Plus's Answer view or record title suggestions. If you ask a Codex supervisor for one of these actions, it tells you the action requires a Claude Code supervisor.
 

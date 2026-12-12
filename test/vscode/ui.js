@@ -6923,8 +6923,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     /*
      * A conversation's model and effort for a supervisor (src/model-file.js): Codex Plus writes <session id>.model.json
-     * beside the conversation's plan, with what its next message uses and what it can switch to. A change Codex reports
-     * (thread/settings/update, which Codex's own picker sends) reaches the file and the page's picker; a change through
+     * beside the conversation's plan, with what its next message uses and what it can switch to. A change sent with
+     * thread/settings/update, as Codex's own picker sends it, reaches the file and the page's picker; a change through
      * Agent Plus's setModel, when the Agent Plus installed has it, also leaves the supervisor's name in the file and a
      * notice in this window. Either way the next message goes with the new model and effort.
      */
@@ -6977,7 +6977,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         by: { key: 'codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a59', title: 'Test supervisor' } }, 40000).catch((e) => ({ error: String(e) }));
       const changed = await until(() => { const x = read(); return x && x.model === (b && b.model) && x.change && x; }, 15000, 500);
       check(!!r && r.outcome === 'set' && r.model === (b && b.model) && r.effort === bEffort && !!r.from && r.from.model === a.model,
-        'Agent Plus\'s setModel on a conversation shown here answers set, with what it changed from', r);
+        'Agent Plus\'s setModel on a conversation shown here answers set and reports the model before', r);
       check(!!changed && changed.effort === bEffort && changed.change.byTitle === 'Test supervisor' && changed.change.from.model === a.model,
         'and the model file has the change, the supervisor\'s title and the model before', read());
       const notices = await until(async () => { const n = (await toastLog()).log.filter((x) => x.at >= mark && /changed the model of/.test(x.text)); return n.length && n; }, 10000, 300);
