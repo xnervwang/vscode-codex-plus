@@ -31,7 +31,6 @@ const MAX_EFFORTS = 10;
 const RECHECK_MS = 60000;
 const TICK_MS = 15000;
 const LIST_MS = 10 * 60000;
-/* The tail of a rollout read for its last settings. */
 const TAIL = 256 * 1024;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 /* The notice of a change, translated through vscode.l10n. {0} is the supervisor's title, {1} the conversation's title,
@@ -120,7 +119,6 @@ function decide(now, want, choices) {
 }
 
 /**
- * Writes a model file for each conversation this window shows, and makes the changes supervisors ask for.
  * `ask(method, params)` sends a request to this window's app-server and resolves to { outcome, result, reason };
  * `notify({ supervisor, title, label, effort })` shows the notice of a change in this window.
  */

@@ -123,8 +123,7 @@ function codexHome(dir, threads) {
 }
 
 /** Claude Code Plus's plugin data folder under Claude Code's configuration folder `config`, made the one in use: the new
-    folder, holding the mark claude_data.py looks for, with the names src/supervisor-marks.js reads from that file.
-    Returns the folder. */
+    folder, with the mark in it. Returns the folder. */
 function claudeData(config) {
   const { NAME, MARK } = require('../src/supervisor-marks').dataNames();
   const dir = path.join(config, 'plugins', 'data', NAME);

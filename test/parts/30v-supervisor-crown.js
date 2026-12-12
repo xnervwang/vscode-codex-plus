@@ -6,9 +6,8 @@
 /*
  * Which Codex conversations are supervisors (src/supervisor-marks.js), read from Claude Code Plus's supervisors'
  * table, and the `steward` field on the conversations src/codex-source.js lists: Agent Plus reads that field to put a
- * crown after a supervisor's title. The table is in the folder claude_data.py picks, worked out again on every refresh:
- * checked with only the earlier folder, with both and no mark in the new one, with the mark in the new one, and across
- * the move Claude Code Plus makes.
+ * crown after a supervisor's title. The table is in the folder claude_data.py picks: checked with only the earlier
+ * folder, with both and no mark in the new one, with the mark in the new one, and across the move Claude Code Plus makes.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -55,7 +54,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
   const states = ['none', 'only', 'both', 'marked'].map(state);
   eq(states.map((s) => tablePath(s.env)), states.map((s, i) => path.join(i === 3 ? s.now : s.old, 'stewards.json')),
-    'the table is in the earlier folder until the new folder holds the mark, and in the new folder from then on');
+    'the table is in the earlier folder until the new folder holds the mark');
   const py = ['python3', 'python'].find((x) => cp.spawnSync(x, ['-c', 'import sys; assert sys.version_info >= (3, 7)']).status === 0);
   if (!py) note('no Python 3.7 or later here: the folder was not compared with claude_data.folder()');
   else {
@@ -79,7 +78,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   fs.writeFileSync(file, JSON.stringify(table({ [`codex:${SUP}`]: { manages: [], at: 1 } })));
   eq([marks.refresh(), marks.has(SUP)], [true, false], 'a supervisor that no longer looks after anything loses its crown, and refresh() reports a change');
 
-  /* The path is worked out again on each refresh: the mark appearing or going changes which table is read. */
+  /* The mark appearing or going changes which table is read. */
   {
     const s = state('only');
     const at = createSupervisorMarks({ env: s.env });
