@@ -98,6 +98,11 @@ const APP_SERVER = {
   lost: 'a conversation that needs your permission or your answer shows no sign of it, turns, commands and account '
     + 'changes show only when Codex\'s files are next read, and wake-ups do not run',
 };
+const MODEL_PICKS = {
+  title: 'a model you pick staying in its conversation',
+  sign: '__codexExtrasModelDefault',
+  lost: 'a model you pick in a conversation is also written to config.toml as the default for new conversations, as Codex does on its own',
+};
 const PAGE_MESSAGES = {
   group: 'page messages',
   title: 'the buttons and links Codex Plus adds in Codex\'s pages',
@@ -225,6 +230,18 @@ const EDITS = [
     optional: APP_SERVER,
     re: /sendResponse\(([\w$]+),([\w$]+)\)\{/g,
     to: (m, id, result) => `sendResponse(${id},${result}){${call('__codexExtrasAppServer', `"answer",{id:${id}}`)};`,
+  },
+  /*
+   * Where Codex's host writes a model picked in a conversation to config.toml as the default for new conversations,
+   * along with its effort. The params are handed to __codexExtrasModelDefault first, which may empty their edits
+   * (src/model-picks.js), and Codex then sends them as they are; the conversation keeps the pick in its own settings.
+   */
+  {
+    name: 'model picks',
+    optional: MODEL_PICKS,
+    re: /writeModel\(([\w$]+),([\w$]+),([\w$]+)\)\{return ([\w$]+)\.sendRequest\("config\/batchWrite",([\w$]+)\(\1,\2,\3\)\)\}/g,
+    to: (m, model, effort, profile, conn, build) => `writeModel(${model},${effort},${profile}){let cxpParams=${build}(${model},${effort},${profile});`
+      + `${call('__codexExtrasModelDefault', 'cxpParams')};return ${conn}.sendRequest("config/batchWrite",cxpParams)}`,
   },
   /*
    * Codex's button on the editor tab bar runs chatgpt.openSidebar. VS Code passes a tab bar button's command the

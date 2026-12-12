@@ -1777,6 +1777,11 @@ function installHooks() {
     rec.starts.add(String(request.id));
     while (rec.starts.size > PAGE_KEEP) rec.starts.delete(rec.starts.values().next().value);
   };
+  /* The params of the write of a model picked in a conversation as config.toml's default, which deps.keepModelPick may
+     empty (src/model-picks.js) before Codex's host sends them. */
+  globalThis.__codexExtrasModelDefault = (params) => {
+    if (deps && typeof deps.keepModelPick === 'function') { try { deps.keepModelPick(params); } catch (_) { /* sent as it was */ } }
+  };
   globalThis.__codexExtrasPageResponse = (webview, response) => {
     const rec = recordOfWebview(webview);
     if (!rec || !response || !rec.starts.delete(String(response.id))) return;
@@ -2238,7 +2243,7 @@ function activate(context, opts) {
     }));
   }
   context.subscriptions.push({ dispose: () => {
-    for (const k of ['__codexExtrasPanel', '__codexExtrasPageRequest', '__codexExtrasPageResponse', '__codexExtrasMessage', '__codexExtrasBroadcast',
+    for (const k of ['__codexExtrasPanel', '__codexExtrasPageRequest', '__codexExtrasModelDefault', '__codexExtrasPageResponse', '__codexExtrasMessage', '__codexExtrasBroadcast',
       '__codexExtrasAppServer']) delete globalThis[k];
     approvals.clear();
     onApprovals.clear();

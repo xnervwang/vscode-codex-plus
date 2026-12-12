@@ -6711,6 +6711,145 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /*
+     * A model and an effort picked in Codex's message box stay in the conversation they were picked in: the effort goes
+     * with that conversation's next turns and the other's keep their own, and so does a model, which Codex would also
+     * write to config.toml as the default for new conversations (src/model-picks.js keeps that write from happening).
+     * A new conversation's first turn goes with the model picked on its page, and after a reload each conversation still
+     * has its own. What is sent is read from the requests that reach the made-up model; Codex's menu has a Power slider
+     * for the effort, moved by the arrow keys, and a "Select model" row that turns the menu to the list of models.
+     */
+    await step('a model and an effort picked in one conversation', async () => {
+      const { threadOf } = require('./lib/fake-model');
+      const pair = [threads[0], threads[1]];
+      const configFile = path.join(profile.codexHome, 'config.toml');
+      const kept = fs.readFileSync(configFile, 'utf8');
+      const configSays = () => {
+        const text = fs.readFileSync(configFile, 'utf8');
+        const top = text.split(/^\[/m)[0];
+        const read = (k) => { const m = new RegExp(`^${k}\\s*=\\s*"([^"]*)"`, 'm').exec(top); return m ? m[1] : null; };
+        return { model: read('model'), effort: read('model_reasoning_effort') };
+      };
+      const sentBy = (pick) => {
+        const b = model.lastBodies(40).reverse().find(pick);
+        try { return b ? { model: JSON.parse(b).model || null, effort: (JSON.parse(b).reasoning || {}).effort || null } : null; } catch (_) { return null; }
+      };
+      const settled = (f) => until(async () => !await f.locator('[data-codex-composer-root] button[aria-label="Stop"]').count().catch(() => 0), 20000, 300);
+      /* Sends `text` in `t`'s tab and resolves to the model and effort its request went with. */
+      const say = async (t, text) => {
+        const f = await openShown(t);
+        if (!f) return null;
+        const turns = model.turns();
+        await intoComposer(f);
+        await intoBox(f, text);
+        await page.keyboard.press('Enter');
+        const sent = await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === t.id && x.includes(text)), 30000, 300);
+        await settled(f);
+        return sent || null;
+      };
+      const both = async (what, qa, qb) => {
+        const r = { a: await say(pair[0], qa), b: await say(pair[1], qb), config: configSays() };
+        note(`${stepNow}: ${what}: ${JSON.stringify(r)}`);
+        return r;
+      };
+      const picker = (f) => f.locator('[data-codex-composer-root] button[aria-haspopup="menu"]').filter({ hasText: /\d\.\d|\bSol\b|\bGPT\b/i }).first();
+      const openMenu = async (f) => {
+        await f.locator('body').hover({ position: { x: 4, y: 4 }, force: true }).catch(() => {});
+        const btn = picker(f);
+        if (!await btn.count()) return null;
+        await btn.click();
+        return await f.locator('[role="menu"]').first().waitFor({ state: 'visible', timeout: 8000 }).then(() => btn, () => null);
+      };
+      const powerSays = (f) => f.evaluate(() => { const x = document.querySelector('[role="menu"] [role="status"]'); return x ? x.textContent : ''; }).catch(() => '');
+      /* Moves the Power slider of `f`'s menu one step with `key` and closes the menu; resolves to the slider's reading. */
+      const moveEffort = async (f, key) => {
+        const btn = await openMenu(f);
+        if (!btn) return null;
+        const slider = f.locator('[role="menu"] [aria-label="Power"]').first();
+        await slider.hover().catch(() => {});
+        await slider.focus().catch(() => {});
+        const was = await powerSays(f);
+        await page.keyboard.press(key);
+        const now = await until(async () => { const p = await powerSays(f); return p !== was && p; }, 5000, 200);
+        await sleep(800);
+        await page.keyboard.press('Escape');
+        await sleep(1500);
+        return { was, now, button: (await btn.innerText().catch(() => '')).replace(/\s+/g, ' ').trim() };
+      };
+      /* Picks the model named `name` from `f`'s menu; resolves to what the button says after, or null. */
+      const pickModel = async (f, name) => {
+        const btn = await openMenu(f);
+        if (!btn) return null;
+        await f.locator('[role="menu"] [aria-label="Select model"]').first().click().catch(() => {});
+        const item = f.locator('[role="menu"] [role="menuitemradio"]').filter({ hasText: new RegExp(`^\\s*${name.replace(/\./g, '\\.')}\\s*$`) }).first();
+        const ready = await until(async () => !await item.evaluate((e) => !!e.closest('[inert]')).catch(() => true), 5000, 200);
+        if (!ready) { await page.keyboard.press('Escape'); return null; }
+        await item.click();
+        await sleep(2000);
+        return (await btn.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      };
+      try {
+        const before = await both('before any pick', 'Which file holds the retry delay?', 'Which file holds the export filter?');
+        check(!!before.a && !!before.b, 'a message sent in each of two conversations reaches the made-up model', before);
+        if (!before.a || !before.b) return;
+
+        const fa = await openShown(pair[0]);
+        const moved = fa && await moveEffort(fa, 'ArrowLeft');
+        const afterEffort = await both('after the effort was moved down in the first', 'And where is it read?', 'And which column marks a row archived?');
+        check(!!moved && !!moved.now && !!afterEffort.a && afterEffort.a.effort !== before.a.effort,
+          'an effort picked in one conversation\'s message box goes with that conversation\'s next turn', { moved, before, afterEffort });
+        check(!!afterEffort.b && afterEffort.b.effort === before.b.effort, 'and the other conversation\'s next turn keeps its own effort', { before, afterEffort });
+        check(afterEffort.config.effort === before.config.effort, 'and config.toml\'s default effort is left as it was', { before: before.config, after: afterEffort.config });
+
+        const fb = await openShown(pair[1]);
+        const otherModel = /terra/.test(String(before.b.model)) ? '6.1 Sol' : '6.1 Terra';
+        const picked = fb && await pickModel(fb, otherModel);
+        const afterModel = await both(`after ${otherModel} was picked in the second`, 'Is the delay read on every retry?', 'Does the filter run before the join?');
+        check(!!picked && !!afterModel.b && afterModel.b.model !== before.b.model,
+          'a model picked in one conversation\'s message box goes with that conversation\'s next turn', { picked, before, afterModel });
+        check(!!afterModel.a && afterModel.a.model === before.a.model, 'and the other conversation\'s next turn keeps its own model', { before, afterModel });
+        check(afterModel.config.model === before.config.model && afterModel.config.effort === before.config.effort,
+          'and config.toml\'s default model and effort are left as they were, so new conversations do not start with it', { before: before.config, after: afterModel.config, log: ownLog().split('\n').filter((l) => /picked in a conversation/.test(l)).slice(-2) });
+
+        /* A new conversation's page: the model picked there goes with its first turn and is not written as the default. */
+        const fresh = await newTabPage();
+        if (fresh) {
+          await emptyBox(fresh);
+          const text = 'Start a changelog for the export job.';
+          const pickedNew = await pickModel(fresh, '6.2 Sol');
+          const turns = model.turns();
+          await intoComposer(fresh);
+          await intoBox(fresh, text);
+          await page.keyboard.press('Enter');
+          /* The new conversation's own request, told by its thread id: a request for its title quotes the message too. */
+          const id = await until(() => rolloutWith(text), 30000, 500);
+          const first = id && await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === id && x.includes(text)), 30000, 300);
+          await settled(fresh);
+          check(!!pickedNew && !!first && first.model === 'gpt-6.2-sol', 'a model picked on a new conversation\'s page goes with its first turn', { pickedNew, thread: id, first });
+          check(configSays().model === before.config.model, 'and is not written to config.toml as the default either', { before: before.config, after: configSays() });
+          await exec('workbench.action.closeActiveEditor');
+        } else check(false, 'Codex Plus opens a new conversation page in a tab');
+
+        await exec('notifications.clearAll');
+        await settle(`${stepNow}: before the reload`, 2);
+        await w.reload();
+        await until(async () => { const st = await patchState(); return st && st.active; }, 60000, 1000);
+        await sleep(5000);
+        const reloaded = await both('after the reload', 'Is the delay the same on every host?', 'Is the filter case-sensitive?');
+        check(!!reloaded.a && !!reloaded.b && reloaded.a.effort === afterModel.a.effort && reloaded.a.model === afterModel.a.model
+          && reloaded.b.model === afterModel.b.model && reloaded.b.effort === afterModel.b.effort,
+          'after a reload each conversation goes on with the model and effort picked in it', { afterModel, reloaded });
+
+        /* The two conversations get their model and effort back for the steps after this one. */
+        const backB = await openShown(pair[1]);
+        if (backB) await pickModel(backB, /terra/.test(String(before.b.model)) ? '6.1 Terra' : '6.1 Sol');
+        const backA = await openShown(pair[0]);
+        if (backA) await moveEffort(backA, 'ArrowRight');
+      } finally {
+        fs.writeFileSync(configFile, kept);
+      }
+    });
+
+    /*
      * A conversation whose writer lock another process holds, as the app-server of a window that lost its connection
      * holds it until VS Code's server closes that window's extension host, up to 5 minutes after another client
      * connects. Codex's page shows its notice that the conversation is open in another app, and Codex Plus's page script

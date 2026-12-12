@@ -77,6 +77,14 @@ Codex Plus reopens any Codex tabs that VS Code did not restore after VS Code rec
 
 ![A time above each message, and above a reply its context share, model and effort](images/shots/reply-figures.png)
 
+### The model and effort of each conversation
+
+You can pick the model and reasoning effort from the menu in Codex's message box. Your choices apply only to that conversation; your other conversations keep their own model and effort. Codex remembers both for each conversation when you reload the window or restart VS Code.
+
+On its own, Codex writes to `config.toml` when you pick a model: it saves the model in `model` and the effort shown beside it in `model_reasoning_effort` as the defaults for new conversations. Codex Plus stops that write. If you turn off `codexPlus.enabled`, Codex writes your choices to `config.toml` again.
+
+New conversations start with the model and effort in `config.toml`. To change those defaults, edit `model` and `model_reasoning_effort` in that file. If you pick a model on a new conversation's page before you send its first message, that conversation uses the model you picked.
+
 ### The rail of your messages
 
 The [rail at the right edge of the conversation](docs/conversation.md#the-rail-of-your-messages) shows each of your messages by its time and opening words. It also marks where Codex compacted the context. You can filter the list or step through it with the arrow keys or `,` and `.`. Click a row to scroll to that message. [Your messages](docs/conversation.md#your-messages-and-hook-prompts) have a bar along their leading edge in the theme's focus colour. When a Stop hook sends a prompt to continue a turn, Codex Plus folds the prompt into one dim line.

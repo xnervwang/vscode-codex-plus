@@ -28,6 +28,7 @@ const BUNDLE = [
   'retainActiveConversation(t,c){let n=this.interests.get(t);return c}',
   'route(m){if(this.isMcpRequestMessage(m)){return{routeKind:"request",method:m.method}}if(this.isMcpNotificationMessage(m)){return{routeKind:"notification"}}return null}',
   'sendResponse(i,x){return i}',
+  'writer(e){return{writeModel(i,s,a){return e.sendRequest("config/batchWrite",pd(i,s,a))}}}',
   'async createNewPanel(){let t=Y0("/extension/panel/new");return t}}',
   'function reg(vs,o){vs.commands.registerCommand("chatgpt.openSidebar",o)}',
 ].join('\n');
@@ -44,6 +45,7 @@ const BREAK = {
   'page messages': ['switch(r.type){case"ready":break;', 'switch(r.kind){case"ready":break;'],
   'app-server requests': ['return{routeKind:"request",method:m.method}}', 'return{routeKind:"request",name:m.method}}'],
   'app-server answers': ['sendResponse(i,x){', 'sendResponse(i){'],
+  'model picks': ['writeModel(i,s,a){return e.sendRequest(', 'writeModel(i,s,a){return void e.sendRequest('],
   'tab bar button': ['registerCommand("chatgpt.openSidebar",o)', 'registerCommand("chatgpt.openSidebar",(...a)=>o(...a))'],
   'new conversation tabs': ['async createNewPanel(){let ', 'async createNewPanel(){var '],
 };
@@ -73,7 +75,7 @@ module.exports = async ({ eq, tmp }) => {
 
   const groups = host.optionalGroups();
   eq(groups.map(([name]) => name), ['conversation tabs', 'new tab conversations', 'sidebar conversation', 'page messages', 'app-server traffic',
-    'tab bar button', 'new conversation tabs'], 'the host patch has seven optional groups');
+    'model picks', 'tab bar button', 'new conversation tabs'], 'the host patch has eight optional groups');
   eq(host.EDITS.filter((e) => !e.optional).map((e) => e.name), ['provider instance'], 'and one required edit, the provider');
   eq(groups.filter(([, o]) => !o.title || !patching.L10N_KEYS.includes(o.title)).map(([n]) => n), [],
     'each group has a title, and the title is one of the strings translated with the warning');

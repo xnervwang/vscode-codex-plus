@@ -714,6 +714,7 @@
         "page messages",
         "app-server requests",
         "app-server answers",
+        "model picks",
         "tab bar button",
         "new conversation tabs"
       ],
@@ -791,6 +792,7 @@
         "page messages",
         "app-server requests",
         "app-server answers",
+        "model picks",
         "tab bar button",
         "new conversation tabs"
       ],
@@ -868,6 +870,7 @@
         "page messages",
         "app-server requests",
         "app-server answers",
+        "model picks",
         "tab bar button",
         "new conversation tabs"
       ],

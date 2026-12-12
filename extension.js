@@ -58,6 +58,7 @@ const agentMaps = require('./src/agent-map');
 const { createMapStop } = require('./src/map-stop');
 const skillsConfig = require('./src/skills-config');
 const contextWindow = require('./src/context-window');
+const modelPicks = require('./src/model-picks');
 const codexManifest = require('./src/manifest');
 const tokenMode = require('./src/token-mode');
 const settingsTable = require('./src/settings-table');
@@ -334,6 +335,24 @@ function windowOverride(context, say) {
     if (!value) return;
     contextWindow.addOverride(request, value);
     say(`a context window of ${value} was added to ${kind === 'prewarm' ? 'a prewarmed thread/start' : request.method}`);
+  };
+}
+/* What every request a Codex page sends the app-server goes through first: the context window added to a thread's
+   start, and the write of a model picked in a conversation as config.toml's default emptied (src/model-picks.js). */
+function adjustRequests(context, say) {
+  const addWindow = windowOverride(context, say), keep = keepModelPick(say);
+  return (request, kind) => {
+    addWindow(request, kind);
+    if (kind !== 'prewarm' && request && request.method === 'config/batchWrite') keep(request.params);
+  };
+}
+/* Empties the write of a model picked in a conversation as config.toml's default, which Codex's host makes (src/host.js
+   "model picks") and, in some builds, the page asks for; the conversation keeps the pick in its own settings. */
+function keepModelPick(say) {
+  return (params) => {
+    if (!params || settings().enabled === false) return;
+    const held = modelPicks.keepInConversation({ method: 'config/batchWrite', params });
+    if (held) say(`kept ${[held.model, held.effort].filter(Boolean).join(' ') || 'the model'}, picked in a conversation, to that conversation instead of writing it to config.toml as the default`);
   };
 }
 function windowSource(context) {
@@ -691,7 +710,7 @@ async function activate(context) {
         present: (id) => !reader.threads() || reader.present(id),
         userTimes, sessionInfo: (id) => sessionInfoRows(id), compactLimit: compactLimitNow, agentMap, agentMapAct,
         planLine: (id) => (runs('workPlan') ? reader.request('plan', { home: files.codexHome(), id }) : Promise.resolve('')),
-        adjustRequest: windowOverride(context, say), contextWindowFrom: windowSource(context),
+        adjustRequest: adjustRequests(context, say), keepModelPick: keepModelPick(say), contextWindowFrom: windowSource(context),
         copy: async (value, label) => { await vscode.env.clipboard.writeText(value); vscode.window.setStatusBarMessage(`Copied ${label}`, 3000); },
         toggleChime: () => cfg().update('chime', !cfg().get('chime', true), vscode.ConfigurationTarget.Global),
         conversations: () => convoLinks.view(), openConversation: (sourceId, sessionId) => convoLinks.open(sourceId, sessionId),
