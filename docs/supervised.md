@@ -40,6 +40,7 @@ When a Claude Code supervisor closes a Codex conversation it looks after, Agent 
 
 ## See also
 
+- [Codex conversations](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor-other-agents.md#codex-conversations), in Claude Code Plus
 - [Supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md), in Claude Code Plus
 - [A Codex conversation as supervisor](supervisor.md)
 - [The plan bar](plan-bar.md)

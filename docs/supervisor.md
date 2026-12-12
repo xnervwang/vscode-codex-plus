@@ -48,5 +48,6 @@ When nothing in a notice needs your attention, Codex can reply in the supervisor
 ## See also
 
 - [Supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor.md), in Claude Code Plus
+- [A Codex or OpenCode Agent Plus conversation as supervisor](https://github.com/xnervwang/vscode-claude-code-plus/blob/main/docs/supervisor-other-agents.md#a-codex-or-opencode-agent-plus-conversation-as-supervisor), in Claude Code Plus
 - [A Codex conversation with a supervisor](supervised.md)
 - [Messages between conversations](messages.md)
