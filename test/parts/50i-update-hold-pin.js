@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * The record of the pin that managing Codex's updates put on Codex, and the uninstall hook taking that pin off
- * (src/update-hold-pin.js). The file, and these checks, are the same as in Claude Code Plus.
+ * The record of a pin Codex Plus put on Codex, and the uninstall hook taking the pin off (src/update-hold-pin.js). The file, and these checks, are the same as in Claude Code Plus.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -36,15 +35,15 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([said, codexMeta(d1), listOf(d1)[0], fs.existsSync(file), fs.readdirSync(d1).sort()],
     ['unpinned openai.chatgpt 26.1209.22210, so VS Code updates it automatically again',
       { installedTimestamp: 1765400000000, source: 'gallery', targetPlatform: 'linux-x64' }, other, false, ['extensions.json']],
-    'while the recorded version is installed and pinned, the uninstall hook removes the pin key as VS Code does, keeps the rest '
-      + 'of the metadata and the other extensions, and deletes the record and leaves no temporary file');
+    'while the recorded version is installed and pinned, the uninstall hook removes the pin key as VS Code does and leaves the '
+      + 'rest of extensions.json as it was; the record goes too, and no temporary file is left');
   eq(pins.restore({ extensionsDir: d1, plusId: PLUS, targetId: ID }), '', 'a second run of the hook finds no record and does nothing');
 
   const d2 = setup([entry('26.1210.10000', { pinned: true })]);
   pins.remember(d2, PLUS, ID, '26.1209.22210');
   eq([pins.restore({ extensionsDir: d2, plusId: PLUS, targetId: ID }), codexMeta(d2), pins.read(d2, PLUS)],
     ['unpinned openai.chatgpt 26.1210.10000, so VS Code updates it automatically again', {}, null],
-    'a newer version installed by hand through Update, which keeps the pin the version before had, is unpinned too');
+    'a newer version installed by hand through Update, which inherits the pin, is unpinned too');
   const d2b = setup([entry('26.1209.22210', { pinned: true })]);
   pins.remember(d2b, PLUS, ID, '26.1210.10000');
   const before2 = fs.readFileSync(path.join(d2b, 'extensions.json'), 'utf8');
@@ -82,8 +81,8 @@ module.exports = async ({ eq, tmp, root }) => {
   pins.moved(d6, PLUS, '26.1210.10000');
   eq(pins.read(d6, PLUS), null, 'and without a record nothing is written');
 
-  /* The uninstall hook, run as VS Code runs it: node with the argument VS Code adds, from the extension's folder in the
-     extensions folder. */
+  /* The uninstall hook as VS Code starts it: node with one added argument, from the extension's folder in the extensions
+     folder. */
   const exts = tmp('pin-hook-exts');
   const own = path.join(exts, `${PLUS}-1.23.2`);
   fs.mkdirSync(own);

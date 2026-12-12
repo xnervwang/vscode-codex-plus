@@ -10,16 +10,16 @@
  * extensions.json of the folder it is installed in), when the user unchecked its Auto Update, or when automatic updates
  * are off altogether. Managing the target's updates changes only the first: a target that is not pinned when management
  * starts is installed again at its own version, which pins it, and every version installed after that is pinned too.
- * Only then is a record written. A target pinned already is never installed again for the pin, and has no record.
+ * Only then is a record written.
  *
- * The record is a file in the extensions folder, beside extensions.json. The uninstall hook runs without the VS Code API,
- * from this extension's folder in that same extensions folder, and VS Code deletes the extension's global storage after
+ * The record is a file in the extensions folder, beside extensions.json, where this extension's own folder is too. The
+ * uninstall hook runs from that folder without the VS Code API, and VS Code deletes the extension's global storage after
  * the hook has run, so the record is not kept there.
  *
  * restore() takes the pin off while the installed version is still pinned and is not older than the recorded one. A newer
  * one was installed by hand through Update, which keeps the pin the version before had. An older one is a version the
- * user went back to, and its pin is theirs; so is the lack of one after the user checked Auto Update. VS Code stores an
- * unpinned extension without the pinned key, and restore() removes the key the same way.
+ * user went back to, and its pin is theirs. VS Code stores an unpinned extension without the pinned key, and restore()
+ * removes the key the same way.
  */
 const fs = require('fs');
 const path = require('path');
@@ -66,7 +66,7 @@ function remember(extensionsDir, plusId, target, version) {
   replace(fileOf(extensionsDir, plusId), JSON.stringify({ target, version, at: Date.now() }));
 }
 
-/* The recorded version follows the target to `version`; without a record there is nothing to follow. */
+/* Moves the recorded version to `version`, when there is a record. */
 function moved(extensionsDir, plusId, version) {
   const r = read(extensionsDir, plusId);
   if (r && r.version !== version) remember(extensionsDir, plusId, r.target, version);

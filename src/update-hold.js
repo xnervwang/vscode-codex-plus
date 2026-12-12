@@ -611,8 +611,8 @@ function create(opts) {
     wasOn = on();
     if (wasOn === before) return;
     if (wasOn) {
-      // A pin taken off while this was off is the user's: the first check pins the target again, rather than reading the
-      // missing pin as Auto Update checked just now.
+      // A pin removed while the setting was off is the user's: the first check pins the target again, rather than reading
+      // the missing pin as Auto Update checked just now.
       const s0 = read();
       if (s0.offByUsAt || s0.pinned) change((x) => { delete x.offByUsAt; delete x.pinned; });
       schedule();

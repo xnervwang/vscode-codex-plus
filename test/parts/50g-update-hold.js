@@ -187,7 +187,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [true, true, ['Reload Window'], 'Managed Codex updates: On, 26.1209.22210 installed; reload the window'],
       'a newer version the patches fit is installed pinned, and a notice and the status line ask for a reload');
     eq(gallerySeen.every((u) => u === 'https://gallery.example' || u.startsWith('https://cdn.example/')), true, 'nothing is fetched but the Marketplace\'s answer and the package');
-    eq(recorded(), [ID, '26.1209.22210'], 'the pin put on a Codex that had none is recorded beside extensions.json, with the version installed after it');
+    eq(recorded(), [ID, '26.1209.22210'], 'the pin is recorded beside extensions.json, with the newer version installed after it');
     // Reloaded onto 26.1209.22210; then 26.1210.10000 comes out, which does not fit.
     codex = '26.1209.22210'; pinned = true; writeMeta(); notices.length = 0; commands.length = 0; gallerySeen.length = 0;
     marketList = [ver('26.1210.10000', 'linux-x64')]; fits = false;
@@ -229,6 +229,18 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([!!off, off && off[1], commands.filter(([cmd]) => cmd === 'workbench.extensions.search').map(([, x]) => x), e.statusLine()],
       [true, ['Show in Extensions'], [`@id:${ID}`], 'Managed Codex updates: Off'],
       'turning it off says where to check Auto Update, and its button lists Codex in the Extensions view');
+    // While it is off the user checks Auto Update, then turns the setting on again: the pin missing then is the user's
+    // doing from before, not Auto Update checked just now, so the check that turning it on starts pins Codex again.
+    // That check ends with the record written again, or deleted when the missing pin is read as Auto Update checked.
+    pinned = false; writeMeta(); notices.length = 0; commands.length = 0;
+    const since = Date.now();
+    await vs.workspace.getConfiguration('codexPlus').update('manageCodexUpdates', true);
+    const settled = () => { const r = pins.read(exts, PLUS); return !r || r.at >= since; };
+    for (const until = Date.now() + 5000; !settled() && Date.now() < until;) await new Promise((r) => setTimeout(r, 10));
+    eq([setting, commands.filter(([cmd]) => cmd === 'workbench.extensions.installExtension').map(([, x]) => x), notices.map(([text]) => text.slice(0, 40)), recorded()],
+      [true, [`${ID}@26.1210.10000`], [], [ID, '26.1210.10000']],
+      'turned on again after the user checked Auto Update while it was off, it pins Codex again, records the pin, and leaves the setting on');
+    await vs.workspace.getConfiguration('codexPlus').update('manageCodexUpdates', false);
     // An install that fails.
     setting = true; codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1211.10000', 'linux-x64')]; notices.length = 0; installFails = 'network is down';
     const f = make('1.23.2');
@@ -275,7 +287,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await back.cycle({ force: true });
     const installs = () => commands.filter(([cmd]) => cmd === 'workbench.extensions.installExtension').map(([, x]) => x);
     eq([installs(), back.statusLine()], [[], 'Managed Codex updates: On, staying at 26.1212.10000, which you installed yourself'],
-      'a version the user went back to by hand stays, the version left is not installed again, and the status line says so');
+      'a version the user went back to by hand is kept, and the status line says so');
     marketList = [ver('26.1214.10000', 'linux-x64')];
     await back.cycle({ force: true });
     eq(installs(), [`${ID}@26.1214.10000`], 'a release newer than the one the user left is installed');
@@ -285,8 +297,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const pinsCtx = { globalStorageUri: { fsPath: pinStore }, extension: { id: PLUS, packageJSON: { version: '1.23.6' } } };
     const makeIn = () => uh.create(Object.assign(codexUpdates.options({ vscode: vs, context: pinsCtx, codexDir, log: () => {}, info: async () => undefined }),
       { trial: () => ({ ok: false, problems: [] }), http: async () => answer([]), envPrefix: 'CODEX_PLUS_TEST_NOPE', listen: true }));
-    eq(recorded(), [ID, '26.1214.10000'], 'turned on again after the user took the pin off, Codex Plus records the pin it puts on again, '
-      + 'and the record follows the versions installed after it');
+    eq(recorded(), [ID, '26.1214.10000'], 'switched back on after the user took the pin off, Codex Plus pins Codex again and records that pin');
     pins.forget(exts, PLUS);
     codex = '26.1213.10000'; pinned = true; writeMeta(); commands.length = 0;
     const p1 = makeIn();

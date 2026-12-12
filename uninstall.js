@@ -12,8 +12,8 @@
  *
  * It puts Codex's own files back in the extensions folder this copy was installed in, and in any other editor's on this
  * machine that no longer holds a copy of this extension. Another editor that still holds one leaves its Codex to that
- * copy. In its own extensions folder it then takes off the pin that managing Codex's updates put on Codex, so that VS Code
- * updates Codex automatically again (src/update-hold-pin.js).
+ * copy. In its own extensions folder it then unpins Codex if managing its updates pinned it, so that VS Code updates
+ * Codex automatically again (src/update-hold-pin.js).
  *
  * Once no editor holds a copy, it removes the work plan plugin from Codex (src/plugin-install.js uninstall):
  * the plans are copied to CODEX_HOME first, and nothing is removed when they cannot be. A plugin already gone is

@@ -7,8 +7,8 @@
  * Usage: node test/vscode/unpin.js <Codex Plus .vsix> <Agent Plus .vsix> [--out <dir>] [--vscode <executable>] [--local]
  *
  * Checks, with the network on and the real Marketplace, that uninstalling Codex Plus gives Codex back to VS Code's
- * automatic updates (src/update-hold-pin.js and uninstall.js). Codex goes in at a version older than the newest, without
- * a pin, as a Codex that VS Code updates is, and managed updates are on; Codex Plus's own checks are pointed at an
+ * automatic updates (src/update-hold-pin.js and uninstall.js). Codex goes in at an older version without a pin, like
+ * any Codex that VS Code updates, and managed updates are on; Codex Plus's own checks are pointed at an
  * address that does not answer, so the only thing it does to Codex is pin it. VS Code's checks for updates are off
  * until the last start of each profile.
  *
@@ -62,7 +62,7 @@ async function versions() {
 (async () => {
   const vsix = path.resolve(args[0] || ''), core = path.resolve(args[1] || '');
   if (!args[0] || !fs.existsSync(vsix) || !args[1] || !fs.existsSync(core)) throw new Error('usage: node test/vscode/unpin.js <Codex Plus .vsix> <Agent Plus .vsix> [--out <dir>] [--vscode <exe>]');
-  /* Every home is a temporary one, but on someone's own machine it still asks to be told it is meant to run. */
+  /* Every home is a temporary one; still, outside CI it runs only with --local. */
   if (process.env.CI !== 'true' && !LOCAL) throw new Error('runs only where CI=true, or with --local: it starts VS Code and installs extensions');
   const te = require('@vscode/test-electron');
   const root = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'cxu-'));
@@ -161,7 +161,7 @@ async function versions() {
   check(B.plusFolders().length === 0 && !B.record() && B.codex().every((e) => !e.pinned),
     'at the next start, VS Code runs the hook as it deletes the folder, and the pin is off', { codex: B.codex(), record: B.record(), folders: B.plusFolders() });
   await start(B, 'idle');
-  check(B.codex().every((e) => !e.pinned), 'and it stays off through another start', B.codex());
+  check(B.codex().every((e) => !e.pinned), 'a further start leaves it off', B.codex());
   await start(B, 'check-updates', { settings: UPDATES, waitMs: UPDATE_WAIT_MS });
   check(B.codex().some((e) => uh().cmp(e.version, old) > 0), `with its checks for updates on, VS Code updates Codex from ${old}`, B.codex());
 
