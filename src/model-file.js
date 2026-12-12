@@ -6,8 +6,8 @@
 /*
  * A supervisor reads a Codex conversation's model from <session id>.model.json, which this window writes beside the
  * plan of each conversation it shows (Agent Plus's interface for supervisors and models, version 1). It holds the model
- * and effort the conversation's next message uses, the models it can switch to with their efforts, and the last change
- * a supervisor made at the user's request.
+ * and effort the conversation's next message uses, the models it can switch to, and the last change a supervisor made at
+ * the user's request.
  *
  * Codex keeps a conversation's model and effort in its settings. The app-server changes them with
  * thread/settings/update, which Codex's own model picker sends too, and then tells its clients with
@@ -119,8 +119,7 @@ function decide(now, want, choices) {
 }
 
 /**
- * `ask(method, params)` sends a request to this window's app-server and resolves to { outcome, result, reason };
- * `notify({ supervisor, title, label, effort })` shows the notice of a change in this window.
+ * `ask(method, params)` sends a request to this window's app-server and resolves to { outcome, result, reason }.
  */
 function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf = () => '', notify = () => {}, log = () => {},
   enabled = () => true, now = () => Date.now() }) {
