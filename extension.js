@@ -386,6 +386,8 @@ function writeHookSettings(context) {
       /* Codex draws the images itself; the note is given only for a build whose page has been checked. */
       replyImages: settings().replyImages && supported.verified(codexVersion()),
       brief: runs('conversationBrief'),
+      /* Agent Plus's agentPlus.skillSearch, off in the Interface features token mode (src/token-mode.js). */
+      skillSearch: tokenMode.skillSearchValue(vscode),
       compactTokenLimit: codexConfig.compactLimit(files.codexHome()),
     }, { marker: context.globalStorageUri && context.globalStorageUri.fsPath });
     install.writeClientZone(files.codexHome(), context.globalState.get('codexPlus.clientTimeZone'));
@@ -595,7 +597,7 @@ async function activate(context) {
   context.subscriptions.push(tokenMode.warnOutsideCustom(vscode, MODE_SWITCHES, { who: 'Codex Plus', log: say }));
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const modeChanged = e.affectsConfiguration(tokenMode.SETTING);
-    if (e.affectsConfiguration(CONFIG) || modeChanged) writeHookSettings(context);
+    if (e.affectsConfiguration(CONFIG) || modeChanged || tokenMode.affectsSkillSearch(e)) writeHookSettings(context);
     if (e.affectsConfiguration(`${CONFIG}.conversationLinks`) || e.affectsConfiguration(`${CONFIG}.enabled`)) convoLinks.sync();
     if (e.affectsConfiguration(`${CONFIG}.planBar`) || e.affectsConfiguration(`${CONFIG}.enabled`)) planBars.sync();
     if (modeChanged || e.affectsConfiguration(`${CONFIG}.conversationBrief`) || e.affectsConfiguration(`${CONFIG}.workPlan`)) source.featuresChanged();

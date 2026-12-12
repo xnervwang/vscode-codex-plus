@@ -222,6 +222,8 @@ MAYBE_CALL = ('"function_call"', '"custom_tool_call"')
 MAYBE_USER = ('"UserMessage"', '"user_message"')
 NOTE_WORD = "note"
 AFTER_OFFER = " Otherwise finish as you were."
+# The skill the one offer of a plan names for what a row holds and what the states mean.
+MAINTAIN_SKILL = "agent-work-plan:maintain"
 # Codex's Stop hook can only keep the turn going with a reason, so the Stop that follows its own output comes back to
 # it.
 STOP_REENTERS = True
@@ -372,3 +374,11 @@ def fixture_session_meta(originator, cwd="/work/repo"):
     return json.dumps({"timestamp": "2026-01-01T00:00:00Z", "type": "session_meta", "payload": {
         "id": EXAMPLE_SESSION_ID, "cwd": cwd, "originator": originator,
         "base_instructions": {"text": "x" * 2000}}})
+
+
+"""Skill search (tell-skill-search.py): how the model runs the search command, and what it does with the skill it
+picks."""
+SKILL_SEARCH_RUN = "in a shell command"
+SKILL_SEARCH_LOAD = "open its SKILL.md and follow it"
+# The skill-search skill, as the note names it; the plugin ships it as a skill of its own.
+SKILL_SEARCH_SKILL = "agent-work-plan:skill-search"

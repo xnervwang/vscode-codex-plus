@@ -120,7 +120,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
 
   const py = python();
   if (!py) { note('no Python 3.7+ here: the plugin\'s self-tests and MCP checks did not run'); return; }
-  for (const script of ['changes.py', 'guard-work-plan.py', 'mark-waiting.py', 'refresh-work-plan.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py']) {
+  for (const script of ['changes.py', 'guard-work-plan.py', 'mark-waiting.py', 'refresh-work-plan.py', 'resume-work-plan.py', 'tell-time-zone.py', 'tell-reply-images.py', 'tell-skill-search.py']) {
     const r = cp.spawnSync(py, [path.join(hooksDir, script), '--selftest'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
     if (r.status === 0 && /all checks pass/.test(r.stdout)) ok(`${script} self-test`);
     else bad(`${script} self-test failed:\n${(r.stdout + r.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).join('\n')}`);

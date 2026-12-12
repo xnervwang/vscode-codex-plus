@@ -5,7 +5,7 @@
         "hooks": [
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/inject-work-plan.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/tell-supervisor.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
-          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/run-event.py\" \"${PLUGIN_DATA}\"", "timeout": 80 }
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/run-event.py\" \"${PLUGIN_DATA}\"", "timeout": 110 }
         ]
       }
     ],
@@ -57,7 +57,7 @@
         "matcher": "compact",
         "hooks": [
           { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/resume-work-plan.py\" \"${PLUGIN_DATA}\"", "timeout": 30 },
-          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/run-event.py\" \"${PLUGIN_DATA}\"", "timeout": 60 }
+          { "type": "command", "command": "python3 \"${PLUGIN_ROOT}/hooks/run-event.py\" \"${PLUGIN_DATA}\"", "timeout": 90 }
         ]
       }
     ]

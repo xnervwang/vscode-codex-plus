@@ -1,10 +1,10 @@
 {
-  "core": "052e7767a20711cb306efdc232b7924ff472f1e4",
+  "core": "0cb4a4828d92dac50303f2ccd8d35fdb64d4022e",
   "files": [
     {
       "path": "build/sync-shared.js",
       "from": "shared/build/sync-shared.js",
-      "sha256": "ded36df83c770ecfcea6dafa8cdb07dcfe32d5318453da2b4dca2846b0db93c7"
+      "sha256": "44ddd69b3ec93a4c8960629183e29d0d40553c2beeb5860d674f8e879c0bf66b"
     },
     {
       "path": "build/pack-vsix.js",
@@ -24,7 +24,7 @@
     {
       "path": "test/shared-copies.js",
       "from": "shared/test/shared-copies.js",
-      "sha256": "c1e6d4ef34defee5f79a698adffb4bce53b421a7bc4859fb2a935b2cd9a969b7"
+      "sha256": "4983bb669f9893d15c5f85e5be2a61fbc86cb48eb879153fda8f6926133c981b"
     },
     {
       "path": "test/vscode/LOOK.md",
@@ -94,7 +94,7 @@
     {
       "path": "src/token-mode.js",
       "from": "src/token-mode.js",
-      "sha256": "a58db3fa93fd7713789a0c422a60bd039ae3324142d7bbe29a180109d5fbeae3"
+      "sha256": "ad1dd518f65f50e8795be965db7a9d1a675a414e203b2dfc68bae3fe95e1986d"
     },
     {
       "path": "src/page/kit.js",
@@ -129,7 +129,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_common.py",
       "from": "shared/plugin/hooks/plan_common.py",
-      "sha256": "e9126853c5d41d836a2609d4550b63321e99acb436ae49b3eceab285f01bb8cb"
+      "sha256": "fc4470f59a1b215919e36a5274bddbf68d5cd3a0ebb4adc8d8967659c28343d0"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/hook_runner.py",
@@ -174,7 +174,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/nudge-work-plan.py",
       "from": "shared/plugin/hooks/nudge-work-plan.py",
-      "sha256": "b1206e7a34218733a4e45ade2fbf151ff3558f4ccd3350dde4f9fa6a22b2c450"
+      "sha256": "0f84cda735bd5f9ed90e2c7353367aa22d44a337ff6d5baa8d68f4f337195272"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/remind-work-plan.py",
@@ -184,7 +184,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_agent.py",
       "from": "shared/plugin/codex/plan_agent.py",
-      "sha256": "51b4668ab50310216c95bef012ddcf7cb1a90d0685dd0ad23919c7b52f906b0a"
+      "sha256": "cc48ce7d64edc8f07d19aacf83f99bd2c6eca466106fc6f7344809d68d99fd4c"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/maintain/SKILL.md",
@@ -264,6 +264,70 @@
       "from": "shared/plugin/skills/supervisor/SKILL.md",
       "fill": "shared/plugin/codex/supervisor-skill.txt",
       "sha256": "6e28bdbd6ff1e5800a2097318647bfb96f0523ac0e0a7c25e2bfc2d2ed73dfb6"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/__init__.py",
+      "from": "shared/vendor/skillfind/skillfind/__init__.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "0341341f2302cfc91bcb150e8e1fa9b81c669c00bffc3e1a7c4424e76dc7f9c7"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/__main__.py",
+      "from": "shared/vendor/skillfind/skillfind/__main__.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "13a1a5b340cdcfc1902b62be90e508c7c71886000d5bf087e7854aadf09fb35e"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/cli.py",
+      "from": "shared/vendor/skillfind/skillfind/cli.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "05153b01d03e82f943e9448021d3febd6ee1c2ac3e90d5068a06cb940b95831c"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/core.py",
+      "from": "shared/vendor/skillfind/skillfind/core.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "1ca066c06d0f0eee6bcae12aa4c54132837c317b23c729ea8d35365f8443457e"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/frontmatter.py",
+      "from": "shared/vendor/skillfind/skillfind/frontmatter.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "58e86dad5dfd90eb1a64ba4031861e0b51ecb4b7aebb42d5cc601aaea512a09f"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/reader.py",
+      "from": "shared/vendor/skillfind/skillfind/reader.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "2925690a6d9909c820cfac01d40ea58efad0d8aa64af2ec36b8ffa8362e5d930"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/store.py",
+      "from": "shared/vendor/skillfind/skillfind/store.py",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "b6288dc8af2091c4a5d7174b1f12f88a5a33f89ce035ca548fda8fbccf6e1652"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/vendor/skillfind/LICENSE.txt",
+      "from": "shared/vendor/skillfind/LICENSE",
+      "vendor": "shared/vendor/skillfind.json",
+      "sha256": "a14403e97551bde0a8631f18675f66e43b72d597e0a61883c38599545911ba85"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/hooks/skill-search.py",
+      "from": "shared/plugin/hooks/skill-search.py",
+      "sha256": "67a1fe103ca5e41fc44c73afc4c5d810a533c1087c98a96d6a64059a74055ae1"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/hooks/tell-skill-search.py",
+      "from": "shared/plugin/hooks/tell-skill-search.py",
+      "sha256": "39049d6910d991a1c8f9e5a45d731f9eb3521079afd68b9a80f2938275c206be"
+    },
+    {
+      "path": "codex-plugin/agent-work-plan/skills/skill-search/SKILL.md",
+      "from": "shared/plugin/skills/skill-search/SKILL.md",
+      "fill": "shared/plugin/codex/skill-search-skill.txt",
+      "sha256": "e83a90f8ed6d05c53ca436bfb44e041103949ebb26eb6d8624ab90669a4e8352"
     }
   ]
 }

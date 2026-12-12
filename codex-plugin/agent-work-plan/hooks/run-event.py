@@ -24,10 +24,11 @@ import hook_runner  # noqa: E402
 # Event name -> the scripts to run, in order, each with its time limit in seconds. The command's timeout in hooks.json
 # is their sum for that event.
 TABLE = {
-    "UserPromptSubmit": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30), ("tell-message-from.py", 10), ("mark-waiting.py", 10)],
+    "UserPromptSubmit": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30), ("tell-skill-search.py", 30), ("tell-message-from.py", 10),
+                         ("mark-waiting.py", 10)],
     "PostToolUse": [("remind-work-plan.py", 30), ("refresh-work-plan.py", 30), ("mark-waiting.py", 10)],
     "Stop": [("nudge-work-plan.py", 30), ("refresh-work-plan.py", 30), ("mark-waiting.py", 10)],
-    "SessionStart": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30)],
+    "SessionStart": [("tell-time-zone.py", 30), ("tell-reply-images.py", 30), ("tell-skill-search.py", 30)],
 }
 
 if __name__ == "__main__":

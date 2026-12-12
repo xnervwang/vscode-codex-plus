@@ -62,10 +62,12 @@ module.exports = ({ ok, bad, eq, root }) => {
   eq(['icon.png', 'icon.svg'].every((f) => fs.existsSync(path.join(root, 'images', f))) && pkg.icon === 'images/icon.png', true, 'the marketplace icon is there');
   const header = /^(\/\/|#) BSD 3-Clause License\n\1 Copyright \(c\) 2026, Xnerv Wang\n\1 All rights reserved\./;
   const missing = [];
+  /* Code copied whole from another project keeps that project's own license file and headers (shared.json "vendor"). */
+  const VENDORED = path.join('codex-plugin', 'agent-work-plan', 'vendor');
   const walk = (rel) => {
     for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const r = path.join(rel, e.name);
-      if (e.isDirectory()) { if (e.name !== '__pycache__' && !e.name.startsWith('.')) walk(r); continue; }
+      if (e.isDirectory()) { if (e.name !== '__pycache__' && !e.name.startsWith('.') && path.normalize(r) !== VENDORED) walk(r); continue; }
       if (!/\.(js|py|sh)$/.test(e.name)) continue;
       let text = fs.readFileSync(path.join(root, r), 'utf8');
       text = text.replace(/^#!.*\n/, '');
