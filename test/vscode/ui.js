@@ -6968,7 +6968,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const hasSet = await call(`${AP} return typeof ap.setModel === 'function' && (ap.features || []).includes('setModel');`).catch(() => false);
       if (!hasSet) { note(`${stepNow}: the Agent Plus installed has no setModel, so a change at a supervisor's request was not checked`); return; }
       const b = other(a.model);
-      const bEffort = b && b.efforts[b.efforts.length - 1];
+      /* An effort the request names as it is: Codex sends "ultra", which adds delegation to sub-agents, as xhigh. */
+      const bEffort = b && (['high', 'medium', 'low'].find((e) => b.efforts.includes(e) && e !== aEffort) || b.efforts[0]);
       /* The toast log keeps what came and went; it starts when first read, and its times are the page's. */
       await toastLog();
       const mark = await page.evaluate(() => Date.now());
