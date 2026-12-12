@@ -6,8 +6,7 @@
 /*
  * Which Codex conversations are supervisors (src/supervisor-marks.js), read from Claude Code Plus's supervisors'
  * table, and the `steward` field on the conversations src/codex-source.js lists: Agent Plus reads that field to put a
- * crown after a supervisor's title. The table is in the folder claude_data.py picks: checked with only the earlier
- * folder, with both and no mark in the new one, with the mark in the new one, and across the move Claude Code Plus makes.
+ * crown after a supervisor's title. The table is in the folder claude_data.py picks.
  */
 const cp = require('child_process');
 const fs = require('fs');

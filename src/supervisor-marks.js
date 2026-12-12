@@ -12,7 +12,7 @@
  * 5, written by a build that knew only Claude Code supervisors, is read as having no Codex supervisors.
  *
  * The table is in Claude Code Plus's plugin data folder, which has two names; the one in use is found by the rule of
- * the work plan plugin's claude_data.py, whose names are read from that file rather than written here a second time.
+ * the work plan plugin's claude_data.py, which also gives the two names.
  * Claude Code Plus can move the folder while this window is open, so the path is worked out again on every refresh,
  * and a new path counts as a changed file. The file is read again only when its path, size, modification time or
  * inode changes, or after a read that failed.
