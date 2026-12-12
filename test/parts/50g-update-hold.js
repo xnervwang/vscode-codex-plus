@@ -239,7 +239,7 @@ module.exports = async ({ eq, tmp, root }) => {
     for (const until = Date.now() + 5000; !settled() && Date.now() < until;) await new Promise((r) => setTimeout(r, 10));
     eq([setting, commands.filter(([cmd]) => cmd === 'workbench.extensions.installExtension').map(([, x]) => x), notices.map(([text]) => text.slice(0, 40)), recorded()],
       [true, [`${ID}@26.1210.10000`], [], [ID, '26.1210.10000']],
-      'turned on again after the user checked Auto Update while it was off, it pins Codex again, records the pin, and leaves the setting on');
+      'turning it back on after Auto Update was checked while it was off pins Codex again, and the setting stays on');
     await vs.workspace.getConfiguration('codexPlus').update('manageCodexUpdates', false);
     // An install that fails.
     setting = true; codex = '26.1210.10000'; pinned = true; writeMeta(); marketList = [ver('26.1211.10000', 'linux-x64')]; notices.length = 0; installFails = 'network is down';

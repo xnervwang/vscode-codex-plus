@@ -12,9 +12,9 @@
  * starts is installed again at its own version, which pins it, and every version installed after that is pinned too.
  * Only then is a record written.
  *
- * The record is a file in the extensions folder, beside extensions.json, where this extension's own folder is too. The
- * uninstall hook runs from that folder without the VS Code API, and VS Code deletes the extension's global storage after
- * the hook has run, so the record is not kept there.
+ * The record is a file in the extensions folder, beside extensions.json. The uninstall hook runs from that folder
+ * without the VS Code API, and VS Code deletes the extension's global storage after the hook has run, so the record is
+ * not kept there.
  *
  * restore() takes the pin off while the installed version is still pinned and is not older than the recorded one. A newer
  * one was installed by hand through Update, which keeps the pin the version before had. An older one is a version the
