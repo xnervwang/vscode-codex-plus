@@ -5,7 +5,7 @@
 'use strict';
 /*
  * An image at a web address becomes a plain link whatever codexPlus.replyImages says, and the other images in a reply
- * become "[Image]" while it is off, and a reply's image is drawn larger than Codex's thumbnail (src/page/codex-extras-page.js
+ * become "[Image]" while it is off, and a reply's image is drawn larger than Codex's thumbnail (src/page/codex-plus-page.js
  * fixImages).
  *
  * Each media element carries the props React would keep on it, in the shape Codex's markdown media component passes
@@ -26,7 +26,7 @@ function pageUnder(root, dom) {
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), ctx);
   return {
     view(over = {}) {
-      listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over) });
+      listeners.message({ data: Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over) });
     },
   };
 }
@@ -56,10 +56,10 @@ module.exports = async ({ eq, root }) => {
 
   const stand = (el) => {
     const n = el.nextElementSibling;
-    return n && n.getAttribute('data-codex-extras') === 'img-stand'
+    return n && n.getAttribute('data-codex-plus') === 'img-stand'
       ? [n.tagName.toLowerCase(), n.textContent, n.title, n.getAttribute('href')] : null;
   };
-  const hidden = (el) => el.hasAttribute('data-codex-extras-img-hidden');
+  const hidden = (el) => el.hasAttribute('data-codex-plus-img-hidden');
   const read = () => [local, inline, blocked, loaded, plain].map((e) => [hidden(e), stand(e)]);
 
   page.view();
@@ -72,8 +72,8 @@ module.exports = async ({ eq, root }) => {
   ], 'with images on, a local file and a data: URL stay as Codex draws them, and an image at a web address, blocked or loaded, '
     + 'becomes a plain link named by its alt text or else its address');
   page.view();
-  eq(reply.querySelectorAll('[data-codex-extras="img-stand"]').length, 2, 'another pass adds nothing more');
-  const sheet = dom.document.head.querySelector('style[data-codex-extras="img-stand"]');
+  eq(reply.querySelectorAll('[data-codex-plus="img-stand"]').length, 2, 'another pass adds nothing more');
+  const sheet = dom.document.head.querySelector('style[data-codex-plus="img-stand"]');
   eq(sheet.textContent.includes('[data-response-annotation-target] img[class*="max-h-["]{max-height:min(480px,70vh) !important;'
     + 'max-width:min(100%,640px) !important;width:auto !important;height:auto !important;}'), true,
   "an image Codex draws as a thumbnail in a reply is shown up to 640 by 480 px and 70% of the panel's height, and no larger than it is");
@@ -89,13 +89,13 @@ module.exports = async ({ eq, root }) => {
 
   local.parentNode.removeChild(local);
   page.view({ replyImages: false });
-  eq(reply.querySelectorAll('[data-codex-extras="img-stand"]').length, 3, 'a stand-in whose image Codex took away goes with it');
+  eq(reply.querySelectorAll('[data-codex-plus="img-stand"]').length, 3, 'a stand-in whose image Codex took away goes with it');
 
   page.view({ replyImages: true });
   eq([hidden(inline), stand(inline)], [false, null], 'turned on again, Codex\'s own drawing of an image comes back');
 
   page.view({ buttons: false });
-  eq([reply.querySelectorAll('[data-codex-extras="img-stand"]').length, reply.querySelectorAll('[data-codex-extras-img-hidden]').length,
-    dom.document.head.querySelectorAll('style[data-codex-extras="img-stand"]').length], [0, 0, 0],
+  eq([reply.querySelectorAll('[data-codex-plus="img-stand"]').length, reply.querySelectorAll('[data-codex-plus-img-hidden]').length,
+    dom.document.head.querySelectorAll('style[data-codex-plus="img-stand"]').length], [0, 0, 0],
   'with the additions off, nothing of this is left in the page');
 };

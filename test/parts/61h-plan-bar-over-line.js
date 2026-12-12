@@ -35,7 +35,7 @@ module.exports = async ({ eq, root }) => {
   const right = el('div', { computed: FLEX, rect: { top: 708, left: 799, width: 249, height: 28 }, kids: [slot] });
   const grid = el('div', { attrs: { 'data-composer-footer-responsive': '' }, computed: { display: 'grid' }, kids: [el('div', { kids: [left] }), el('div', { kids: [right] })] });
   const box = el('div', { attrs: { 'data-codex-composer-root': '' }, kids: [grid] });
-  const grown = () => (box.querySelectorAll('[data-codex-extras="line"]').length ? LINE_H : 0);
+  const grown = () => (box.querySelectorAll('[data-codex-plus="line"]').length ? LINE_H : 0);
   Object.defineProperty(box, 'rect', { configurable: true, set() {},
     get: () => ({ top: BASE.top - grown(), left: BASE.left, width: BASE.width, height: BASE.height + grown() }) });
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-request-input-activity-root': '' }, kids: [box] })] }));
@@ -48,12 +48,12 @@ module.exports = async ({ eq, root }) => {
   const pass = () => { dom.fire([{ type: 'childList', target: grid }]); dom.runTimers(); };
   const roomTo = (x) => { for (const e of [trigger, slot, right]) e.rect = Object.assign({}, e.rect, { left: x }); };
   const where = () => {
-    const b = q('[data-codex-extras="plan-bar"]')[0];
-    return { line: !!q('[data-codex-extras="line"]')[0], barTop: b ? b.style.top : null, boxTop: box.getBoundingClientRect().top };
+    const b = q('[data-codex-plus="plan-bar"]')[0];
+    return { line: !!q('[data-codex-plus="line"]')[0], barTop: b ? b.style.top : null, boxTop: box.getBoundingClientRect().top };
   };
 
-  send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
-  send({ type: 'codex-extras-plan-bar', on: true, summary: SUMMARY });
+  send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  send({ type: 'codex-plus-plan-bar', on: true, summary: SUMMARY });
   pass();
   eq(where(), { line: false, barTop: `${BASE.top - 32}px`, boxTop: BASE.top },
     'with room in Codex\'s toolbar row, the controls are in it and the plan bar sits 32 px above the box');

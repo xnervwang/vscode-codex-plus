@@ -31,7 +31,7 @@ function codexParser() {
     for (const n of names.filter((x) => /^openai\.chatgpt-/.test(x)).sort()) {
       const file = path.join(root, n, 'out', 'extension.js');
       let src = '';
-      try { src = fs.readFileSync(fs.existsSync(file + '.codex-extras-host.bak') ? file + '.codex-extras-host.bak' : file, 'utf8'); } catch (_) { continue; }
+      try { src = fs.readFileSync(require('../fixture').shipped(file, require('../../src/host')), 'utf8'); } catch (_) { continue; }
       const parser = uriParser(src);
       if (!parser) missing.push(n);
       else if (!found) found = { from: n, parse: parser.parse };

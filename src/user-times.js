@@ -8,7 +8,7 @@
  *
  * The host reads them because Codex's page carries a sent time for a reply on an attribute of its own, while for one
  * of the user's own messages it carries one only as rendered text in a hover row with no stable name to select it by.
- * So the page tries that text first and asks for these as its second source (src/page/codex-extras-page.js).
+ * So the page tries that text first and asks for these as its second source (src/page/codex-plus-page.js).
  *
  * The times come back as a list in order, with nothing to tie an entry to a particular message, so the page uses them
  * only when it shows exactly as many user messages as there are times here, and shows none otherwise. No message text

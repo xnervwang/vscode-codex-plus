@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The page's alive message (src/page/codex-extras-page.js ALIVE_MS) and src/patching.js pageHeardAt, which the window's
+ * The page's alive message (src/page/codex-plus-page.js ALIVE_MS) and src/patching.js pageHeardAt, which the window's
  * entry carries as pageAt.
  */
 const path = require('path');
@@ -30,7 +30,7 @@ module.exports = async ({ eq, root }) => {
   const patching = require(path.join(root, 'src', 'patching.js'));
   patching.installHooks();
   const before = Date.now();
-  globalThis.__codexExtrasMessage({}, { kind: 'alive' }, null);
+  globalThis.__codexPlusMessage({}, { kind: 'alive' }, null);
   const heard = patching.pageHeardAt();
   eq(heard >= before && heard <= Date.now(), true, 'a message from the page moves pageHeardAt to now');
 };

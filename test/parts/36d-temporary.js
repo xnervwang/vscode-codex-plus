@@ -102,7 +102,7 @@ module.exports = async ({ eq, tmp, root }) => {
       setTimeout(() => handler && handler.onResult(held ? { id, error: { code: -32600, message: `thread ${ID(4)} already has an active writer` } } : { id, result: {} }), 1);
     },
   };
-  globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
+  globalThis.__codexPlusMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const src = control.state.source;
   try {
     eq(src.features.includes('temporary'), true, 'the source lists temporary among its features once Agent Plus keeps temporary conversations');

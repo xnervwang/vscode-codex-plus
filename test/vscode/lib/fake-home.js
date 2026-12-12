@@ -35,7 +35,7 @@ const elsewhereFolder = (folder) => path.join(path.dirname(folder), 'elsewhere')
    nothing before that step has loaded or listed it. */
 const HELD = { id: '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a73', title: 'Check the lock timeout of the export job' };
 const PROVIDER = 'fake';
-const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-extras');
+const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-plus');
 const PLAN_BLOCK = "This conversation's work plan (1 doing). Only open rows are shown.\n\n> 1. Find the retry delay   [doing]";
 
 /* A developer message holding the work plan block, after the line of the conversation's first message. */

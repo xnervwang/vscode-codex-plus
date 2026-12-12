@@ -46,7 +46,7 @@ module.exports = async ({ eq, tmp }) => {
     patching.activate(context, { vscode, log: () => {}, settings, source, context });
     const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {} };
     const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-    globalThis.__codexExtrasPanel(panel, THREAD, provider);
+    globalThis.__codexPlusPanel(panel, THREAD, provider);
     await patching.refreshPanels();
     const stateNow = async () => (await source.listConversations()).find((c) => c.sessionId === THREAD).state;
     eq(await stateNow(), 'idle', 'to begin with the conversation is idle');
@@ -54,14 +54,14 @@ module.exports = async ({ eq, tmp }) => {
     let changes = 0;
     const sub = source.onDidChangeConversations(() => { changes++; });
     const readsBefore = reads;
-    globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't1' } } });
+    globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't1' } } });
     await tick();
     eq([await stateNow(), changes > 0, reads > readsBefore], ['working', true, true],
       'turn/started makes it working at once: the views are told, and the rollout is read for what else moved');
-    const chimesBefore = sent.filter((m) => m.type === 'codex-extras-chime').length;
-    globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't1' } } });
+    const chimesBefore = sent.filter((m) => m.type === 'codex-plus-chime').length;
+    globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't1' } } });
     await tick(40);
-    const chimes = sent.filter((m) => m.type === 'codex-extras-chime').slice(chimesBefore);
+    const chimes = sent.filter((m) => m.type === 'codex-plus-chime').slice(chimesBefore);
     eq([await stateNow(), chimes.map((m) => m.kind)], ['unread', ['done']],
       'turn/completed ends it at once: replied and not read, with the finished-turn chime, still with no new line in the rollout');
     sub.dispose();

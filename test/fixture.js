@@ -132,4 +132,11 @@ function claudeData(config) {
   return dir;
 }
 
-module.exports = { codexHome, threadId, rolloutLines, userMessageRows, claudeData };
+/** The file Codex shipped for a patch target's `file`: its backup, under this build's suffix or the one of the build's
+    earlier name (src/earlier-name.js), when there is one, else the file itself. */
+function shipped(file, target) {
+  for (const suffix of [target.BACKUP_SUFFIX, target.EARLIER_BACKUP]) if (suffix && fs.existsSync(file + suffix)) return file + suffix;
+  return file;
+}
+
+module.exports = { codexHome, threadId, rolloutLines, userMessageRows, claudeData, shipped };

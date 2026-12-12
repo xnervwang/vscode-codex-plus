@@ -32,7 +32,7 @@ function codexViewTypes() {
         const dir = path.join(root, n);
         const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
         const file = path.join(dir, 'out', 'extension.js');
-        const src = fs.readFileSync(fs.existsSync(file + '.codex-extras-host.bak') ? file + '.codex-extras-host.bak' : file, 'utf8');
+        const src = fs.readFileSync(require('../fixture').shipped(file, require('../../src/host')), 'utf8');
         const pv = /panelViewType="([^"]+)"/.exec(src);
         const ed = ((pkg.contributes || {}).customEditors || [])[0];
         if (pv && ed) return { editor: ed.viewType, panel: pv[1], from: n };
@@ -67,7 +67,7 @@ module.exports = async ({ eq, note }) => {
   provider.editorPanels.set(plain, { ready: false, pendingMessages: [], initialRoute: `/local/${OTHER}` });
 
   /* Codex constructed its provider and resolved the three panels; this extension's hooks are installed afterwards. */
-  globalThis.__codexExtrasProvider = provider;
+  globalThis.__codexPlusProvider = provider;
   try {
     patching.installHooks();
     const rec = (p) => { const r = patching._registry.get(p); return r ? [r.thread, r.opened, r.route] : null; };
@@ -79,12 +79,12 @@ module.exports = async ({ eq, note }) => {
       'and a panel that is not one of Codex\'s custom editors names no conversation, as the live hook hands it over');
     const size = patching._registry.size;
     patching.installHooks();
-    globalThis.__codexExtrasPanel(tab, ID, provider, `/local/${ID}`);
+    globalThis.__codexPlusPanel(tab, ID, provider, `/local/${ID}`);
     eq(patching._registry.size, size, 'installing the hooks again, or Codex handing the same panel over, adds nothing');
     tab.dispose();
     eq([patching._registry.has(tab), patching.canDeliver(ID)], [false, false], 'and closing such a tab forgets it like any other');
   } finally {
     for (const p of [tab, blank, plain]) { if (patching._registry.has(p) && p.dispose) p.dispose(); }
-    delete globalThis.__codexExtrasProvider;
+    delete globalThis.__codexPlusProvider;
   }
 };

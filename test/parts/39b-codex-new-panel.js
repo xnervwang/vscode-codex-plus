@@ -50,7 +50,7 @@ function codexInstalls() {
 }
 
 /* The bytes of a file as Codex shipped it. */
-const pristine = (file, suffix) => fs.readFileSync(fs.existsSync(file + suffix) ? file + suffix : file);
+const pristine = (file, target) => fs.readFileSync(require('../fixture').shipped(file, target));
 
 /* createNewPanel out of a whole bundle, by its braces; strings are skipped so a brace in one is not counted. */
 function methodText(src) {
@@ -74,7 +74,7 @@ function runner(method, viewType) {
   return async (vscode, hook) => {
     const box = vm.createContext({});
     box.globalThis = box;
-    if (hook !== undefined) box.__codexExtrasNewPanelFragment = hook;
+    if (hook !== undefined) box.__codexPlusNewPanelFragment = hook;
     box[ns] = vscode;
     box[cls] = { customEditorViewType: viewType };
     box[builder] = (route) => {
@@ -88,7 +88,7 @@ function runner(method, viewType) {
 
 function codexParser(installs) {
   for (const dir of installs) {
-    const p = uriParser(pristine(path.join(dir, 'out', 'extension.js'), '.codex-extras-host.bak').toString('utf8'));
+    const p = uriParser(pristine(path.join(dir, 'out', 'extension.js'), require('../../src/host')).toString('utf8'));
     if (p) return { from: path.basename(dir), parse: p.parse };
   }
   return null;
@@ -185,7 +185,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   if (!installs.length) note('no Codex extension installed here: the edit was not checked on a whole bundle');
   for (const dir of installs) {
     const name = path.basename(dir);
-    const src = pristine(host.targetFile(dir), host.BACKUP_SUFFIX).toString('utf8');
+    const src = pristine(host.targetFile(dir), host).toString('utf8');
     const r = host.patchSource(src);
     if (r.error) { bad(`${name}: ${r.error}`); continue; }
     eq([r.chosen.some((c) => c.name === EDIT), r.skipped], [true, []], `${name}: the whole patch goes in with "${EDIT}" among its edits and none left out`);
@@ -207,13 +207,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     fs.mkdirSync(path.join(copy, 'out'));
     fs.mkdirSync(path.join(copy, 'webview'));
     fs.writeFileSync(host.targetFile(copy), hostText);
-    fs.writeFileSync(page.targetFile(copy), pristine(page.targetFile(dir), page.BACKUP_SUFFIX));
-    fs.writeFileSync(manifest.targetFile(copy), pristine(manifest.targetFile(dir), manifest.BACKUP_SUFFIX));
+    fs.writeFileSync(page.targetFile(copy), pristine(page.targetFile(dir), page));
+    fs.writeFileSync(manifest.targetFile(copy), pristine(manifest.targetFile(dir), manifest));
     return copy;
   };
   let fitted = '', unfitted = '';
   for (const dir of installs) {
-    const orig = pristine(host.targetFile(dir), host.BACKUP_SUFFIX);
+    const orig = pristine(host.targetFile(dir), host);
     const copy = copyOf(dir, orig);
     const applied = targets.map((t) => t.apply(copy).current);
     const text = fs.readFileSync(host.targetFile(copy), 'utf8');
@@ -226,7 +226,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
   if (installs.length) {
     const dir = installs[installs.length - 1];
-    const orig = pristine(host.targetFile(dir), host.BACKUP_SUFFIX).toString('utf8');
+    const orig = pristine(host.targetFile(dir), host).toString('utf8');
     const strange = orig.replace('async createNewPanel(){let ', 'async createNewPanel(){var ');
     const r = host.patchSource(strange);
     eq([r.error || '', (r.skipped || []).map((s) => s.name), host.EDITS.filter((e) => !e.optional).every((e) => (r.chosen || []).some((c) => c.name === e.name)),
@@ -254,7 +254,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const subs = [];
   await ext.activate({ subscriptions: subs, workspaceState: fake.memento(), globalState: fake.memento(),
     globalStorageUri: live.vscode.Uri.file(tmp('storage')), extensionPath: root });
-  const hook = globalThis.__codexExtrasNewPanelFragment;
+  const hook = globalThis.__codexPlusNewPanelFragment;
   const answers = typeof hook === 'function' ? [hook(), hook()] : [];
   eq([typeof hook, answers.every((a) => FRAGMENT.test(a)), new Set(answers).size], ['function', true, 2],
     'once active, the extension answers Codex\'s New Codex Agent with a new fragment each time, of its New tabs\' shape');
@@ -281,6 +281,6 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   }
   for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
   ext.deactivate();
-  eq(typeof globalThis.__codexExtrasNewPanelFragment, 'undefined', 'and once deactivated it is gone, so a patched Codex opens its own URI again');
+  eq(typeof globalThis.__codexPlusNewPanelFragment, 'undefined', 'and once deactivated it is gone, so a patched Codex opens its own URI again');
   if (installs.length) ok(`checked on ${installs.length} installed Codex build(s) and ${recorded.length} recorded one(s)`);
 };

@@ -122,7 +122,7 @@ function rows(id, { pid = appServerPid() } = {}) {
   return out.filter((r) => r.value);
 }
 
-/* The work plan line for thread `id`, shown on the context meter's hover (src/page/codex-extras-page.js). */
+/* The work plan line for thread `id`, shown on the context meter's hover (src/page/codex-plus-page.js). */
 function planText(id) {
   const t = (files.listThreads() || []).find((x) => x.id === id) || { rollout: '' };
   const rollout = t.rollout || files.rolloutOf(id);

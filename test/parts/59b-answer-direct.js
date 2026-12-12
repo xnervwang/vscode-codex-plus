@@ -43,14 +43,14 @@ module.exports = async ({ eq, tmp }) => {
     sendMessageToPanel: (panel, msg) => page.push(msg.type),
     navigateToRoute: () => page.push('sidebar route'),
     postMessageToWebview: (webview, msg) => {
-      if (msg.type !== 'codex-extras-answer') return;
+      if (msg.type !== 'codex-plus-answer') return;
       page.push(msg.type);
-      setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
+      setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
     },
     postMessageToSidebar: () => {},
   };
   const panel = { webview: {}, reveal(column, preserveFocus) { revealed++; reveals.push(preserveFocus === true); }, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   const send = async (opts) => {
     requests.length = 0;
     page.length = 0;
@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp }) => {
     const r = await patching.deliver(THREAD, TEXT, opts);
     return { outcome: r.outcome, sent: requests.map((q) => [q.method, q.params.expectedTurnId || '']), page: page.slice(), revealed };
   };
-  const notify = (method, turn) => globalThis.__codexExtrasAppServer('notification', { method, params: { threadId: THREAD, turn: { id: turn } } });
+  const notify = (method, turn) => globalThis.__codexPlusAppServer('notification', { method, params: { threadId: THREAD, turn: { id: turn } } });
 
   /* No turn running. */
   const idle = await send();
@@ -109,7 +109,7 @@ module.exports = async ({ eq, tmp }) => {
 
   answer = notLoadedFor(Infinity);
   const neverLoaded = await send({ loadTries: 4, loadAgainMs: 0 });
-  eq([neverLoaded.outcome, neverLoaded.sent.length, neverLoaded.page], ['submitted', 4, ['codex-extras-answer', 'navigate-to-route']],
+  eq([neverLoaded.outcome, neverLoaded.sent.length, neverLoaded.page], ['submitted', 4, ['codex-plus-answer', 'navigate-to-route']],
     'refused on every try up to the limit, the message goes through the message box instead');
   eq([logged.some((l) => l.includes(THREAD) && /message box instead: turn\/start: thread not found/.test(l)), logged.some((l) => /still not loaded/.test(l))], [true, true],
     'and the log says that it did, and why', logged);
@@ -127,14 +127,14 @@ module.exports = async ({ eq, tmp }) => {
     'and the log says the tab was brought to the front', logged);
   answer = notLoadedFor(Infinity);
   const stillNot = await send({ loadTries: 3, loadAgainMs: 0 });
-  eq([stillNot.sent.length, stillNot.page, reveals], [3, ['codex-extras-answer', 'navigate-to-route'], [true, false]],
+  eq([stillNot.sent.length, stillNot.page, reveals], [3, ['codex-plus-answer', 'navigate-to-route'], [true, false]],
     'if the conversation is still not loaded after the last try, the message goes through the message box, which brings the tab forward with the focus');
   panel.visible = true;
   answer = notLoadedFor(1);
   const front = await send({ loadAgainMs: 0 });
   eq([front.sent.length, reveals], [2, []], 'that tab in front has a page loading the conversation, so turn/start is sent again and the tab is not revealed');
   delete panel.visible;
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'tz', timeZone: 'UTC' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'tz', timeZone: 'UTC' }, provider);
   answer = notLoadedFor(1);
   const spoke = await send({ loadAgainMs: 0 });
   eq([spoke.sent.length, spoke.page, reveals], [2, [], []],
@@ -144,7 +144,7 @@ module.exports = async ({ eq, tmp }) => {
   notify('turn/started', 'turn-3');
   answer = (r) => (r.method === 'turn/steer' ? { id: r.id, error: { code: -32600, message: 'input rejected' } } : { id: r.id, result: {} });
   const steerRefused = await send();
-  eq([steerRefused.sent, steerRefused.page], [[['turn/steer', 'turn-3']], ['codex-extras-answer', 'navigate-to-route']],
+  eq([steerRefused.sent, steerRefused.page], [[['turn/steer', 'turn-3']], ['codex-plus-answer', 'navigate-to-route']],
     'a steer refused for any other reason goes through the message box, without a turn/start');
   notify('turn/completed', 'turn-3');
 
@@ -152,7 +152,7 @@ module.exports = async ({ eq, tmp }) => {
   answer = (r) => ({ id: r.id, result: {} });
   delete provider.codexMcpConnection;
   const none = await send();
-  eq([none.outcome, none.sent, none.page], ['submitted', [], ['codex-extras-answer', 'navigate-to-route']],
+  eq([none.outcome, none.sent, none.page], ['submitted', [], ['codex-plus-answer', 'navigate-to-route']],
     'without the app-server connection, it goes through the message box');
   eq(logged.some((l) => /message box instead: turn\/start: this Codex does not hand over its app-server connection/.test(l)), true,
     'and the log says why', logged);
@@ -160,16 +160,16 @@ module.exports = async ({ eq, tmp }) => {
   patching._approvals.clear();
 
   const ownWebview = { id: 'tab' }, toPage = [];
-  const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-extras-supervisors') toPage.push([w.id, m.titles]); } });
+  const watcher = Object.assign({}, provider, { postMessageToWebview: (w, m) => { if (m.type === 'codex-plus-supervisors') toPage.push([w.id, m.titles]); } });
   const panel2 = { webview: ownWebview, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel2, THREAD, watcher);
+  globalThis.__codexPlusPanel(panel2, THREAD, watcher);
   let names = { 'claude-code:sup-a': 'Night desk' };
   const askedFor = [], opened = [];
   patching._state().active = true;
   const depsNow = patching._deps();
   depsNow.supervisorTitles = (thread, keys) => { askedFor.push([thread, keys]); return Object.fromEntries(keys.map((i) => [i, names[i] || ''])); };
   depsNow.openSupervisor = async (key, thread) => { opened.push([key, thread]); };
-  globalThis.__codexExtrasMessage(ownWebview, { kind: 'supervisorAsk', keys: ['claude-code:sup-a', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
+  globalThis.__codexPlusMessage(ownWebview, { kind: 'supervisorAsk', keys: ['claude-code:sup-a', 'opencode-plus:ses_B', 'sup-c', 7] }, watcher);
   eq([askedFor, toPage], [[[THREAD, ['claude-code:sup-a', 'opencode-plus:ses_B']]], [['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': '' }]]],
     'a page that asks about the supervisors on its messages by their keys gets their titles back under the same keys, looked up for the conversation '
       + 'it shows; anything that is not a key is left out');
@@ -178,14 +178,14 @@ module.exports = async ({ eq, tmp }) => {
   names = { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': 'Day desk' };
   patching.refreshSupervisors();
   eq(toPage.pop(), ['tab', { 'claude-code:sup-a': 'Night desk', 'opencode-plus:ses_B': 'Day desk' }], 'and once a title changes, it is sent the new ones');
-  globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_B' }, watcher);
-  globalThis.__codexExtrasMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
+  globalThis.__codexPlusMessage(ownWebview, { kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_B' }, watcher);
+  globalThis.__codexPlusMessage(ownWebview, { kind: 'openSupervisor', sessionId: 'sup-a' }, watcher);
   await new Promise((r) => setImmediate(r));
   eq(opened, [['opencode-plus:ses_B', THREAD]],
     'a click on a badge opens that supervisor by its agent and session id, looked up among the supervisors of the conversation the page shows, '
       + 'and a click without an agent opens nothing');
 
-  /* The badge's language, for the page (src/page/codex-extras-page.js markSupervisors). */
+  /* The badge's language, for the page (src/page/codex-plus-page.js markSupervisors). */
   const lang = (s) => { const v = patching.viewOf(s); return [v.supervisorLanguage, v.displayLanguage]; };
   eq([lang({}), lang({ supervisorBadgeLanguage: 'chinese', displayLanguage: 'en' }), lang({ supervisorBadgeLanguage: 'english', displayLanguage: 'zh-cn' }),
     lang({ supervisorBadgeLanguage: 'klingon', displayLanguage: 'zh-tw' })],

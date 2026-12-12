@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Finds, for the badge Codex's page draws on a supervisor's message (src/page/codex-extras-page.js markSupervisors),
+ * Finds, for the badge Codex's page draws on a supervisor's message (src/page/codex-plus-page.js markSupervisors),
  * the supervisor's title and the agent whose conversation the badge's link opens. The page names the supervisor by its
  * key, <sourceId>:<sessionId>, and a conversation matches only when its sourceId and its sessionId both match the
  * key's. The supervisor is looked for among the ones Agent Plus lists for the conversation the message is in

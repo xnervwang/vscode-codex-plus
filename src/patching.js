@@ -20,7 +20,7 @@
  *                         a chime when a turn there finishes; a strip with the last turn's
  *                         figures and the tool call running now; and the settings the page draws its time stamps, its
  *                         list of the user's own messages and their colouring from, with the times its rollout gives
- *                         for those messages (src/page/codex-extras-page.js draws all of it, src/user-times.js reads
+ *                         for those messages (src/page/codex-plus-page.js draws all of it, src/user-times.js reads
  *                         the rollout)
  *   page requests and     which conversation a panel shows when its tab does not say: the one its own page started,
  *   responses             where the page starts it. A page asks the app-server to start a thread (or to prewarm one),
@@ -437,7 +437,7 @@ function forgetShown(uris) {
 }
 /* The kept URI of a panel Codex resolved (src/host.js "conversation panel URIs"). */
 function uriOfPanel(panel) {
-  try { const u = globalThis.__codexExtrasPanelUris && globalThis.__codexExtrasPanelUris.get(panel); return typeof u === 'string' ? u : ''; } catch (_) { return ''; }
+  try { const u = globalThis.__codexPlusPanelUris && globalThis.__codexPlusPanelUris.get(panel); return typeof u === 'string' ? u : ''; } catch (_) { return ''; }
 }
 /*
  * Codex adds the panel to its own map only after handing it over, and holds a message for a page that is not ready
@@ -511,8 +511,8 @@ function postToSidebar(msg) {
   try { p.postMessageToSidebar(msg); } catch (_) { /* the view is gone */ }
 }
 /* What clears a page's figures strip, and its context meter. */
-const NO_FIGURES = { type: 'codex-extras-figures', text: '' };
-const NO_USAGE = { type: 'codex-extras-usage', usage: null };
+const NO_FIGURES = { type: 'codex-plus-figures', text: '' };
+const NO_USAGE = { type: 'codex-plus-usage', usage: null };
 
 /*
  * The settings, figures, usage and times of a page's conversation are worked out on every refresh, and each one sent
@@ -583,7 +583,7 @@ function convosFor(thread, all) {
   const self = { sessionId: thread || '', title: (thread && titles.get(thread)) || '' };
   const on = !!all.on;
   return { key: `${on}|${all.version}|${self.sessionId}|${self.title}`,
-    msg: { type: 'codex-extras-conversations', on, list: on ? all.list : [], self } };
+    msg: { type: 'codex-plus-conversations', on, list: on ? all.list : [], self } };
 }
 function postConvos(panel, thread, all = convosNow()) {
   let webview = null;
@@ -614,7 +614,7 @@ function answerSupervisors(webview) {
   const thread = asked.rec ? asked.rec.thread : sidebar;
   let titles = {};
   if (deps && typeof deps.supervisorTitles === 'function') { try { titles = deps.supervisorTitles(thread || '', asked.keys) || {}; } catch (_) { titles = {}; } }
-  const msg = { type: 'codex-extras-supervisors', titles };
+  const msg = { type: 'codex-plus-supervisors', titles };
   const json = JSON.stringify(msg);
   if (json === asked.sent) return;
   asked.sent = json;
@@ -633,7 +633,7 @@ function answerSenders(webview) {
   const thread = asked.rec ? asked.rec.thread : sidebar;
   let senders = {};
   if (deps && typeof deps.messageSenders === 'function') { try { senders = deps.messageSenders(thread || '', asked.keys) || {}; } catch (_) { senders = {}; } }
-  const msg = { type: 'codex-extras-message-senders', senders };
+  const msg = { type: 'codex-plus-message-senders', senders };
   const json = JSON.stringify(msg);
   if (json === asked.sent) return;
   asked.sent = json;
@@ -786,7 +786,7 @@ async function deliverDirect(thread, text, waitMs, { loadTries = LOAD_TRIES, loa
 
 /*
  * Codex's own route state puts the message in the message box as a draft (into an empty box only), and the page
- * script then sends it and reports what it saw (src/page/codex-extras-page.js takeAnswer). A page with no such script,
+ * script then sends it and reports what it saw (src/page/codex-plus-page.js takeAnswer). A page with no such script,
  * or one that does not answer in time, leaves the outcome uncertain: the draft may still be there.
  */
 const ANSWER_WAIT_MS = 6000;
@@ -807,7 +807,7 @@ async function deliverByBox(thread, text, { waitMs = ANSWER_WAIT_MS, panel = pan
   const seen = !watched ? null : new Promise((resolve) => {
     timer = setTimeout(() => { answering.delete(id); resolve(''); }, waitMs);
     answering.set(id, (word) => { clearTimeout(timer); answering.delete(id); resolve(word); });
-    const msg = { type: 'codex-extras-answer', id, text };
+    const msg = { type: 'codex-plus-answer', id, text };
     try {
       if (panel) postTo(panel, msg);
       else state.provider.postMessageToSidebar(msg);
@@ -830,7 +830,7 @@ async function deliverByBox(thread, text, { waitMs = ANSWER_WAIT_MS, panel = pan
  * Text for the message box of a conversation shown here, in a tab or in the sidebar, not to be sent (Agent Plus's
  * pen on a plan row, or a message from another conversation held for the user): a tab showing it comes forward, without
  * the focus when `quiet`, or else the sidebar is opened unless `quiet`. The page script adds the text at the end of
- * the box (src/page/codex-extras-page.js takePrefill), which it reports on. A page with no such script cannot take it, and
+ * the box (src/page/codex-plus-page.js takePrefill), which it reports on. A page with no such script cannot take it, and
  * one that does not answer in time leaves the outcome uncertain. Until the page answers or the wait runs out, the
  * message is posted again every PREFILL_AGAIN_MS, since a tab opened for it may not be listening yet; the page takes
  * each id once.
@@ -856,7 +856,7 @@ async function prefill(thread, text, { waitMs = PREFILL_WAIT_MS, againMs = PREFI
     else await deps.vscode.commands.executeCommand('chatgpt.openSidebar');
   } catch (_) { /* the text still goes to the page, only not brought forward */ }
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const msg = { type: 'codex-extras-prefill', id, text };
+  const msg = { type: 'codex-plus-prefill', id, text };
   const send = () => {
     try {
       if (panel) postTo(panel, msg);
@@ -889,7 +889,7 @@ async function openInSidebar(thread) {
 }
 
 /*
- * The question the page in front can be asked, answered once (src/page/codex-extras-page.js): how much of Codex's tree
+ * The question the page in front can be asked, answered once (src/page/codex-plus-page.js): how much of Codex's tree
  * the page script found and how much of its own it drew, as counts and flags. This is what makes the parts drawn in the
  * page checkable without a person looking at them.
  *
@@ -928,7 +928,7 @@ function pagePatchState() {
 }
 
 /*
- * Ask the page in front one question. `kind` is both the reply's kind and the request's type (codex-extras-<kind>);
+ * Ask the page in front one question. `kind` is both the reply's kind and the request's type (codex-plus-<kind>);
  * `field` is the key the page puts its answer under, and the three sentences are what the user reads.
  *
  * The refusals before anything is sent are what a user meets most often, so each names the command that fixes it: a
@@ -955,7 +955,7 @@ async function askPage(kind, { field, doing, noun, busy, failed, timeoutMs = ASK
   };
   const timer = setTimeout(() => settle({ error: 'Codex\'s page did not answer. It runs the script as it was when the '
     + 'page was built, so reload the window after a patch and try again.' }), timeoutMs);
-  postTo(panel, { type: `codex-extras-${kind}`, id });
+  postTo(panel, { type: `codex-plus-${kind}`, id });
   const r = await reply;
   clearTimeout(timer);
   return r;
@@ -1044,7 +1044,7 @@ function selfCheckLines(answer) {
 /* The view message Codex's pages are sent, made from the settings `s`. The page script has the same defaults built
    in, for the time before this message reaches it. */
 function viewOf(s = {}) {
-  const view = { type: 'codex-extras-view' };
+  const view = { type: 'codex-plus-view' };
   for (const row of settingsTable.VIEW) view[row.page] = settingsTable.toPage(row, s[row.name]);
   view.displayLanguage = typeof s.displayLanguage === 'string' ? s.displayLanguage.slice(0, 20) : '';
   view.hostHears = hearsPages();
@@ -1068,7 +1068,7 @@ function usageOf(c, limit = 0, from = null) {
   const own = Math.floor(ctx.window * COMPACT_SHARE);
   const set = Number.isInteger(limit) && limit > 0 && limit < own;
   const t = c.tokens;
-  return { type: 'codex-extras-usage', usage: { used: +ctx.used, window: +ctx.window, line: set ? limit : own, lineFrom: set ? 'config' : 'default',
+  return { type: 'codex-plus-usage', usage: { used: +ctx.used, window: +ctx.window, line: set ? limit : own, lineFrom: set ? 'config' : 'default',
     model: String(c.model || ''), effort: String(c.effort || ''), windowFrom: from && typeof from === 'object' ? from : null,
     total: t ? { input: +t.input || 0, cached: +t.cached || 0, output: +t.output || 0, reasoning: +t.reasoning || 0, total: +t.total || 0 } : null } };
 }
@@ -1361,7 +1361,7 @@ const heardCommand = (id) => heard.has(String(id || ''));
  * The strip's figures: only what is said nowhere else. A turn's duration is Codex's own "Worked for", and the context,
  * model and effort are on the line beside each reply's time, so the strip has the tool call running now, with when it
  * began, and the commands still running. The call's id goes with it: a page that shows that call's own row leaves it
- * to Codex (src/page/codex-extras-page.js codexShowsCall). The id is the rollout's call_id, which is taken to be the id
+ * to Codex (src/page/codex-plus-page.js codexShowsCall). The id is the rollout's call_id, which is taken to be the id
  * Codex's page puts on the call's row.
  */
 function figuresOf(c, commandsRunning = 0) {
@@ -1369,7 +1369,7 @@ function figuresOf(c, commandsRunning = 0) {
   const parts = [];
   if (commandsRunning) parts.push(`${commandsRunning} command${commandsRunning === 1 ? '' : 's'} running`);
   const running = c.state === 'working' && c.lastTool && !c.lastTool.endedMs;
-  return { type: 'codex-extras-figures', text: parts.join(' · '), tool: running ? c.lastTool.name : '', toolSince: running ? c.lastTool.startedMs : 0,
+  return { type: 'codex-plus-figures', text: parts.join(' · '), tool: running ? c.lastTool.name : '', toolSince: running ? c.lastTool.startedMs : 0,
     toolCall: running ? String(c.lastTool.callId || '') : '' };
 }
 
@@ -1406,7 +1406,7 @@ function settle(now) {
         if (sidebar === id) sidebar = sidebarBefore.get(id) || '';
         leave(was);
         /* The page still holds the previous conversation's work plan line. */
-        postTo(panel, { type: 'codex-extras-plan', text: '', cleared: true });
+        postTo(panel, { type: 'codex-plus-plan', text: '', cleared: true });
       }
       break;
     }
@@ -1484,7 +1484,7 @@ async function refreshPanels() {
   /* A chime plays in this window's pages that show the conversation: its tabs, or, if there are none, Codex's sidebar
      while it shows the conversation. Only a page can make the sound. */
   const ring = (thread, kind) => {
-    const msg = { type: 'codex-extras-chime', kind };
+    const msg = { type: 'codex-plus-chime', kind };
     const set = panels.get(thread) || [];
     for (const panel of set) postTo(panel, msg);
     if (!set.length && side && side === thread) postToSidebar(msg);
@@ -1564,11 +1564,11 @@ async function refreshPanels() {
       }
       /* Against the rollout's own answer, not against `state`: a turn that stopped on an approval has not finished, and
          `state` reads `prompt` for it, which would otherwise ring the finished-turn chime. */
-      if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) postTo(panel, { type: 'codex-extras-chime', kind: turnEndChime(c) });
+      if (deps.settings().chime && was && was.working && c && !c.working && turnEndChime(c)) postTo(panel, { type: 'codex-plus-chime', kind: turnEndChime(c) });
       postChanged(panel, (figuresOn && figuresOf(c, runningCommands(thread).length)) || NO_FIGURES);
       postChanged(panel, meterOn ? usageOf(c, limit, windowFromOf(c)) : NO_USAGE);
       postChanged(panel, view);
-      if (whens.has(thread)) postChanged(panel, { type: 'codex-extras-user-times', ...whens.get(thread) });
+      if (whens.has(thread)) postChanged(panel, { type: 'codex-plus-user-times', ...whens.get(thread) });
       postMap(panel, thread);
     }
     if (c) last.set(thread, { state: c.state, working: !!c.working });
@@ -1581,7 +1581,7 @@ async function refreshPanels() {
     }
     postChangedToSidebar((figuresOn && figuresOf(c, runningCommands(side).length)) || NO_FIGURES);
     postChangedToSidebar(meterOn ? usageOf(now.get(side), limit, windowFromOf(now.get(side))) : NO_USAGE);
-    if (whens.has(side)) postChangedToSidebar({ type: 'codex-extras-user-times', ...whens.get(side) });
+    if (whens.has(side)) postChangedToSidebar({ type: 'codex-plus-user-times', ...whens.get(side) });
     postMapToSidebar(side);
   }
 }
@@ -1755,7 +1755,7 @@ function adoptEarlierPanels(provider) {
 }
 
 function installHooks() {
-  globalThis.__codexExtrasPanel = adoptPanel;
+  globalThis.__codexPlusPanel = adoptPanel;
   /*
    * A page starting a thread, and the answer that names it. Only a panel's own page is followed: the sidebar's pages
    * are not in the registry, and a page's request is tied to its answer by the request id Codex itself routes the
@@ -1765,7 +1765,7 @@ function installHooks() {
    * Every page's request, including the sidebar's, first goes to deps.adjustRequest, which may add to its params
    * (src/context-window.js). Codex then sends that same params object.
    */
-  globalThis.__codexExtrasPageRequest = (webview, request, kind) => {
+  globalThis.__codexPlusPageRequest = (webview, request, kind) => {
     if (deps && typeof deps.adjustRequest === 'function') { try { deps.adjustRequest(request, kind); } catch (_) { /* sent as it was */ } }
     const rec = recordOfWebview(webview);
     if (!rec || !request || request.id === undefined || request.id === null) return;
@@ -1778,10 +1778,10 @@ function installHooks() {
     while (rec.starts.size > PAGE_KEEP) rec.starts.delete(rec.starts.values().next().value);
   };
   /* deps.keepModelPick may empty these params before Codex's host sends them to config.toml (src/model-picks.js). */
-  globalThis.__codexExtrasModelDefault = (params) => {
+  globalThis.__codexPlusModelDefault = (params) => {
     if (deps && typeof deps.keepModelPick === 'function') { try { deps.keepModelPick(params); } catch (_) { /* sent as it was */ } }
   };
-  globalThis.__codexExtrasPageResponse = (webview, response) => {
+  globalThis.__codexPlusPageResponse = (webview, response) => {
     const rec = recordOfWebview(webview);
     if (!rec || !response || !rec.starts.delete(String(response.id))) return;
     const t = response.result && response.result.thread;
@@ -1790,7 +1790,7 @@ function installHooks() {
     if (rec.follow && rec.follow.starts.delete(String(response.id))) { rec.follow.threads.add(t.id); followed(rec, t.id); }
     refreshPanels().catch(() => { /* the next poll settles it */ });
   };
-  globalThis.__codexExtrasMessage = (webview, msg, provider) => {
+  globalThis.__codexPlusMessage = (webview, msg, provider) => {
     pageHeard = Date.now();
     if (provider) state.provider = provider;
     state.active = true;
@@ -1901,7 +1901,7 @@ function installHooks() {
         .then((rows) => {
           const list = (Array.isArray(rows) ? rows : []).map((r) => ({ label: String(r.label || ''), value: String(r.value == null ? '' : r.value) }));
           infoShown.set(webview, { id: msg.id, rows: list });
-          postToWebview(webview, { type: 'codex-extras-info', id: msg.id, rows: list });
+          postToWebview(webview, { type: 'codex-plus-info', id: msg.id, rows: list });
         }).catch(() => { /* the box stays shut */ });
     }
     /* Sent when the pointer reaches the context meter: the work plan line for this page's conversation. */
@@ -1909,7 +1909,7 @@ function installHooks() {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
       Promise.resolve(thread ? deps.planLine(thread) : '')
-        .then((text) => postToWebview(webview, { type: 'codex-extras-plan', text: typeof text === 'string' ? text : '' }))
+        .then((text) => postToWebview(webview, { type: 'codex-plus-plan', text: typeof text === 'string' ? text : '' }))
         .catch(() => { /* the hover shows no line */ });
     }
     if (msg && msg.kind === 'infoCopy' && deps && typeof deps.copy === 'function') {
@@ -1922,7 +1922,7 @@ function installHooks() {
     if (msg && msg.kind === 'compact' && typeof msg.id === 'string') {
       const rec = recordOfWebview(webview);
       const thread = rec ? rec.thread : sidebar;
-      const reply = (r) => postToWebview(webview, { type: 'codex-extras-compacted', id: msg.id, outcome: r.outcome, reason: r.reason || '' });
+      const reply = (r) => postToWebview(webview, { type: 'codex-plus-compacted', id: msg.id, outcome: r.outcome, reason: r.reason || '' });
       if (!thread) reply({ outcome: 'none' });
       else {
         turnRunning(thread).then((busy) => {
@@ -1991,7 +1991,7 @@ function installHooks() {
    * somewhere, and the answer this window sent. The last covers Codex answering one itself when its countdown runs
    * out, which it does by sending a response like any other.
    */
-  globalThis.__codexExtrasAppServer = (kind, msg) => {
+  globalThis.__codexPlusAppServer = (kind, msg) => {
     state.active = true;
     if (kind === 'notification' && msg && typeof msg.method === 'string') {
       for (const fn of [...onNotify]) { try { fn(msg.method, msg.params); } catch (_) { /* the others still hear it */ } }
@@ -2020,7 +2020,7 @@ function installHooks() {
     approvalsChanged();
     refreshPanels().catch(() => { /* the next poll draws it */ });
   };
-  globalThis.__codexExtrasBroadcast = (method, params) => {
+  globalThis.__codexPlusBroadcast = (method, params) => {
     if (!deps || method !== 'thread-stream-following-changed' || !params) return;
     const thread = String(params.conversationId || '');
     if (params.following === false) {
@@ -2046,8 +2046,8 @@ function installHooks() {
       sidebar = thread; deps.source._focus(thread); sidebarChanged();
     }
   };
-  if (globalThis.__codexExtrasProvider) {
-    state.provider = globalThis.__codexExtrasProvider;
+  if (globalThis.__codexPlusProvider) {
+    state.provider = globalThis.__codexPlusProvider;
     state.active = true;
     state.reason = 'connected';
     adoptEarlierPanels(state.provider);
@@ -2242,8 +2242,8 @@ function activate(context, opts) {
     }));
   }
   context.subscriptions.push({ dispose: () => {
-    for (const k of ['__codexExtrasPanel', '__codexExtrasPageRequest', '__codexExtrasModelDefault', '__codexExtrasPageResponse', '__codexExtrasMessage', '__codexExtrasBroadcast',
-      '__codexExtrasAppServer']) delete globalThis[k];
+    for (const k of ['__codexPlusPanel', '__codexPlusPageRequest', '__codexPlusModelDefault', '__codexPlusPageResponse', '__codexPlusMessage', '__codexPlusBroadcast',
+      '__codexPlusAppServer']) delete globalThis[k];
     approvals.clear();
     onApprovals.clear();
     commands.clear();

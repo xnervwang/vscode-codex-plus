@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Checks placeRail in src/page/codex-extras-page.js. The rail is centred in the page, but when that would put its lower
+ * Checks placeRail in src/page/codex-plus-page.js. The rail is centred in the page, but when that would put its lower
  * buttons under the plan bar, as on Windows while Codex shows its setup notice over the message box, it ends 4 px above
  * the bar instead.
  */
@@ -33,17 +33,17 @@ module.exports = async ({ eq, root }) => {
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const send = (m) => listeners.message.forEach((fn) => fn({ data: m }));
   const resized = () => (listeners.resize || []).forEach((fn) => fn());
-  const bar = (summary) => send({ type: 'codex-extras-plan-bar', on: !!summary, summary: summary || null });
+  const bar = (summary) => send({ type: 'codex-plus-plan-bar', on: !!summary, summary: summary || null });
 
-  send({ type: 'codex-extras-view', timestamps: false, navigation: true, userColor: '', userEdge: false });
-  const rail = dom.document.root.querySelectorAll('.codex-extras-rail')[0];
+  send({ type: 'codex-plus-view', timestamps: false, navigation: true, userColor: '', userEdge: false });
+  const rail = dom.document.root.querySelectorAll('.codex-plus-rail')[0];
   eq(!!rail, true, 'the rail is drawn for a conversation with messages of the user\'s');
   if (!rail) return;
   rail.offsetHeight = 160;
   resized();
   eq(rail.style.top, '160px', 'with no plan bar the rail is centred in the page');
   bar(SUMMARY);
-  const drawn = dom.document.root.querySelectorAll('[data-codex-extras="plan-bar"]')[0];
+  const drawn = dom.document.root.querySelectorAll('[data-codex-plus="plan-bar"]')[0];
   eq([drawn && drawn.style.top, rail.style.top], ['268px', '104px'],
     'with the plan bar drawn 32 px above the message box, the rail is moved up to end 4 px above the bar rather than run under it');
   resized();

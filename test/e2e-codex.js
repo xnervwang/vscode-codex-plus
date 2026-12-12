@@ -27,7 +27,7 @@ const install = require('../src/plugin-install');
 const [binary, home, model] = process.argv.slice(2);
 if (!binary || !home) { console.error('usage: node test/e2e-codex.js <codex binary> <CODEX_HOME> [<model>]'); process.exit(2); }
 
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-extras-e2e-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-plus-e2e-'));
 const proj = path.join(work, 'proj');
 fs.mkdirSync(proj);
 

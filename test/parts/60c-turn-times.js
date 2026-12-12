@@ -90,16 +90,16 @@ module.exports = async ({ eq, tmp, root }) => {
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 600 }, kids: [
     turnEl(T1, [u1], r1, true), turnEl(T2, [u2, u2b], r2, false), turnEl(T3, [u3], el('div', {}), false)] })] }));
   const page = pageUnder(root, dom);
-  const view = (over = {}) => page.send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true }, over));
+  const view = (over = {}) => page.send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true }, over));
   view();
-  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-extras') === 'stamp') || null;
+  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-plus') === 'stamp') || null;
   const said = (host) => { const s = stamp(host); return s ? s.textContent : null; };
-  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-extras-figures') : null; };
+  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-plus-figures') : null; };
   eq([said(u1), said(r1)], ['22:35', '22:35'], 'with nothing from the host, a turn from a day the page does not show is read as today, to the minute');
 
   const md = `${String(day.getMonth() + 1).padStart(2, '0')}/${String(day.getDate()).padStart(2, '0')}`;
   const pre = day.getFullYear() === new Date().getFullYear() ? md : `${day.getFullYear()}/${md}`;
-  page.send({ type: 'codex-extras-user-times', times: [1, 2, 3], compactions: [], turns: { [T2]: 'ctx 12% · gpt-x low' }, turnTimes: marks.turnTimes });
+  page.send({ type: 'codex-plus-user-times', times: [1, 2, 3], compactions: [], turns: { [T2]: 'ctx 12% · gpt-x low' }, turnTimes: marks.turnTimes });
   eq([said(u1), said(r1), said(u2), said(u2b), said(r2), said(u3)],
     [`${pre}\u00a022:35:01`, `${pre}\u00a022:35:09`, `${pre}\u00a022:36:00`, `${pre}\u00a022:36:03`, `${pre}\u00a022:36:05`, `${pre}\u00a022:40:00`],
     'by turn id, every message and reply gets its own day and its seconds, though the conversation\'s counts do not line up (the host sent three times for four messages)');
@@ -110,11 +110,11 @@ module.exports = async ({ eq, tmp, root }) => {
   view();
 
   /* A turn whose count of messages differs from the rollout's is left to what the page itself shows. */
-  page.send({ type: 'codex-extras-user-times', times: null, compactions: [], turns: {},
+  page.send({ type: 'codex-plus-user-times', times: null, compactions: [], turns: {},
     turnTimes: { [T2]: { u: [at(22, 36, 0, 900)], r: [at(22, 36, 5, 100)], d: 5200 } } });
   eq([said(u2), said(u2b)], ['22:36', null], 'with one time for a turn that shows two messages, neither message takes it');
   /* A reply time that is not in the minute Codex shows on that reply is not taken for it. */
-  page.send({ type: 'codex-extras-user-times', times: null, compactions: [], turns: {},
+  page.send({ type: 'codex-plus-user-times', times: null, compactions: [], turns: {},
     turnTimes: { [T1]: { u: [at(22, 35, 1, 250)], r: [at(22, 34, 59)], d: 9400 } } });
   eq([said(u1), said(r1)], [`${pre}\u00a022:35:01`, '22:35'], 'and a reply time a minute off what Codex shows on that reply is not used for it');
   eq(JSON.stringify(page.posted).includes('question'), false, 'nothing of the conversation is posted back');

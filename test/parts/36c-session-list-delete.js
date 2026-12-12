@@ -60,7 +60,7 @@ module.exports = async ({ eq, tmp, root }) => {
     { id: ID(14), title: 'Sentry', cwd: home, threadSource: 'subagent', source: spawn(ID(13), 'Sentry'), turns: [{}] },
     { id: ID(15), title: 'In a terminal', cwd: home, turns: [{}] },
   ]);
-  const planDir = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras');
+  const planDir = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus');
   fs.mkdirSync(planDir, { recursive: true });
   for (const n of [1, 6, 10, 11]) fs.writeFileSync(path.join(planDir, `${ID(n)}.json`), JSON.stringify({ nodes: [] }));
   fs.writeFileSync(path.join(planDir, `${ID(1)}.wakeup`), JSON.stringify({ everyMinutes: 30, prompt: 'go on', setAt: 1, expiresAt: 2 }));
@@ -111,7 +111,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const fallback = await del(1);
     eq([fallback[0], fallback[1][0] !== 'done', plans()], [[], true, before],
       'with Codex not started here the request goes to a short-lived app-server, and with no codex program it fails and nothing of Codex Plus\'s is removed');
-    globalThis.__codexExtrasMessage({}, { kind: 'none' }, provider);
+    globalThis.__codexPlusMessage({}, { kind: 'none' }, provider);
 
     /* ── one conversation ── */
     eq(await del(1), [[ID(1)], ['done']], 'thread/delete is sent for the conversation on Codex\'s connection');

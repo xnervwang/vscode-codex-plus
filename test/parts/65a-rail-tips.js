@@ -35,34 +35,34 @@ module.exports = async ({ eq, root }) => {
   const scroller = el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn('k1', first), turn('k2', second)] });
   dom.setBody(el('body', { kids: [scroller] }));
   const page = pageUnder(root, dom);
-  page.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true });
+  page.send({ type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true });
   const q = (sel) => dom.document.root.querySelectorAll(sel);
 
   /* ── no native titles; this script's own boxes instead ── */
-  const rail = q('[data-codex-extras="nav-button"]');
-  const rows = q('[data-codex-extras="nav-row"]');
+  const rail = q('[data-codex-plus="nav-button"]');
+  const rows = q('[data-codex-plus="nav-row"]');
   eq([rail.length, rail.filter((b) => b.getAttribute('title') !== null).length, rows.filter((r) => r.getAttribute('title') !== null).length], [5, 0, 0],
     'neither the five buttons of the rail nor a row of the list carries a native title');
   rail[2].dispatch('mouseenter', {});
-  const label = q('[data-codex-extras="label"]')[0];
+  const label = q('[data-codex-plus="label"]')[0];
   eq(label && label.textContent, 'Your messages in this conversation - click one to jump to it', 'resting on the handle shows its explanation in a box of this script\'s own');
   rail[2].dispatch('mouseleave', {});
-  eq(q('[data-codex-extras="label"]').length, 0, 'which goes when the pointer leaves');
+  eq(q('[data-codex-plus="label"]').length, 0, 'which goes when the pointer leaves');
   rail[0].dispatch('mouseenter', {});
-  eq((q('[data-codex-extras="label"]')[0] || {}).textContent, 'Top of the conversation', 'and so does every other button of the rail');
+  eq((q('[data-codex-plus="label"]')[0] || {}).textContent, 'Top of the conversation', 'and so does every other button of the rail');
   rail[0].dispatch('mouseleave', {});
 
-  const panel = q('[data-codex-extras="nav-list"]')[0];
+  const panel = q('[data-codex-plus="nav-list"]')[0];
   panel.rect = { top: 8, left: 1100 - 28 - 280, width: 280, height: 200 };
   rows[0].rect = { top: 40, left: panel.rect.left, width: 280, height: 20 };
   rows[0].dispatch('mouseenter', {});
-  const tip = q('[data-codex-extras="nav-tip"]')[0];
+  const tip = q('[data-codex-plus="nav-tip"]')[0];
   eq([!!tip, tip && tip.textContent.split('\n')[0], tip && tip.textContent.split('\n')[1], tip && tip.textContent.split('\n')[1].length],
     [true, '22:35', LONG.slice(0, 220), 220], 'resting on a row shows its time and its first 220 characters at once');
   eq([tip && tip.style.right, tip && tip.style.top], [`${28 + 280 + 8}px`, '34px'], 'beside the list, on its left, level with the row');
   rows[0].dispatch('mouseleave', {});
-  eq(q('[data-codex-extras="nav-tip"]').length, 0, 'and it is taken out of the page when the pointer leaves the row');
-  eq([/width:min\(280px/.test((q('[data-codex-extras="style"]')[0] || dom.document.head.children.find((k) => k.getAttribute('data-codex-extras') === 'style')).textContent),
+  eq(q('[data-codex-plus="nav-tip"]').length, 0, 'and it is taken out of the page when the pointer leaves the row');
+  eq([/width:min\(280px/.test((q('[data-codex-plus="style"]')[0] || dom.document.head.children.find((k) => k.getAttribute('data-codex-plus') === 'style')).textContent),
     rows[0].textContent.split('  ').pop()], [true, `${LONG.slice(0, 44)}\u2026`], 'the list is 280 wide, and a row shows 44 characters and an ellipsis');
 
   /* ── the landing is held while Codex's turns still move ── */

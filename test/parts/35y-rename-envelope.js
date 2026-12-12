@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
     sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult({ id, result: {} }), 1); },
   };
-  globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
+  globalThis.__codexPlusMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const row = (t) => ({ kind: 'thread', thread: { id: t.id }, group: 'ungrouped' });
   const names = () => requests.filter((r) => r.method === 'thread/name/set').map((r) => r.params.name);
   try {

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The page's side of "waiting for your permission": the real file src/page/codex-extras-page.js run in a stand-in
+ * The page's side of "waiting for your permission": the real file src/page/codex-plus-page.js run in a stand-in
  * page (test/fake-dom.js) built the way a Codex conversation is built, with an activity root holding both the element
  * the conversation scrolls and the area above the message box, which is where an approval card is drawn.
  *

@@ -28,8 +28,7 @@ function pristineBundles() {
     for (const n of names) {
       if (!/^openai\.chatgpt-/.test(n)) continue;
       const file = path.join(root, n, 'out', 'extension.js');
-      const backup = file + '.codex-extras-host.bak';
-      const use = fs.existsSync(backup) ? backup : file;
+      const use = require('../fixture').shipped(file, require('../../src/host'));
       if (fs.existsSync(use)) out.push({ name: n, src: fs.readFileSync(use, 'utf8') });
     }
   }
@@ -132,21 +131,21 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   patching.onApprovalsChanged(() => changes.push(patching._approvals.decideCount()));
   const webview = {};
   const panel = { webview, reveal() {}, onDidDispose(fn) { this.dispose = fn; }, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
 
-  globalThis.__codexExtrasAppServer('request', { id: 7, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('request', { id: 7, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
   eq([patching._approvals.decideCount(), patching.approvalsOf(THREAD), changes], [1, { decide: 1, soon: 0 }, [1]],
     'a request through the hook is on the books at once, and the views are told rather than left to the next poll');
-  globalThis.__codexExtrasAppServer('request', { id: 8, method: 'item/started', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('request', { id: 8, method: 'item/started', params: { threadId: THREAD } });
   eq(changes.length, 1, 'a message that is not a request waiting on anybody tells nobody anything');
-  globalThis.__codexExtrasAppServer('answer', { id: 7 });
+  globalThis.__codexPlusAppServer('answer', { id: 7 });
   eq([patching._approvals.decideCount(), changes], [0, [1, 0]], 'the answer this window sent takes it off the books');
 
-  globalThis.__codexExtrasAppServer('request', { id: 9, method: 'item/fileChange/requestApproval', params: { threadId: THREAD } });
-  globalThis.__codexExtrasAppServer('notification', { method: 'serverRequest/resolved', params: { requestId: 9 } });
+  globalThis.__codexPlusAppServer('request', { id: 9, method: 'item/fileChange/requestApproval', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('notification', { method: 'serverRequest/resolved', params: { requestId: 9 } });
   eq(patching._approvals.decideCount(), 0, 'and so does the notification saying somebody else answered it');
-  globalThis.__codexExtrasAppServer('request', { id: 10, method: 'item/fileChange/requestApproval', params: { threadId: THREAD } });
-  globalThis.__codexExtrasAppServer('notification', { method: 'item/completed', params: { requestId: 10 } });
+  globalThis.__codexPlusAppServer('request', { id: 10, method: 'item/fileChange/requestApproval', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('notification', { method: 'item/completed', params: { requestId: 10 } });
   eq(patching._approvals.decideCount(), 1, 'while any other notification leaves it where it was');
 
   /* A closed tab does not end the wait: the host side never needed one. */
@@ -154,72 +153,72 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   panel.dispose();
   eq([patching._approvals.decideCount(), patching.panelThreads().includes(THREAD)], [1, false],
     'closing the conversation\'s tab leaves the request owed, since this side reads it from the app-server and not from a page');
-  globalThis.__codexExtrasAppServer('answer', { id: 10 });
+  globalThis.__codexPlusAppServer('answer', { id: 10 });
 
   /* ── the chime, and the dot ── */
   const fresh = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(fresh, THREAD, provider);
+  globalThis.__codexPlusPanel(fresh, THREAD, provider);
   conversations = [{ sessionId: THREAD, state: 'working', working: true }];
   await patching.refreshPanels();
   chimes.length = 0;
-  globalThis.__codexExtrasAppServer('request', { id: 11, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('request', { id: 11, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').map((m) => m.kind), ['approval'],
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').map((m) => m.kind), ['approval'],
     'a conversation that now owes an answer chimes once, with a sound of its own');
   chimes.length = 0;
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').length, 0, 'and not again while the same request is still waiting');
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').length, 0, 'and not again while the same request is still waiting');
 
   /* The model asking the user something through a blocking input request rings the question chime, not the one for
      permission; a permission arriving with it still rings the permission chime. */
-  globalThis.__codexExtrasAppServer('answer', { id: 11 });
+  globalThis.__codexPlusAppServer('answer', { id: 11 });
   await patching.refreshPanels();
   chimes.length = 0;
-  globalThis.__codexExtrasAppServer('request', { id: 21, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: true } });
+  globalThis.__codexPlusAppServer('request', { id: 21, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: true } });
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').map((m) => m.kind), ['question'],
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').map((m) => m.kind), ['question'],
     'a blocking input request from the model rings the question chime');
   chimes.length = 0;
-  globalThis.__codexExtrasAppServer('request', { id: 22, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: true } });
-  globalThis.__codexExtrasAppServer('request', { id: 23, method: 'item/permissions/requestApproval', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('request', { id: 22, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: true } });
+  globalThis.__codexPlusAppServer('request', { id: 23, method: 'item/permissions/requestApproval', params: { threadId: THREAD } });
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').map((m) => m.kind), ['approval'],
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').map((m) => m.kind), ['approval'],
     'and a question arriving together with a request for permission rings the permission chime, once');
   chimes.length = 0;
-  globalThis.__codexExtrasAppServer('request', { id: 24, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: false } });
+  globalThis.__codexPlusAppServer('request', { id: 24, method: 'item/tool/requestUserInput', params: { threadId: THREAD, isBlocking: false } });
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').length, 0,
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').length, 0,
     'one Codex will answer by itself after its countdown rings nothing, as before');
-  for (const id of [21, 22, 23, 24]) globalThis.__codexExtrasAppServer('answer', { id });
-  globalThis.__codexExtrasAppServer('request', { id: 11, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
+  for (const id of [21, 22, 23, 24]) globalThis.__codexPlusAppServer('answer', { id });
+  globalThis.__codexPlusAppServer('request', { id: 11, method: 'item/commandExecution/requestApproval', params: { threadId: THREAD } });
   await patching.refreshPanels();
 
   /* A turn that stopped on an approval has not finished, so it must not ring the finished-turn chime. */
   chimes.length = 0;
   conversations = [{ sessionId: THREAD, state: 'prompt', working: true, decide: 1 }];
   await patching.refreshPanels();
-  eq(chimes.filter((m) => m.type === 'codex-extras-chime').length, 0,
+  eq(chimes.filter((m) => m.type === 'codex-plus-chime').length, 0,
     'a turn waiting on the user does not ring the finished-turn chime, though the state it reports is no longer working');
-  globalThis.__codexExtrasAppServer('answer', { id: 11 });
+  globalThis.__codexPlusAppServer('answer', { id: 11 });
   eq(patching.TAB_DOTS.waiting, '#ef4444', 'and the tab dot has a colour for waiting on the user, beside working and background work: Claude Code Plus\'s red');
 
   /* ── what a page reports, and which conversation it is taken to be about ── */
   const sidebarPage = {};
-  globalThis.__codexExtrasMessage(fresh.webview, { kind: 'approval', on: true }, provider);
+  globalThis.__codexPlusMessage(fresh.webview, { kind: 'approval', on: true }, provider);
   eq([patching.approvalsOf(THREAD).decide, patching._approvals.decideCount()], [1, 1],
     'a page saying a card is up is taken to be about the conversation whose panel that page belongs to');
-  globalThis.__codexExtrasMessage(fresh.webview, { kind: 'approval', on: false }, provider);
+  globalThis.__codexPlusMessage(fresh.webview, { kind: 'approval', on: false }, provider);
   eq(patching._approvals.decideCount(), 0, 'and the card going off that page ends it');
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: OTHER, following: true });
-  globalThis.__codexExtrasMessage(sidebarPage, { kind: 'approval', on: true }, provider);
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: OTHER, following: true });
+  globalThis.__codexPlusMessage(sidebarPage, { kind: 'approval', on: true }, provider);
   eq([patching.approvalsOf(OTHER).decide, patching._approvals.threads()], [1, [OTHER]],
     'a page with no panel of its own is the sidebar, so its card is about the conversation the sidebar last went to');
-  globalThis.__codexExtrasMessage(sidebarPage, { kind: 'approval', on: false }, provider);
+  globalThis.__codexPlusMessage(sidebarPage, { kind: 'approval', on: false }, provider);
   eq(patching._approvals.decideCount(), 0, 'which ends the same way');
 
   const line = patching.statusLines().filter((l) => l.startsWith('Waiting for you'))[0];
   eq(line, 'Waiting for you: nothing', 'the status command says so when nothing is waiting');
-  globalThis.__codexExtrasAppServer('request', { id: 12, method: 'item/tool/requestUserInput', params: { threadId: THREAD } });
+  globalThis.__codexPlusAppServer('request', { id: 12, method: 'item/tool/requestUserInput', params: { threadId: THREAD } });
   eq(patching.statusLines().filter((l) => l.startsWith('Waiting for you'))[0],
     `Waiting for you: ${THREAD} (0 to decide, 1 Codex will answer itself)`,
     'and tells the two kinds apart when one is Codex\'s own to answer');
@@ -238,25 +237,25 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
       status: method === 'item/started' ? 'inProgress' : 'completed', commandActions: [], aggregatedOutput: null, exitCode: null,
       durationMs: null, ...extra } } });
   chimes.length = 0;
-  globalThis.__codexExtrasAppServer('notification', cmd('item/started', 'call_bg1'));
-  globalThis.__codexExtrasAppServer('notification', cmd('item/started', 'call_fg', { source: 'agent' }));
-  globalThis.__codexExtrasAppServer('notification', { method: 'item/started', params: { threadId: THREAD, item: { type: 'agentMessage', id: 'm1' } } });
+  globalThis.__codexPlusAppServer('notification', cmd('item/started', 'call_bg1'));
+  globalThis.__codexPlusAppServer('notification', cmd('item/started', 'call_fg', { source: 'agent' }));
+  globalThis.__codexPlusAppServer('notification', { method: 'item/started', params: { threadId: THREAD, item: { type: 'agentMessage', id: 'm1' } } });
   eq(patching.runningCommands(THREAD).map((c) => [c.command, c.cwd]), [['/bin/bash -lc "sleep 120"', '/w']],
     'a command started through unified exec counts as running; one of another source and any other item do not');
   eq(patching.figuresOf({ state: 'working', context: { used: 1000, window: 258400 } }, 1).text, '1 command running',
     'and the strip leads with how many are running');
   eq(/Commands running in this window's Codex: \/bin\/bash -lc "sleep 120" \(since \d\d:\d\d:\d\d UTC/.test(patching.statusLines().join('\n')), true,
     'Show Status lists it with when it started');
-  globalThis.__codexExtrasAppServer('notification', cmd('item/completed', 'call_bg1', { exitCode: 0, durationMs: 120000 }));
+  globalThis.__codexPlusAppServer('notification', cmd('item/completed', 'call_bg1', { exitCode: 0, durationMs: 120000 }));
   eq([patching.runningCommands().length, /Commands running in this window's Codex: none/.test(patching.statusLines().join('\n'))], [0, true],
     'its item/completed ends it');
   const heardBefore = patching.heardCommand('call_fg');
   heardFor.length = 0;
-  globalThis.__codexExtrasAppServer('notification', cmd('item/completed', 'call_fg', { source: 'agent' }));
+  globalThis.__codexPlusAppServer('notification', cmd('item/completed', 'call_fg', { source: 'agent' }));
   eq([patching.heardCommand('call_bg1'), heardBefore, patching.heardCommand('call_fg'), patching.heardCommand('call_none')], [true, false, true, false],
     'this window has heard of a command it kept and of one that ended, but not of one of another source until its end');
   eq(heardFor, [THREAD], 'and the end of one of another source has its conversation drawn again, since its open call in the rollout no longer counts');
-  globalThis.__codexExtrasAppServer('notification', cmd('item/completed', 'call_fg', { source: 'agent' }));
+  globalThis.__codexPlusAppServer('notification', cmd('item/completed', 'call_fg', { source: 'agent' }));
   eq(heardFor, [THREAD], 'while the same end heard again changes nothing');
 
   /* ── the method names, against the Codex installed here ── */

@@ -13,7 +13,7 @@
  *                     conversation (test/fixtures/). A Codex release that drops one turns this red, which is the whole
  *                     point of keeping the sample: none of these elements can be found by class name, because Codex's
  *                     class names are a build's output.
- *   the page          The real file src/page/codex-extras-page.js, run in a stand-in page (test/fake-dom.js) built in
+ *   the page          The real file src/page/codex-plus-page.js, run in a stand-in page (test/fake-dom.js) built in
  *                     the shape the sample shows. What it does to that page is then read back: which element each stamp
  *                     hangs on, what it says, how many rows the list has and in what order, that the colouring is class
  *                     names and never an inline style on anything of Codex's, and that everything goes again when the
@@ -80,9 +80,9 @@ function pageUnder(root, dom) {
     posted,
     send(message) { listeners.message({ data: message }); },
     view(over = {}) {
-      this.send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
+      this.send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
     },
-    times(list) { this.send({ type: 'codex-extras-user-times', times: list }); },
+    times(list) { this.send({ type: 'codex-plus-user-times', times: list }); },
   };
 }
 
@@ -139,9 +139,9 @@ function conversation(dom, turns) {
   return { built, scroller, body };
 }
 
-const stampOf = (el) => (el.children.find((k) => k.getAttribute('data-codex-extras') === 'stamp') || null);
+const stampOf = (el) => (el.children.find((k) => k.getAttribute('data-codex-plus') === 'stamp') || null);
 const stampText = (el) => { const s = stampOf(el); return s ? s.textContent : null; };
-const ours = (dom) => dom.document.root.querySelectorAll('[data-codex-extras]');
+const ours = (dom) => dom.document.root.querySelectorAll('[data-codex-plus]');
 
 module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   /* ── the attributes, against a real sample ── */
@@ -182,7 +182,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   page.view();
 
   const [one, two, three] = made.built;
-  eq([stampOf(one.user) !== null, stampOf(one.user).getAttribute('data-codex-extras'),
+  eq([stampOf(one.user) !== null, stampOf(one.user).getAttribute('data-codex-plus'),
     stampOf(one.user) === one.user.children[0]],
   [true, 'stamp', true], 'a stamp is this script\'s own element, first inside the message it belongs to');
   eq(stampText(one.user), '22:35', 'the time Codex itself shows on the user\'s message is read and rewritten in their own zone');
@@ -209,24 +209,24 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     'a rollout time that disagrees with the clock on that message is dropped for it alone, and the clock stands');
 
   /* The list of the user's own messages. */
-  let rows = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]');
+  let rows = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]');
   eq(rows.length, 3, 'the list has one row per message of the user\'s');
   eq(rows.map((r) => r.textContent), ['22:35  rebase onto the release branch before Friday', '22:39:02  and the tests?', '22:44:30  ship it'],
     'each row is that message\'s time, two spaces and its opening words, in the order the conversation has them');
   rows[0].dispatch('mouseenter', {});
-  eq((dom.document.root.querySelectorAll('[data-codex-extras="nav-tip"]')[0] || {}).textContent.includes('rebase onto the release branch'), true,
+  eq((dom.document.root.querySelectorAll('[data-codex-plus="nav-tip"]')[0] || {}).textContent.includes('rebase onto the release branch'), true,
     'and the whole opening sentence is in the box hovering over the row shows, since a row is one line wide');
   rows[0].dispatch('mouseleave', {});
   /* The newest message is re-read on every pass, since it can still be arriving; the ones before it are not, because
      reading one walks its whole subtree and the answer no longer changes. */
   three.bubble.querySelector('span').textContent = 'ship it today';
   page.view();
-  eq(dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]')[2].textContent, '22:44:30  ship it today',
+  eq(dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]')[2].textContent, '22:44:30  ship it today',
     'the newest message\'s row follows its words while it is still arriving');
-  rows = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]');
+  rows = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]');
   rows[2].dispatch('click', { stopPropagation() {} });
   eq([three.user.scrolledIntoView, one.user.scrolledIntoView], [1, 0], 'clicking a row scrolls that message into view');
-  const rail = dom.document.root.querySelectorAll('[data-codex-extras="nav-button"]');
+  const rail = dom.document.root.querySelectorAll('[data-codex-plus="nav-button"]');
   eq(rail.length, 5, 'the rail has five controls: to the top, up, the list, down, to the bottom');
   rail[4].dispatch('click', { stopPropagation() {} });
   const wheels = () => (made.scroller.dispatched || []).filter((e) => e.type === 'wheel');
@@ -259,48 +259,48 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
    * before each, so they are drawn only while the rollout and the page agree on how many there are.
    */
   const lined = [t(22, 35, 10), t(22, 39, 2), t(22, 44, 30)];
-  page.send({ type: 'codex-extras-user-times', times: lined, compactions: [{ after: 2, at: t(22, 40, 0) }] });
-  const listBox = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]')[0].parentElement;
-  const order = listBox.children.map((k) => k.getAttribute('data-codex-extras'));
-  const rule = listBox.children.find((k) => k.getAttribute('data-codex-extras') === 'nav-rule');
+  page.send({ type: 'codex-plus-user-times', times: lined, compactions: [{ after: 2, at: t(22, 40, 0) }] });
+  const listBox = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]')[0].parentElement;
+  const order = listBox.children.map((k) => k.getAttribute('data-codex-plus'));
+  const rule = listBox.children.find((k) => k.getAttribute('data-codex-plus') === 'nav-rule');
   eq([order, rule && rule.textContent], [['nav-row', 'nav-row', 'nav-rule', 'nav-row'], 'Context compacted 22:40'],
     'a compaction goes between the messages it came between, with the time it happened');
   const landedBefore = three.user.scrolledIntoView;
   rule.dispatch('click', { stopPropagation() {} });
   eq(three.user.scrolledIntoView, landedBefore + 1, 'and clicking it goes to the first message after it');
-  page.send({ type: 'codex-extras-user-times', times: lined.slice(0, 2), compactions: [{ after: 2, at: t(22, 40, 0) }] });
-  eq(dom.document.root.querySelectorAll('[data-codex-extras="nav-rule"]').length, 0,
+  page.send({ type: 'codex-plus-user-times', times: lined.slice(0, 2), compactions: [{ after: 2, at: t(22, 40, 0) }] });
+  eq(dom.document.root.querySelectorAll('[data-codex-plus="nav-rule"]').length, 0,
     'with the rollout holding fewer messages than the page shows, no compaction is drawn rather than one in the wrong place');
-  page.send({ type: 'codex-extras-user-times', times: lined, compactions: [{ after: 3, at: t(22, 50, 0) }] });
-  const last = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]')[0].parentElement.children;
-  eq(last[last.length - 1].getAttribute('data-codex-extras'), 'nav-rule', 'one after the last message ends the list');
+  page.send({ type: 'codex-plus-user-times', times: lined, compactions: [{ after: 3, at: t(22, 50, 0) }] });
+  const last = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]')[0].parentElement.children;
+  eq(last[last.length - 1].getAttribute('data-codex-plus'), 'nav-rule', 'one after the last message ends the list');
   const jumps = made.scroller.scrolledTo.length;
   last[last.length - 1].dispatch('click', { stopPropagation() {} });
   eq(made.scroller.scrolledTo.length, jumps + 1, 'and goes to the end of the conversation, there being no message after it yet');
-  page.send({ type: 'codex-extras-user-times', times: lined, compactions: [] });
+  page.send({ type: 'codex-plus-user-times', times: lined, compactions: [] });
 
   /* The colouring: class names on Codex's elements, and the meaning of them in this script's own stylesheet. */
-  eq([one.user.className.includes('codex-extras-user-ink'), one.bubble.className.includes('codex-extras-user-edge')],
+  eq([one.user.className.includes('codex-plus-user-ink'), one.bubble.className.includes('codex-plus-user-edge')],
     [false, true], 'with no colour set only the bar is marked, and on the bubble rather than the full-width message');
   page.view({ userColor: '#90EE90' });
-  const sheet = dom.document.head.children.find((k) => k.getAttribute('data-codex-extras') === 'style');
-  eq([one.user.className.includes('codex-extras-user-ink'), !!sheet, sheet && sheet.textContent.includes('#90EE90')],
+  const sheet = dom.document.head.children.find((k) => k.getAttribute('data-codex-plus') === 'style');
+  eq([one.user.className.includes('codex-plus-user-ink'), !!sheet, sheet && sheet.textContent.includes('#90EE90')],
     [true, true, true], 'a colour marks the message and reaches the page as a rule of this script\'s own stylesheet');
   const css = (sheet && sheet.textContent) || '';
   const plain = 'body:not(.vscode-high-contrast):not(.vscode-high-contrast-light)';
   const fill = (share) => `{background-color:color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ${share}%,var(--vscode-input-background)) !important;}`;
-  eq([css.includes('.codex-extras-user-edge{border-inline-start:3px solid'),
-    css.includes(`${plain} .codex-extras-user-edge${fill(18)}`), css.includes(`${plain}.vscode-light .codex-extras-user-edge${fill(12)}`)],
+  eq([css.includes('.codex-plus-user-edge{border-inline-start:3px solid'),
+    css.includes(`${plain} .codex-plus-user-edge${fill(18)}`), css.includes(`${plain}.vscode-light .codex-plus-user-edge${fill(12)}`)],
   [true, true, true], 'the bubble with the bar is filled with the theme\'s blue mixed into the input background, 18% of it in a dark theme and 12% in a light one');
-  eq(/(^|\})\.codex-extras-user-edge\{[^}]*background/.test(css), false,
+  eq(/(^|\})\.codex-plus-user-edge\{[^}]*background/.test(css), false,
     'and the rule that applies in every theme draws only the bar, so a high contrast theme keeps Codex\'s own bubble');
-  eq(ours(dom).every((e) => !Object.keys(e.style).length || e.getAttribute('data-codex-extras') === 'nav-list'
-    || e.getAttribute('data-codex-extras') === 'nav-row'),
+  eq(ours(dom).every((e) => !Object.keys(e.style).length || e.getAttribute('data-codex-plus') === 'nav-list'
+    || e.getAttribute('data-codex-plus') === 'nav-row'),
   true, 'nothing of Codex\'s is given an inline style, and this script\'s own only where a row is shown or hidden');
   eq([one.user.style.color, one.bubble.style.color, one.bubble.style.borderInlineStart],
     [undefined, undefined, undefined], 'and Codex\'s own elements carry no colour or border of this script\'s in their style');
   page.view({ userColor: 'red; background:url(http://evil.invalid)' });
-  eq(dom.document.head.children.find((k) => k.getAttribute('data-codex-extras') === 'style').textContent.includes('evil.invalid'),
+  eq(dom.document.head.children.find((k) => k.getAttribute('data-codex-plus') === 'style').textContent.includes('evil.invalid'),
     false, 'a colour that is not a colour never reaches the stylesheet');
 
   /* The observer: on the one element the user scrolls, and not fed by this script's own writing. */
@@ -328,7 +328,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   /* Everything off: every mark and every element of this script's goes, and Codex's page is as it was. */
   page.view({ timestamps: false, navigation: false, userColor: '', userEdge: false, lowContext: false, replyFigures: false, buttons: false });
   eq([stampText(one.user), stampText(one.reply), stampText(three.user)], [null, null, null], 'the stamps go when the times go off');
-  eq(dom.document.root.querySelectorAll('[data-codex-extras="nav"]').length, 0, 'the rail and the list go when the navigation goes off');
+  eq(dom.document.root.querySelectorAll('[data-codex-plus="nav"]').length, 0, 'the rail and the list go when the navigation goes off');
   eq([one.user.className, one.bubble.className], ['', ''], 'and the class names this script put on Codex\'s elements go with them');
   eq(ours(dom).length, 0, 'nothing of this script\'s is left anywhere in the page');
   eq(dom.live().length, 0, 'and with nothing to show, the page is no longer watched');
@@ -435,7 +435,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
   const provider = { postMessageToWebview: (w, m) => posted.push(m) };
   const panel = { webview: {}, active: true, reveal() {}, onDidDispose() {}, iconPath: null };
   patching.installHooks();
-  globalThis.__codexExtrasPanel(panel, SECRETS['a thread id'], provider);
+  globalThis.__codexPlusPanel(panel, SECRETS['a thread id'], provider);
   patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
     vscode, log: () => {},
     settings: () => ({ patchCodex: 'off', chime: false, figures: false, timestamps: true, conversationNavigation: false,
@@ -444,13 +444,13 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
     context: { globalStorageUri: vscode.Uri.file(tmp('gs')) } });
   await patching.refreshPanels();
-  const view = posted.filter((m) => m.type === 'codex-extras-view').pop();
-  const whens = posted.filter((m) => m.type === 'codex-extras-user-times').pop();
+  const view = posted.filter((m) => m.type === 'codex-plus-view').pop();
+  const whens = posted.filter((m) => m.type === 'codex-plus-user-times').pop();
   eq([view && view.timestamps, view && view.navigation, view && view.userColor, view && view.userEdge],
     [true, false, 'lightgreen', true], 'a redraw sends the panel what the settings say');
   eq(whens && whens.times, [111, 222], 'and, while the times are on, when the user\'s own messages were sent');
   const lines = patching.removePatch(vscode);
-  const off = posted.filter((m) => m.type === 'codex-extras-view').pop();
+  const off = posted.filter((m) => m.type === 'codex-plus-view').pop();
   eq([off.timestamps, off.navigation, off.userEdge, off.userColor, Array.isArray(lines)], [false, false, false, '', true],
     'and taking the patch away tells the pages still running to clear everything off Codex\'s tree first');
 
@@ -472,7 +472,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
       [[`${lastYear.getFullYear()}/${md(lastYear)}\u00a022:15`, `${lastYear.getFullYear()}/${md(lastYear)}\u00a022:16`],
         [`${md(thisYear)}\u00a009:02`, `${md(thisYear)}\u00a009:03`], ['07:00', '07:01']],
       'a time of an earlier day this year starts with its month and day, one of another year with the year too, and today\'s is the clock alone');
-    eq(d2.document.root.querySelectorAll('[data-codex-extras="nav-row"]').map((r) => r.textContent.split('  ')[0]),
+    eq(d2.document.root.querySelectorAll('[data-codex-plus="nav-row"]').map((r) => r.textContent.split('  ')[0]),
       [`${lastYear.getFullYear()}/${md(lastYear)} 22:15`, `${md(thisYear)} 09:02`, '07:00'], 'and the list of messages shows each with the same date');
   }
 };

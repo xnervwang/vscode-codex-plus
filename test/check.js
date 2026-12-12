@@ -20,12 +20,12 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-if (!process.env.CODEX_EXTRAS_CHECK_CHILD) {
+if (!process.env.CODEX_PLUS_CHECK_CHILD) {
   let has = true;
   try { require('node:sqlite'); } catch (_) { has = false; }
   if (!has) {
     const r = cp.spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', __filename, ...process.argv.slice(2)],
-      { stdio: 'inherit', env: { ...process.env, CODEX_EXTRAS_CHECK_CHILD: '1' } });
+      { stdio: 'inherit', env: { ...process.env, CODEX_PLUS_CHECK_CHILD: '1' } });
     process.exit(r.status == null ? 1 : r.status);
   }
 }
@@ -39,7 +39,7 @@ const eq = (got, want, msg) => {
   const g = JSON.stringify(got), w = JSON.stringify(want);
   if (g === w) ok(msg); else bad(`${msg}: got ${g}, want ${w}`);
 };
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-extras-check-'));
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-plus-check-'));
 let n = 0;
 /** A fresh empty directory for one check, removed with the rest when the suite ends. */
 const tmp = (name = 'd') => { const d = path.join(scratch, `${++n}-${name}`); fs.mkdirSync(d, { recursive: true }); return d; };

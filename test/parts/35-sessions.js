@@ -127,7 +127,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
   let disposed = null, revealed = 0;
   const panel = { webview: {}, reveal() { revealed++; }, onDidDispose: (fn) => { disposed = fn; }, iconPath: null };
   patching.installHooks();
-  globalThis.__codexExtrasPanel(panel, ID(4), { navigateToRoute() {}, sendMessageToPanel() {} });
+  globalThis.__codexPlusPanel(panel, ID(4), { navigateToRoute() {}, sendMessageToPanel() {} });
   eq([patching.panelThreads(), patching.revealPanel(ID(4)), revealed, patching.revealPanel(ID(5))], [[ID(4)], true, 1, false],
     'the patch reports the conversations its panels show, and raises the one asked for');
   disposed();
@@ -145,7 +145,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
     patching.installHooks();
     let hear = null;
     const view = { visible: true, onDidChangeVisibility: (fn) => { hear = fn; return { dispose() {} }; } };
-    globalThis.__codexExtrasMessage({}, { kind: 'tz', timeZone: 'UTC' }, { sidebarView: view, sidebarViews: [] });
+    globalThis.__codexPlusMessage({}, { kind: 'tz', timeZone: 'UTC' }, { sidebarView: view, sidebarViews: [] });
     patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
       vscode, log: () => {}, settings: () => ({ patchCodex: 'off', chime: false, figures: false }),
       source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
@@ -153,7 +153,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
     let redraws = 0;
     patching.onSidebarChanged(() => { redraws++; });
     eq(patching.sidebarShowing(), '', 'before the sidebar has gone to any conversation it shows none');
-    globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: ID(2), following: true });
+    globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: ID(2), following: true });
     eq([patching.sidebarShowing(), redraws], [ID(2), 1], 'once it goes to one, that one is shown, and the list is told');
     view.visible = false;
     hear();

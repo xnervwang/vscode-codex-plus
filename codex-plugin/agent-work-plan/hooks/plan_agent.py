@@ -19,7 +19,7 @@ SOURCE_ID = "codex"
 # the hook's environment as PLUGIN_DATA. This is that same name spelled out, for a caller started outside a hook (the
 # MCP server, the row command run by hand). It is also the one directory the VS Code extension reads, so falling back to
 # it keeps the two halves looking at one place.
-PLUGIN_DIR_NAME = "agent-work-plan-codex-extras"
+PLUGIN_DIR_NAME = "agent-work-plan-codex-plus"
 DATA_ENV = ("PLUGIN_DATA", "CLAUDE_PLUGIN_DATA")
 
 

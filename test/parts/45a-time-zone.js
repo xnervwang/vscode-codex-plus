@@ -33,7 +33,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     globalStorageUri: vscode.Uri.file(tmp('gs')), extensionPath: root });
   try {
     eq(source.timeZone(), '', 'before Codex\'s page has said anything, the source knows no zone');
-    globalThis.__codexExtrasMessage({}, { type: 'codex-extras', kind: 'tz', timeZone: 'America/Los_Angeles' }, {});
+    globalThis.__codexPlusMessage({}, { type: 'codex-plus', kind: 'tz', timeZone: 'America/Los_Angeles' }, {});
     await new Promise((r) => setTimeout(r, 20));
     eq(source.timeZone(), 'America/Los_Angeles', 'once it has, the source answers with the zone it reported');
     if (!fs.existsSync(coreSources)) { note(`no Agent Plus checkout at ${core}, so the core's own reading of it was not run`); return; }

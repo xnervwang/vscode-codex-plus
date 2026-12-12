@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A message from another conversation on Codex's page (src/page/codex-extras-page.js markMessages): the bubble is built
+ * A message from another conversation on Codex's page (src/page/codex-plus-page.js markMessages): the bubble is built
  * as Codex draws a user message, each line a span with a <br> after it inside one paragraph, the first line the one
  * Agent Plus puts before a message (src/message-line.js).
  */
@@ -24,7 +24,7 @@ function pageUnder(root, dom) {
   return {
     posted,
     view(over = {}) {
-      listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '#90EE90', userEdge: true }, over) });
+      listeners.message({ data: Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: false, userColor: '#90EE90', userEdge: true }, over) });
     },
     send(m) { listeners.message({ data: m }); },
   };
@@ -45,8 +45,8 @@ function conversation(dom, messages) {
   dom.setBody(dom.el('body', { kids: [dom.el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn] })] }));
 }
 
-const labelOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-extras') === 'msg-label') || null;
-const hidden = (el) => el.classList.contains('codex-extras-sup-line');
+const labelOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-plus') === 'msg-label') || null;
+const hidden = (el) => el.classList.contains('codex-plus-sup-line');
 const lineFor = (title, key) => `Message from "${title}" (${key}), not from the user:`;
 
 module.exports = async ({ eq, root }) => {
@@ -61,49 +61,49 @@ module.exports = async ({ eq, root }) => {
   const page = pageUnder(root, dom);
   page.view({ displayLanguage: 'en' });
   const mine = [fromClaude, fromOpen, fromCodex, fromSup];
-  eq([mine.every((m) => m.bubble.classList.contains('codex-extras-msg')), own.bubble.classList.contains('codex-extras-msg'), almost.bubble.classList.contains('codex-extras-msg')],
+  eq([mine.every((m) => m.bubble.classList.contains('codex-plus-msg')), own.bubble.classList.contains('codex-plus-msg'), almost.bubble.classList.contains('codex-plus-msg')],
     [true, false, false], 'a bubble whose whole first line names another conversation is marked as a message from it; the user\'s own, and one only starting "Message from", are not');
-  eq([mine.every((m) => !m.anchor.classList.contains('codex-extras-user-ink') && !m.bubble.classList.contains('codex-extras-user-edge')),
-    own.anchor.classList.contains('codex-extras-user-ink'), own.bubble.classList.contains('codex-extras-user-edge')], [true, true, true],
+  eq([mine.every((m) => !m.anchor.classList.contains('codex-plus-user-ink') && !m.bubble.classList.contains('codex-plus-user-edge')),
+    own.anchor.classList.contains('codex-plus-user-ink'), own.bubble.classList.contains('codex-plus-user-edge')], [true, true, true],
   'such a message does not get the colour and bar that the user\'s own message still has');
   eq([hidden(fromClaude.spans[0]), hidden(fromClaude.brs[0]), hidden(fromClaude.spans[1]), fromClaude.p.textContent.startsWith(lineFor('Release notes', CLAUDE))],
     [true, true, false, true], 'its first line is hidden, the rest is not, and the line stays in the message');
-  eq(mine.map((m) => labelOf(m.bubble) && [labelOf(m.bubble).textContent, labelOf(m.bubble).getAttribute('data-codex-extras-kind'), m.bubble.firstChild === labelOf(m.bubble)]),
+  eq(mine.map((m) => labelOf(m.bubble) && [labelOf(m.bubble).textContent, labelOf(m.bubble).getAttribute('data-codex-plus-kind'), m.bubble.firstChild === labelOf(m.bubble)]),
     [['Message from Release notes', 'peer', true], ['Message from Migrate the parser', 'peer', true], ['Message from Nightly export', 'peer', true],
       ['Message from Night desk', 'peer', true]],
     'a label goes at the top of each, naming the sender by the line\'s title until the host answers');
   const ask = page.posted.filter((m) => m.kind === 'messageAsk').pop();
   eq(ask && ask.keys, [CLAUDE, CLAUDE.replace('8c2b', '9d3c'), CODEX, OPENCODE].sort(), 'the page asks the host about each sender once, by key');
-  page.send({ type: 'codex-extras-message-senders', senders: {
+  page.send({ type: 'codex-plus-message-senders', senders: {
     [CLAUDE]: { title: 'Release notes v2', color: 'pink', supervisor: false },
     [OPENCODE]: { title: '', color: '', supervisor: false },
     [CODEX]: { title: 'Nightly export', color: 'nonsense', supervisor: false },
     [CLAUDE.replace('8c2b', '9d3c')]: { title: 'Night desk', color: 'red', supervisor: true },
   } });
-  const bar = (m) => m.bubble.style.getPropertyValue('--codex-extras-msg-bar');
+  const bar = (m) => m.bubble.style.getPropertyValue('--codex-plus-msg-bar');
   eq([labelOf(fromClaude.bubble).textContent, bar(fromClaude), bar(fromOpen), bar(fromCodex)],
     ['Message from Release notes v2', 'var(--vscode-terminal-ansiBrightMagenta)', '', ''],
     'the host\'s title replaces the line\'s, and the bar takes the sender\'s title colour as the session list draws it; a sender with no colour, or one the page does not know, keeps the grey bar');
-  eq([labelOf(fromSup.bubble).textContent, labelOf(fromSup.bubble).getAttribute('data-codex-extras-kind'), fromSup.bubble.classList.contains('codex-extras-msg-sup'), bar(fromSup)],
+  eq([labelOf(fromSup.bubble).textContent, labelOf(fromSup.bubble).getAttribute('data-codex-plus-kind'), fromSup.bubble.classList.contains('codex-plus-msg-sup'), bar(fromSup)],
     ['Message from supervisor Night desk · not from you', 'supervisor', true, ''],
     'a message from a supervisor of this conversation has a label saying it comes from the supervisor and is not the user\'s, with the supervisor\'s purple bar rather than its title colour');
-  const sheet = dom.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-extras') === 'msg-style');
+  const sheet = dom.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-plus') === 'msg-style');
   const css = sheet ? sheet.textContent : '';
-  eq([/\.codex-extras-msg\{background-color:rgba\(128,128,128,\.12\) !important/.test(css), /body\.vscode-light \.codex-extras-msg\{background-color:rgba\(0,0,0,\.05\) !important/.test(css),
-    /body\.vscode-high-contrast \.codex-extras-msg,body\.vscode-high-contrast-light \.codex-extras-msg\{background-color:transparent !important/.test(css),
-    /border-inline-start:3px solid var\(--codex-extras-msg-bar,var\(--vscode-descriptionForeground\)\)/.test(css),
-    /\.codex-extras-msg-sup\{--codex-extras-msg-bar:#c084fc;\}/.test(css), /body\.vscode-light \.codex-extras-msg-sup,body\.vscode-high-contrast-light \.codex-extras-msg-sup\{--codex-extras-msg-bar:#7c3aed;\}/.test(css)],
+  eq([/\.codex-plus-msg\{background-color:rgba\(128,128,128,\.12\) !important/.test(css), /body\.vscode-light \.codex-plus-msg\{background-color:rgba\(0,0,0,\.05\) !important/.test(css),
+    /body\.vscode-high-contrast \.codex-plus-msg,body\.vscode-high-contrast-light \.codex-plus-msg\{background-color:transparent !important/.test(css),
+    /border-inline-start:3px solid var\(--codex-plus-msg-bar,var\(--vscode-descriptionForeground\)\)/.test(css),
+    /\.codex-plus-msg-sup\{--codex-plus-msg-bar:#c084fc;\}/.test(css), /body\.vscode-light \.codex-plus-msg-sup,body\.vscode-high-contrast-light \.codex-plus-msg-sup\{--codex-plus-msg-bar:#7c3aed;\}/.test(css)],
   [true, true, true, true, true, true],
   'the ground is grey, a lighter grey in a light theme, and absent in high contrast; the bar is 3 px, grey without a colour, and the supervisor\'s purple in each theme');
-  const name = labelOf(fromOpen.bubble).children.find((c) => c.getAttribute && c.getAttribute('data-codex-extras-msg') === 'name');
+  const name = labelOf(fromOpen.bubble).children.find((c) => c.getAttribute && c.getAttribute('data-codex-plus-msg') === 'name');
   name.dispatch('click', { preventDefault() {}, stopPropagation() {} });
-  eq(page.posted.filter((m) => m.kind === 'openConversation').pop(), { type: 'codex-extras', kind: 'openConversation', sourceId: 'opencode-plus', sessionId: 'ses_5f2c8a1b9d' },
+  eq(page.posted.filter((m) => m.kind === 'openConversation').pop(), { type: 'codex-plus', kind: 'openConversation', sourceId: 'opencode-plus', sessionId: 'ses_5f2c8a1b9d' },
     'the sender\'s name opens that conversation, by its agent and id');
   page.view({ displayLanguage: 'zh-cn', supervisorLanguage: 'auto' });
   eq([labelOf(fromClaude.bubble).textContent, labelOf(fromSup.bubble).textContent], ['来自 Release notes v2 的消息', '主管 Night desk 发来的消息 · 不是你的话'],
     'in Chinese, as the supervisor badge follows VS Code\'s display language');
   page.view({ buttons: false });
-  eq([mine.some((m) => m.bubble.classList.contains('codex-extras-msg') || labelOf(m.bubble)), hidden(fromClaude.spans[0])], [false, false],
+  eq([mine.some((m) => m.bubble.classList.contains('codex-plus-msg') || labelOf(m.bubble)), hidden(fromClaude.spans[0])], [false, false],
     'with this extension\'s page additions off, every mark and label goes and the first line shows again');
 
   /* Codex splits a line into spans and bare text at a colon followed by a letter, as in the real page:
@@ -127,18 +127,18 @@ module.exports = async ({ eq, root }) => {
   conversation(d2, [oc, both]);
   const page2 = pageUnder(root, d2);
   page2.view({ displayLanguage: 'en' });
-  eq([oc, both].map((m) => [m.bubble.classList.contains('codex-extras-msg'), labelOf(m.bubble) && labelOf(m.bubble).textContent]),
+  eq([oc, both].map((m) => [m.bubble.classList.contains('codex-plus-msg'), labelOf(m.bubble) && labelOf(m.bubble).textContent]),
     [[true, 'Message from Migrate the parser'], [true, 'Message from Migrate the parser']],
     'a first line Codex split into spans and bare text still names the sender, and the bubble gets its label');
   const kids = oc.p.childNodes;
-  eq([hidden(kids[0]), kids[1].parentNode === oc.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), oc.p.classList.contains('codex-extras-msg-bare'),
-    oc.p.style.getPropertyValue('--codex-extras-msg-size')], [true, true, true, true, false, true, '13px'],
+  eq([hidden(kids[0]), kids[1].parentNode === oc.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), oc.p.classList.contains('codex-plus-msg-bare'),
+    oc.p.style.getPropertyValue('--codex-plus-msg-size')], [true, true, true, true, false, true, '13px'],
   'its spans and the <br> are hidden; the bare text stays where Codex put it, under a paragraph with no font size that gives its other children the size it had');
-  eq([both.p.classList.contains('codex-extras-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
+  eq([both.p.classList.contains('codex-plus-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
     'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
-  const css2 = d2.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-extras') === 'msg-style').textContent;
-  eq(/\.codex-extras-msg-bare\{font-size:0 !important;\}\.codex-extras-msg-bare>:not\(\.codex-extras-sup-line\)\{font-size:var\(--codex-extras-msg-size\) !important;\}/.test(css2), true,
+  const css2 = d2.document.root.querySelectorAll('style').find((s) => s.getAttribute('data-codex-plus') === 'msg-style').textContent;
+  eq(/\.codex-plus-msg-bare\{font-size:0 !important;\}\.codex-plus-msg-bare>:not\(\.codex-plus-sup-line\)\{font-size:var\(--codex-plus-msg-size\) !important;\}/.test(css2), true,
     'the style sheet gives such a paragraph no font size and its children the size it had');
   page2.view({ buttons: false });
-  eq([oc.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
+  eq([oc.p.classList.contains('codex-plus-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
 };

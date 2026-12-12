@@ -67,10 +67,10 @@ module.exports = async ({ eq, note }) => {
   if (!installs.length) { note('no Codex installed here, so the checks were not run on a real build'); return; }
   const targets = [require('../../src/host'), require('../../src/webview-inject'), require('../../src/manifest')];
   for (const dir of installs) {
-    const pristine = (file, suffix) => fs.readFileSync(fs.existsSync(file + suffix) ? file + suffix : file, 'utf8');
-    const files = new Map([build.HOST, build.PAGE, build.MANIFEST].map((p, i) => [p, pristine(targets[i].targetFile(dir), targets[i].BACKUP_SUFFIX)]));
+    const pristine = (file, target) => fs.readFileSync(require('../fixture').shipped(file, target), 'utf8');
+    const files = new Map([build.HOST, build.PAGE, build.MANIFEST].map((p, i) => [p, pristine(targets[i].targetFile(dir), targets[i])]));
     const fold = await code.prepare(dir);
-    if (fold) files.set(path.relative(dir, fold).split(path.sep).join('/'), pristine(fold, code.BACKUP_SUFFIX));
+    if (fold) files.set(path.relative(dir, fold).split(path.sep).join('/'), pristine(fold, code));
     const lines = build.check(files);
     eq(lines.filter((l) => !l.ok).map((l) => l.text), [], `every target passes on the pristine files of ${path.basename(dir)}`);
   }

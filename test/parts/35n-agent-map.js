@@ -37,7 +37,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const reader = { threads: () => threads, wakeup: (id) => wakes.get(id) || null, goal: (id) => goals.get(id) || null };
   const states = { [ID(3)]: { state: 'working', activity: 'working', lastActiveAt: 45 } };
   const m = mapOf(A, { reader, stateOf: (id) => states[id] || null });
-  eq([m.type, m.shown, m.wakeups, m.goal], ['codex-extras-agent-map', true,
+  eq([m.type, m.shown, m.wakeups, m.goal], ['codex-plus-agent-map', true,
     [{ everyMinutes: 10, prompt: 'Keep going.', expiresMs: 9e12, paused: false, nextMs: 661000 }],
     { status: 'paused', objective: 'Ship it', tokensUsed: 1200, tokenBudget: 50000 }],
   'a conversation\'s map has its wake-up, due one interval after it last fired, and its goal with the tokens it used of its budget');
@@ -128,7 +128,7 @@ module.exports = async ({ eq, tmp, root }) => {
   let disposePanel = () => {};
   const panel = { webview: {}, active: true, reveal() {}, onDidDispose(fn) { disposePanel = fn; }, iconPath: null };
   patching.installHooks();
-  globalThis.__codexExtrasPanel(panel, A, provider);
+  globalThis.__codexPlusPanel(panel, A, provider);
   let model = mapOf(A, { reader });
   const acted = [];
   patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
@@ -136,7 +136,7 @@ module.exports = async ({ eq, tmp, root }) => {
     source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
     context: { globalStorageUri: vscode.Uri.file(tmp('gs')) },
     agentMap: (thread) => (thread === A ? model : null), agentMapAct: (thread, action, id, ask) => { acted.push(ask === undefined ? [thread, action, id] : [thread, action, id, ask]); } });
-  const maps = () => posted.filter((x) => x.type === 'codex-extras-agent-map');
+  const maps = () => posted.filter((x) => x.type === 'codex-plus-agent-map');
   await patching.refreshPanels();
   await patching.refreshPanels();
   eq([maps().length, maps()[0].goal.status], [1, 'paused'], 'a page is sent its conversation\'s map, and not again while nothing in it changed');
@@ -144,19 +144,19 @@ module.exports = async ({ eq, tmp, root }) => {
   model = mapOf(A, { reader });
   await patching.refreshPanels();
   eq([maps().length, maps()[1].goal.status], [2, 'active'], 'a change is sent on the redraw that follows it');
-  globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'tz', timeZone: 'UTC' }, provider);
   eq(maps().length, 3, 'and a page that has just loaded, which says so with its time zone, is sent it again');
   for (const action of ['pauseGoal', 'removeWakeup', 'openAgent', 'setGoal', 'deleteEverything']) {
-    globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'agentMap', action, id: action === 'openAgent' ? ID(3) : '' }, provider);
+    globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'agentMap', action, id: action === 'openAgent' ? ID(3) : '' }, provider);
   }
   await new Promise((r) => setTimeout(r, 10));
   eq(acted, [[A, 'pauseGoal', ''], [A, 'removeWakeup', ''], [A, 'openAgent', ID(3)]],
     'a button of the dialog is done for the conversation the page shows, and a word not on the list, Set Goal among them, is ignored');
   acted.length = 0;
   for (const extra of [{ pid: 4100, job: '' }, { pid: 60, job: 'abcd1234' }, { pid: '4100', job: 7 }, { pid: 4.5, job: 'x'.repeat(100) }, {}]) {
-    globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', ...extra }, provider);
+    globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'agentMap', action: 'stop', id: '', ...extra }, provider);
   }
-  globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'agentMap', action: 'clearGoal', id: '', pid: 4100, job: 'abcd1234' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'agentMap', action: 'clearGoal', id: '', pid: 4100, job: 'abcd1234' }, provider);
   await new Promise((r) => setTimeout(r, 10));
   eq(acted, [[A, 'stop', '', { pid: 4100, job: '' }], [A, 'stop', '', { pid: 60, job: 'abcd1234' }], [A, 'stop', '', { pid: 0, job: '' }],
     [A, 'stop', '', { pid: 0, job: 'x'.repeat(64) }], [A, 'stop', '', { pid: 0, job: '' }], [A, 'clearGoal', '']],

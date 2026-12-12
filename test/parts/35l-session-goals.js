@@ -63,7 +63,7 @@ module.exports = async ({ eq, tmp, root }) => {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
     sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult({ id, result: { goal: {} } }), 1); },
   };
-  globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
+  globalThis.__codexPlusMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   const run = async (cmd, ...args) => { requests.length = 0; await control.state.handlers[`codexPlus.${cmd}`](...args); await tick();
     return requests.map((r) => [r.method, r.params]); };
   const row = (t) => t.id;

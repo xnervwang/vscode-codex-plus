@@ -67,7 +67,7 @@ module.exports = async ({ eq, tmp, root }) => {
     changed({ affectsConfiguration: (k) => k === 'codexPlus' });
     eq(JSON.parse(fs.readFileSync(settingsFile, 'utf8')).onlyTheNewerBuildKnows, true,
       'once the same version is installed again over it, a settings change in that window leaves the newer build\'s settings as they are');
-    globalThis.__codexExtrasMessage({}, { type: 'codex-extras', kind: 'tz', timeZone: 'Europe/Paris' }, {});
+    globalThis.__codexPlusMessage({}, { type: 'codex-plus', kind: 'tz', timeZone: 'Europe/Paris' }, {});
     await new Promise((r) => setTimeout(r, 20));
     eq(fs.existsSync(zoneFile), false, 'and a zone its page reports is not written for the hooks either');
     const said = [];

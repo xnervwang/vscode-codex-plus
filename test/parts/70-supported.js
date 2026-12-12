@@ -21,7 +21,7 @@ const fake = require('../fake-vscode');
 const fixture = require('../fixture');
 
 /* The one attribute prefix that is ours; everything else matched in the page script is Codex's own anchor. */
-const OURS = 'data-codex-extras';
+const OURS = 'data-codex-plus';
 const ATTR = /data-[a-z0-9-]+/g;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UNRECORDED = '26.9999.99999';
@@ -65,10 +65,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     `the page code patch's rules are named in ${newest} exactly as src/page-code.js has them`);
   eq(entry.threadColumns, files.THREAD_COLUMNS,
     `the state database columns recorded for ${newest} are the ones src/codex-files.js queries`);
-  const page = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');
+  const page = fs.readFileSync(path.join(root, 'src', 'page', 'codex-plus-page.js'), 'utf8');
   const anchors = [...new Set(page.match(ATTR) || [])].filter((a) => !a.startsWith(OURS)).sort();
   eq(entry.pageAnchors, anchors,
-    `Codex's page attributes recorded for ${newest} are the ones src/page/codex-extras-page.js looks for`);
+    `Codex's page attributes recorded for ${newest} are the ones src/page/codex-plus-page.js looks for`);
 
   /* The fixture is a sample taken from one build; that build is the one the parsing was checked against. */
   const fixtures = fs.readdirSync(path.join(root, 'test', 'fixtures'));

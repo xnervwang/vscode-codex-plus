@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const codexLike = 'class P{async resolveCustomEditor(t,r,n){let o=String(t.uri);return o}}';
   const patched = codexLike.replace(edit.re, edit.to);
   const kept = vm.runInNewContext(`${patched};const panel={};new P().resolveCustomEditor({uri:'openai-codex://route/extension/panel/new#new-x'},panel,null);`
-    + 'globalThis.__codexExtrasPanelUris instanceof WeakMap?globalThis.__codexExtrasPanelUris.get(panel):null', {});
+    + 'globalThis.__codexPlusPanelUris instanceof WeakMap?globalThis.__codexPlusPanelUris.get(panel):null', {});
   eq([patched !== codexLike, kept], [true, 'openai-codex://route/extension/panel/new#new-x'],
     'the host patch keeps the URI of the panel Codex resolves, whether or not this extension is running yet');
 
@@ -62,7 +62,7 @@ module.exports = async ({ eq, tmp, root }) => {
         settings: () => ({ patchCodex: 'off', chime: false, figures: false, enabled: true, timestamps: false }) }),
       stop: () => { for (const d of context.subscriptions) { try { d.dispose(); } catch (_) { /* gone */ } } } };
   };
-  const keepUri = (panel, u) => { (globalThis.__codexExtrasPanelUris || (globalThis.__codexExtrasPanelUris = new WeakMap())).set(panel, String(u)); };
+  const keepUri = (panel, u) => { (globalThis.__codexPlusPanelUris || (globalThis.__codexPlusPanelUris = new WeakMap())).set(panel, String(u)); };
 
   /* ── the first window ── */
   let { patching } = fresh();
@@ -70,13 +70,13 @@ module.exports = async ({ eq, tmp, root }) => {
   one.start();
   const begun = panelOf('New tab'), empty = panelOf('empty New tab'), named = panelOf('named tab');
   for (const [p, u] of [[begun, NEW_URI], [empty, EMPTY_URI], [named, NAMED_URI]]) keepUri(p, u);
-  globalThis.__codexExtrasPanel(begun, null, one.provider, '/extension/panel/new');
-  globalThis.__codexExtrasPanel(empty, null, one.provider, '/extension/panel/new');
-  globalThis.__codexExtrasPanel(named, NAMED, one.provider, `/local/${NAMED}`);
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: NEW, turn: { id: TURN } } });
-  globalThis.__codexExtrasMessage(begun.webview, { type: 'codex-extras', kind: 'turnShown', turn: TURN }, one.provider);
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: LATER, turn: { id: TURN2 } } });
-  globalThis.__codexExtrasMessage(named.webview, { type: 'codex-extras', kind: 'turnShown', turn: TURN2 }, one.provider);
+  globalThis.__codexPlusPanel(begun, null, one.provider, '/extension/panel/new');
+  globalThis.__codexPlusPanel(empty, null, one.provider, '/extension/panel/new');
+  globalThis.__codexPlusPanel(named, NAMED, one.provider, `/local/${NAMED}`);
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: NEW, turn: { id: TURN } } });
+  globalThis.__codexPlusMessage(begun.webview, { type: 'codex-plus', kind: 'turnShown', turn: TURN }, one.provider);
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: LATER, turn: { id: TURN2 } } });
+  globalThis.__codexPlusMessage(named.webview, { type: 'codex-plus', kind: 'turnShown', turn: TURN2 }, one.provider);
   await patching.refreshPanels();
   eq([patching._registry.get(begun).thread, patching._registry.get(named).thread, begun.title], [NEW, LATER, 'Draft the release notes'],
     'in the first window the New tab shows the conversation begun in it, and the tab opened on a conversation the one begun after it');
@@ -90,7 +90,7 @@ module.exports = async ({ eq, tmp, root }) => {
   keepUri(backEmpty, EMPTY_URI);
   two.provider.editorPanels.set(back, { ready: false, pendingMessages: [], initialRoute: '/extension/panel/new' });
   two.provider.editorPanels.set(backEmpty, { ready: false, pendingMessages: [], initialRoute: '/extension/panel/new' });
-  globalThis.__codexExtrasProvider = two.provider;
+  globalThis.__codexPlusProvider = two.provider;
   control.setTabs([tabOf('Codex', NEW_URI), tabOf('Codex', EMPTY_URI), tabOf('Why does the export skip rows?', NAMED_URI)], 0);
   try {
     two.start();
@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(patching._registry.get(back).thread, NEW, 'the restored New tab is taken to show the conversation it showed before the reload');
     eq(two.sent.some(([n]) => n === 'restored New tab'), false,
       'its page, which Codex has not had ready yet, is not sent anywhere before Codex\'s code in it has asked anything');
-    globalThis.__codexExtrasPageRequest(back.webview, { id: 'r1', method: 'thread/start', params: {} }, 'prewarm');
+    globalThis.__codexPlusPageRequest(back.webview, { id: 'r1', method: 'thread/start', params: {} }, 'prewarm');
     eq(two.sent.filter(([n]) => n === 'restored New tab').map(([, m]) => [m.type, m.path]), [['navigate-to-route', `/local/${NEW}`]],
       'and once it has, the page, which Codex opened as a new conversation, is sent to the conversation the tab showed before the reload');
     eq([patching._registry.get(backEmpty).thread, two.sent.some(([n]) => n === 'restored empty New tab')], ['', false],
@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /* The tab opened on a conversation is resolved only when it comes to the front, after this extension has started. */
     const backNamed = panelOf('restored named tab');
     keepUri(backNamed, NAMED_URI);
-    globalThis.__codexExtrasPanel(backNamed, NAMED, two.provider, `/local/${NAMED}`);
+    globalThis.__codexPlusPanel(backNamed, NAMED, two.provider, `/local/${NAMED}`);
     await tick();
     eq([patching._registry.get(backNamed).thread, patching.nowShowing(NAMED), two.sent.filter(([n]) => n === 'restored named tab').map(([, m]) => m.path)],
       [LATER, LATER, [`/local/${LATER}`]], 'a tab opened on one conversation that showed another is sent back to the other one when Codex resolves it');
@@ -136,14 +136,14 @@ module.exports = async ({ eq, tmp, root }) => {
     await tick();
     const again = panelOf('New tab on the same URI');
     keepUri(again, NEW_URI);
-    globalThis.__codexExtrasPanel(again, null, two.provider, '/extension/panel/new');
+    globalThis.__codexPlusPanel(again, null, two.provider, '/extension/panel/new');
     await tick();
     eq([patching._registry.get(again).thread, two.sent.some(([n]) => n === 'New tab on the same URI')], ['', false],
       'once the tab is closed, what it showed is forgotten');
     for (const p of [backEmpty, backNamed, again]) if (p.dispose) p.dispose();
   } finally {
     two.stop();
-    delete globalThis.__codexExtrasProvider;
-    delete globalThis.__codexExtrasPanelUris;
+    delete globalThis.__codexPlusProvider;
+    delete globalThis.__codexPlusPanelUris;
   }
 };

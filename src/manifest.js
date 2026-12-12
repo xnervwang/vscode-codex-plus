@@ -17,15 +17,19 @@ const fs = require('fs');
 const path = require('path');
 const { applyEdits, shapesOf } = require('./edits');
 const { patchTarget } = require('./patch-target');
+const { adopting } = require('./earlier-name');
 
 const VERSION = 1;
-const ANY_MARK = 'CODEX-EXTRAS-MANIFEST v';
-const BACKUP_SUFFIX = '.codex-extras-manifest.bak';
-const TMP_SUFFIX = '.codex-extras-manifest.tmp';
+const ANY_MARK = 'CODEX-PLUS-MANIFEST v';
+const BACKUP_SUFFIX = '.codex-plus-manifest.bak';
+/* The mark and backup suffix of a build from when Codex Plus was called Codex Extras, still recognised (src/earlier-name.js). */
+const EARLIER_MARK = 'CODEX-EXTRAS-MANIFEST v';
+const EARLIER_BACKUP = '.codex-extras-manifest.bak';
+const TMP_SUFFIX = '.codex-plus-manifest.tmp';
 const CONTEXT_KEY = 'codexPlus.ownsTabBarButton';
 const WHEN = `!${CONTEXT_KEY}`;
 /* JSON has no comments, so the mark goes in an extra key of the button's menu entry. */
-const MARK_KEY = 'codexExtrasPatch';
+const MARK_KEY = 'codexPlusPatch';
 
 const EDITS = [{
   name: 'tab bar button when',
@@ -47,7 +51,7 @@ function carries(m) {
 }
 
 function patchSource(src) {
-  if (src.includes(ANY_MARK)) return { error: 'the manifest already carries a patch' };
+  if (src.includes(ANY_MARK) || src.includes(EARLIER_MARK)) return { error: 'the manifest already carries a patch' };
   let before;
   try { before = JSON.parse(src); } catch (e) { return { error: `the manifest is not JSON: ${e.message}` }; }
   const r = applyEdits(src, EDITS, 'Codex');
@@ -74,7 +78,7 @@ function touchProfile(codexExtensionPath) {
 }
 
 const target = patchTarget({
-  file: manifestFile, mark: MARK, anyMark: ANY_MARK, backupSuffix: BACKUP_SUFFIX, tmpTag: TMP_SUFFIX,
+  file: manifestFile, mark: MARK, anyMark: [ANY_MARK, EARLIER_MARK], backupSuffix: BACKUP_SUFFIX, tmpTag: TMP_SUFFIX,
   transform: patchSource, usableBackup,
   afterRestore: (dir, r) => { if (r && r.changed) touchProfile(dir); },
   say: {
@@ -84,15 +88,16 @@ const target = patchTarget({
     badBackup: 'backup is not a Codex manifest; not restored, reinstall Codex',
   },
 });
+const adopted = adopting(target, manifestFile, BACKUP_SUFFIX, EARLIER_BACKUP);
 
 function apply(dir) {
-  const r = target.apply(dir);
+  const r = adopted.apply(dir);
   if (r.changed) touchProfile(dir);
   return r;
 }
 
 /* standsAlone: applied on its own rather than all or nothing with the host and page patches, which work without it. */
 module.exports = {
-  id: 'openai.chatgpt', name: 'Codex manifest', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, MARK_KEY, WHEN, CONTEXT_KEY,
-  EDITS, patchSource, carries, status: target.status, apply, restore: target.restore, targetFile: manifestFile,
+  id: 'openai.chatgpt', name: 'Codex manifest', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, EARLIER_BACKUP, MARK_KEY, WHEN, CONTEXT_KEY,
+  EDITS, patchSource, carries, status: adopted.status, apply, restore: adopted.restore, targetFile: manifestFile,
 };

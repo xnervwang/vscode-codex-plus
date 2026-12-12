@@ -37,7 +37,7 @@ process.stdin.on('data', (d) => {
       const stage = path.dirname(path.dirname(path.dirname(msg.params.marketplacePath)));
       const plugin = path.join(stage, msg.params.pluginName);
       const version = JSON.parse(fs.readFileSync(path.join(plugin, '.codex-plugin', 'plugin.json'), 'utf8')).version;
-      const into = path.join(home, 'plugins', 'cache', 'codex-extras', msg.params.pluginName, version);
+      const into = path.join(home, 'plugins', 'cache', 'codex-plus', msg.params.pluginName, version);
       fs.rmSync(into, { recursive: true, force: true });
       fs.mkdirSync(path.dirname(into), { recursive: true });
       fs.cpSync(plugin, into, { recursive: true });
@@ -45,7 +45,7 @@ process.stdin.on('data', (d) => {
     } else if (msg.method === 'hooks/list') {
       const listed = path.join(home, 'hooks.json');
       const hooks = fs.existsSync(listed) ? JSON.parse(fs.readFileSync(listed, 'utf8')) : fs.existsSync(path.join(home, 'untrusted'))
-        ? [{ key: 'k1', pluginId: 'agent-work-plan@codex-extras', eventName: 'UserPromptSubmit', command: 'python3 x', trustStatus: 'untrusted', currentHash: 'h' }] : [];
+        ? [{ key: 'k1', pluginId: 'agent-work-plan@codex-plus', eventName: 'UserPromptSubmit', command: 'python3 x', trustStatus: 'untrusted', currentHash: 'h' }] : [];
       answer(msg.id, { data: [{ hooks }] });
     } else answer(msg.id, {});
   }
@@ -140,7 +140,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(shown(), ['Codex does not run the work plan hooks yet', 'codexPlus.trustWorkPlanHooks'],
       'with the hooks not trusted and the question dismissed, the row says so, and clicking it asks again');
 
-    const hook = (key, eventName, script, trustStatus) => ({ key, pluginId: 'agent-work-plan@codex-extras', eventName,
+    const hook = (key, eventName, script, trustStatus) => ({ key, pluginId: 'agent-work-plan@codex-plus', eventName,
       command: `python3 "/p/hooks/${script}" "/d"`, trustStatus, currentHash: `h-${key}` });
     fs.writeFileSync(path.join(codexHome, 'hooks.json'), JSON.stringify([hook('k1', 'UserPromptSubmit', 'run-event.py', 'modified'),
       hook('k2', 'PreToolUse', 'guard-work-plan.py', 'modified'), hook('k3', 'SessionStart', 'resume-work-plan.py', 'untrusted')]));
@@ -175,7 +175,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const INSTALLED = 'Codex Plus: the work plan plugin is installed, and its hooks are trusted.';
     /* With a digest that does not match, the installed copy counts as one whose files differ from this extension's,
        which activation installs again without asking. */
-    for (const d of fs.readdirSync(codexHome, { recursive: true }).map(String).filter((n) => n.endsWith('.codex-extras-digest'))) {
+    for (const d of fs.readdirSync(codexHome, { recursive: true }).map(String).filter((n) => n.endsWith('.codex-plus-digest'))) {
       fs.writeFileSync(path.join(codexHome, d), 'stale\n');
     }
     control.state.said.length = 0;

@@ -15,7 +15,7 @@
 function measure() {
   const R = (el) => { const b = el.getBoundingClientRect(); return { x0: Math.round(b.left), y0: Math.round(b.top), x1: Math.round(b.right), y1: Math.round(b.bottom) }; };
   const vis = (r) => r.x1 > r.x0 && r.y1 > r.y0 && r.x1 > 0 && r.y1 > 0 && r.x0 < innerWidth && r.y0 < innerHeight;
-  const ourMark = (e) => e.closest('[data-codex-extras]:not([data-codex-extras="stamp"])');
+  const ourMark = (e) => e.closest('[data-codex-plus]:not([data-codex-plus="stamp"])');
   const inter = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
   const shown = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0; };
   const scroller = document.querySelector('[data-app-action-timeline-scroll]');
@@ -25,8 +25,8 @@ function measure() {
     if (!sr || !scroller.contains(el)) return r;
     return { x0: Math.max(r.x0, sr.x0), y0: Math.max(r.y0, sr.y0), x1: Math.min(r.x1, sr.x1), y1: Math.min(r.y1, sr.y1) };
   };
-  const ours = [...document.querySelectorAll('[data-codex-extras]')].filter((e) => e.tagName !== 'STYLE' && shown(e))
-    .map((e) => ({ mark: e.getAttribute('data-codex-extras'), cls: String(e.getAttribute('class') || '').split(' ').filter((c) => c.startsWith('codex-extras')).join(' '),
+  const ours = [...document.querySelectorAll('[data-codex-plus]')].filter((e) => e.tagName !== 'STYLE' && shown(e))
+    .map((e) => ({ mark: e.getAttribute('data-codex-plus'), cls: String(e.getAttribute('class') || '').split(' ').filter((c) => c.startsWith('codex-plus')).join(' '),
       rect: clip(R(e), e), el: e, inFrame: !!e.closest('[data-codex-composer-root]') }))
     .filter((o) => vis(o.rect));
   const pick = (sel, label) => [...document.querySelectorAll(sel)].filter((e) => !ourMark(e) && shown(e)).map((e) => ({ label, rect: clip(R(e), e) }));
@@ -50,14 +50,14 @@ function measure() {
     }
   }
   /* What scrolls through the rail's column: each of these passes under the rail somewhere in its height. */
-  const rail = document.querySelector('.codex-extras-rail');
+  const rail = document.querySelector('.codex-plus-rail');
   const railRect = rail && shown(rail) ? R(rail) : null;
   const railColumn = [];
   if (railRect && scroller) {
-    for (const e of scroller.querySelectorAll('button, [data-user-message-bubble], .codex-extras-stamp, [data-assistant-message-sent-time]')) {
+    for (const e of scroller.querySelectorAll('button, [data-user-message-bubble], .codex-plus-stamp, [data-assistant-message-sent-time]')) {
       if (!shown(e)) continue;
       let r = R(e);
-      if (e.classList.contains('codex-extras-stamp')) {
+      if (e.classList.contains('codex-plus-stamp')) {
         const rg = document.createRange();
         rg.selectNodeContents(e);
         const tb = rg.getBoundingClientRect();
@@ -65,7 +65,7 @@ function measure() {
         r = { x0: Math.round(tb.left), y0: Math.round(tb.top), x1: Math.round(tb.right), y1: Math.round(tb.bottom) };
       } else if (ourMark(e)) continue;
       if (r.x1 > railRect.x0 && r.x0 < railRect.x1) {
-        railColumn.push({ what: e.matches('[data-user-message-bubble]') ? 'user bubble' : e.classList.contains('codex-extras-stamp') ? 'our stamp text'
+        railColumn.push({ what: e.matches('[data-user-message-bubble]') ? 'user bubble' : e.classList.contains('codex-plus-stamp') ? 'our stamp text'
           : e.matches('[data-assistant-message-sent-time]') ? 'reply sent time' : `Codex button (${String(e.getAttribute('aria-label') || '').slice(0, 30)})`,
         x0: r.x0, x1: r.x1, coveredPx: Math.min(r.x1, railRect.x1) - Math.max(r.x0, railRect.x0) });
       }
@@ -74,8 +74,8 @@ function measure() {
   /* The row below the message box: its distance from the box's frame, and whether its background shows. */
   const frame = document.querySelector('[data-codex-composer-root]');
   const fr = frame ? R(frame) : null;
-  const bar = document.querySelector('[data-codex-extras="bar"]');
-  const strip = document.querySelector('[data-codex-extras="figures"]');
+  const bar = document.querySelector('[data-codex-plus="bar"]');
+  const strip = document.querySelector('[data-codex-plus="figures"]');
   const rectOf = (e) => (e && shown(e) ? R(e) : null);
   const barRect = rectOf(bar), stripRect = rectOf(strip);
   const rgba = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(',').map((x) => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
@@ -108,11 +108,11 @@ function measure() {
     return { kind: 'text', rect: { x0: Math.floor(b.left), y0: Math.floor(b.top), x1: Math.ceil(b.right), y1: Math.ceil(b.bottom) },
       fontPx: parseFloat(getComputedStyle(el).fontSize) };
   };
-  const ourButtons = [...document.querySelectorAll('[data-codex-extras="bar-button"]')].filter(shown).map(glyph);
+  const ourButtons = [...document.querySelectorAll('[data-codex-plus="bar-button"]')].filter(shown).map(glyph);
   const codexIcons = [...document.querySelectorAll('[data-codex-composer-root] button svg')].filter((s) => shown(s) && !s.closest('[data-codex-approval-surface]')).map(R)
     .filter((r) => r.y1 > r.y0);
   /* Codex's own sent time under a reply that carries our stamp: two times for one reply when it is shown. */
-  const stamped = [...document.querySelectorAll('.codex-extras-stamp-assistant')].map((s) => s.parentElement);
+  const stamped = [...document.querySelectorAll('.codex-plus-stamp-assistant')].map((s) => s.parentElement);
   const replyTimes = stamped.map((b) => b.querySelector('[data-assistant-message-sent-time]')).filter(Boolean);
   const replyTimesShown = replyTimes.filter((t) => getComputedStyle(t).display !== 'none').length;
   /* Codex's toolbar row, and what of this script's stands in it. */
@@ -121,7 +121,7 @@ function measure() {
     const q = (sel) => frame.querySelector(sel);
     const add = q('[data-composer-navigation-target="add-context"]'), perm = q('[data-composer-navigation-target="permissions"]');
     const model = q('[data-composer-navigation-target="reasoning"]');
-    const tools = document.querySelector('[data-codex-extras="tools"]'), meter = document.querySelector('[data-codex-extras="meter"]');
+    const tools = document.querySelector('[data-codex-plus="tools"]'), meter = document.querySelector('[data-codex-plus="meter"]');
     const buttons = [...frame.querySelectorAll('button')].filter((b) => !ourMark(b) && shown(b)).map((b) => ({
       name: b.getAttribute('data-composer-navigation-target') || b.getAttribute('aria-label') || '',
       rect: R(b) })).filter((x) => vis(x.rect));
@@ -130,8 +130,8 @@ function measure() {
     const rectIf = (e) => (e && shown(e) && e.getBoundingClientRect().width > 0 ? R(e) : null);
     return { add: add && R(add), perm: perm && R(perm), model: model && R(model), buttons, meters,
       tools: rectIf(tools), toolsInRow: !!(tools && frame.contains(tools)), meter: rectIf(meter), meterInRow: !!(meter && frame.contains(meter)),
-      inLine: !!document.querySelector('[data-codex-extras="line"]'),
-      meterText: meter ? meter.textContent : '', toolTones: [...document.querySelectorAll('[data-codex-extras="bar-button"],[data-codex-extras="meter"]')]
+      inLine: !!document.querySelector('[data-codex-plus="line"]'),
+      meterText: meter ? meter.textContent : '', toolTones: [...document.querySelectorAll('[data-codex-plus="bar-button"],[data-codex-plus="meter"]')]
         .filter((b) => frame.contains(b)).map((b) => tone(b).diff) };
   })();
   return {
@@ -141,8 +141,8 @@ function measure() {
       barInView: barRect ? barRect.y1 <= innerHeight : null, stripInView: stripRect ? stripRect.y1 <= innerHeight : null },
     stripTone: tone(strip), barTone: tone(bar), ourButtons, codexIcons,
     replyTimes: { stamped: replyTimes.length, shown: replyTimesShown,
-      blocks: stamped.map((b) => ({ timed: !!b.querySelector('[data-codex-extras-timed]'), hasTime: !!(b.querySelector('.codex-extras-stamp') || {}).textContent })),
-      rule: [...document.querySelectorAll('style[data-codex-extras]')].some((s) => s.textContent.includes('codex-extras-timed')) },
+      blocks: stamped.map((b) => ({ timed: !!b.querySelector('[data-codex-plus-timed]'), hasTime: !!(b.querySelector('.codex-plus-stamp') || {}).textContent })),
+      rule: [...document.querySelectorAll('style[data-codex-plus]')].some((s) => s.textContent.includes('codex-plus-timed')) },
     stripText: strip && shown(strip) ? strip.textContent : '',
     ours: ours.map((o) => ({ mark: o.mark, cls: o.cls, rect: o.rect })), codex,
   };
@@ -156,7 +156,7 @@ const MEASURE = `(${measure.toString()})()`;
  */
 function overFloating(sel) {
   const boxes = [...document.querySelectorAll(sel)].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
-  const ours = [...document.querySelectorAll('[data-codex-extras]')].filter((e) => e.tagName !== 'STYLE' && e.getAttribute('data-codex-extras') !== 'stamp');
+  const ours = [...document.querySelectorAll('[data-codex-plus]')].filter((e) => e.tagName !== 'STYLE' && e.getAttribute('data-codex-plus') !== 'stamp');
   let sampled = 0;
   const wrong = [];
   for (const box of boxes) {
@@ -170,7 +170,7 @@ function overFloating(sel) {
           const x = x0 + ((x1 - x0) * (i + 0.5)) / 5, y = y0 + ((y1 - y0) * (j + 0.5)) / 5;
           const hit = document.elementFromPoint(x, y);
           sampled++;
-          if (!hit || !box.contains(hit)) wrong.push({ ours: o.getAttribute('data-codex-extras'), x: Math.round(x), y: Math.round(y), hitOurs: !!(hit && hit.closest('[data-codex-extras]')) });
+          if (!hit || !box.contains(hit)) wrong.push({ ours: o.getAttribute('data-codex-plus'), x: Math.round(x), y: Math.round(y), hitOurs: !!(hit && hit.closest('[data-codex-plus]')) });
         }
       }
     }

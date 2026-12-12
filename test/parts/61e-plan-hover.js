@@ -33,28 +33,28 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the page ── */
   {
     const p = page(root);
-    p.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true, meter: true });
-    p.send({ type: 'codex-extras-usage', usage: { used: 40000, window: 258400, line: 232560, model: 'gpt-test', effort: 'low' } });
-    const meter = p.q('[data-codex-extras="meter"]')[0];
-    const info = p.q('[data-codex-extras="bar-button"]')[0];
+    p.send({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true, meter: true });
+    p.send({ type: 'codex-plus-usage', usage: { used: 40000, window: 258400, line: 232560, model: 'gpt-test', effort: 'low' } });
+    const meter = p.q('[data-codex-plus="meter"]')[0];
+    const info = p.q('[data-codex-plus="bar-button"]')[0];
     eq([!!meter, info && info.getAttribute('aria-label')], [true, 'About this conversation: its thread id, the process of Codex\'s server, '
       + 'the folder it started in, its rollout and its size on disk, the model, the context in use, the tokens it used, and the token mode'],
     'the information button names the token mode, and not the work plan');
     meter.dispatch('mouseenter', {});
     const ask = p.posted.filter((m) => m.kind === 'planAsk');
     eq(ask.length, 1, 'reaching the context meter asks the host for the work plan\'s line');
-    p.send({ type: 'codex-extras-plan', text: LINE });
+    p.send({ type: 'codex-plus-plan', text: LINE });
     p.dom.runTimers();
-    const box = p.q('[data-codex-extras="context"]')[0];
+    const box = p.q('[data-codex-plus="context"]')[0];
     eq([box && box.style.display, box && box.textContent.includes(`Work plan: ${LINE}`)], ['block', true],
       'and the hover shows it as one more line, worded as the information box worded it');
     meter.dispatch('mouseleave', {});
     p.dom.runTimers();
     meter.dispatch('mouseenter', {});
     eq(p.posted.filter((m) => m.kind === 'planAsk').length, 1, 'coming back to the meter soon after asks nothing more');
-    p.send({ type: 'codex-extras-plan', text: '' });
+    p.send({ type: 'codex-plus-plan', text: '' });
     p.dom.runTimers();
-    const again = p.q('[data-codex-extras="context"]')[0];
+    const again = p.q('[data-codex-plus="context"]')[0];
     eq(!!again && /Work plan:/.test(again.textContent), false, 'with nothing injected, or the work plan off, there is no such line');
   }
 
@@ -74,10 +74,10 @@ module.exports = async ({ eq, tmp, root }) => {
   const sent = [];
   const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {} };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'planAsk' }, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'planAsk' }, provider);
   await new Promise((r) => setTimeout(r, 20));
-  const reply = sent.filter((m) => m.type === 'codex-extras-plan')[0];
+  const reply = sent.filter((m) => m.type === 'codex-plus-plan')[0];
   eq([asked, reply && reply.text], [[THREAD], LINE], 'the host answers with the line for the conversation the panel shows');
   patching._approvals.clear();
 

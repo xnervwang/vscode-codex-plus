@@ -54,8 +54,8 @@ async function run(root, tmp, { core = 'accept', trusted = true, config = {}, ta
   try { await ext.activate(context); } finally { threads.Worker = RealWorker; }
   await new Promise((r) => setTimeout(r, 300));
   let hookSettings = null;
-  try { hookSettings = JSON.parse(fs.readFileSync(path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras', 'config.json'), 'utf8')); } catch (_) { /* none */ }
-  const out = { state: control.state, registered, home, hookSettings, storage: context.globalStorageUri.fsPath, wroteSettings: fs.existsSync(path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras', 'config.json')) };
+  try { hookSettings = JSON.parse(fs.readFileSync(path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus', 'config.json'), 'utf8')); } catch (_) { /* none */ }
+  const out = { state: control.state, registered, home, hookSettings, storage: context.globalStorageUri.fsPath, wroteSettings: fs.existsSync(path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus', 'config.json')) };
   /* Asked while the extension is still up, since the lines below dispose it. */
   if (probe) out.probed = await probe({ vscode, control, home, releaseReader });
   for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
@@ -114,10 +114,10 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
         const posted = [];
         const provider = { postMessageToWebview: (w, m) => posted.push(m), sendMessageToPanel() {} };
         const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-        globalThis.__codexExtrasPanel(panel, id, provider);
-        globalThis.__codexExtrasMessage(panel.webview, { kind: 'infoAsk', id: 'i1' }, provider);
+        globalThis.__codexPlusPanel(panel, id, provider);
+        globalThis.__codexPlusMessage(panel.webview, { kind: 'infoAsk', id: 'i1' }, provider);
         await new Promise((r) => setTimeout(r, 300));
-        const rows = (posted.find((m) => m.type === 'codex-extras-info') || {}).rows || [];
+        const rows = (posted.find((m) => m.type === 'codex-plus-info') || {}).rows || [];
         return { status: control.state.log.slice(mark).join('\n'), info: rows.map((p) => `${p.label}=${p.value}`) };
       } });
     eq([/^Account: Amazon Bedrock · us-west-2 /m.test(w.probed.status), w.probed.info.includes('Account=Amazon Bedrock · us-west-2')], [true, true],
@@ -136,10 +136,10 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const waiting = await run(root, tmp, { probe: async ({ control, home }) => {
     const id = fs.readdirSync(path.join(home, 'sessions'), { recursive: true }).filter((f) => String(f).endsWith('.jsonl'))[0];
     const thread = /([0-9a-f-]{36})\.jsonl$/.exec(String(id).replace(/\\/g, '/'))[1];
-    globalThis.__codexExtrasAppServer('request', { id: 'q1', method: 'item/commandExecution/requestApproval', params: { threadId: thread } });
+    globalThis.__codexPlusAppServer('request', { id: 'q1', method: 'item/commandExecution/requestApproval', params: { threadId: thread } });
     const owed = require(path.join(root, 'src', 'patching.js')).approvalsOf(thread).decide;
     const shown = control.state.status.filter((s) => s.shown).length;
-    globalThis.__codexExtrasAppServer('answer', { id: 'q1' });
+    globalThis.__codexPlusAppServer('answer', { id: 'q1' });
     return { owed, shown };
   } });
   eq([waiting.probed.owed, waiting.probed.shown], [1, 0],
@@ -175,15 +175,15 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       const posted = [];
       const provider = { postMessageToWebview: (w, m) => posted.push(m), sendMessageToPanel() {} };
       const panel = { webview: {}, visible: true, viewColumn: 1, reveal() {}, onDidDispose() {}, iconPath: null };
-      globalThis.__codexExtrasPanel(panel, null, provider, '/extension/panel/new');
-      globalThis.__codexExtrasPageRequest(panel.webview, { id: 7, method: 'thread/start' }, 'request');
-      globalThis.__codexExtrasPageResponse(panel.webview, { id: 7, result: { thread: { id } } });
+      globalThis.__codexPlusPanel(panel, null, provider, '/extension/panel/new');
+      globalThis.__codexPlusPageRequest(panel.webview, { id: 7, method: 'thread/start' }, 'request');
+      globalThis.__codexPlusPageResponse(panel.webview, { id: 7, result: { thread: { id } } });
       await new Promise((r) => setTimeout(r, 200));
       control.setTabs([{ label: 'Codex', input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'openai-codex', authority: 'route',
         path: '/extension/panel/new' }), 'chatgpt.conversationEditor') }], 0);
-      globalThis.__codexExtrasMessage(panel.webview, { kind: 'infoAsk', id: 'i2' }, provider);
+      globalThis.__codexPlusMessage(panel.webview, { kind: 'infoAsk', id: 'i2' }, provider);
       await new Promise((r) => setTimeout(r, 300));
-      const rows = ((posted.find((m) => m.type === 'codex-extras-info') || {}).rows || []).map((p) => `${p.label}=${p.value}`);
+      const rows = ((posted.find((m) => m.type === 'codex-plus-info') || {}).rows || []).map((p) => `${p.label}=${p.value}`);
       return { id, rows, said: control.state.said.map((x) => x.message) };
     } });
     eq([w.probed.rows.includes(`Thread=${w.probed.id}`), w.probed.said.some((m) => /Bring a Codex conversation tab/.test(m))], [true, false],
@@ -276,9 +276,9 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     if (code) vm.runInNewContext(code, sandbox);
     const button = sandbox.handlers['chatgpt.openSidebar'] || (() => undefined);
     const results = [button({ scheme: 'file', path: '/w/a.ts' }, { groupId: 1 })];
-    sandbox.__codexExtrasTabBar = (args) => args.length > 0;
+    sandbox.__codexPlusTabBar = (args) => args.length > 0;
     results.push(button({ scheme: 'file', path: '/w/a.ts' }, { groupId: 1 }), button());
-    sandbox.__codexExtrasTabBar = () => { throw new Error('broken'); };
+    sandbox.__codexPlusTabBar = () => { throw new Error('broken'); };
     results.push(button({ groupId: 2 }));
     eq([!!edit, results, sandbox.calls], [true, ['sidebar', undefined, 'sidebar', 'sidebar'], [2, 0, 1]],
       'the patched command runs Codex\'s own function unless this extension takes the click: '
@@ -287,7 +287,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const fromBar = [{ scheme: 'file', path: '/w/a.ts', fsPath: '/w/a.ts' }, { groupId: 1 }];
     /* Asked while the extension is up: run() deactivates it before it returns. */
     const asked = (calls) => async ({ control }) => {
-      const take = globalThis.__codexExtrasTabBar || (() => null);
+      const take = globalThis.__codexPlusTabBar || (() => null);
       const before = control.state.commands.length;
       const took = calls.map((args) => take(args));
       await new Promise((r) => setTimeout(r, 50));
@@ -299,7 +299,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const side = await run(root, tmp, { takesRoute: true, config: { tabBarButton: 'sidebar' }, probe: asked([fromBar]) });
     const off = await run(root, tmp, { takesRoute: true, config: { enabled: false }, probe: asked([fromBar]) });
     eq([side.probed.took, off.probed.took], [[false], [false]], 'set to sidebar, or with the additions off, the click is Codex\'s own: it opens Codex\'s sidebar');
-    eq(typeof globalThis.__codexExtrasTabBar, 'undefined', 'and once this extension is deactivated a patched Codex has no one to ask, so its button is Codex\'s again');
+    eq(typeof globalThis.__codexPlusTabBar, 'undefined', 'and once this extension is deactivated a patched Codex has no one to ask, so its button is Codex\'s again');
   }
   {
     /* The group choice on its own, against the tab groups Claude Code's choice is made from. */

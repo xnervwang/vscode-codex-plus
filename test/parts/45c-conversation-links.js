@@ -124,11 +124,11 @@ module.exports = async ({ eq, tmp, root }) => {
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
   const onX = panelOf('tab on X'), onY = panelOf('tab on Y');
-  globalThis.__codexExtrasPanel(onX, X, provider, `/local/${X}`);
-  globalThis.__codexExtrasPanel(onY, Y, provider, `/local/${Y}`);
+  globalThis.__codexPlusPanel(onX, X, provider, `/local/${X}`);
+  globalThis.__codexPlusPanel(onY, Y, provider, `/local/${Y}`);
   links2.sync();
   await patching.refreshPanels();
-  const lists = (to) => sent.filter((s) => s.to === to && s.msg.type === 'codex-extras-conversations').map((s) => s.msg);
+  const lists = (to) => sent.filter((s) => s.to === to && s.msg.type === 'codex-plus-conversations').map((s) => s.msg);
   const last = (to) => lists(to).pop();
   eq([last('tab on X') && last('tab on X').on, last('tab on X') && last('tab on X').self, last('tab on X') && last('tab on X').list.length],
     [true, { sessionId: X, title: 'Fix the retry delay' }, 2], 'a page gets the list of every conversation, and which one it shows itself');
@@ -140,8 +140,8 @@ module.exports = async ({ eq, tmp, root }) => {
   core2.fire();
   eq(last('tab on X').list.length, 1, 'a change of the list reaches the open pages at once');
 
-  globalThis.__codexExtrasMessage(onX.webview, { type: 'codex-extras', kind: 'openConversation', sourceId: 'codex', sessionId: X }, provider);
-  globalThis.__codexExtrasMessage(onY.webview, { type: 'codex-extras', kind: 'openConversation', sourceId: 7, sessionId: {} }, provider);
+  globalThis.__codexPlusMessage(onX.webview, { type: 'codex-plus', kind: 'openConversation', sourceId: 'codex', sessionId: X }, provider);
+  globalThis.__codexPlusMessage(onY.webview, { type: 'codex-plus', kind: 'openConversation', sourceId: 7, sessionId: {} }, provider);
   await new Promise((r) => setTimeout(r, 20));
   eq(opened, [['agentPlus.openConversation', { sourceId: 'codex', sessionId: X, title: 'Fix the retry delay', cwd: '/w/a' }]],
     'a click on a link in a page opens that conversation through Agent Plus, and a message that names none is dropped');

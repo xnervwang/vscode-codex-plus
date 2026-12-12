@@ -29,7 +29,7 @@ async function windowWith(root, tmp, { clean = false, active = true, connected =
   vscode.window.onDidChangeWindowState = focus.event;
   fake.install(vscode);
   for (const k of Object.keys(require.cache)) if (k.startsWith(path.join(root, 'src') + path.sep)) delete require.cache[k];
-  delete globalThis.__codexExtrasProvider;
+  delete globalThis.__codexPlusProvider;
   const dir = tmp('codex');
   patchedCodex(dir, root, { clean });
   control.state.extensions.set('openai.chatgpt', { extensionPath: dir, isActive: active, packageJSON: { version: '26.1021.22027' } });
@@ -40,7 +40,7 @@ async function windowWith(root, tmp, { clean = false, active = true, connected =
     source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
     context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) } });
   await new Promise((r) => setImmediate(r));
-  if (connected) globalThis.__codexExtrasMessage({}, { kind: 'tz', timeZone: 'UTC' }, {});
+  if (connected) globalThis.__codexPlusMessage({}, { kind: 'tz', timeZone: 'UTC' }, {});
   const offers = () => control.state.said.filter((s) => /patched after this window's Codex started/.test(s.message));
   const focusOnce = async () => { focus.fire({ focused: true }); await new Promise((r) => setTimeout(r, 20)); };
   return { patching, offers, focusOnce, control, dispose: () => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } } };
@@ -74,5 +74,5 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(q.offers().length, 0, `nothing is offered when ${what}`);
     q.dispose();
   }
-  delete globalThis.__codexExtrasProvider;
+  delete globalThis.__codexPlusProvider;
 };

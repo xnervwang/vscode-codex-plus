@@ -189,7 +189,7 @@ module.exports = async ({ eq, tmp }) => {
   const provider = new Provider();
   provider.editorPanels = new Map();
   provider.postMessageToWebview = () => {};
-  globalThis.__codexExtrasMessage({ id: 'sidebar page' }, { type: 'codex-extras', kind: 'none' }, provider);
+  globalThis.__codexPlusMessage({ id: 'sidebar page' }, { type: 'codex-plus', kind: 'none' }, provider);
   const tab = panelOf('tab page');
   const other = Object.assign(panelOf('diff page'), { viewType: 'chatgpt.panel' });
   provider.editorPanels.set(tab, { ready: true, pendingMessages: [], initialRoute: `/local/${T}` });
@@ -202,7 +202,7 @@ module.exports = async ({ eq, tmp }) => {
        so only what reaches the page after it counts. */
     await new Promise((r) => setTimeout(r, 1200));
     const views = [];
-    provider.postMessageToWebview = (webview, m) => { if (webview === tab.webview && m && m.type === 'codex-extras-view') views.push(m); };
+    provider.postMessageToWebview = (webview, m) => { if (webview === tab.webview && m && m.type === 'codex-plus-view') views.push(m); };
     for (let i = 0; i < 80 && !views.length; i++) await new Promise((r) => setTimeout(r, 100));
     eq(views.length > 0, true, 'without "page messages", the view is sent again a few seconds after a page arrives');
   } finally {

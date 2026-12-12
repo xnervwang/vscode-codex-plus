@@ -230,9 +230,8 @@ module.exports = async ({ ok, bad, note, eq }) => {
   const taken = new RegExp(`(?:^|[^\\w$])(${prefix}[A-Z][\\w$]*)`, 'g');
   for (const dir of installs) {
     const file = host.targetFile(dir);
-    const backup = file + host.BACKUP_SUFFIX;
-    const text = fs.readFileSync(fs.existsSync(backup) ? backup : file, 'utf8');
-    if (text.includes(host.ANY_MARK)) { note(`${path.basename(dir)}: patched with no clean backup, so its own names were not read`); continue; }
+    const text = fs.readFileSync(require('../fixture').shipped(file, host), 'utf8');
+    if (host.carriesMark(text)) { note(`${path.basename(dir)}: patched with no clean backup, so its own names were not read`); continue; }
     const uses = [...new Set([...text.matchAll(taken)].map((m) => m[1]))];
     eq(uses, [], `${path.basename(dir)}: Codex's own bundle has no name starting with ${prefix}`);
   }
@@ -253,12 +252,12 @@ module.exports = async ({ ok, bad, note, eq }) => {
     box.globalThis = box;
     try {
       const cmd = vm.runInContext(`${r.out};C.cmd`, box);
-      box.__codexExtrasTabBar = (a) => a.length === 2;
+      box.__codexPlusTabBar = (a) => a.length === 2;
       const asTab = cmd('openai-codex://route/x', 1);
       const plain = cmd();
-      box.__codexExtrasTabBar = () => { throw new Error('x'); };
+      box.__codexPlusTabBar = () => { throw new Error('x'); };
       const faulty = cmd('y');
-      delete box.__codexExtrasTabBar;
+      delete box.__codexPlusTabBar;
       const none = cmd('z');
       tabBarRuns[fn] = JSON.stringify([asTab === undefined, plain, faulty, none, box.calls]);
     } catch (err) { tabBarRuns[fn] = `threw ${err.message}`; }
@@ -278,7 +277,7 @@ module.exports = async ({ ok, bad, note, eq }) => {
     const got = [], heard = [];
     const box = vm.createContext({ Symbol, Set, Map });
     box.globalThis = box;
-    box.__codexExtrasBroadcast = (method, params) => got.push([params.conversationId, params.following]);
+    box.__codexPlusBroadcast = (method, params) => got.push([params.conversationId, params.following]);
     try {
       const s = vm.runInContext(`${r.out};const s=new S();s.interests=new Map();s`, box);
       const one = s.retainActiveConversation('t-1', (on) => heard.push(on));

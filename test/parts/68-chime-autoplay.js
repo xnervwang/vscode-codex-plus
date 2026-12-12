@@ -40,7 +40,7 @@ function page(root, { state = 'suspended', resumes = 'resolve', chimeOn = true }
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, AudioContext };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const send = (m) => listeners.message({ data: m });
-  const view = (chime) => send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true, chime });
+  const view = (chime) => send({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true, chime });
   view(chimeOn);
   const reports = () => posted.filter((m) => m && m.kind === 'chime').map((m) => [m.sound, m.state]);
   return { dom, tones, made, posted, reports, send, view, q: (sel) => dom.document.root.querySelectorAll(sel) };
@@ -49,18 +49,18 @@ function page(root, { state = 'suspended', resumes = 'resolve', chimeOn = true }
 module.exports = async ({ eq, root, tmp }) => {
   {
     const p = page(root, { state: 'suspended', resumes: 'resolve' });
-    p.send({ type: 'codex-extras-chime', kind: 'done' });
+    p.send({ type: 'codex-plus-chime', kind: 'done' });
     eq([p.tones.length, p.made.length && p.made[0].resumed], [0, 1], 'a suspended context is resumed before a chime, and nothing plays until it has');
     await settle();
     eq(p.tones, [880, 1174], 'and the chime plays once it is running');
-    p.send({ type: 'codex-extras-chime', kind: 'question' });
+    p.send({ type: 'codex-plus-chime', kind: 'question' });
     await settle();
     eq([p.made.length, p.tones.slice(2)], [1, [1174, 880]], 'the next chime uses the same context');
     eq(p.reports(), [['done', 'running']], 'the page tells the host about its first chime and not about the ones after it that played');
   }
   {
     const p = page(root, { state: 'suspended', resumes: 'never' });
-    p.send({ type: 'codex-extras-chime', kind: 'approval' });
+    p.send({ type: 'codex-plus-chime', kind: 'approval' });
     await settle();
     p.dom.runTimers();
     await settle();
@@ -76,7 +76,7 @@ module.exports = async ({ eq, root, tmp }) => {
   }
   {
     const p = page(root, { state: 'running', chimeOn: false });
-    const chimes = () => p.q('[data-codex-extras="bar-button"]')[1];
+    const chimes = () => p.q('[data-codex-plus="bar-button"]')[1];
     chimes().dispatch('click', { stopPropagation() {} });
     eq(p.posted.filter((m) => m && m.kind === 'toggleChime').length, 1, 'the Chimes button asks the host to switch the setting');
     p.view(true);
@@ -102,9 +102,9 @@ module.exports = async ({ eq, root, tmp }) => {
       source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => [], logo: null },
       context: { globalStorageUri: vscode.Uri.file(tmp('gs-chime2')) } });
     const webview = {};
-    globalThis.__codexExtrasMessage(webview, { kind: 'chime', sound: 'done', state: 'running' });
-    globalThis.__codexExtrasMessage(webview, { kind: 'chime', sound: 'approval', state: 'suspended' });
-    globalThis.__codexExtrasMessage(webview, { kind: 'chime', sound: '<b>x</b>', state: 'whatever the page says' });
+    globalThis.__codexPlusMessage(webview, { kind: 'chime', sound: 'done', state: 'running' });
+    globalThis.__codexPlusMessage(webview, { kind: 'chime', sound: 'approval', state: 'suspended' });
+    globalThis.__codexPlusMessage(webview, { kind: 'chime', sound: '<b>x</b>', state: 'whatever the page says' });
     eq(lines.filter((l) => /^chime /.test(l)), ['chime done: the audio context is running', 'chime approval: the audio context is suspended, so nothing was heard',
       'chime other: the audio context is in a state this extension does not know, so nothing may have been heard'],
     'each report becomes one line in the output panel, naming only words of its own vocabulary');

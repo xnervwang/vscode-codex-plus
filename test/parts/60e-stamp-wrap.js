@@ -46,15 +46,15 @@ module.exports = async ({ eq, root }) => {
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 600 }, kids: [
     turnEl(T1, u1, r1), turnEl(T2, u2, r2)] })] }));
   const page = pageUnder(root, dom);
-  page.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true });
-  page.send({ type: 'codex-extras-user-times', times: null, compactions: [],
+  page.send({ type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true });
+  page.send({ type: 'codex-plus-user-times', times: null, compactions: [],
     turns: { [T1]: 'ctx 12% · gpt-x low', [T2]: 'ctx 33% · gpt-6.1-sol high · skills web-fetching, disk-cleanup' },
     turnTimes: { [T1]: { u: [at(22, 35, 1)], r: [at(22, 35, 9)], d: 9400 }, [T2]: { u: [at(22, 36, 0)], r: [at(22, 36, 5)], d: 5200 } } });
 
   /* ── where a stamp may wrap ── */
-  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-extras') === 'stamp') || null;
+  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-plus') === 'stamp') || null;
   const said = (host) => { const s = stamp(host); return s ? s.textContent : null; };
-  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-extras-figures') : null; };
+  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-plus-figures') : null; };
   eq([said(u1), said(r1)], [`${pre}${NB}22:35:01`, `${pre}${NB}22:35:09`],
     'a stamp from another day keeps its date and its time together with a no-break space');
   eq(line(r1), `  9s${SEP}ctx${NB}12%${SEP}gpt-${J}x${NB}low`,
@@ -62,13 +62,13 @@ module.exports = async ({ eq, root }) => {
       + 'stay whole, a word joiner after each hyphen keeping the browser from breaking there');
   eq(line(r2), `  5s${SEP}ctx${NB}33%${SEP}gpt-${J}6.1-${J}sol${NB}high${SEP}skills${NB}web-${J}fetching, disk-${J}cleanup`,
     'a list of skills can also break between two of them, so a long one does not have to break inside a name');
-  const sheet = () => (dom.document.head.children.find((k) => k.getAttribute('data-codex-extras') === 'style') || {}).textContent || '';
-  eq(/\.codex-extras-stamp\{[^}]*white-space:normal;overflow-wrap:anywhere;/.test(sheet()), true,
+  const sheet = () => (dom.document.head.children.find((k) => k.getAttribute('data-codex-plus') === 'style') || {}).textContent || '';
+  eq(/\.codex-plus-stamp\{[^}]*white-space:normal;overflow-wrap:anywhere;/.test(sheet()), true,
     'the stamp wraps at those spaces, with white-space normal, so the two spaces after the time are not kept as they would be under '
       + 'a pre-wrap message, and breaks inside a part only when that part alone is wider than the column');
 
   /* ── the rail's list ── */
-  const rows = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]');
+  const rows = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]');
   const time = (r) => r.children[0] || null;
   eq(rows.map((r) => r.textContent), [`${pre} 22:35:01  ${LONG.slice(0, 44)}\u2026`, `${pre} 22:36:00  and a short one`],
     'a row is its time, two spaces and its words, and words cut at 44 characters end in an ellipsis');

@@ -10,7 +10,7 @@
  *   node build/plan-health.js [--days N] [--home <CODEX_HOME>] [--json]
  *
  * Run it before and after a change with the same --days. It counts, in the plans under
- * <CODEX_HOME>/plugins/data/agent-work-plan-codex-extras:
+ * <CODEX_HOME>/plugins/data/agent-work-plan-codex-plus:
  *
  *   - `doing` rows in a conversation that is not running a turn right now, and how long they have said `doing`;
  *   - `waiting` rows that do not say who they wait on;

@@ -31,7 +31,7 @@ module.exports = async ({ eq, root }) => {
   const win = { acquireVsCodeApi: () => ({ postMessage() {} }), addEventListener: (t, fn) => { listeners[t] = fn; },
     location: { pathname: '/index.html', hash: '' }, innerWidth: W, innerHeight: H };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
-  listeners.message({ data: { type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true } });
+  listeners.message({ data: { type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true } });
   const q = (sel) => dom.document.root.querySelectorAll(sel);
   const px = (v) => (v === undefined ? null : parseFloat(v));
   const overlaps = (box, r) => {
@@ -40,11 +40,11 @@ module.exports = async ({ eq, root }) => {
   };
 
   /* ── a label ── */
-  const rail = q('[data-codex-extras="nav-button"]');
+  const rail = q('[data-codex-plus="nav-button"]');
   const label = (button, rect) => {
     button.rect = rect;
     button.dispatch('mouseenter', {});
-    const box = q('[data-codex-extras="label"]')[0];
+    const box = q('[data-codex-plus="label"]')[0];
     button.dispatch('mouseleave', {});
     return box;
   };
@@ -58,13 +58,13 @@ module.exports = async ({ eq, root }) => {
     'with no room above, it goes below the control, kept inside the page, and does not cover it');
 
   /* ── a row's preview in a narrow page ── */
-  const panel = q('[data-codex-extras="nav-list"]')[0];
+  const panel = q('[data-codex-plus="nav-list"]')[0];
   panel.rect = { top: 8, left: 60, width: 280, height: 740 };
-  const rows = q('[data-codex-extras="nav-row"]');
+  const rows = q('[data-codex-plus="nav-row"]');
   const tip = (row, rect) => {
     row.rect = rect;
     row.dispatch('mouseenter', {});
-    const box = q('[data-codex-extras="nav-tip"]')[0];
+    const box = q('[data-codex-plus="nav-tip"]')[0];
     row.dispatch('mouseleave', {});
     return box;
   };

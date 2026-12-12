@@ -35,12 +35,12 @@ module.exports = async ({ eq, root }) => {
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 600 }, kids: [
     turnEl(T1, userEl('first'), r1), turnEl(T2, userEl('second'), r2), turnEl(T3, userEl('third'), r3, true)] })] }));
   const page = pageUnder(root, dom);
-  page.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true });
-  page.send({ type: 'codex-extras-user-times', times: null, compactions: [], turns: {},
+  page.send({ type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true });
+  page.send({ type: 'codex-plus-user-times', times: null, compactions: [], turns: {},
     turnTimes: { [T1]: { u: [at(9, 2, 11)], r: [at(9, 2, 40)], d: 29000 }, [T2]: { u: [at(9, 4, 17)], r: [at(9, 4, 30), at(9, 5, 2)], d: 45000 },
       [T3]: { u: [at(9, 7, 0)], r: [at(9, 7, 20), at(9, 7, 41), at(9, 8, 2)], d: 62000 } } });
 
-  const said = (host) => { const s = host.children.find((k) => k.getAttribute('data-codex-extras') === 'stamp'); return s ? s.textContent : ''; };
+  const said = (host) => { const s = host.children.find((k) => k.getAttribute('data-codex-plus') === 'stamp'); return s ? s.textContent : ''; };
   eq(said(r1), '09:02:40', 'a reply with no time of Codex\'s takes the rollout\'s, the one reply of its turn');
   eq(said(r2), '', 'and a reply whose turn the rollout holds a different number of replies for gets none, rather than one that may be another\'s');
   eq(said(r3), '09:08:02', 'unless Codex\'s Worked for has folded the turn\'s earlier replies away: the reply shown takes the turn\'s last reply time');

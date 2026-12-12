@@ -7,7 +7,7 @@
  * Loading a Codex page again when Codex has replaced it with its recovery page ("ChatGPT hit a snag") because one of
  * its own modules failed to load, or with its "Codex could not start" because the page did not report itself ready
  * within 30 seconds of getting its html. The page script reports the first (lookForBroken in
- * src/page/codex-extras-page.js), and src/patching.js sees Codex set the second (watchGaveUp) and passes on the html
+ * src/page/codex-plus-page.js), and src/patching.js sees Codex set the second (watchGaveUp) and passes on the html
  * Codex replaced. The browser keeps a failed module load for the rest of the page's life, so only a new page brings the
  * conversation back, and a reload from inside the page leaves VS Code's empty placeholder. Setting the webview's html
  * again from here is what builds a new page in place: the tab keeps its position, nothing else comes to the front, and

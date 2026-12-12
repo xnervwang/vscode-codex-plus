@@ -7,7 +7,7 @@
  * src/settings-table.js, the table of what settings() hands over. settings(), the redraw of the open pages when a
  * setting changes, and viewOf in src/patching.js are made from it. The checks hold each of them to the table, and the
  * table to what cannot be made from it: package.json's declarations, and the page script's own reading of the view
- * message (src/page/codex-extras-page.js).
+ * message (src/page/codex-plus-page.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -113,9 +113,9 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* The page script's own defaults, and the object it makes of a view message: two object literals there, which hold
      nothing but the fields. */
-  const script = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');
+  const script = fs.readFileSync(path.join(root, 'src', 'page', 'codex-plus-page.js'), 'utf8');
   const defaults = /\bvar view = (\{[^}]*\});/.exec(script);
-  const reading = /m\.type === 'codex-extras-view'\) \{[^]*?\bview = (\{[^}]*\});/.exec(script);
+  const reading = /m\.type === 'codex-plus-view'\) \{[^]*?\bview = (\{[^}]*\});/.exec(script);
   eq([!!defaults, !!reading], [true, true], 'the page\'s defaults and its reading of the view message are found in the page script');
   if (!defaults || !reading) return;
   eq(sorted(vm.runInNewContext(`(${defaults[1]})`)), sorted(withoutType(unset)),

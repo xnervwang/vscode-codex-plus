@@ -180,7 +180,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const relayDir = path.join(data, 'relay');
   const ocPlans = tmp('sup-oc-plans');
   const codexHome = tmp('sup-codex');
-  const plans = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+  const plans = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
   fs.mkdirSync(plans, { recursive: true });
   const shared = tmp('sup-shared');
   const ocPlan = path.join(ocPlans, 'ses_Docs01.json');

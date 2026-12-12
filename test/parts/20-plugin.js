@@ -35,7 +35,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const logoFile = path.join(plugin, ...logo.split('/'));
   eq([/^\.\/assets\/[^/]+\.png$/.test(logo), fs.existsSync(logoFile) && fs.readFileSync(logoFile).subarray(1, 4).toString('latin1')], [true, 'PNG'],
     'the plugin names a PNG logo in its assets folder');
-  eq(install.DATA_DIR, 'agent-work-plan-codex-extras', 'the data directory is <plugin>-<marketplace>, as Codex names it');
+  eq(install.DATA_DIR, 'agent-work-plan-codex-plus', 'the data directory is <plugin>-<marketplace>, as Codex names it');
 
   // Before an uninstall the plans are copied out; when that fails, nothing is removed.
   const noPlans = tmp('no-plans');

@@ -24,7 +24,7 @@ Before one exists nothing is injected at all, so for the first row the path has 
 id in every shell command's environment:
 
 ```bash
-echo "${CODEX_HOME:-$HOME/.codex}/plugins/data/agent-work-plan-codex-extras/$CODEX_THREAD_ID.json"
+echo "${CODEX_HOME:-$HOME/.codex}/plugins/data/agent-work-plan-codex-plus/$CODEX_THREAD_ID.json"
 ```
 
 One file per conversation, named by its thread id, in the directory Codex gives this plugin. That directory's

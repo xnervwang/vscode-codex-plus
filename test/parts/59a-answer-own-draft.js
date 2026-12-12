@@ -47,13 +47,13 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the page ── */
   {
     const p = page(root, { holds: ANSWER.replace(', and', ',\n and'), onKey: (e, el) => { if (e.key === 'Enter') el.textContent = ''; } });
-    p.send({ type: 'codex-extras-answer', id: 'own-1', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'own-1', text: ANSWER });
     eq([(p.settle() || {}).outcome, (p.editor.dispatched || []).length, p.editor.textContent.length > 0], ['occupied', 0, true],
       'a draft of the user\'s own that reads like the answer is left in the box, unsent, and reported as occupied');
   }
   {
     const p = page(root, { onKey: (e, el) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) el.textContent = 'and something I typed meanwhile'; } });
-    p.send({ type: 'codex-extras-answer', id: 'own-2', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'own-2', text: ANSWER });
     p.dom.runTimers();
     p.editor.textContent = ANSWER;
     const r = p.settle();
@@ -79,15 +79,15 @@ module.exports = async ({ eq, tmp, root }) => {
     sendMessageToPanel: (p, msg) => order.push(msg.type),
     navigateToRoute() {},
     postMessageToWebview: (webview, msg) => {
-      if (msg.type !== 'codex-extras-answer') return;
+      if (msg.type !== 'codex-plus-answer') return;
       order.push(msg.type);
-      setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: says }, provider));
+      setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'answer', id: msg.id, outcome: says }, provider));
     },
   };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   const r = await patching.deliver(THREAD, ANSWER, { waitMs: 500 });
-  eq([r.outcome, order], ['submitted', ['codex-extras-answer', 'navigate-to-route']],
+  eq([r.outcome, order], ['submitted', ['codex-plus-answer', 'navigate-to-route']],
     'the page is told an answer is coming before Codex is asked to put it in the box, so it sees the box as it was');
   says = 'changed';
   eq((await patching.deliver(THREAD, ANSWER, { waitMs: 500 })).outcome, 'uncertain', 'and a box that changed under the Enter is uncertain');

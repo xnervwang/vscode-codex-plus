@@ -35,7 +35,7 @@ function page(root, { meter = '', composerTop = 600 } = {}) {
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, AudioContext };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const send = (m) => listeners.message({ data: m });
-  send({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true });
+  send({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true });
   return { dom, tones, send, q: (sel) => dom.document.root.querySelectorAll(sel) };
 }
 
@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root }) => {
       source: { onDidChangeConversations: () => ({ dispose() {} }), _focus() {}, listConversations: async () => conversations, logo: null },
       context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) } });
     const panel = { webview: {}, title: 'Codex', reveal() {}, onDidDispose() {}, iconPath: null };
-    globalThis.__codexExtrasPanel(panel, THREAD, { postMessageToWebview() {}, sendMessageToPanel() {} });
+    globalThis.__codexPlusPanel(panel, THREAD, { postMessageToWebview() {}, sendMessageToPanel() {} });
     await patching.refreshPanels();
     eq(panel.title, 'Fix the flaky retry test', 'a Codex tab is titled by its conversation rather than staying "Codex"');
     conversations = [{ ...conversations[0], title: 'x'.repeat(250) }];
@@ -75,26 +75,26 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ── the page ── */
   const p = page(root, { meter: 'Context usage: 82%' });
-  const at = (kind) => { p.tones.length = 0; p.tones.peak = 0; p.send({ type: 'codex-extras-chime', kind }); return p.tones.map((t) => t.f); };
+  const at = (kind) => { p.tones.length = 0; p.tones.peak = 0; p.send({ type: 'codex-plus-chime', kind }); return p.tones.map((t) => t.f); };
   eq([at('done'), at('approval'), at('question'), p.tones.peak], [[880, 1174], [880, 880, 880], [1174, 880], 0.05],
     'the three chimes are Claude Code Plus\' own: rising when a turn ends, three equal notes for a permission, falling for a question, at its volume');
 
-  p.send({ type: 'codex-extras-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 65000 });
-  const strip = p.q('[data-codex-extras="figures"]')[0];
+  p.send({ type: 'codex-plus-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 65000 });
+  const strip = p.q('[data-codex-plus="figures"]')[0];
   // A start 65 s back lands on the previous day for the first 65 s after midnight, and the stamp then leads with the date.
   eq([!!strip && /^exec_command running for 1m(\d+s)? \(since (?:(?:\d{4}\/)?\d\d\/\d\d )?\d\d:\d\d:\d\d\)$/.test(strip.textContent), strip && /z-index:25;/.test(strip.style.cssText)],
     [true, true], 'the corner strip says which tool call is running, for how long and since when, and sits under Codex\'s overlays');
 
-  const css = (p.q('[data-codex-extras="style"]')[0] || {}).textContent || '';
-  eq([/\.codex-extras-rail\{[^}]*z-index:25;/.test(css), /\.codex-extras-panel\{[^}]*z-index:26;/.test(css)], [true, true],
+  const css = (p.q('[data-codex-plus="style"]')[0] || {}).textContent || '';
+  eq([/\.codex-plus-rail\{[^}]*z-index:25;/.test(css), /\.codex-plus-panel\{[^}]*z-index:26;/.test(css)], [true, true],
     'the rail and its list sit at 25 and 26, above Codex\'s content and below its lowest overlay layer, z-30');
-  p.q('[data-codex-extras="nav-button"]')[2].dispatch('click', { stopPropagation() {} });
-  const list = p.q('[data-codex-extras="nav-list"]')[0];
+  p.q('[data-codex-plus="nav-button"]')[2].dispatch('click', { stopPropagation() {} });
+  const list = p.q('[data-codex-plus="nav-list"]')[0];
   eq([list && list.style.display, list && list.style.maxHeight], ['block', '584px'],
     'the list, once opened, stops above the message box, measured at that moment');
 
-  eq([/\.codex-extras-ctx-low\{outline:1px solid [^}]*border-radius:4px;/.test(css), p.q('.codex-extras-ctx-low').length], [true, 1],
+  eq([/\.codex-plus-ctx-low\{outline:1px solid [^}]*border-radius:4px;/.test(css), p.q('.codex-plus-ctx-low').length], [true, 1],
     'at 82% used the meter is outlined, 1px with rounded corners as Claude Code Plus draws it');
   const below = page(root, { meter: 'Context usage: 79%' });
-  eq(below.q('.codex-extras-ctx-low').length, 0, 'and at 79% it is not: the threshold is 15 points before Codex compacts, at about 94.7% on that meter');
+  eq(below.q('.codex-plus-ctx-low').length, 0, 'and at 79% it is not: the threshold is 15 points before Codex compacts, at about 94.7% on that meter');
 };

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Codex's recovery page, which its error boundary draws in place of a page when a module fails to load: the page script
- * reports it once (src/page/codex-extras-page.js lookForBroken), and the host builds a new page in its place
+ * reports it once (src/page/codex-plus-page.js lookForBroken), and the host builds a new page in its place
  * (src/broken-pages.js).
  */
 const path = require('path');

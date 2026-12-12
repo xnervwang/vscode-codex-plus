@@ -43,8 +43,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const originals = [['a stand-in manifest', STAND_IN]];
   for (const dir of codexManifests()) {
     const file = manifest.targetFile(dir);
-    const backup = file + manifest.BACKUP_SUFFIX;
-    originals.push([path.basename(dir), fs.readFileSync(fs.existsSync(backup) ? backup : file, 'utf8')]);
+    originals.push([path.basename(dir), fs.readFileSync(require('../fixture').shipped(file, manifest), 'utf8')]);
   }
   if (originals.length === 1) note('no Codex is installed here; the manifest patch is checked on the stand-in alone');
 

@@ -10,7 +10,7 @@
  * every question tool name in its page. It unpacks those files into a temporary folder and installs nothing.
  *
  *   node test/against-latest.js            the newest release
- *   CODEX_EXTRAS_PRERELEASE=1 node ...     the newest version, pre-releases included
+ *   CODEX_PLUS_PRERELEASE=1 node ...     the newest version, pre-releases included
  *
  * Exits 1 if an edit does not match exactly once, the result does not parse, the downloaded build already contains a
  * name that starts with the host edits' prefix (LOCAL_PREFIX in src/host.js) followed by an upper-case letter, or a
@@ -30,7 +30,7 @@ const { codexBinary } = require('../src/appserver');
 
 const QUERY_URL = 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery';
 const EXTENSION_ID = 'openai.chatgpt';
-const PLATFORM = process.env.CODEX_EXTRAS_TARGET_PLATFORM || 'linux-x64';
+const PLATFORM = process.env.CODEX_PLUS_TARGET_PLATFORM || 'linux-x64';
 
 async function fetchRetrying(url, init) {
   let err;
@@ -59,7 +59,7 @@ async function newest() {
   if (!res.ok) throw new Error(`marketplace query returned ${res.status}`);
   const body = await res.json();
   const ext = body.results[0].extensions[0];
-  const wantPre = !!process.env.CODEX_EXTRAS_PRERELEASE;
+  const wantPre = !!process.env.CODEX_PLUS_PRERELEASE;
   const version = (ext.versions || []).find((v) => v.targetPlatform === PLATFORM && (wantPre || !isPre(v)));
   if (!version) throw new Error(`no ${PLATFORM} package among the published versions`);
   const asset = (version.files || []).find((f) => f.assetType.indexOf('VSIXPackage') !== -1);
@@ -69,7 +69,7 @@ async function newest() {
 (async () => {
   const { version, url, pre } = await newest();
   console.log(`${EXTENSION_ID} ${version}${pre ? ' (pre-release)' : ''} for ${PLATFORM}`);
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-extras-latest-'));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-plus-latest-'));
   let failed = 0;
   try {
     const res = await fetchRetrying(url);

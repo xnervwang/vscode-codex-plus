@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Links in Codex's page to the other conversations a reply names (codexPlus.conversationLinks). The page script finds
- * the names and draws the links (src/page/codex-extras-page.js); this side gives it the conversations to look for and
+ * the names and draws the links (src/page/codex-plus-page.js); this side gives it the conversations to look for and
  * opens the conversation behind a clicked link.
  *
  * The list holds every agent's conversations; Agent Plus provides it as allConversations, described in its

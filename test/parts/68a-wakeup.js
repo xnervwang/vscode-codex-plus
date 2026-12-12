@@ -150,7 +150,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       fs.mkdirSync(plans, { recursive: true });
       fs.writeFileSync(path.join(plans, `${A}.wakeup`), JSON.stringify({ thread: A, everyMinutes: 5, prompt: 'p', setAt: Date.now() / 1000,
         expiresAt: Date.now() / 1000 + 86400 }));
-      globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: A, turn: { status: 'interrupted' } } });
+      globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: A, turn: { status: 'interrupted' } } });
       await new Promise((r) => setTimeout(r, 50));
       const st = (() => { try { return JSON.parse(fs.readFileSync(path.join(plans, `${A}.woke`), 'utf8')); } catch (_) { return {}; } })();
       eq(!!st.pausedAt, true, 'a turn the user stops, heard through the patch, pauses its conversation\'s wake-up');
@@ -164,7 +164,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   const py = python();
   if (!py) { note('no Python 3.7+ here: the wake-up tools were not run'); return; }
   const home = tmp('wake-home');
-  const data = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras');
+  const data = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus');
   const call = (args, name) => {
     const msgs = [{ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, { jsonrpc: '2.0', id: 2, method: 'tools/list' },
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name, arguments: args } }];

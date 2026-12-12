@@ -175,9 +175,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
   const onX = panelOf('tab on X'), onY = panelOf('tab on Y'), fresh = panelOf('new tab');
-  globalThis.__codexExtrasPanel(onX, X, provider, `/local/${X}`);
-  globalThis.__codexExtrasPanel(onY, Y, provider, `/local/${Y}`);
-  globalThis.__codexExtrasPanel(fresh, null, provider, '/extension/panel/new');
+  globalThis.__codexPlusPanel(onX, X, provider, `/local/${X}`);
+  globalThis.__codexPlusPanel(onY, Y, provider, `/local/${Y}`);
+  globalThis.__codexPlusPanel(fresh, null, provider, '/extension/panel/new');
   bars2.sync();
   await patching.refreshPanels();
   const barsTo = (to) => sent.filter((s) => s.to === to && s.msg.type === PAGE_TYPE).map((s) => s.msg);
@@ -193,10 +193,10 @@ module.exports = async ({ eq, tmp, root }) => {
   core2.fire({ sourceId: 'codex', sessionId: X });
   eq([last('tab on X').summary.questions, barsTo('tab on Y').length], [3, yBefore], 'a change Agent Plus tells of reaches that conversation\'s pages at once, and only those');
 
-  globalThis.__codexExtrasMessage(onX.webview, { type: 'codex-extras', kind: 'planBar', action: 'open' }, provider);
-  globalThis.__codexExtrasMessage(onY.webview, { type: 'codex-extras', kind: 'planBar', action: 'answer' }, provider);
-  globalThis.__codexExtrasMessage(onY.webview, { type: 'codex-extras', kind: 'planBar', action: 'delete' }, provider);
-  globalThis.__codexExtrasMessage(fresh.webview, { type: 'codex-extras', kind: 'planBar', action: 'open' }, provider);
+  globalThis.__codexPlusMessage(onX.webview, { type: 'codex-plus', kind: 'planBar', action: 'open' }, provider);
+  globalThis.__codexPlusMessage(onY.webview, { type: 'codex-plus', kind: 'planBar', action: 'answer' }, provider);
+  globalThis.__codexPlusMessage(onY.webview, { type: 'codex-plus', kind: 'planBar', action: 'delete' }, provider);
+  globalThis.__codexPlusMessage(fresh.webview, { type: 'codex-plus', kind: 'planBar', action: 'open' }, provider);
   await new Promise((r) => setTimeout(r, 20));
   eq(opened, [['agentPlus.showWorkPlanOf', { sourceId: 'codex', sessionId: X }], ['agentPlus.answerQuestionOf', { sourceId: 'codex', sessionId: Y }]],
     'a click in a page runs the command for the conversation that page shows; an unknown action, or a page with no conversation, runs nothing');
@@ -204,10 +204,10 @@ module.exports = async ({ eq, tmp, root }) => {
   core2.plans[X] = Object.assign(summaryFor(X, 2, 3), { supervisors: SUPERVISORS });
   core2.fire({ sourceId: 'codex', sessionId: X });
   eq(last('tab on X').summary.supervisors, SUPERVISORS, 'the page showing that conversation gets the same supervisors in its '
-    + 'codex-extras-plan-bar message');
+    + 'codex-plus-plan-bar message');
   opened.length = 0;
-  const supClick = (from, who) => globalThis.__codexExtrasMessage(from.webview,
-    Object.assign({ type: 'codex-extras', kind: 'planBar', action: 'supervisor' }, who), provider);
+  const supClick = (from, who) => globalThis.__codexPlusMessage(from.webview,
+    Object.assign({ type: 'codex-plus', kind: 'planBar', action: 'supervisor' }, who), provider);
   supClick(onX, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
   supClick(onY, { sourceId: LEAD.sourceId, sessionId: LEAD.sessionId });
   supClick(onX, { sourceId: WATCH.sourceId, sessionId: WATCH.sessionId });
@@ -219,7 +219,7 @@ module.exports = async ({ eq, tmp, root }) => {
     + 'page with no conversation');
 
   const asking = core2.asked.length, xSent = barsTo('tab on X').length;
-  globalThis.__codexExtrasMessage(onX.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);
+  globalThis.__codexPlusMessage(onX.webview, { type: 'codex-plus', kind: 'tz', timeZone: 'UTC' }, provider);
   eq([barsTo('tab on X').length, core2.asked.length], [xSent + 1, asking + 1], 'a page that loaded afresh is sent its bar again, asked of Agent Plus again');
 
   barOn = false;

@@ -30,7 +30,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await ext.activate({ subscriptions: subs, workspaceState: fake.memento(), globalState: fake.memento({ 'codexPlus.patchRemoved': true }),
     globalStorageUri: vscode.Uri.file(tmp('gs')), extensionPath: root });
   const report = async (zone) => {
-    globalThis.__codexExtrasMessage({}, { type: 'codex-extras', kind: 'tz', timeZone: zone }, {});
+    globalThis.__codexPlusMessage({}, { type: 'codex-plus', kind: 'tz', timeZone: zone }, {});
     await new Promise((r) => setTimeout(r, 20));
   };
   const read = () => { try { return fs.readFileSync(file, 'utf8'); } catch (_) { return ''; } };

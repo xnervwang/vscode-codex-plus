@@ -22,7 +22,7 @@ const COMMAND = 'codexPlus.checkCodexUpdate';
 function foldSize(codexDir) {
   const file = codexDir ? pageCode.quick(codexDir) : null;
   if (!file) return build.FOLD_SIZE;
-  for (const f of [file + pageCode.BACKUP_SUFFIX, file]) {
+  for (const f of [file + pageCode.BACKUP_SUFFIX, file + pageCode.EARLIER_BACKUP, file]) {
     try { return fs.statSync(f).size; } catch (_) { /* the next one */ }
   }
   return build.FOLD_SIZE;

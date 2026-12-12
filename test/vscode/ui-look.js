@@ -53,7 +53,7 @@ const DOTS = { working: [0x22, 0xc5, 0x5e], waiting: [0xef, 0x44, 0x44] };
 /* The unread envelope in the Dark Modern theme that run.js sets (src/envelope.js). */
 const ENVELOPE = '\u{1F4E9}';
 const bare = (text) => String(text || '').replace(/(?:\uD83D\uDCE9|\u2709)[\uFE0E\uFE0F]?/g, ' ').replace(/\s+/g, ' ').trim();
-const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-extras');
+const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-plus');
 const TRUST = 'Trust the work plan hooks in Codex?';
 const WAKEUP_LINE = 'Wake-up set in this conversation';
 const LOG_LINES = 80;
@@ -590,15 +590,15 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     if (await submit.count()) await submit.click();
     if (!await until(async () => !await card(), 10000, 300)) throw new Error('the approval card stayed after Yes');
   };
-  const pill = () => codex.locator('[data-codex-extras="agents"]').first();
-  const pillText = () => codex.evaluate(() => ((document.querySelector('[data-codex-extras="agents"]') || {}).textContent || '')).catch(() => '');
-  const mapBox = () => inCodex('[data-codex-extras="map-dialog"]');
+  const pill = () => codex.locator('[data-codex-plus="agents"]').first();
+  const pillText = () => codex.evaluate(() => ((document.querySelector('[data-codex-plus="agents"]') || {}).textContent || '')).catch(() => '');
+  const mapBox = () => inCodex('[data-codex-plus="map-dialog"]');
   const openMap = async () => {
     await pill().click();
-    if (!await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')), 5000, 200)) throw new Error('the Agent map did not open');
-    await still(codex.locator('[data-codex-extras="map-dialog"]').first());
+    if (!await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')), 5000, 200)) throw new Error('the Agent map did not open');
+    await still(codex.locator('[data-codex-plus="map-dialog"]').first());
   };
-  const closeMap = async () => { await page.keyboard.press('Escape'); await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')), 3000, 200); };
+  const closeMap = async () => { await page.keyboard.press('Escape'); await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="map-dialog"]')), 3000, 200); };
   const rolloutOf = (id) => {
     const sessions = path.join(profile.codexHome, 'sessions');
     try { return fs.readdirSync(sessions, { recursive: true }).map((r) => path.join(sessions, r)).find((f) => f.endsWith(`${id}.jsonl`)) || ''; } catch (_) { return ''; }
@@ -839,34 +839,34 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await look('rail-list', {
       expect: 'The rail\'s handle at the right edge opens a list, about 280 px wide, of the user\'s four messages, one row each with its time and opening words, with a filter field; the rail beside it keeps its buttons to jump to the top or bottom.',
     }, async () => {
-      await codex.locator('.codex-extras-rail-handle').first().click();
-      if (!await until(() => codex.evaluate(() => { const p = document.querySelector('.codex-extras-panel'); return p && getComputedStyle(p).display !== 'none'; }), 5000, 200)) throw new Error('the rail\'s list did not open');
+      await codex.locator('.codex-plus-rail-handle').first().click();
+      if (!await until(() => codex.evaluate(() => { const p = document.querySelector('.codex-plus-panel'); return p && getComputedStyle(p).display !== 'none'; }), 5000, 200)) throw new Error('the rail\'s list did not open');
       await sleep(500);
-      return union([await inCodex('.codex-extras-panel'), await inCodex('.codex-extras-rail')]);
+      return union([await inCodex('.codex-plus-panel'), await inCodex('.codex-plus-rail')]);
     });
     await look('rail-row-hover', {
       expect: 'Resting on the second row of the rail\'s list shows a box beside the list with that message\'s time and its text.',
       unchanged: 'The list stays open.',
     }, async () => {
-      await codex.locator('[data-codex-extras="nav-row"], .codex-extras-row').nth(1).hover();
+      await codex.locator('[data-codex-plus="nav-row"], .codex-plus-row').nth(1).hover();
       await sleep(1000);
-      return union([await inCodex('.codex-extras-panel'), await inCodex('[data-codex-extras="nav-tip"]')]);
+      return union([await inCodex('.codex-plus-panel'), await inCodex('[data-codex-plus="nav-tip"]')]);
     });
-    await codex.locator('.codex-extras-rail-handle').first().click().catch(() => {});
+    await codex.locator('.codex-plus-rail-handle').first().click().catch(() => {});
     await away();
     const toolbar = () => inCodex('[data-codex-composer-root]');
     await look('composer-toolbar', {
       expect: 'In the message box\'s toolbar, after Codex\'s permissions button: an information button and a note button; left of the model picker a ring with the share of the context window in use, such as "13%"; '
         + 'right of it a pill reading "1 timer". There is only one context reading in the row, and the model picker still shows the model\'s name.',
     }, async () => { await toBottom(); return toolbar(); });
-    const infoButton = () => codex.locator('[data-codex-extras="bar-button"][aria-label^="About this conversation"]').first();
+    const infoButton = () => codex.locator('[data-codex-plus="bar-button"][aria-label^="About this conversation"]').first();
     await look('info-box', {
       expect: 'The information button opens a box above the message box listing the conversation\'s thread ID, title, folder, rollout and its size, model, context use, tokens, account and "Token mode: All features". Nothing in it is cut off.',
     }, async () => {
       await infoButton().click();
-      if (!await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-extras="info"]'); return b && getComputedStyle(b).display !== 'none'; }), 10000, 200)) throw new Error('the information box did not open');
+      if (!await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-plus="info"]'); return b && getComputedStyle(b).display !== 'none'; }), 10000, 200)) throw new Error('the information box did not open');
       await sleep(400);
-      return union([await inCodex('[data-codex-extras="info"]'), await toolbar()]);
+      return union([await inCodex('[data-codex-plus="info"]'), await toolbar()]);
     });
     await infoButton().click().catch(() => {});
     {
@@ -881,15 +881,15 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + '"Check whether the nightly export has finished." under it, and its arrow points down.',
     }, async () => {
       await openMap();
-      await codex.locator('[data-codex-extras="map-wakeups"] summary').first().click();
+      await codex.locator('[data-codex-plus="map-wakeups"] summary').first().click();
       await sleep(600);
       return mapBox();
     });
     await closeMap();
-    const planBarBox = async (f = codex) => union([await inCodex('[data-codex-extras="plan-bar"]', f), await inCodex('[data-codex-composer-root]', f)]);
+    const planBarBox = async (f = codex) => union([await inCodex('[data-codex-plus="plan-bar"]', f), await inCodex('[data-codex-composer-root]', f)]);
     /* The plan bar's bubbles in frame `f`, as "state count" joined with commas. */
     const barBubbles = (f = codex) => f.evaluate(() => {
-      const b = document.querySelector('[data-codex-extras="plan-bar"]');
+      const b = document.querySelector('[data-codex-plus="plan-bar"]');
       return b ? [...b.querySelectorAll('.apb-b')].map((x) => x.getAttribute('data-state') + ' ' + x.textContent.trim()).join() : '';
     }).catch(() => '');
     const PLAN_BAR = 'From the left: a list icon and "Plan" in bold; a small blue-tinted bubble with a blue play icon and 1, for the row in progress; a purple-tinted bubble '
@@ -905,13 +905,13 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await toBottom();
       return planBarBox();
     });
-    const noteButton = () => codex.locator('[data-codex-extras="bar-button"]:not([aria-label^="About this conversation"])').first();
+    const noteButton = () => codex.locator('[data-codex-plus="bar-button"]:not([aria-label^="About this conversation"])').first();
     await look('chime-button-off', {
       expect: 'A click on the note button turns the chimes off: the note icon is drawn struck through; the information button beside it is unchanged.',
     }, async () => {
       await noteButton().click();
       await sleep(800);
-      return inCodex('[data-codex-extras="bar-button"]');
+      return inCodex('[data-codex-plus="bar-button"]');
     });
     await noteButton().click().catch(() => {});
     await look('user-message-color', {
@@ -930,7 +930,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'Codex\'s page itself still shows the conversation and its message box.',
     }, async () => {
       await exec('codexPlus.turnOff');
-      await until(() => codex.evaluate(() => !document.querySelector('.codex-extras-rail') && !document.querySelector('[data-codex-extras="bar-button"]')), 15000, 500);
+      await until(() => codex.evaluate(() => !document.querySelector('.codex-plus-rail') && !document.querySelector('[data-codex-plus="bar-button"]')), 15000, 500);
       await sleep(1000);
       return part(PARTS.editor);
     });
@@ -938,7 +938,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       expect: 'Codex Plus: Turn On draws them all again: the times, the rail, the two buttons, the meter and the "1 timer" pill.',
     }, async () => {
       await exec('codexPlus.turnOn');
-      await until(() => codex.evaluate(() => !!document.querySelector('.codex-extras-rail') && !!document.querySelector('[data-codex-extras="bar-button"]')), 15000, 500);
+      await until(() => codex.evaluate(() => !!document.querySelector('.codex-plus-rail') && !!document.querySelector('[data-codex-plus="bar-button"]')), 15000, 500);
       const at = Date.now();
       if (!await until(async () => /timer/.test(await pillText()), 10000, 500)) tell('the Agent map pill was not drawn within 10 s of the rest');
       else if (Date.now() - at > 2000) tell(`the Agent map pill came ${Math.round((Date.now() - at) / 1000)} s after the rest`);
@@ -949,12 +949,12 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       expect: 'Codex Plus: Toggle On/Off turns them off again, the same as Turn Off.',
     }, async () => {
       await exec('codexPlus.toggle');
-      await until(() => codex.evaluate(() => !document.querySelector('.codex-extras-rail')), 15000, 500);
+      await until(() => codex.evaluate(() => !document.querySelector('.codex-plus-rail')), 15000, 500);
       await sleep(1000);
       return part(PARTS.editor);
     });
     await exec('codexPlus.toggle');
-    await until(() => codex.evaluate(() => !!document.querySelector('.codex-extras-rail')), 15000, 500);
+    await until(() => codex.evaluate(() => !!document.querySelector('.codex-plus-rail')), 15000, 500);
 
     /* ═══ a turn: running, unread, read ═══ */
     const sideRow = async () => ((await slRow(t0.id)) || {}).dot || '';
@@ -1112,7 +1112,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await sleep(2000);
       return union([await tabAndRow(), await part(PARTS.statusbar)]);
     });
-    const hookBubble = '[data-codex-extras-hook]';
+    const hookBubble = '[data-codex-plus-hook]';
     await look('hook-prompt-folded', {
       expect: 'The plugin\'s Stop hook asked, at the end of that turn, for the plan to be brought up to date; Codex Plus draws that prompt on the user\'s side as one dim line, with no bubble background and no coloured bar, '
         + 'and "Hook feedback" under it.',
@@ -1129,7 +1129,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     }, async () => {
       await codex.locator(hookBubble).last().click();
       await sleep(800);
-      const b = await inCodex(`${hookBubble}[data-codex-extras-hook="open"]`) || await inCodex(hookBubble);
+      const b = await inCodex(`${hookBubble}[data-codex-plus-hook="open"]`) || await inCodex(hookBubble);
       return b && { x: b.x - 40, y: b.y - 40, width: b.width + 80, height: b.height + 80 };
     });
     await codex.locator(hookBubble).last().click().catch(() => {});
@@ -1153,11 +1153,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         + 'the conversation\'s input, cached input, output and reasoning tokens, the model and effort, and a line "Work plan: injected ..." saying how much the plan added.',
     }, async () => {
       await away();
-      await codex.locator('[data-codex-extras="meter"]').first().hover();
-      if (!await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-extras="context"]'); return b && getComputedStyle(b).display !== 'none'; }), 10000, 200)) throw new Error('the meter showed no hover');
+      await codex.locator('[data-codex-plus="meter"]').first().hover();
+      if (!await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-plus="context"]'); return b && getComputedStyle(b).display !== 'none'; }), 10000, 200)) throw new Error('the meter showed no hover');
       await sleep(600);
       tell(`the window Codex recorded on the conversation's latest turn: ${windowOf(t0.id)}`);
-      return union([await inCodex('[data-codex-extras="context"]'), await toolbar()]);
+      return union([await inCodex('[data-codex-plus="context"]'), await toolbar()]);
     });
     await away();
 
@@ -1376,7 +1376,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       const reply = `Chart: ![test chart](${chart})\n\nDiagram: ![test diagram](${diagram})\n\nSame chart: ![test file url](file://${chart})\n\n`
         + `Inline: ![test inline](data:image/png;base64,${png(12, 12).toString('base64')})\n\nWeb: ![test web](https://example.com/test-logo.png)`;
       const drawnImgs = () => codex.evaluate(() => [...document.querySelectorAll('img')].filter((i) => /^test /.test(i.alt) && i.naturalWidth > 0).length).catch(() => 0);
-      const imagesBox = () => inCodex('img[alt^="test "], a[data-codex-extras="img-stand"], span[data-codex-extras="img-stand"]');
+      const imagesBox = () => inCodex('img[alt^="test "], a[data-codex-plus="img-stand"], span[data-codex-plus="img-stand"]');
       await look('reply-images', {
         expect: 'A reply drawing a red-and-blue PNG chart and a green-and-purple SVG by absolute path, the same chart from a file:// URL and a small data: image, each at its own size and no larger than 640 by 480, '
           + 'and the image at a web address shown as a link "test web" in the theme\'s link colour, with no image.',
@@ -1395,7 +1395,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         /* When the reply is already at the bottom, scrolling up those 90 px pushes its last line out of view; this
            scrolls it back in. */
         await codex.evaluate(() => {
-          const web = [...document.querySelectorAll('[data-codex-extras="img-stand"]')].find((e) => /test web/.test(e.textContent));
+          const web = [...document.querySelectorAll('[data-codex-plus="img-stand"]')].find((e) => /test web/.test(e.textContent));
           if (web) web.scrollIntoView({ block: 'nearest', container: 'nearest' });
         });
         await sleep(800);
@@ -1417,7 +1417,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     {
       /* Three ways a reply can name the conversation t1. */
       const reply = `That was 「${t1.title}」, whose thread ${t1.id} has the details.\n\nNext time, open ${t1.title} first.`;
-      const links = () => codex.evaluate(() => document.querySelectorAll('[data-codex-extras="convo-link"]').length).catch(() => 0);
+      const links = () => codex.evaluate(() => document.querySelectorAll('[data-codex-plus="convo-link"]').length).catch(() => 0);
       await look('conversation-links', {
         expect: 'A reply that names the conversation "' + t1.title + '" three ways, each drawn in the theme\'s link colour: its title in corner brackets, its thread id, and its whole title on its own '
           + 'in the second paragraph. The corner brackets and the rest of the sentences are in the reply\'s own colour. The pointer rests on the first link, and a label beside it gives that '
@@ -1427,26 +1427,26 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         model.script(t0.id, [{ reply }]);
         await type('Which conversations were those?');
         if (!await until(async () => { await toBottom(); return (await links()) >= 3; }, 45000, 500)) throw new Error(`only ${await links()} of the 3 links were drawn`);
-        await codex.locator('[data-codex-extras="convo-link"]').first().hover();
+        await codex.locator('[data-codex-plus="convo-link"]').first().hover();
         await sleep(800);
         return bottomBox(420);
       });
       model.script(null);
     }
 
-    /* ═══ a message a supervisor sent for the user (src/page/codex-extras-page.js markSupervisors) ═══ */
+    /* ═══ a message a supervisor sent for the user (src/page/codex-plus-page.js markSupervisors) ═══ */
     const SUP_LINE = 'Sent by the supervisor "Night desk" (feedf00d-3333-4444-8555-666666666666) for the user:';
     const supDeliver = (id, body) => call(`const ap = vscode.extensions.getExtension('xnervwang.agent-plus').exports.agentPlus;
       return await ap.deliver(arg);`, { sourceId: 'codex', sessionId: id, text: `${SUP_LINE}\n${body}` });
     const supBubble = (want, f = codex) => f.evaluate((w) => {
-      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-plus="sup-badge"]') && x.textContent.includes(w));
       if (!b) return null;
       const anchor = b.closest('[data-content-search-unit-key]') || b;
       anchor.scrollIntoView({ block: 'center', container: 'nearest' });
       return true;
     }, want).catch(() => null);
     const supBox = async (f = codex) => {
-      const b = await boxIn(f, '[data-codex-extras="sup-badge"]');
+      const b = await boxIn(f, '[data-codex-plus="sup-badge"]');
       const fb = await (await f.frameElement()).boundingBox();
       if (!b || !fb) return b;
       const top = Math.max(fb.y, b.y - 60);
@@ -1483,16 +1483,16 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
     await setting('colorTheme', 'Default Dark Modern', 'workbench');
     await sleep(1500);
 
-    /* ═══ a message from another conversation (src/page/codex-extras-page.js markMessages) ═══ */
+    /* ═══ a message from another conversation (src/page/codex-plus-page.js markMessages) ═══ */
     const MSG_LINE = 'Message from "Release notes" (claude-code:c8b2f49e-1d3a-4b5c-9e7f-0a1b2c3d4e5f), not from the user:';
     const msgBubble = (want, f = codex) => f.evaluate((w) => {
-      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="msg-label"]') && x.textContent.includes(w));
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-plus="msg-label"]') && x.textContent.includes(w));
       if (!b) return null;
       (b.closest('[data-content-search-unit-key]') || b).scrollIntoView({ block: 'center', container: 'nearest' });
       return true;
     }, want).catch(() => null);
     const msgBox = async (f = codex) => {
-      const b = await boxIn(f, '[data-codex-extras="msg-label"]');
+      const b = await boxIn(f, '[data-codex-plus="msg-label"]');
       const fb = await (await f.frameElement()).boundingBox();
       if (!b || !fb) return b;
       const top = Math.max(fb.y, b.y - 60);
@@ -1565,7 +1565,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       const span = windowOf(t0.id) || 380000;
       model.script(t0.id, [{ reply: 'Read the whole build log.', inputTokens: Math.round(span * 0.86) }]);
       await sendAndWait('Read the whole build log.');
-      if (!await until(() => codex.evaluate(() => !!document.querySelector('.codex-extras-ctx-low')), 15000, 500)) throw new Error(`no outline; the meter reads ${await codex.evaluate(() => (document.querySelector('[data-codex-extras="meter"]') || {}).textContent)}`);
+      if (!await until(() => codex.evaluate(() => !!document.querySelector('.codex-plus-ctx-low')), 15000, 500)) throw new Error(`no outline; the meter reads ${await codex.evaluate(() => (document.querySelector('[data-codex-plus="meter"]') || {}).textContent)}`);
       return toolbar();
     });
     model.script(null);
@@ -1573,20 +1573,20 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       expect: 'With codexPlus.lowContextOutline off, the meter still reads about 86% but has no outline round it.',
     }, async () => {
       await setting('lowContextOutline', false);
-      if (!await until(() => codex.evaluate(() => !document.querySelector('.codex-extras-ctx-low')), 10000, 300)) throw new Error('the outline stayed');
+      if (!await until(() => codex.evaluate(() => !document.querySelector('.codex-plus-ctx-low')), 10000, 300)) throw new Error('the outline stayed');
       await sleep(500);
       return toolbar();
     });
     await setting('lowContextOutline', undefined);
-    await until(() => codex.evaluate(() => !!document.querySelector('.codex-extras-ctx-low')), 10000, 300);
+    await until(() => codex.evaluate(() => !!document.querySelector('.codex-plus-ctx-low')), 10000, 300);
     await look('compact-on-click', {
       expect: 'A click on the meter starts a compaction, after which it reads much less, with no outline. Codex marks the compaction '
         + 'after the last reply: up to Codex 26.1123 with a line "Context automatically compacted"; Codex 26.1201 draws a folded "Worked for" row there instead.',
     }, async () => {
       const before = model.turns();
-      await codex.locator('[data-codex-extras="meter"]').first().click();
+      await codex.locator('[data-codex-plus="meter"]').first().click();
       if (!await until(() => model.turns() > before, 20000, 500)) throw new Error('the click sent nothing to the model');
-      await until(() => codex.evaluate(() => !document.querySelector('.codex-extras-ctx-low')), 30000, 500);
+      await until(() => codex.evaluate(() => !document.querySelector('.codex-plus-ctx-low')), 30000, 500);
       await sleep(2000);
       await toBottom();
       return bottomBox(420);
@@ -1612,7 +1612,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await ctxItem('Resume Goal').click({ timeout: 5000 });
       if (!await until(async () => (await goalOf()) === 'goal', 30000, 500)) throw new Error(`the row's goal badge is ${JSON.stringify(await goalOf())}`);
       await sleep(2000);
-      if (!await codex.evaluate(() => !!document.querySelector('[data-codex-extras="meter"]'))) tell('the context meter is not in the toolbar while the goal\'s turn runs');
+      if (!await codex.evaluate(() => !!document.querySelector('[data-codex-plus="meter"]'))) tell('the context meter is not in the toolbar while the goal\'s turn runs');
       return union([await rowBox(t0.id), await tab(title).boundingBox(), await toolbar()]);
     });
     await pick(row(t0.id), ['Pause Goal']).catch((e) => note(`Pause Goal: ${e.message}`));
@@ -1843,7 +1843,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
       await toList();
       await pick(row(t1.id), ['Open in Sidebar']);
       await allowUri();
-      const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && document.querySelectorAll('.codex-extras-stamp-assistant').length >= 4, 90000, t1.title);
+      const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && document.querySelectorAll('.codex-plus-stamp-assistant').length >= 4, 90000, t1.title);
       if (!side) throw new Error('the conversation did not show in Codex\'s sidebar');
       await sleep(1500);
       return union([await part(PARTS.auxiliary), await part(PARTS.sidebar)]);
@@ -1863,8 +1863,8 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         auxBefore = await auxTo(280);
         const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
-        const placed = await until(() => side.evaluate(() => (document.querySelector('[data-codex-extras="line"]') ? 'line'
-          : document.querySelector('[data-codex-extras="bar"]') ? 'bar' : '')).catch(() => ''), 15000, 300);
+        const placed = await until(() => side.evaluate(() => (document.querySelector('[data-codex-plus="line"]') ? 'line'
+          : document.querySelector('[data-codex-plus="bar"]') ? 'bar' : '')).catch(() => ''), 15000, 300);
         if (placed !== 'line') tell(`at about 280 px Codex Plus's controls are ${placed === 'bar' ? 'in the row below the message box' : 'not in a line of their own'}`);
         await sleep(800);
         const box = await boxIn(side, '[data-codex-composer-root]'), ab = await part(PARTS.auxiliary);
@@ -1887,7 +1887,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         await sleep(2500);
         await supBubble('Check the timeout of the export', side);
         await sleep(800);
-        const b = await boxIn(side, '[data-codex-extras="sup-badge"]'), ab = await part(PARTS.auxiliary);
+        const b = await boxIn(side, '[data-codex-plus="sup-badge"]'), ab = await part(PARTS.auxiliary);
         if (!b || !ab) return ab;
         const top = Math.max(ab.y, b.y - 60);
         return { x: ab.x, y: top, width: ab.width, height: Math.min(ab.y + ab.height, b.y + 200) - top };
@@ -1912,11 +1912,11 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         if (r && r.error) throw new Error(`thread/goal/set: ${JSON.stringify(r.error)}`);
         const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
-        const sidePill = () => side.evaluate(() => ((document.querySelector('[data-codex-extras="agents"]') || {}).textContent || '')).catch(() => '');
+        const sidePill = () => side.evaluate(() => ((document.querySelector('[data-codex-plus="agents"]') || {}).textContent || '')).catch(() => '');
         if (!await until(async () => /timer/.test(await sidePill()) && /goal/.test(await sidePill()), 30000, 500)) throw new Error(`the sidebar's pill read ${JSON.stringify(await sidePill())}`);
-        await side.locator('[data-codex-extras="agents"]').first().click();
-        if (!await until(() => side.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')), 5000, 200)) throw new Error('the Agent map did not open in the sidebar');
-        await still(side.locator('[data-codex-extras="map-dialog"]').first());
+        await side.locator('[data-codex-plus="agents"]').first().click();
+        if (!await until(() => side.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')), 5000, 200)) throw new Error('the Agent map did not open in the sidebar');
+        await still(side.locator('[data-codex-plus="map-dialog"]').first());
         return part(PARTS.auxiliary);
       });
       await page.keyboard.press('Escape');
@@ -1935,7 +1935,7 @@ async function run({ exe, profile, env, playwright, model, threads, out, check, 
         const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want) && !!document.querySelector('[data-codex-composer-root]'), 30000, t1.title.slice(0, 30));
         if (!side) throw new Error('Codex\'s sidebar no longer shows the conversation');
         const drawn = await until(() => side.evaluate(() => {
-          const b = document.querySelector('[data-codex-extras="plan-bar"]');
+          const b = document.querySelector('[data-codex-plus="plan-bar"]');
           const bubbles = b ? [...b.querySelectorAll('.apb-b')].map((x) => x.getAttribute('data-state') + ' ' + x.textContent.trim()).join() : '';
           return bubbles === 'doing 1,todo 1' && { compact: b.getAttribute('data-compact') === '1', page: innerWidth };
         }), 20000, 500);

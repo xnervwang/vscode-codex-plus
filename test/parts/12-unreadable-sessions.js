@@ -23,7 +23,7 @@ module.exports = async ({ eq, note, tmp }) => {
   const day = path.join(home, 'sessions', '2026', '11', '01');
   fs.mkdirSync(day, { recursive: true });
   fs.writeFileSync(path.join(day, `rollout-2026-11-01T10-00-00-${ID}.jsonl`), '{}\n');
-  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras');
+  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus');
   fs.mkdirSync(plans, { recursive: true });
   const plan = path.join(plans, `${ID}.json`);
   fs.writeFileSync(plan, '{"nodes":[]}');

@@ -185,7 +185,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      the focus and the box is its focused element. */
   const intoComposer = async (f) => {
     await f.locator('body').hover({ position: { x: 4, y: 4 }, force: true }).catch(() => page.mouse.move(5, 5));
-    const shut = await until(() => f.evaluate(() => ![...document.querySelectorAll('[data-codex-extras="context"]')].some((e) => e.style.display === 'block'))
+    const shut = await until(() => f.evaluate(() => ![...document.querySelectorAll('[data-codex-plus="context"]')].some((e) => e.style.display === 'block'))
       .catch(() => true), 3000, 100);
     if (!shut) note(`${stepNow}: the context meter's card was still open 3 s after the pointer left it, over the message box`);
     await f.locator(COMPOSER).first().click({ position: { x: 24, y: 10 } });
@@ -660,12 +660,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     }
     return false;
   };
-  /* The chimes the host asks a Codex page to play from now on (its codex-extras-chime messages, src/patching.js), as
+  /* The chimes the host asks a Codex page to play from now on (its codex-plus-chime messages, src/patching.js), as
      the page receives them: the sound itself cannot be heard here. */
   const hearChimes = (f) => (f ? f.evaluate(() => {
     if (!window.__cxpTestChimes) {
       window.__cxpTestChimes = [];
-      window.addEventListener('message', (e) => { const d = e && e.data; if (d && d.type === 'codex-extras-chime') window.__cxpTestChimes.push(String(d.kind)); });
+      window.addEventListener('message', (e) => { const d = e && e.data; if (d && d.type === 'codex-plus-chime') window.__cxpTestChimes.push(String(d.kind)); });
     }
     window.__cxpTestChimes.length = 0;
     return true;
@@ -821,9 +821,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const watch = (x) => { try { x.onDidChangeViewState(() => { const r = p._registry.get(x); push({ k: 'view', ...(r ? shape(x, r) : { unknown: true }) }); }); } catch (_) { /* gone */ } };
       for (const x of p._registry.keys()) watch(x);
       const wrap = (k, rec) => { const f = globalThis[k]; if (typeof f !== 'function') return; globalThis[k] = function (...a) { try { rec(...a); } catch (_) { /* traced or not */ } return f.apply(this, a); }; };
-      wrap('__codexExtrasPanel', (x, conv, prov, route) => { push({ k: 'panel', conv: conv || '', route: String(route || '') }); watch(x); });
-      wrap('__codexExtrasMessage', (w, m) => { if (m && m.kind === 'turnShown') push({ k: 'shown', turn: m.turn, known: known(w) }); });
-      wrap('__codexExtrasAppServer', (kind, m) => { if (kind === 'notification' && m && m.method === 'turn/started') push({ k: 'started', thread: (m.params || {}).threadId, turn: ((m.params || {}).turn || {}).id }); });
+      wrap('__codexPlusPanel', (x, conv, prov, route) => { push({ k: 'panel', conv: conv || '', route: String(route || '') }); watch(x); });
+      wrap('__codexPlusMessage', (w, m) => { if (m && m.kind === 'turnShown') push({ k: 'shown', turn: m.turn, known: known(w) }); });
+      wrap('__codexPlusAppServer', (kind, m) => { if (kind === 'notification' && m && m.method === 'turn/started') push({ k: 'started', thread: (m.params || {}).threadId, turn: ((m.params || {}).turn || {}).id }); });
       vscode.window.tabGroups.onDidChangeTabs(() => { const g = vscode.window.tabGroups.activeTabGroup, t = g && g.activeTab;
         push({ k: 'tabs', front: t ? t.label : '', panels: [...p._registry].map(([x, r]) => shape(x, r)).filter((s) => s.visible) }); });
     }
@@ -895,7 +895,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      question card, its approval card). */
   const planBarAgainst = (f, sel) => (f ? f.evaluate((q) => {
     const rect = (e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-    const b = document.querySelector('[data-codex-extras="plan-bar"]');
+    const b = document.querySelector('[data-codex-plus="plan-bar"]');
     if (!b || b.style.display === 'none' || !b.getClientRects().length) return null;
     const bar = rect(b), boxEl = document.querySelector('[data-codex-composer-root]');
     const over = (q ? [...document.querySelectorAll(q)] : []).filter((e) => e.getClientRects().length).map(rect)
@@ -1197,7 +1197,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         .map((r) => { try { return JSON.parse(r.dataset.key)[1]; } catch (_) { return r.dataset.key; } })).catch(() => null);
     };
     /* Agent Plus's Work plan view shows the plan of the conversation in front; each test plan has one row. */
-    const PLANS = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+    const PLANS = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
     const planFor = (id, rowTitle) => {
       fs.mkdirSync(PLANS, { recursive: true });
       const at = new Date().toISOString().replace(/\.\d+Z$/, '+00:00');
@@ -1449,7 +1449,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * Reads, in Codex's page `f`, how far the conversation's scroller is from its end, whether the row of buttons under
      * the last reply is within the scroller's view and above the plan bar, and whether Codex shows its arrow back to
      * the latest message, which it does once the conversation is more than 112 px from its end. The plan bar's room
-     * comes out of the scroller's height, and keepEnd in src/page/codex-extras-page.js keeps a conversation at its end
+     * comes out of the scroller's height, and keepEnd in src/page/codex-plus-page.js keeps a conversation at its end
      * when that room is taken or given back. Codex itself treats a conversation within 24 px of its end as being at its
      * end.
      */
@@ -1460,7 +1460,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const arrow = document.querySelector('button[class*="scroll-to-bottom"]');
       if (!sc || !reply) return { scroller: !!sc, reply: !!reply };
       const s = sc.getBoundingClientRect(), viewTop = s.top + sc.clientTop, viewBottom = viewTop + sc.clientHeight;
-      const bar = document.querySelector('[data-codex-extras="plan-bar"]');
+      const bar = document.querySelector('[data-codex-plus="plan-bar"]');
       const barTop = bar && bar.style.display !== 'none' && bar.getClientRects().length ? bar.getBoundingClientRect().top : Infinity;
       const buttons = [...reply.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
       const row = buttons.length ? { top: Math.min(...buttons.map((b) => b.top)), bottom: Math.max(...buttons.map((b) => b.bottom)) } : null;
@@ -1486,7 +1486,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (sb) { await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2); await page.mouse.wheel(0, typeof wheel === 'number' ? wheel : -300); await sleep(800); }
       }
       const up = await endOf(f);
-      await f.locator('[data-codex-extras="nav-button"][aria-label="Bottom of the conversation"]').first().dispatchEvent('click', {}, { timeout: 5000 }).catch(() => {});
+      await f.locator('[data-codex-plus="nav-button"][aria-label="Bottom of the conversation"]').first().dispatchEvent('click', {}, { timeout: 5000 }).catch(() => {});
       const at = await until(async () => { const x = await endOf(f); return x && x.fromEnd <= 1 && x; }, 5000, 250) || await endOf(f);
       check(!!at && at.fromEnd <= 1, `${what}: the rail's Bottom of the conversation brings the conversation to its end${wheel ? ' after a scroll up with the wheel' : ''}`, { before: up, after: at });
       return up;
@@ -1511,7 +1511,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await checkCurrent(threads[0].id, 'with the tab opened from its row in front');
       await planShown(threads[0].id, 'with the tab opened from its row in front');
       const drawnBar = await until(() => codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const b = document.querySelector('[data-codex-plus="plan-bar"]');
         return !!b && b.style.display !== 'none' && b.getClientRects().length > 0;
       }), 20000, 400);
       if (drawnBar) await endInView(codex, 'with the plan bar drawn over the conversation just opened');
@@ -1520,7 +1520,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     await step('the skill list kept for a conversation', async () => {
       const id = threads[0].id;
-      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${id}.skills`);
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', `${id}.skills`);
       const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
       const got = await until(read, 45000, 1000);
       note(`${stepNow}: ${JSON.stringify(got).slice(0, 1500)}`);
@@ -1547,14 +1547,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         check(!!fresh && fresh.pageAt % 60000 === 0, 'this window\'s entry has a pageAt', read());
       }
       const seen = await codex.evaluate(() => ({
-        user: document.querySelectorAll('.codex-extras-stamp-user').length, assistant: document.querySelectorAll('.codex-extras-stamp-assistant').length,
-        rail: !!document.querySelector('.codex-extras-rail'),
-        railAt: (() => { const r = document.querySelector('.codex-extras-rail'); if (!r) return null; const b = r.getBoundingClientRect();
-          const bar = document.querySelector('[data-codex-extras="plan-bar"]'), sc = document.querySelector('[data-app-action-timeline-scroll]');
+        user: document.querySelectorAll('.codex-plus-stamp-user').length, assistant: document.querySelectorAll('.codex-plus-stamp-assistant').length,
+        rail: !!document.querySelector('.codex-plus-rail'),
+        railAt: (() => { const r = document.querySelector('.codex-plus-rail'); if (!r) return null; const b = r.getBoundingClientRect();
+          const bar = document.querySelector('[data-codex-plus="plan-bar"]'), sc = document.querySelector('[data-app-action-timeline-scroll]');
           return { top: b.top, bottom: b.bottom, off: Math.abs(b.top + b.height / 2 - innerHeight / 2),
             bar: bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : null, scroller: sc ? sc.getBoundingClientRect().top : null }; })(),
-        buttons: document.querySelectorAll('[data-codex-extras="bar-button"]').length,
-        meter: !!document.querySelector('[data-codex-extras="meter"]'), pill: ((document.querySelector('[data-codex-extras="agents"]') || {}).innerText || '').trim(),
+        buttons: document.querySelectorAll('[data-codex-plus="bar-button"]').length,
+        meter: !!document.querySelector('[data-codex-plus="meter"]'), pill: ((document.querySelector('[data-codex-plus="agents"]') || {}).innerText || '').trim(),
         turns: document.querySelectorAll('[data-turn-key]').length }));
       check(seen.user === 4 && seen.assistant >= 4, 'each of the four messages and replies carries a time stamp', seen);
       check(seen.rail, 'the rail at the right edge is drawn', seen);
@@ -1572,7 +1572,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         }, sel).catch(() => null);
         return frame && r ? { frame: { x: frame.x, y: frame.y }, ...r } : null;
       };
-      for (const [name, sel] of [['composer-buttons', '[data-codex-extras="bar-button"]'], ['composer-meter', '[data-codex-extras="meter"]'], ['composer-pill', '[data-codex-extras="agents"]']]) {
+      for (const [name, sel] of [['composer-buttons', '[data-codex-plus="bar-button"]'], ['composer-meter', '[data-codex-plus="meter"]'], ['composer-pill', '[data-codex-plus="agents"]']]) {
         await clearToasts();
         const left = (await toasts()).filter(Boolean);
         if (left.length) note(`${name}: notifications still on screen before its crop: ${JSON.stringify(left).slice(0, 300)}`);
@@ -1591,10 +1591,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (png) base.compare(name, png, { detail: `drawn at ${JSON.stringify(at)}` });
       }
 
-      await codex.locator('.codex-extras-rail-handle').first().click();
+      await codex.locator('.codex-plus-rail-handle').first().click();
       const rows = await until(() => codex.evaluate(() => {
-        const p = document.querySelector('.codex-extras-panel');
-        return p && getComputedStyle(p).display !== 'none' && [...p.querySelectorAll('.codex-extras-row')].map((x) => x.textContent);
+        const p = document.querySelector('.codex-plus-panel');
+        return p && getComputedStyle(p).display !== 'none' && [...p.querySelectorAll('.codex-plus-row')].map((x) => x.textContent);
       }), 5000, 200);
       check(!!rows && rows.length === 4 && rows.every((t) => /^(\d\d\/\d\d )?\d\d:\d\d:\d\d {2}\S/.test(t)), 'the rail\'s handle opens the list of your messages, one row each with its time', rows);
       await shot('conversation-rail-list');
@@ -1605,32 +1605,32 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         others: await page.evaluate(() => [...document.querySelectorAll('.webview-overlay-content')].filter((e) => e.scrollTop)
           .map((e) => { const f = e.querySelector('iframe'); return `${e.scrollTop} px: ${f ? (f.title || f.name || f.className) : '(no webview)'}`; })) });
       const placedBefore = await placed();
-      await codex.locator('[data-codex-extras="nav-row"]').nth(2).click();
+      await codex.locator('[data-codex-plus="nav-row"]').nth(2).click();
       await sleep(1500);
       const placedAfter = await placed();
       check(placedAfter.top === placedBefore.top && placedAfter.scrolled === 0,
         'a jump from the list moves the conversation inside Codex\'s page, and leaves the page where VS Code put it', { before: placedBefore, after: placedAfter });
       if (placedAfter.others.length) note(`other webviews VS Code has scrolled inside their boxes: ${placedAfter.others.join('; ')}`);
-      await codex.locator('.codex-extras-rail-handle').first().click();
+      await codex.locator('.codex-plus-rail-handle').first().click();
 
-      await codex.locator('[data-codex-extras="agents"]').first().click();
+      await codex.locator('[data-codex-plus="agents"]').first().click();
       const map = await until(() => codex.evaluate(() => {
-        const d = document.querySelector('[data-codex-extras="map-dialog"]');
-        const s = d && d.querySelector('[data-codex-extras="map-wakeups"]');
-        return d && { text: d.innerText, prompt: s ? s.textContent : '', wakeups: !!s, remove: !!d.querySelector('[data-codex-extras-act="removeWakeup"]') };
+        const d = document.querySelector('[data-codex-plus="map-dialog"]');
+        const s = d && d.querySelector('[data-codex-plus="map-wakeups"]');
+        return d && { text: d.innerText, prompt: s ? s.textContent : '', wakeups: !!s, remove: !!d.querySelector('[data-codex-plus-act="removeWakeup"]') };
       }), 5000, 200);
       check(!!map && map.wakeups && map.remove && /every 45 min/.test(map.text) && /nightly export/.test(map.prompt),
         'the pill opens the Agent map, with the wake-up\'s interval, its prompt and Remove', map);
       /* Laid out as Claude Code Plus lays out Claude Code's map: first the conversation's row under its own heading, then
          each section under a heading in capitals, with its count and a line above it. */
       const laid = await codex.evaluate(() => {
-        const d = document.querySelector('[data-codex-extras="map-dialog"]');
+        const d = document.querySelector('[data-codex-plus="map-dialog"]');
         if (!d) return null;
-        const own = d.querySelector('[data-codex-extras="map-me"] [data-codex-extras-card]');
-        return { sections: [...d.querySelectorAll('[data-codex-extras^="map-"]')].map((x) => x.getAttribute('data-codex-extras')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
-          heads: [...d.querySelectorAll('[data-codex-extras-head]')].map((h) => [h.getAttribute('data-codex-extras-head'),
-            (h.querySelector('[data-codex-extras-count]') || {}).textContent || null, getComputedStyle(h.firstChild).textTransform, getComputedStyle(h).borderTopWidth]),
-          own: own ? [(own.querySelector('[data-codex-extras-name]') || {}).textContent, (own.querySelector('[data-codex-extras-meta]') || {}).textContent] : null };
+        const own = d.querySelector('[data-codex-plus="map-me"] [data-codex-plus-card]');
+        return { sections: [...d.querySelectorAll('[data-codex-plus^="map-"]')].map((x) => x.getAttribute('data-codex-plus')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
+          heads: [...d.querySelectorAll('[data-codex-plus-head]')].map((h) => [h.getAttribute('data-codex-plus-head'),
+            (h.querySelector('[data-codex-plus-count]') || {}).textContent || null, getComputedStyle(h.firstChild).textTransform, getComputedStyle(h).borderTopWidth]),
+          own: own ? [(own.querySelector('[data-codex-plus-name]') || {}).textContent, (own.querySelector('[data-codex-plus-meta]') || {}).textContent] : null };
       }).catch(() => null);
       check(!!laid && laid.sections.join() === 'map-me,map-wakeups'
         && JSON.stringify(laid.heads) === JSON.stringify([['This conversation', null, 'uppercase', '0px'], ['Wake-ups', '1', 'uppercase', '1px']])
@@ -1638,32 +1638,32 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       'the map has the conversation\'s own card first, titled by the conversation, with the model and the context in use under it, then the wake-up\'s section, '
       + 'each under a heading in capitals, the wake-up\'s with its count and a line above it', laid);
       await shot('agent-map');
-      const dialog = codex.locator('[data-codex-extras="map-dialog"]').first();
+      const dialog = codex.locator('[data-codex-plus="map-dialog"]').first();
       await still(dialog);
       const dbox = await dialog.boundingBox();
       check(!!dbox && [dbox.x, dbox.y].every((v) => Math.abs(v - Math.round(v)) < 0.01),
         'the Agent map sits on whole pixels, so its lines of text are drawn in the same place every time', dbox);
-      const times = await dialog.locator('[data-codex-extras="map-wakeups"] [data-codex-extras-meta]').boundingBox().catch(() => null);
+      const times = await dialog.locator('[data-codex-plus="map-wakeups"] [data-codex-plus-meta]').boundingBox().catch(() => null);
       /* The model and the context the conversation holds: both come from what the made-up model counted. */
-      const context = await dialog.locator('[data-codex-extras="map-me"] [data-codex-extras-meta]').boundingBox().catch(() => null);
+      const context = await dialog.locator('[data-codex-plus="map-me"] [data-codex-plus-meta]').boundingBox().catch(() => null);
       /* A next wake-up after midnight carries its date, which widens the dialog past the approved copy. */
       const dated = !!map && /next \d\d\/\d\d/.test(map.text);
       if (dbox && !dated) base.compare('agent-map-dialog', await crop(dbox), { masks: within(dbox, [times, context]) });
       else if (dated) note('the next wake-up falls after midnight, so its date widens the Agent map; its crop was not compared');
       await page.keyboard.press('Escape');
-      check(!!await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')), 5000, 200), 'Esc closes it');
+      check(!!await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="map-dialog"]')), 5000, 200), 'Esc closes it');
 
-      const infoButton = codex.locator('[data-codex-extras="bar-button"][aria-label^="About this conversation"]').first();
+      const infoButton = codex.locator('[data-codex-plus="bar-button"][aria-label^="About this conversation"]').first();
       await infoButton.click();
       const info = await until(() => codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="info"]');
+        const b = document.querySelector('[data-codex-plus="info"]');
         return b && getComputedStyle(b).display !== 'none' && b.innerText;
       }), 10000, 200);
       check(!!info && /Token mode/.test(info) && !/Work plan/.test(info), 'the information box names the token mode, and leaves the work plan to the context meter', info);
       /* Each place a value of the box goes on to a new line, as the few characters on either side of it. */
       const midWord = await codex.evaluate(() => {
         const bad = [];
-        for (const v of document.querySelectorAll('[data-codex-extras="info"] span[title="Click to copy"]')) {
+        for (const v of document.querySelectorAll('[data-codex-plus="info"] span[title="Click to copy"]')) {
           const chars = [];
           const walk = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
           for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let i = 0; i < n.nodeValue.length; i++) chars.push([n, i]);
@@ -1684,16 +1684,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(midWord.length === 0, 'the information box breaks a value\'s lines between words or after a path\'s slash, never inside a word', midWord);
       await shot('information-box');
       await infoButton.click();
-      await codex.locator('[data-codex-extras="meter"]').first().hover();
+      await codex.locator('[data-codex-plus="meter"]').first().hover();
       const hover = await until(() => codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="context"]');
+        const b = document.querySelector('[data-codex-plus="context"]');
         return b && getComputedStyle(b).display !== 'none' && /Work plan:/.test(b.innerText) && b.innerText;
       }), 10000, 200);
       check(!!hover && /Work plan: injected 1 time since the conversation began: \d+ characters, about \d+ tokens/.test(hover),
         'the context meter\'s hover says how much the work plan has added to the conversation\'s context', hover);
       /* The meter's hover reaches up over the plan bar; where they overlap, the hover must be drawn on top. */
       const overBar = await codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="context"]'), p = document.querySelector('[data-codex-extras="plan-bar"]');
+        const b = document.querySelector('[data-codex-plus="context"]'), p = document.querySelector('[data-codex-plus="plan-bar"]');
         if (!b || !p || !p.getClientRects().length) return { bar: !!p };
         const x = b.getBoundingClientRect(), y = p.getBoundingClientRect();
         const l = Math.max(x.left, y.left), r = Math.min(x.right, y.right), t = Math.max(x.top, y.top), d = Math.min(x.bottom, y.bottom);
@@ -1714,7 +1714,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* For a hover left open: whether the page still thinks the pointer is over the meter or the hover, and what is
          under the point the pointer moved to. */
       const hoverState = () => codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="context"]'), m = document.querySelector('[data-codex-extras="meter"]');
+        const b = document.querySelector('[data-codex-plus="context"]'), m = document.querySelector('[data-codex-plus="meter"]');
         const t = document.querySelector('[data-app-action-timeline-scroll]'), tr = t && t.getBoundingClientRect();
         const at = tr ? { x: Math.round(tr.left + 30), y: Math.round(tr.top + 15) } : null;
         const under = at ? document.elementFromPoint(at.x, at.y) : null;
@@ -1723,7 +1723,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           boxHovered: !!b && b.matches(':hover'), under: under ? `${under.tagName} ${String(under.className || '').slice(0, 60)}` : null, at };
       }).catch((e) => String(e));
       check(!!await until(() => codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="context"]');
+        const b = document.querySelector('[data-codex-plus="context"]');
         return !b || getComputedStyle(b).display === 'none';
       }), 5000, 200), 'and closes once the pointer leaves the meter', await hoverState());
 
@@ -1732,12 +1732,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await railToEnd(codex, true, 'before Codex Plus is toggled off and on');
       /* Toggled off and on with the pointer resting on the meter. The meter is taken out from under the pointer, so the
          page still counts the pointer as on it when the controls come back, and the map arrives after them. */
-      await codex.locator('[data-codex-extras="meter"]').first().hover();
+      await codex.locator('[data-codex-plus="meter"]').first().hover();
       await exec('codexPlus.toggle');
-      await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="meter"]')), 15000, 300);
+      await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="meter"]')), 15000, 300);
       await exec('codexPlus.toggle');
       const barNow = () => codex.evaluate(() => {
-        const pill = document.querySelector('[data-codex-extras="agents"]'), meter = document.querySelector('[data-codex-extras="meter"]');
+        const pill = document.querySelector('[data-codex-plus="agents"]'), meter = document.querySelector('[data-codex-plus="meter"]');
         return { pill: pill ? pill.textContent.trim() : null, meter: meter ? meter.textContent.trim() : null };
       });
       const backOn = await until(async () => { const b = await barNow(); return b.meter !== null && /timer/.test(b.pill || '') && b; }, 10000, 300);
@@ -1757,7 +1757,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* Reads the bar in frame `f`: its bubbles as "state count", "to decide", whether "Plan" is drawn, and where it sits
          relative to the message box. */
       const barIn = (f) => (f ? f.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const b = document.querySelector('[data-codex-plus="plan-bar"]');
         if (!b || b.style.display === 'none' || !b.getClientRects().length) return null;
         const t = (sel) => { const e = b.querySelector(sel); return e ? e.textContent.trim() : null; };
         const r = b.getBoundingClientRect(), x = (document.querySelector('[data-codex-composer-root]') || b).getBoundingClientRect();
@@ -1767,7 +1767,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           box: { left: Math.round(x.left), top: Math.round(x.top), width: Math.round(x.width) } };
       }).catch(() => null) : null);
       const barSays = (f, test, ms = 20000) => until(async () => { const b = await barIn(f); return b && test(b) && b; }, ms, 400);
-      const noBar = (f, ms = 20000) => until(() => f.evaluate(() => !document.querySelector('[data-codex-extras="plan-bar"]')).catch(() => false), ms, 400);
+      const noBar = (f, ms = 20000) => until(() => f.evaluate(() => !document.querySelector('[data-codex-plus="plan-bar"]')).catch(() => false), ms, 400);
       const placed = (b) => !!b && b.at.left === b.box.left && b.at.width === b.box.width && Math.abs(b.at.top + b.at.height + 6 - b.box.top) <= 1;
       /* The rows the side bar shows as it is, without bringing Agent Plus's container forward as planRows does: with the
          session list in front there are none, since that list is a page of its own. */
@@ -1807,7 +1807,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* Where even the space between the top of the conversation and the bar is too short for the rail, it stays below
          Codex's header rather than cover its New chat button. */
       const railOverBar = await codex.evaluate(() => {
-        const r = document.querySelector('.codex-extras-rail'), b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const r = document.querySelector('.codex-plus-rail'), b = document.querySelector('[data-codex-plus="plan-bar"]');
         const sc = document.querySelector('[data-app-action-timeline-scroll]');
         if (!r || !b) return null;
         const x = r.getBoundingClientRect(), y = b.getBoundingClientRect();
@@ -1824,7 +1824,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
          drawn for screen readers only, as Codex's own visually hidden headings are. An overlap under a pixel is not
          counted: it comes from a box at a fractional position beside the bar, which sits on whole pixels. */
       const under = await codex.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="plan-bar"]'), box = document.querySelector('[data-codex-composer-root]');
+        const b = document.querySelector('[data-codex-plus="plan-bar"]'), box = document.querySelector('[data-codex-composer-root]');
         if (!b || !box) return null;
         const r = b.getBoundingClientRect(), out = [];
         const drawn = (e) => {
@@ -1842,7 +1842,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         };
         const meets = (x) => Math.min(x.right, r.right) - Math.max(x.left, r.left) >= 1 && Math.min(x.bottom, r.bottom) - Math.max(x.top, r.top) >= 1;
         for (const e of document.body.querySelectorAll('*')) {
-          if (e.closest('[data-codex-extras]') || e.closest('[data-agent-plus-plan-bar-list]') || e.contains(box)) continue;
+          if (e.closest('[data-codex-plus]') || e.closest('[data-agent-plus-plan-bar-list]') || e.contains(box)) continue;
           const x = e.getBoundingClientRect(), st = getComputedStyle(e);
           if (!(x.width > 1 && x.height > 1) || st.visibility === 'hidden' || st.display === 'none' || !meets(x)) continue;
           const d = drawn(e);
@@ -1876,11 +1876,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
       /* A click on the bar shows the plan in Agent Plus's Work plan view; one on "to decide" opens the question. */
       await showList();
-      await codex.locator('[data-codex-extras="plan-bar"] .apb-name').first().click({ timeout: 10000 });
+      await codex.locator('[data-codex-plus="plan-bar"] .apb-name').first().click({ timeout: 10000 });
       const shown = await until(async () => { const r = await planViewRows(); return r && r.some((x) => x.includes('Read the sync job')) && r; }, 15000, 500);
       check(!!shown, 'a click on the bar brings Agent Plus\'s Work plan view forward with the conversation\'s plan', shown || await planViewRows());
       await shot('plan-bar-opened-plan');
-      await codex.locator('[data-codex-extras="plan-bar"] .apb-q').first().click({ timeout: 10000 });
+      await codex.locator('[data-codex-plus="plan-bar"] .apb-q').first().click({ timeout: 10000 });
       const answer = await frameWhere((q) => { const e = document.getElementById('question'); return !!e && e.textContent.includes(q); }, 20000, QUESTION);
       const said = answer && await answer.evaluate(() => ({ row: (document.getElementById('row') || {}).textContent || '', question: document.getElementById('question').textContent }));
       check(!!said && /Decide the default delay/.test(said.row), 'a click on its "to decide" opens the Answer view at the question, with its row', said);
@@ -1940,7 +1940,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!green, 'and its row in Agent Plus\'s session list the green dot of a turn running', green || await slRow(id));
       const busy = await panelSays(title, 'working', false);
       check(busy.ok, 'and its row in Agent Plus\'s Conversations panel a solid green circle', busy.row);
-      const meterNow = () => codex.evaluate(() => { const m = document.querySelector('[data-codex-extras="meter"]'); return m ? m.textContent.trim() : null; });
+      const meterNow = () => codex.evaluate(() => { const m = document.querySelector('[data-codex-plus="meter"]'); return m ? m.textContent.trim() : null; });
       await sleep(2000);
       check(/%/.test(await meterNow() || ''), 'and the context meter stays, with the last turn\'s figure, before this turn\'s first model call has answered', await meterNow());
       await shot('tab-dot-working');
@@ -2121,7 +2121,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     /* A question the work plan puts to the user makes the conversation wait for them on every platform, with no command
        to approve (src/codex-source.js conversationOf); a question put before the user's last message does not. */
-    const PLANS_DIR = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+    const PLANS_DIR = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
     const askInPlan = (id, at) => {
       fs.mkdirSync(PLANS_DIR, { recursive: true });
       const when = new Date(at).toISOString();
@@ -2303,7 +2303,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const after = await until(async () => (await byUser()) === false, 15000, 500);
       check(!!after, 'once the wake-up\'s turn has ended, Codex Plus reads it as not the user\'s', await byUser());
       const badge = await until(() => codex.evaluate(() => {
-        const all = document.querySelectorAll('[data-codex-extras="wake-badge"]');
+        const all = document.querySelectorAll('[data-codex-plus="wake-badge"]');
         const el = all[all.length - 1], bubble = el && el.parentElement;
         return el && { text: el.textContent, first: bubble.firstElementChild === el, line: bubble.innerText.includes('Wake-up set in this conversation') };
       }), 10000, 300);
@@ -2381,8 +2381,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await tabNamed(to.title).click().catch(() => {});
       const shown = await until(async () => {
         for (const f of page.frames()) {
-          const l = await f.evaluate(() => { const e = document.querySelector('[data-codex-extras="msg-label"]'); return e && document.visibilityState === 'visible'
-            ? { text: e.textContent, kind: e.getAttribute('data-codex-extras-kind'), bubble: !!e.closest('.codex-extras-msg') } : null; }).catch(() => null);
+          const l = await f.evaluate(() => { const e = document.querySelector('[data-codex-plus="msg-label"]'); return e && document.visibilityState === 'visible'
+            ? { text: e.textContent, kind: e.getAttribute('data-codex-plus-kind'), bubble: !!e.closest('.codex-plus-msg') } : null; }).catch(() => null);
           if (l) return l;
         }
         return null;
@@ -2400,7 +2400,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (!codex) throw new Error('the conversation did not open');
       const sup = threads[0], other = threads[1];
       const supKey = `codex:${sup.id}`, otherKey = `codex:${other.id}`;
-      const plansDir = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+      const plansDir = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
       const data = claudeData(path.join(profile.home, '.claude'));
       fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
         stewards: { [supKey]: { manages: [otherKey], at: 1, title: 'Release desk', names: { [otherKey]: other.title }, paths: { [otherKey]: path.join(plansDir, `${other.id}.json`) } } },
@@ -2447,7 +2447,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (!listed) {
           /* Runs supervise_list's command, steward.py --list, here too; Python dumps its stacks after 20 s, so the log
              shows where it waits. */
-          const cache = path.join(profile.codexHome, 'plugins', 'cache', 'codex-extras', 'agent-work-plan');
+          const cache = path.join(profile.codexHome, 'plugins', 'cache', 'codex-plus', 'agent-work-plan');
           let script = '';
           try { script = path.join(cache, fs.readdirSync(cache)[0], 'hooks', 'steward.py'); } catch (_) { /* not installed */ }
           if (script) {
@@ -2475,14 +2475,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
                message box, so the notice's turn is not drawn until the page is scrolled to its end. */
             const sc = document.querySelector('[data-app-action-timeline-scroll]');
             if (sc) sc.scrollTop = sc.scrollHeight;
-            const root = [...document.querySelectorAll('[data-codex-extras-hook="fold"] [data-codex-extras-hook-line]')]
-              .find((e) => e.getAttribute('data-codex-extras-hook-line').includes(name));
+            const root = [...document.querySelectorAll('[data-codex-plus-hook="fold"] [data-codex-plus-hook-line]')]
+              .find((e) => e.getAttribute('data-codex-plus-hook-line').includes(name));
             /* Up to 26.1204 Codex draws a lone "-" as an empty list, which the page script turns back into a dash; from
                26.1209 it draws the dash as text. */
             const dashes = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style] > ul:only-child > li:only-child:empty')];
             const texts = [...document.querySelectorAll('[data-response-annotation-target] [data-markdown-text-style]')].filter((e) => !e.querySelector('ul') && e.textContent.trim() === '-');
             const imgs = [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width > 0);
-            return root ? { line: root.getAttribute('data-codex-extras-hook-line'),
+            return root ? { line: root.getAttribute('data-codex-plus-hook-line'),
               dash: dashes.length ? getComputedStyle(dashes[dashes.length - 1], '::before').content : texts.length ? '"-"' : '',
               imgs: imgs.map((i) => ({ alt: i.alt, w: Math.round(i.getBoundingClientRect().width) })) } : null;
           }, other.title).catch(() => null);
@@ -2503,7 +2503,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /* Each setting of what the patch adds to the conversation's page is turned off and back to its default, checking what
-       goes and what comes back (viewOf in src/patching.js, which src/page/codex-extras-page.js draws from). The turns sent
+       goes and what comes back (viewOf in src/patching.js, which src/page/codex-plus-page.js draws from). The turns sent
        above give the replies a duration and figures to show. */
     await step('settings that Codex\'s page follows', async () => {
       if (!codex) throw new Error('the conversation did not open');
@@ -2511,18 +2511,18 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await until(async () => (await frontPage()) === codex, 10000, 300);
       await clearToasts();
       const read = () => codex.evaluate(() => {
-        const bar = [...document.querySelectorAll('[data-codex-extras="bar-button"]')];
-        const mute = bar.find((b) => b.hasAttribute('data-codex-extras-muted'));
-        const replies = [...document.querySelectorAll('.codex-extras-stamp-assistant')];
+        const bar = [...document.querySelectorAll('[data-codex-plus="bar-button"]')];
+        const mute = bar.find((b) => b.hasAttribute('data-codex-plus-muted'));
+        const replies = [...document.querySelectorAll('.codex-plus-stamp-assistant')];
         /* A reply's duration and figures are an attribute its stylesheet draws after the time. */
-        const fig = (e) => e.getAttribute('data-codex-extras-figures') || '';
-        return { userStamps: document.querySelectorAll('.codex-extras-stamp-user').length, replyStamps: replies.length,
-          timed: replies.filter((e) => e.hasAttribute('data-codex-extras-timed')).length,
+        const fig = (e) => e.getAttribute('data-codex-plus-figures') || '';
+        return { userStamps: document.querySelectorAll('.codex-plus-stamp-user').length, replyStamps: replies.length,
+          timed: replies.filter((e) => e.hasAttribute('data-codex-plus-timed')).length,
           figures: replies.filter((e) => /ctx\s\d+%/.test(fig(e))).length, durations: replies.filter((e) => /^\s*\d+[hms]/.test(fig(e))).length,
-          rail: !!document.querySelector('.codex-extras-rail'), edges: document.querySelectorAll('.codex-extras-user-edge').length,
+          rail: !!document.querySelector('.codex-plus-rail'), edges: document.querySelectorAll('.codex-plus-user-edge').length,
           info: bar.some((b) => /^About this conversation/.test(b.getAttribute('aria-label') || '')), mute: !!mute,
-          muted: mute ? mute.getAttribute('data-codex-extras-muted') : '', meter: !!document.querySelector('[data-codex-extras="meter"]'),
-          codexMeterHidden: document.querySelectorAll('.codex-extras-ctx-hidden').length };
+          muted: mute ? mute.getAttribute('data-codex-plus-muted') : '', meter: !!document.querySelector('[data-codex-plus="meter"]'),
+          codexMeterHidden: document.querySelectorAll('.codex-plus-ctx-hidden').length };
       }).catch((e) => ({ error: String(e) }));
       /* Codex draws a conversation's turns as they come into view and keeps them. In a short window, such as on
          Windows with the plan bar above the message box, it draws only some turns at first. The test scrolls to the
@@ -2639,14 +2639,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         if (mine.length) await vscode.window.tabGroups.close(mine); return mine.length;`, t.id);
       /* Codex folded the notice too when its Show more is in the bubble (codexFolds). */
       const notice = (f, click) => f.evaluate(([end, press]) => {
-        const b = [...document.querySelectorAll('[data-user-message-bubble][data-codex-extras-hook]')].find((x) => (x.textContent || '').includes(end));
+        const b = [...document.querySelectorAll('[data-user-message-bubble][data-codex-plus-hook]')].find((x) => (x.textContent || '').includes(end));
         if (!b) return { found: false };
         if (press) b.click();
         const own = b.querySelector('button[aria-expanded][data-thread-find-skip]');
         const clip = b.querySelector('[style*="max-height"]');
         const clamp = b.querySelector('[style*="line-clamp"]');
         const clamped = !!clamp && !['none', '', '0'].includes(getComputedStyle(clamp).webkitLineClamp || '');
-        return { found: true, fold: b.getAttribute('data-codex-extras-hook'), codexFolds: !!own, showMoreSeen: !!own && own.getBoundingClientRect().height > 0,
+        return { found: true, fold: b.getAttribute('data-codex-plus-hook'), codexFolds: !!own, showMoreSeen: !!own && own.getBoundingClientRect().height > 0,
           clipped: (!!clip && getComputedStyle(clip).maxHeight !== 'none') || clamped };
       }, [tail, !!click]).catch((e) => ({ error: String(e) }));
       try {
@@ -2674,7 +2674,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
        in extension.js), and the skills entries Codex keeps in config.toml (src/skills-config.js). Settings that only the
        Custom token mode reads are set with the mode at Custom. */
     await step('settings the hooks are given', async () => {
-      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', 'config.json');
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', 'config.json');
       const hooks = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
       const toml = () => { try { return fs.readFileSync(path.join(profile.codexHome, 'config.toml'), 'utf8'); } catch (_) { return ''; } };
       await agentSetting('tokenMode', 'custom');
@@ -2770,26 +2770,26 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         } catch (e) { tail = [String(e)]; }
         return { here, tail };
       };
-      const pillText = () => codex.evaluate(() => ((document.querySelector('[data-codex-extras="agents"]') || {}).textContent || ''))
+      const pillText = () => codex.evaluate(() => ((document.querySelector('[data-codex-plus="agents"]') || {}).textContent || ''))
         .catch(() => '');
       const pillNow = () => codex.evaluate(() => {
-        const p = document.querySelector('[data-codex-extras="agents"]');
-        const d = p && p.querySelector('[data-codex-extras-dot]');
-        return p ? { dot: d ? d.getAttribute('data-codex-extras-dot') : '', text: p.textContent } : null;
+        const p = document.querySelector('[data-codex-plus="agents"]');
+        const d = p && p.querySelector('[data-codex-plus-dot]');
+        return p ? { dot: d ? d.getAttribute('data-codex-plus-dot') : '', text: p.textContent } : null;
       }).catch(() => null);
       const mapRows = async () => {
         await clearToasts();
-        await codex.locator('[data-codex-extras="agents"]').first().click().catch(() => {});
-        await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => false), 5000, 200);
+        await codex.locator('[data-codex-plus="agents"]').first().click().catch(() => {});
+        await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => false), 5000, 200);
         const rows = await codex.evaluate(() => {
-          const dot = (e) => { const d = e.querySelector('[data-codex-extras-dot]'); return d ? d.getAttribute('data-codex-extras-dot') : ''; };
-          const all = (sel) => [...document.querySelectorAll(`[data-codex-extras="map-dialog"] ${sel}`)];
-          return { agents: all('[data-codex-extras="map-agent"]').map((e) => ({ dot: dot(e), name: (e.querySelector('[data-codex-extras-name]') || {}).textContent || '' })),
-            jobs: all('[data-codex-extras="map-job"]').map((e) => ({ dot: dot(e), text: e.textContent })),
-            work: all('[data-codex-extras="map-bg"]').map((e) => ({ kind: e.getAttribute('data-codex-extras-kind'), dot: dot(e), text: e.textContent })) };
+          const dot = (e) => { const d = e.querySelector('[data-codex-plus-dot]'); return d ? d.getAttribute('data-codex-plus-dot') : ''; };
+          const all = (sel) => [...document.querySelectorAll(`[data-codex-plus="map-dialog"] ${sel}`)];
+          return { agents: all('[data-codex-plus="map-agent"]').map((e) => ({ dot: dot(e), name: (e.querySelector('[data-codex-plus-name]') || {}).textContent || '' })),
+            jobs: all('[data-codex-plus="map-job"]').map((e) => ({ dot: dot(e), text: e.textContent })),
+            work: all('[data-codex-plus="map-bg"]').map((e) => ({ kind: e.getAttribute('data-codex-plus-kind'), dot: dot(e), text: e.textContent })) };
         }).catch(() => null);
         await page.keyboard.press('Escape');
-        await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => true), 3000, 200);
+        await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => true), 3000, 200);
         return rows;
       };
       /* Codex runs a sandboxed command under bubblewrap, which on some machines cannot bind the root directory at all;
@@ -2945,12 +2945,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           map: { text: /\b1 detached\b/, listed: (r) => r.jobs.some((j) => green(j) && /sleep 600/.test(j.text)) },
           during: async () => {
             await clearToasts();
-            await codex.locator('[data-codex-extras="agents"]').first().click().catch(() => {});
-            await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => false), 5000, 200);
-            const card = codex.locator('[data-codex-extras="map-dialog"] [data-codex-extras="map-job"]', { hasText: 'sleep 600' }).first();
+            await codex.locator('[data-codex-plus="agents"]').first().click().catch(() => {});
+            await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => false), 5000, 200);
+            const card = codex.locator('[data-codex-plus="map-dialog"] [data-codex-plus="map-job"]', { hasText: 'sleep 600' }).first();
             const pid = Number((/\bpid (\d+)/.exec((await card.textContent().catch(() => '')) || '') || [])[1] || 0);
             const before = pid ? liveIn(pid) : [];
-            const button = codex.locator('[data-codex-extras="map-dialog"] div:has(> [data-codex-extras="map-job"]:has-text("sleep 600")) [data-codex-extras-act="stop"]').first();
+            const button = codex.locator('[data-codex-plus="map-dialog"] div:has(> [data-codex-plus="map-job"]:has-text("sleep 600")) [data-codex-plus-act="stop"]').first();
             const shown = await button.count() > 0;
             if (shown) await button.click();
             await shot('left-detached-stop');
@@ -2959,7 +2959,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
               'detached command stopped from the Agent map: its card has a Stop button, and a click on it ends the command and the processes in its group within seconds',
               { pid, before, shown, after: pid ? liveIn(pid) : [] });
             await page.keyboard.press('Escape');
-            await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => true), 3000, 200);
+            await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => true), 3000, 200);
           } });
         const ext = fs.readdirSync(profile.exts).find((d) => d.startsWith('openai.chatgpt-'));
         const bin = ext ? codexBinary(path.join(profile.exts, ext)) : '';
@@ -3095,20 +3095,20 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           running: leftLines(r), rowDot: r && r.dot };
       };
       const pillNow = () => codex.evaluate(() => {
-        const p = document.querySelector('[data-codex-extras="agents"]');
-        const d = p && p.querySelector('[data-codex-extras-dot]');
-        return p ? { dot: d ? d.getAttribute('data-codex-extras-dot') : '', text: p.textContent } : null;
+        const p = document.querySelector('[data-codex-plus="agents"]');
+        const d = p && p.querySelector('[data-codex-plus-dot]');
+        return p ? { dot: d ? d.getAttribute('data-codex-plus-dot') : '', text: p.textContent } : null;
       }).catch(() => null);
       const mapWork = async () => {
         await clearToasts();
-        await codex.locator('[data-codex-extras="agents"]').first().click().catch(() => {});
-        await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => false), 5000, 200);
-        const rows = await codex.evaluate(() => [...document.querySelectorAll('[data-codex-extras="map-dialog"] [data-codex-extras="map-bg"]')].map((e) => {
-          const d = e.querySelector('[data-codex-extras-dot]');
-          return { kind: e.getAttribute('data-codex-extras-kind'), dot: d ? d.getAttribute('data-codex-extras-dot') : '', text: e.textContent };
+        await codex.locator('[data-codex-plus="agents"]').first().click().catch(() => {});
+        await until(() => codex.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => false), 5000, 200);
+        const rows = await codex.evaluate(() => [...document.querySelectorAll('[data-codex-plus="map-dialog"] [data-codex-plus="map-bg"]')].map((e) => {
+          const d = e.querySelector('[data-codex-plus-dot]');
+          return { kind: e.getAttribute('data-codex-plus-kind'), dot: d ? d.getAttribute('data-codex-plus-dot') : '', text: e.textContent };
         })).catch(() => null);
         await page.keyboard.press('Escape');
-        await until(() => codex.evaluate(() => !document.querySelector('[data-codex-extras="map-dialog"]')).catch(() => true), 3000, 200);
+        await until(() => codex.evaluate(() => !document.querySelector('[data-codex-plus="map-dialog"]')).catch(() => true), 3000, 200);
         return rows;
       };
       /* The output of the launch command and of each write_stdin call on its session, read from the rollout. */
@@ -3228,7 +3228,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       if (!codex) throw new Error('the conversation did not open in a tab');
       const id = threads[0].id, job = '5e6f7a8b';
       const claude = env.CLAUDE_CONFIG_DIR || path.join(profile.home, '.claude');
-      const shared = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', 'shared');
+      const shared = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', 'shared');
       const seenNow = () => { try { return JSON.parse(fs.readFileSync(path.join(shared, 'background-seen.json'), 'utf8')).jobs || {}; } catch (_) { return {}; } };
       const record = (fields) => {
         const dir = path.join(claude, 'jobs', job), at = new Date().toISOString();
@@ -3328,7 +3328,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       };
       const drawn = () => codex.evaluate(() => ({
         imgs: [...document.querySelectorAll('img')].filter((i) => /^test /.test(i.alt)).map((i) => [i.alt, i.naturalWidth > 0 && i.getBoundingClientRect().height > 0]),
-        stands: [...document.querySelectorAll('[data-codex-extras="img-stand"]:not(style)')].map((n) => [n.tagName.toLowerCase(), n.textContent, n.getAttribute('href') || '', getComputedStyle(n).color]),
+        stands: [...document.querySelectorAll('[data-codex-plus="img-stand"]:not(style)')].map((n) => [n.tagName.toLowerCase(), n.textContent, n.getAttribute('href') || '', getComputedStyle(n).color]),
         link: (() => { const e = document.createElement('span'); e.style.color = 'var(--vscode-textLink-foreground,#4493f8)'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; })(),
         /* For a check that fails: how far up each image's React fibers the media component is, and whether it sits in a reply. */
         depth: [...document.querySelectorAll('img')].filter((i) => /^test /.test(i.alt)).map((i) => {
@@ -3375,7 +3375,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await tabNamed(title).click();
       if (!await until(async () => { const t = await frontTab(); return t && bare(t.label) === title; }, 15000, 500)) throw new Error(`the tab of "${title}" did not come back to the front`);
       const reply = `That was 「${other.title}」, whose thread ${other.id} has the details.`;
-      const links = () => codex.evaluate((want) => [...document.querySelectorAll('[data-codex-extras="convo-link"]')]
+      const links = () => codex.evaluate((want) => [...document.querySelectorAll('[data-codex-plus="convo-link"]')]
         .filter((a) => a.getAttribute('data-agent-plus-mention') === want).map((a) => {
           const probe = document.createElement('span');
           probe.style.color = 'var(--vscode-textLink-foreground)';
@@ -3393,12 +3393,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!drawn && drawn.some((l) => l.text === other.title) && drawn.some((l) => l.text === other.id) && drawn.every((l) => l.coloured && !l.inPre),
         'the reply\'s 「title」 of the other conversation and its id are each drawn as a link, in the theme\'s link colour', drawn || await links());
       await shot('conversation-links');
-      const named = codex.locator('[data-codex-extras="convo-link"]').filter({ hasText: other.title }).first();
+      const named = codex.locator('[data-codex-plus="convo-link"]').filter({ hasText: other.title }).first();
       await named.hover();
-      const tip = await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-extras="label"]'); return b && b.textContent; }).catch(() => ''), 5000, 200);
+      const tip = await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-plus="label"]'); return b && b.textContent; }).catch(() => ''), 5000, 200);
       check(!!tip && tip.includes(other.title) && tip.includes(`Codex conversation ${other.id.slice(0, 8)}`),
         'hovering a link shows the conversation and its agent in the page\'s own label', tip);
-      await codex.locator('[data-codex-extras="convo-link"]').filter({ hasText: other.id }).first().click();
+      await codex.locator('[data-codex-plus="convo-link"]').filter({ hasText: other.id }).first().click();
       const front = await until(async () => { const t = await frontTab(); return t && bare(t.label) === other.title && t; }, 15000, 500);
       check(!!front, 'a click on the link brings the other conversation\'s tab to the front', { front: await frontTab(), agentPlus: agentFront() });
       await tabNamed(title).click();
@@ -3417,7 +3417,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     /* For the two steps below: the links to other conversations in a reply of the conversation in `codex`. `want` is
        "<agent>:<id>", the way the page marks a link. */
-    const mentionLinks = (want) => codex.evaluate((w) => [...document.querySelectorAll('[data-codex-extras="convo-link"]')]
+    const mentionLinks = (want) => codex.evaluate((w) => [...document.querySelectorAll('[data-codex-plus="convo-link"]')]
       .filter((a) => a.getAttribute('data-agent-plus-mention') === w).map((a) => a.textContent), want).catch((e) => ({ error: String(e) }));
     const replyNaming = async (text) => {
       await tabNamed(title).click();
@@ -3489,7 +3489,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         check(!!drawn && drawn[0] === T.title, 'the reply here names it in corner brackets, drawn as a link to it', drawn || await mentionLinks(`codex:${T.id}`));
         const tabsHere = (await tabsIn(profile.folder)).length, requests = taken().length;
         const focusBefore = { here: await focusedIn(profile.folder), there: await focusedIn(folderC) };
-        await codex.locator(`[data-codex-extras="convo-link"][data-agent-plus-mention="codex:${T.id}"]`).first().click();
+        await codex.locator(`[data-codex-plus="convo-link"][data-agent-plus-mention="codex:${T.id}"]`).first().click();
         const fronted = await until(async () => { const t = await tabOfT(folderC); return t && t.active && t; }, 20000, 500);
         /* The window that takes the request records it only after bringing the tab forward. */
         const took = await until(() => taken().slice(requests).find((r) => r.session === T.id) || null, 15000, 300);
@@ -3557,9 +3557,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const drawn = await until(async () => { await toBottom(); const l = await mentionLinks(want); return Array.isArray(l) && l.length >= 2 && l; }, 45000, 500);
         check(!!drawn && drawn.includes(Z.title) && drawn.includes(Z.sessionId), 'the reply\'s 「title」 and id of the other agent\'s conversation are each drawn as a link to it',
           drawn || await mentionLinks(want));
-        const link = codex.locator(`[data-codex-extras="convo-link"][data-agent-plus-mention="${want}"]`).filter({ hasText: Z.title }).first();
+        const link = codex.locator(`[data-codex-plus="convo-link"][data-agent-plus-mention="${want}"]`).filter({ hasText: Z.title }).first();
         await link.hover();
-        const tip = await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-extras="label"]'); return b && b.textContent; }).catch(() => ''), 5000, 200);
+        const tip = await until(() => codex.evaluate(() => { const b = document.querySelector('[data-codex-plus="label"]'); return b && b.textContent; }).catch(() => ''), 5000, 200);
         check(!!tip && tip.startsWith(`${Z.title}\nClaude Code conversation ${Z.sessionId.slice(0, 8)}`), 'hovering it names that agent, Claude Code', tip);
         const tabsHere = (await tabsIn(profile.folder)).length;
         await link.click();
@@ -3576,7 +3576,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
 
     await step('the brief', async () => {
       if (!codex) throw new Error('the conversation did not open');
-      const plans = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+      const plans = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
       fs.mkdirSync(plans, { recursive: true });
       const at = new Date().toISOString().replace(/\.\d+Z$/, '+00:00');
       const summary = 'Made up for the window test: the brief of this conversation.';
@@ -3653,7 +3653,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     /* Agent Plus's pen on a Work plan row: the conversation in front gets "About row 1 (title): " at the end of its message
-       box (src/codex-source.js prefill, src/page/codex-extras-page.js takePrefill). */
+       box (src/codex-source.js prefill, src/page/codex-plus-page.js takePrefill). */
     await step('the pen on a work plan row', async () => {
       if (!codex) throw new Error('the conversation did not open');
       const id = threads[0].id;
@@ -3688,7 +3688,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * app-server as a user message (src/patching.js deliver) without going through the message box, so the draft there
      * stays. The page hides the message's first line, the "Sent by the supervisor …" line, and puts a badge at the top
      * of the bubble with a link that opens the supervisor's conversation; the bubble is purple, with a stronger purple
-     * behind the sentence the supervisor marked with "(the supervisor's arrangement)" (src/page/codex-extras-page.js
+     * behind the sentence the supervisor marked with "(the supervisor's arrangement)" (src/page/codex-plus-page.js
      * markSupervisors). Here the supervisor belongs to a source the test helper registers as "claude-code". That source
      * lists it as the Codex conversation's lead supervisor, under a title the source gives it (stewardsOf), and records
      * what Agent Plus asks it to reveal. The badge uses that title, not the one on the message's first line.
@@ -3719,28 +3719,28 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     };
     /* The newest badged message bubble whose text includes `want`, as the page draws it. */
     const supOnPage = (f, want) => (f ? f.evaluate((w) => {
-      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-extras="sup-badge"]') && x.textContent.includes(w));
+      const b = [...document.querySelectorAll('[data-user-message-bubble]')].reverse().find((x) => x.querySelector('[data-codex-plus="sup-badge"]') && x.textContent.includes(w));
       if (!b) return null;
-      const part = (n) => b.querySelector(`[data-codex-extras-sup="${n}"]`);
+      const part = (n) => b.querySelector(`[data-codex-plus-sup="${n}"]`);
       const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
       const line = [...b.querySelectorAll('span')].find((s) => /^Sent by the supervisor /.test(s.textContent));
       const cs = getComputedStyle(b);
       const anchor = b.closest('[data-content-search-unit-key]');
-      const stamp = anchor && anchor.querySelector(':scope > .codex-extras-stamp-user');
+      const stamp = anchor && anchor.querySelector(':scope > .codex-plus-stamp-user');
       /* Where a stamp's text ends, rather than its line, which spans the whole message. */
       const textRight = (s) => { const r = document.createRange(); r.selectNodeContents(s); return Math.round(r.getBoundingClientRect().right); };
-      const others = [...document.querySelectorAll('.codex-extras-stamp-user')].filter((s) => s !== stamp && s.getClientRects().length && s.textContent).map(textRight);
-      const badge = b.querySelector('[data-codex-extras="sup-badge"]');
-      const hl = globalThis.CSS && CSS.highlights && CSS.highlights.get('codex-extras-sup-note');
+      const others = [...document.querySelectorAll('.codex-plus-stamp-user')].filter((s) => s !== stamp && s.getClientRects().length && s.textContent).map(textRight);
+      const badge = b.querySelector('[data-codex-plus="sup-badge"]');
+      const hl = globalThis.CSS && CSS.highlights && CSS.highlights.get('codex-plus-sup-note');
       const compass = (n) => { const e = part(n), svg = e && e.firstElementChild;
-        if (!svg || svg.tagName.toLowerCase() !== 'svg' || svg.getAttribute('data-codex-extras') !== 'sup-compass') return null;
+        if (!svg || svg.tagName.toLowerCase() !== 'svg' || svg.getAttribute('data-codex-plus') !== 'sup-compass') return null;
         const r = svg.getBoundingClientRect();
         return { w: Math.round(r.width), h: Math.round(r.height), color: getComputedStyle(svg).color === getComputedStyle(e).color }; };
       return { full: part('full') && part('full').textContent, compassFull: compass('full'), compassShort: compass('short'),
         compassOpen: !!compass('open'), emoji: badge.textContent.includes('\u{1F9ED}'), open: part('open') && part('open').textContent, short: part('short') && part('short').textContent,
         fullShown: shown(part('full')), openShown: shown(part('open')), shortShown: shown(part('short')), badgeFirst: b.firstElementChild === badge,
         lineThere: !!line, lineShown: shown(line), bar: cs.borderInlineStartColor, barWidth: cs.borderInlineStartWidth, bg: cs.backgroundColor,
-        notes: hl ? [...hl].map((r) => r.toString()) : null, edge: b.classList.contains('codex-extras-user-edge'),
+        notes: hl ? [...hl].map((r) => r.toString()) : null, edge: b.classList.contains('codex-plus-user-edge'),
         stamp: stamp && stamp.textContent ? { text: stamp.textContent, right: textRight(stamp), bottom: Math.round(stamp.getBoundingClientRect().bottom) } : null,
         badgeTop: Math.round(badge.getBoundingClientRect().top), otherStampRights: [...new Set(others)], width: innerWidth };
     }, want).catch(() => null) : null);
@@ -3818,7 +3818,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await setting('supervisorBadgeLanguage', undefined);
         await until(async () => { const x = await supOnPage(codex, 'Run the nightly export again'); return x && x.open === 'Open the supervisor ↗'; }, 15000, 500);
 
-        await codex.locator('[data-codex-extras-sup="open"]').last().click();
+        await codex.locator('[data-codex-plus-sup="open"]').last().click();
         const revealed = await until(async () => { const r = await supRevealed(); return r && r.length && r; }, 15000, 300);
         check(!!revealed && revealed.length === 1 && revealed[0].sessionId === SUPERVISOR.sessionId,
           'a click on the link opens the supervisor\'s conversation, in the agent Agent Plus names it under, through agentPlus.openConversation', revealed || await supRevealed());
@@ -3836,7 +3836,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await openNotes();
         await call('vscode.commands.executeCommand("codexPlus.openThreadInSidebar", arg); return true;', id);
         const side = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want)
-          && !!document.querySelector('[data-codex-extras="sup-badge"]'), 60000, 'Run the nightly export again');
+          && !!document.querySelector('[data-codex-plus="sup-badge"]'), 60000, 'Run the nightly export again');
         check(!!side, 'Codex\'s sidebar shows the conversation with the badge on the supervisor\'s message');
         if (side) {
           const auxWidth = () => page.evaluate(() => { const b = document.getElementById('workbench.parts.auxiliarybar'); return b ? Math.round(b.getBoundingClientRect().width) : 0; });
@@ -3859,7 +3859,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           check(!!narrow && narrow.shortShown && narrow.short === LEAD && !!narrow.compassShort && narrow.compassShort.w >= 8 && !narrow.fullShown && !narrow.openShown && !narrow.lineShown,
             'in Codex\'s sidebar narrowed to 300 px the badge is cut down to the compass and the supervisor\'s title', narrow);
           await shot('supervisor-message-narrow');
-          const short = side.locator('[data-codex-extras-sup="short"]').last();
+          const short = side.locator('[data-codex-plus-sup="short"]').last();
           /* Where the badge is over a few frames, for a click that does not land. */
           const frames = () => short.evaluate((e) => new Promise((done) => {
             const out = [];
@@ -3906,7 +3906,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* `dim` is the grey mark after the label's words, `next` the class of the part of the bar after it, `capsule`
          the label's height, corner radius and fill, and `fit` its data-fit attribute. */
       const labelIn = (f) => (f ? f.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const b = document.querySelector('[data-codex-plus="plan-bar"]');
         const s = b && b.style.display !== 'none' ? b.querySelector('.apb-sup') : null;
         if (!s || !s.getClientRects().length) return null;
         const r = s.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(s);
@@ -3947,7 +3947,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         /* The label is at the bar's right end, where a notification left by an earlier step would cover it. */
         await clearToasts();
         const before = (await supRevealed()).length;
-        await codex.locator('[data-codex-extras="plan-bar"] .apb-sup').first().click({ timeout: 10000 });
+        await codex.locator('[data-codex-plus="plan-bar"] .apb-sup').first().click({ timeout: 10000 });
         const revealed = await until(async () => { const r = await supRevealed(); return r && r.length > before && r; }, 15000, 300);
         const last = revealed && revealed[revealed.length - 1];
         check(!!last && last.sessionId === SUPERVISOR.sessionId && last.title === LEAD,
@@ -3985,7 +3985,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           const link = codex.locator(`.apb-wait[role=link]${sel}`).first();
           for (let i = 0; i < 3; i++) {
             await page.mouse.move(5, 5);
-            await codex.locator('[data-codex-extras="plan-bar"] .apb-name').first().hover({ timeout: 10000 });
+            await codex.locator('[data-codex-plus="plan-bar"] .apb-name').first().hover({ timeout: 10000 });
             if (await until(() => link.isVisible().catch(() => false), 3000, 200)) return link;
           }
           return null;
@@ -4477,7 +4477,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
          banner above the message box, it does not draw all of them, even after the conversation is scrolled to its top
          and back to its end, so the check looks for a stamp on each turn it drew, and for at least two such turns. */
       const shownSide = await frameWhere((want) => /[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.body.innerText.includes(want)
-        && document.querySelectorAll('.codex-extras-stamp-assistant').length >= 1, 90000, t.title);
+        && document.querySelectorAll('.codex-plus-stamp-assistant').length >= 1, 90000, t.title);
       if (shownSide) {
         for (const up of [true, false]) {
           await shownSide.evaluate((u) => { const sc = document.querySelector('[data-app-action-timeline-scroll]'); if (sc) sc.scrollTop = u ? 0 : sc.scrollHeight; }, up).catch(() => {});
@@ -4486,7 +4486,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       }
       const side = shownSide && await until(() => shownSide.evaluate(() => {
         const turns = document.querySelectorAll('[data-turn-key]').length;
-        return turns >= 2 && document.querySelectorAll('.codex-extras-stamp-assistant').length >= turns;
+        return turns >= 2 && document.querySelectorAll('.codex-plus-stamp-assistant').length >= turns;
       }).catch(() => false), 30000, 500) ? shownSide : null;
       /* Details for a failed check: each page narrower than 800 px that has a message box, with its size, how many
          turns and reply stamps it has, and whether it names the conversation. */
@@ -4495,7 +4495,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         for (const f of page.frames()) {
           const x = await f.evaluate((want) => (/[?&]purpose=webviewView(?:&|$)/.test(location.search) && document.querySelector('[data-codex-composer-root]')
             ? { width: innerWidth, height: innerHeight, turns: document.querySelectorAll('[data-turn-key]').length,
-              stamps: document.querySelectorAll('.codex-extras-stamp-assistant').length, names: document.body.innerText.includes(want) } : null), t.title).catch(() => null);
+              stamps: document.querySelectorAll('.codex-plus-stamp-assistant').length, names: document.body.innerText.includes(want) } : null), t.title).catch(() => null);
           if (x) out.push(x);
         }
         return out;
@@ -4503,7 +4503,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(!!side, 'Open in Sidebar draws the conversation in Codex\'s sidebar, with a stamp on each reply', side ? undefined : await narrowPages());
       if (!side) { await exec('workbench.action.closeAuxiliaryBar'); return; }
       await shot('sidebar-conversation');
-      const fit = await side.evaluate(() => [...document.querySelectorAll('.codex-extras-stamp-assistant')].filter((e) => e.getClientRects().length).map((e) => {
+      const fit = await side.evaluate(() => [...document.querySelectorAll('.codex-plus-stamp-assistant')].filter((e) => e.getClientRects().length).map((e) => {
         const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(), st = getComputedStyle(e);
         return { width: Math.round(r.width), column: Math.round(p.width), past: e.scrollWidth - e.clientWidth, over: Math.round(r.right - p.right),
           lines: Math.round(r.height / (parseFloat(st.fontSize) * 1.4)) };
@@ -4595,16 +4595,16 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           const anchor = root.querySelector('[data-composer-navigation-target="permissions"]') || root.querySelector('[data-composer-navigation-target="add-context"]');
           let grid = null;
           for (let n = anchor && anchor.parentElement; n && n !== root && !grid; n = n.parentElement) if (getComputedStyle(n).display === 'grid') grid = n;
-          const ours = [...document.querySelectorAll('[data-codex-extras="bar-button"], [data-codex-extras="meter"], [data-codex-extras="agents"]')]
+          const ours = [...document.querySelectorAll('[data-codex-plus="bar-button"], [data-codex-plus="meter"], [data-codex-plus="agents"]')]
             .filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 0);
-          const theirs = [...root.querySelectorAll('button')].filter((b) => !b.closest('[data-codex-extras]') && b.getBoundingClientRect().width > 0);
+          const theirs = [...root.querySelectorAll('button')].filter((b) => !b.closest('[data-codex-plus]') && b.getBoundingClientRect().width > 0);
           const g = grid && rect(grid);
           const inside = (x) => !!g && x.l >= g.l - 0.5 && x.r <= g.r + 0.5 && x.t >= g.t - 0.5 && x.b <= g.b + 0.5;
           const meets = (x, y) => x.l < y.r - 0.5 && y.l < x.r - 0.5 && x.t < y.b - 0.5 && y.t < x.b - 0.5;
           return { page: innerWidth, grid: !!grid,
-            place: document.querySelector('[data-codex-extras="bar"]') ? 'below the box' : document.querySelector('[data-codex-extras="line"]') ? 'line'
+            place: document.querySelector('[data-codex-plus="bar"]') ? 'below the box' : document.querySelector('[data-codex-plus="line"]') ? 'line'
               : ours.length && ours.every((e) => grid && grid.contains(e)) ? 'row' : 'none',
-            controls: ours.map((e) => ({ what: e.getAttribute('data-codex-extras'), inside: inside(rect(e)),
+            controls: ours.map((e) => ({ what: e.getAttribute('data-codex-plus'), inside: inside(rect(e)),
               covers: theirs.filter((b) => meets(rect(e), rect(b))).map((b) => b.getAttribute('aria-label') || b.textContent.trim().slice(0, 20)) })) };
         }).catch((e) => ({ error: String(e) }));
         const fine = (x) => !!x && x.grid && x.controls.length >= 2 && x.controls.every((c) => c.inside && !c.covers.length);
@@ -4670,7 +4670,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           await until(async () => (await frontPage()) === codex, 10000, 300);
           await showList();
           /* The compact bar has no Plan; its list icon is the bar's first part. */
-          await sidePage.locator('[data-codex-extras="plan-bar"] > .apb-icon').first().click({ timeout: 10000 });
+          await sidePage.locator('[data-codex-plus="plan-bar"] > .apb-icon').first().click({ timeout: 10000 });
           const theirs = await until(async () => { const r = await planViewRows(); return r && r.some((x) => x.includes('Look at the export logs')) && r; }, 15000, 500);
           check(!!theirs && !theirs.some((x) => x.includes(planTitle(threads[0].id))),
             'a click on the sidebar\'s bar shows that conversation\'s plan in the Work plan view, not the plan of the tab in front', theirs || await planViewRows());
@@ -4803,7 +4803,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     await step('the token mode', async () => {
       /* The hooks read their settings from a file under CODEX_HOME on every message, so a mode chosen in the status bar
          has to be in that file at once. */
-      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', 'config.json');
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', 'config.json');
       const hooks = () => { try { const h = JSON.parse(fs.readFileSync(file, 'utf8')); return [h.enabled, h.tellTimeZone, h.brief]; } catch (_) { return null; } };
       const before = hooks();
       check(JSON.stringify(before) === '[true,true,true]', 'with no mode chosen, which is All features, the hooks are given every feature', before);
@@ -4866,7 +4866,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await shot('archived-while-open');
       /* The page script reports a missing message box only once the miss has lasted 5 s. */
       await sleep(8000);
-      const archivedSays = { warned: await codex.evaluate(() => !!document.querySelector('[data-codex-extras="warn"]')).catch(() => null), logged: noAnchors().slice(unrecognised) };
+      const archivedSays = { warned: await codex.evaluate(() => !!document.querySelector('[data-codex-plus="warn"]')).catch(() => null), logged: noAnchors().slice(unrecognised) };
       check(archivedSays.warned === false && !archivedSays.logged.length, 'and that page is not taken for one whose message box Codex Plus no longer finds: no "!" on it and no such line in Codex Plus\'s log', archivedSays);
       /* A click on its row in Agent Plus's list asks the source to bring forward the tab it is open in (reveal), which
          unarchives it in Codex first and opens it again in that tab. */
@@ -4944,12 +4944,12 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const held = await call(`${OWN} const p = own('patching');
         const hit = [...p._registry].find(([x, r]) => { try { return x.active && /^\\/extension\\/panel\\/new/.test(r.route); } catch (_) { return false; } });
         if (!hit) return false;
-        const w = hit[0].webview, pass = globalThis.__codexExtrasMessage;
+        const w = hit[0].webview, pass = globalThis.__codexPlusMessage;
         globalThis.__cxpHeld = { w, pass };
-        globalThis.__codexExtrasMessage = function (wv, m) { return wv === w && m && m.kind === 'turnShown' ? undefined : pass.apply(this, arguments); };
+        globalThis.__codexPlusMessage = function (wv, m) { return wv === w && m && m.kind === 'turnShown' ? undefined : pass.apply(this, arguments); };
         return true;`);
       if (!held) throw new Error('no New tab\'s page in front');
-      const letGo = () => call('const h = globalThis.__cxpHeld; if (h) { globalThis.__codexExtrasMessage = h.pass; delete globalThis.__cxpHeld; } return !!h;').catch(() => false);
+      const letGo = () => call('const h = globalThis.__cxpHeld; if (h) { globalThis.__codexPlusMessage = h.pass; delete globalThis.__cxpHeld; } return !!h;').catch(() => false);
       try {
         model.hold();
         const turns = model.turns();
@@ -5393,7 +5393,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const reported = await call(`${OWN} const p = own('patching');
           const panel = [...p._registry.keys()].find((x) => { try { return x.active; } catch (_) { return false; } });
           if (!panel) return false;
-          globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'brokenPage', reason: 'module', file: 'local-conversation-page-test.js' },
+          globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'brokenPage', reason: 'module', file: 'local-conversation-page-test.js' },
             p._state().provider);
           return true;`).catch((e) => String(e));
         check(reported === true, 'the page in the front tab is reported as unable to load Codex\'s code', reported);
@@ -5426,13 +5426,13 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await page.locator('.tabs-container .tab').filter({ hasText: title }).first().click();
       const f = await until(async () => { const x = await frontPage(); const s = await pageSays(x); return s && s.text.includes(title.slice(0, 30)) && x; }, 30000, 1000);
       if (!f) throw new Error('the tab of the conversation with the sub-agent did not come to the front');
-      await f.locator('[data-codex-extras="agents"]').first().click();
+      await f.locator('[data-codex-plus="agents"]').first().click();
       const agent = await until(() => f.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="map-agent"]');
-        return b && b.getAttribute('data-codex-extras-id');
+        const b = document.querySelector('[data-codex-plus="map-agent"]');
+        return b && b.getAttribute('data-codex-plus-id');
       }).catch(() => null), 10000, 300);
       if (!agent) { note(`the Agent map of "${title}" lists no sub-agent, so opening one was not tried`); await page.keyboard.press('Escape'); return; }
-      await f.locator('[data-codex-extras="map-agent"]').first().click();
+      await f.locator('[data-codex-plus="map-agent"]').first().click();
       const opened = await until(async () => { const x = (await codexTabsNow()).find((y) => y.active); return x && x.route === `/local/${agent}` && x; }, 20000, 500);
       check(!!opened, 'a click on a sub-agent in the Agent map opens its conversation in a tab, in front', { agent, tabs: await codexTabsNow() });
       if (opened) subAgent = agent;
@@ -5562,7 +5562,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           return null;
         }, 60000, 1000);
         await sleep(8000);
-        const warned = sub ? await sub.evaluate(() => !!document.querySelector('[data-codex-extras="warn"]')).catch(() => null) : null;
+        const warned = sub ? await sub.evaluate(() => !!document.querySelector('[data-codex-plus="warn"]')).catch(() => null) : null;
         const logged = noAnchors().slice(unrecognisedBefore);
         check(!!sub && warned === false && !logged.length, 'the restored tab of the sub-agent, read-only with no message box, is not taken for a page whose '
           + 'message box Codex Plus no longer finds: no "!" on its page and no such line in Codex Plus\'s log since the reload', { sub: !!sub, warned, logged, tab: subTab });
@@ -6393,7 +6393,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      */
     await step('a notice for a tab restored behind another', async () => {
       const pair = [threads[0], threads[1]];
-      const ends = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', 'shared', 'detached-ends');
+      const ends = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', 'shared', 'detached-ends');
       const loadedNow = () => call(`${OWN} const r = await own('patching').hostRequest('thread/loaded/list', {});
         return r && r.outcome === 'done' && r.result ? r.result.data : r;`).catch((e) => String(e));
       const end = (t, pid) => {
@@ -6863,7 +6863,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         const sl = require('../../src/skill-list');
         const given = sl.catalogTexts(supRollout(pair[0].id).map((r) => JSON.stringify(r)).join('\n')).map(sl.catalogOf).filter(Boolean);
         check(given.length > 0, 'once a turn has run, the rollout holds the skill list Codex gave the model', { lists: given.length });
-        const skillsFile = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${pair[0].id}.skills`);
+        const skillsFile = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', `${pair[0].id}.skills`);
         const judged = await until(() => { try { const j = JSON.parse(fs.readFileSync(skillsFile, 'utf8')); return /last gave the model/.test(j.why) && j; } catch (_) { return null; } }, 90000, 1000);
         check(!!judged && judged.fits === false, 'and the conversation\'s skill list is then judged by it: names and paths only, so it does not fit',
           judged || (() => { try { return fs.readFileSync(skillsFile, 'utf8'); } catch (e) { return String(e); } })());
@@ -6933,7 +6933,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const t = threads[2];
       const f = await openShown(t);
       if (!f) throw new Error('the conversation did not open');
-      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${t.id}.model.json`);
+      const file = path.join(profile.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', `${t.id}.model.json`);
       const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
       const pickerText = () => f.evaluate(() => [...document.querySelectorAll('[data-codex-composer-root] button[aria-haspopup="menu"]')]
         .map((x) => x.innerText.replace(/\s+/g, ' ').trim()).join(' | ')).catch(() => '');
@@ -7491,8 +7491,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     await step('a temporary conversation begun on a thread Codex made before it was asked for', async () => {
       if (!await tempKept()) return;
       await call(`if (!globalThis.__cxpThreadsStarted) {
-          const log = globalThis.__cxpThreadsStarted = [], f = globalThis.__codexExtrasAppServer;
-          if (typeof f === 'function') globalThis.__codexExtrasAppServer = function (kind, m) {
+          const log = globalThis.__cxpThreadsStarted = [], f = globalThis.__codexPlusAppServer;
+          if (typeof f === 'function') globalThis.__codexPlusAppServer = function (kind, m) {
             try {
               if (kind === 'notification' && m && m.method === 'thread/started') {
                 const t = (m.params || {}).thread || {};
@@ -8117,10 +8117,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         await exec('codexPlus.openThreadInTab', threads[0].id);
         const seen = await until(async () => {
           const f = await frontPage();
-          const s = f && await f.evaluate(() => ({ stamps: document.querySelectorAll('.codex-extras-stamp-user').length,
-            buttons: document.querySelectorAll('[data-codex-extras="bar-button"]').length,
-            planBar: [...document.querySelectorAll('[data-codex-extras="plan-bar"]')].filter((b) => b.getClientRects().length).length,
-            meter: (document.querySelector('[data-codex-extras="meter"]') || { getAttribute: () => null }).getAttribute('aria-label') })).catch(() => null);
+          const s = f && await f.evaluate(() => ({ stamps: document.querySelectorAll('.codex-plus-stamp-user').length,
+            buttons: document.querySelectorAll('[data-codex-plus="bar-button"]').length,
+            planBar: [...document.querySelectorAll('[data-codex-plus="plan-bar"]')].filter((b) => b.getClientRects().length).length,
+            meter: (document.querySelector('[data-codex-plus="meter"]') || { getAttribute: () => null }).getAttribute('aria-label') })).catch(() => null);
           return s && s.stamps > 0 && s;
         }, 30000, 500);
         check(!!seen && seen.buttons === 0 && seen.planBar === 0 && !/Click to compact/.test(seen.meter || ''),

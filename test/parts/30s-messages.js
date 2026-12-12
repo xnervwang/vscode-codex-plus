@@ -162,7 +162,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const hooks = path.join(root, 'codex-plugin', 'agent-work-plan', 'hooks');
     const shared = tmp('msg-shared');
     const codexHome = tmp('msg-codex');
-    const plans = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras');
+    const plans = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
     fs.mkdirSync(plans, { recursive: true });
     const thread = '019a6a10-0000-7000-8000-0000000000c1';
     fs.writeFileSync(path.join(plans, `${thread}.json`), JSON.stringify({ nodes: [{ title: 'Export', state: 'doing' }] }));

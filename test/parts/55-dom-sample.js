@@ -106,7 +106,7 @@ function pageUnder(root) {
   return (body) => {
     document.body = body;
     const id = `req-${++n}`;
-    listeners.message({ data: { type: 'codex-extras-sample', id } });
+    listeners.message({ data: { type: 'codex-plus-sample', id } });
     return posted.filter((m) => m.kind === 'sample' && m.id === id)[0];
   };
 }
@@ -123,8 +123,8 @@ module.exports = async ({ ok, bad, eq, root }) => {
   const ask = pageUnder(root);
   const reply = ask(conversationPage());
   if (!reply) { bad('the page script sent no reply to a sample request'); return; }
-  eq([reply.type, reply.kind, reply.id, !!reply.sample, reply.error], ['codex-extras', 'sample', 'req-1', true, undefined],
-    'a sample request is answered once, as a codex-extras message of kind sample');
+  eq([reply.type, reply.kind, reply.id, !!reply.sample, reply.error], ['codex-plus', 'sample', 'req-1', true, undefined],
+    'a sample request is answered once, as a codex-plus message of kind sample');
   const s = reply.sample;
   const whole = JSON.stringify(reply);
 

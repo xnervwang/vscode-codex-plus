@@ -57,15 +57,15 @@ module.exports = async ({ eq, root }) => {
     ]),
   ] })] }));
   const page = pageUnder(root, dom);
-  page.send({ type: 'codex-extras-view', timestamps: true, navigation: true, userEdge: true });
-  page.send({ type: 'codex-extras-user-times', times: null, compactions: [],
+  page.send({ type: 'codex-plus-view', timestamps: true, navigation: true, userEdge: true });
+  page.send({ type: 'codex-plus-user-times', times: null, compactions: [],
     turns: { [PLAIN]: 'ctx 20% · gpt-x medium', [HOOKED]: 'ctx 0% · gpt-x medium' },
     turnTimes: { [PLAIN]: { u: [at(17, 8, 29)], r: [at(17, 8, 49, 800)], d: 21000 },
       [HOOKED]: { u: [at(2, 9, 15, 328), at(2, 9, 17, 925)], r: [at(2, 9, 17, 866), at(2, 9, 17, 944)], d: 2740 } } });
 
-  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-extras') === 'stamp') || null;
+  const stamp = (host) => host.children.find((k) => k.getAttribute('data-codex-plus') === 'stamp') || null;
   const said = (host) => { const s = stamp(host); return s ? s.textContent : null; };
-  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-extras-figures') : null; };
+  const line = (host) => { const s = stamp(host); return s ? s.getAttribute('data-codex-plus-figures') : null; };
   eq([said(firstReply), said(lastReply)], ['02:09:17', '02:09:17'],
     'both replies of a turn a Stop hook continued take their times from the rollout, the one in the activity part as well');
   eq([said(hookPrompt), line(firstReply)], ['02:09:17', null], 'the hook\'s prompt keeps its own time, and the turn\'s line stays off the reply in the activity part');

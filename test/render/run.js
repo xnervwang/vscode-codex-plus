@@ -55,7 +55,7 @@ const check = (ok, what, detail) => {
 };
 const sleep = scene.sleep;
 
-const VIEW = { type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true,
+const VIEW = { type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true, lowContext: true,
   replyFigures: true, buttons: true, chime: true, infoButton: true, chimeButton: true, contextMeter: true };
 /* What the host would send for the fake conversation, with a 1.05M window set for its model: Codex caps it at 872,000
    and reports 95% of that. */
@@ -68,7 +68,7 @@ async function opened(name, opts = {}) {
   console.log(`\n── ${name}`);
   const s = await scene.open(ENV, { name, ...opts });
   await s.toPage(VIEW);
-  await s.toPage({ type: 'codex-extras-user-times', times: s.data.times, compactions: [], turns: s.data.figures, turnTimes: s.data.turnTimes });
+  await s.toPage({ type: 'codex-plus-user-times', times: s.data.times, compactions: [], turns: s.data.figures, turnTimes: s.data.turnTimes });
   await s.toPage(patching.figuresOf({ state: 'idle' }, 0));
   await s.toPage(USAGE);
   await sleep(1200);
@@ -77,7 +77,7 @@ async function opened(name, opts = {}) {
 }
 async function selfcheck(s) {
   const id = `sc-${Date.now()}`;
-  await s.toPage({ type: 'codex-extras-selfcheck', id });
+  await s.toPage({ type: 'codex-plus-selfcheck', id });
   for (let i = 0; i < 20; i++) {
     const r = await s.b.evaluate(`(window.__posted || []).filter((m) => m.kind === 'selfcheck' && m.id === ${JSON.stringify(id)}).pop() || null`);
     if (r) return r.report;
@@ -185,8 +185,8 @@ function geometry(m, where, { strip = false } = {}) {
 /* Checks that the scrollbar stays at the right edge of the page, that the rail and its open list sit to its left, and
    that no message text runs under the rail. */
 const RAIL_EDGES = `(() => {
-  const sc = document.querySelector('[data-app-action-timeline-scroll]'), rail = document.querySelector('.codex-extras-rail');
-  const panel = document.querySelector('.codex-extras-panel');
+  const sc = document.querySelector('[data-app-action-timeline-scroll]'), rail = document.querySelector('.codex-plus-rail');
+  const panel = document.querySelector('.codex-plus-panel');
   if (!sc || !rail) return null;
   const cs = getComputedStyle(sc), r = sc.getBoundingClientRect(), rr = rail.getBoundingClientRect();
   const bl = parseFloat(cs.borderLeftWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0;
@@ -265,12 +265,12 @@ async function inputUnchanged(s, where) {
   results.scenes[where.split(',')[0]].input = { off, on };
   check(['typed', '[', 'here]', 'words', 'pasted'].every((w) => on.includes(w)) && on === off,
     `${where}: select-all and delete, typing, the arrow keys, pasting and dropping leave the same text with the controls in the row as without them`, { off, on });
-  const info = await centre(s, '[data-codex-extras="bar-button"]');
+  const info = await centre(s, '[data-codex-plus="bar-button"]');
   const floatsBefore = await s.b.evaluate(`document.querySelectorAll('[role="menu"],[role="listbox"],[role="dialog"],[data-radix-popper-content-wrapper]').length`);
   await s.b.click(info[0], info[1]);
   await sleep(600);
   const after = await s.b.evaluate(`(() => ({ focused: !!(document.activeElement && document.activeElement.closest('[data-codex-composer-root] [contenteditable="true"]')),
-    box: !!(document.querySelector('[data-codex-extras="info"]') && document.querySelector('[data-codex-extras="info"]').style.display === 'block'),
+    box: !!(document.querySelector('[data-codex-plus="info"]') && document.querySelector('[data-codex-plus="info"]').style.display === 'block'),
     floats: document.querySelectorAll('[role="menu"],[role="listbox"],[role="dialog"],[data-radix-popper-content-wrapper]').length }))()`);
   check(after.focused && after.floats === floatsBefore, `${where}: a click on the information button keeps the caret in the message box and opens nothing of Codex's`, after);
   await s.b.click(10, 10);
@@ -278,11 +278,11 @@ async function inputUnchanged(s, where) {
 }
 /* The figures behind the meter, opened by resting the pointer on it. */
 async function meterHover(s, where, file) {
-  const at = await centre(s, '[data-codex-extras="meter"]');
+  const at = await centre(s, '[data-codex-plus="meter"]');
   if (!at) { check(false, `${where}: the meter is drawn`); return null; }
   await s.b.hover(at[0], at[1]);
   await sleep(800);
-  const box = await s.b.evaluate(`(() => { const b = document.querySelector('[data-codex-extras="context"]'), m = document.querySelector('[data-codex-extras="meter"]');
+  const box = await s.b.evaluate(`(() => { const b = document.querySelector('[data-codex-plus="context"]'), m = document.querySelector('[data-codex-plus="meter"]');
     if (!b || b.style.display !== 'block') return null; const r = b.getBoundingClientRect(), t = m.getBoundingClientRect();
     return { rect: [r.left, r.top, r.right, r.bottom].map(Math.round), meterTop: Math.round(t.top), text: b.innerText }; })()`);
   await shot(s, file);
@@ -304,13 +304,13 @@ async function meterHover(s, where, file) {
 const PARITY = `(() => {
   const st = (e) => getComputedStyle(e);
   const probe = (prop, value) => { const p = document.createElement('span'); p.style[prop] = value; document.body.appendChild(p); const v = st(p)[prop]; p.remove(); return v; };
-  const stamp = (side) => { const e = document.querySelector('.codex-extras-stamp-' + side); if (!e) return null; const a = st(e), b = st(e.parentElement);
+  const stamp = (side) => { const e = document.querySelector('.codex-plus-stamp-' + side); if (!e) return null; const a = st(e), b = st(e.parentElement);
     return { family: a.fontFamily, size: +(parseFloat(a.fontSize) / parseFloat(b.fontSize)).toFixed(3), opacity: a.opacity, sameColour: a.color === b.color }; };
-  const info = document.querySelector('[data-codex-extras="info"]');
+  const info = document.querySelector('[data-codex-plus="info"]');
   const line = info && info.firstElementChild;
   const body = st(document.body).fontFamily;
-  const panel = document.querySelector('.codex-extras-panel');
-  const boxes = ['.codex-extras-panel', '[data-codex-extras="info"]', '[data-codex-extras="context"]', '[data-codex-extras="figures"]', '[data-codex-extras="bar"]']
+  const panel = document.querySelector('.codex-plus-panel');
+  const boxes = ['.codex-plus-panel', '[data-codex-plus="info"]', '[data-codex-plus="context"]', '[data-codex-plus="figures"]', '[data-codex-plus="bar"]']
     .map((sel) => [sel, document.querySelector(sel)]).filter(([, e]) => e).map(([sel, e]) => [sel, st(e).fontFamily === body]);
   return { info: info && info.style.display === 'block' ? { w: Math.round(info.getBoundingClientRect().width), name: Math.round(line.firstElementChild.getBoundingClientRect().width),
       align: st(line).alignItems, left: Math.round(info.getBoundingClientRect().left), right: Math.round(info.getBoundingClientRect().right) } : null,
@@ -321,7 +321,7 @@ async function parity(s, where) {
   /* inputUnchanged clicked the information button; the answer is what this extension's host would send. */
   const asked = await s.b.evaluate('((window.__posted || []).filter((m) => m.kind === "infoAsk").pop() || {}).id || ""');
   if (asked) {
-    await s.toPage({ type: 'codex-extras-info', id: asked, rows: [{ label: 'Thread', value: '01a1f0f0-0000-7000-8000-000000000001' }, { label: 'Process', value: '4242' }] });
+    await s.toPage({ type: 'codex-plus-info', id: asked, rows: [{ label: 'Thread', value: '01a1f0f0-0000-7000-8000-000000000001' }, { label: 'Process', value: '4242' }] });
     await sleep(200);
   }
   const m = await s.b.evaluate(PARITY);
@@ -339,7 +339,7 @@ async function parity(s, where) {
   await sleep(200);
 }
 /* A hover label of this script's, measured while it shows: Claude Code Plus's box, in the page's font at 0.9 of its size. */
-const LABEL_LOOK = `(() => { const b = document.querySelector('[data-codex-extras="label"]'); if (!b) return null; const a = getComputedStyle(b), d = getComputedStyle(document.body);
+const LABEL_LOOK = `(() => { const b = document.querySelector('[data-codex-plus="label"]'); if (!b) return null; const a = getComputedStyle(b), d = getComputedStyle(document.body);
   return { padding: a.padding, radius: a.borderTopLeftRadius, bg: a.backgroundColor, border: a.borderTopColor, colour: a.color,
     size: +(parseFloat(a.fontSize) / parseFloat(d.fontSize)).toFixed(3), sameFont: a.fontFamily === d.fontFamily }; })()`;
 const labelLooks = (l) => !!l && l.padding === '8px' && l.radius === '8px' && l.bg === 'rgb(31, 31, 31)' && l.border === 'rgb(60, 60, 60)'
@@ -366,8 +366,8 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     /* Each turn's times from its rollout, by turn id: seconds on every reply, and, since these turns did nothing before
        their reply and Codex draws no "Worked for" for them, the turn's duration after the reply's time. */
     {
-      const said = await s.b.evaluate(`({ worked: [...document.querySelectorAll('[data-turn-key] button[aria-expanded]')].filter((b) => !b.closest('[data-local-conversation-final-assistant],[data-local-conversation-user-anchor],[data-content-search-unit-key],[data-codex-extras]')).length,
-        replies: [...document.querySelectorAll('.codex-extras-stamp-assistant')].map((x) => [x.textContent, x.getAttribute('data-codex-extras-figures') || '']) })`);
+      const said = await s.b.evaluate(`({ worked: [...document.querySelectorAll('[data-turn-key] button[aria-expanded]')].filter((b) => !b.closest('[data-local-conversation-final-assistant],[data-local-conversation-user-anchor],[data-content-search-unit-key],[data-codex-plus]')).length,
+        replies: [...document.querySelectorAll('.codex-plus-stamp-assistant')].map((x) => [x.textContent, x.getAttribute('data-codex-plus-figures') || '']) })`);
       results.scenes.conversation.replyLines = said;
       const lined = said.replies.filter(([, f]) => f);
       check(said.worked === 0 && lined.length === 4 && lined.every(([t, f]) => /\d\d:\d\d:\d\d$/.test(t) && /^ {2}\d+s\u00a0· ctx\u00a0\d+%/.test(f)),
@@ -375,7 +375,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     }
     /* The page script's layout sample of the drawn page, beside the one taken in a user's window (test/fixtures):
        which data-* names the two do not share, for a new Codex build to be read against. Said, not asserted. */
-    await s.toPage({ type: 'codex-extras-sample', id: 'layout' });
+    await s.toPage({ type: 'codex-plus-sample', id: 'layout' });
     await sleep(700);
     const taken = await s.b.evaluate('(window.__posted || []).filter((m) => m.kind === "sample").pop() || null');
     if (taken && taken.sample) {
@@ -415,22 +415,22 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
         const body = a.querySelector('[data-user-message-bubble]'), out = [];
         const walk = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          const e = n.parentElement; if (!e || e.closest('[data-codex-extras]') || (body && body.contains(e))) continue;
+          const e = n.parentElement; if (!e || e.closest('[data-codex-plus]') || (body && body.contains(e))) continue;
           const t = n.nodeValue.trim(); if (/^\\d{1,2}:\\d\\d(\\s?[AP]M)?$/i.test(t) && e.getClientRects().length) out.push(t);
         }
-        return { shown: out, stamp: (a.querySelector('.codex-extras-stamp-user') || {}).textContent || '' }; })()`);
+        return { shown: out, stamp: (a.querySelector('.codex-plus-stamp-user') || {}).textContent || '' }; })()`);
       results.scenes.conversation.ownTime = own;
       check(!!own && own.shown.length === 0 && /\d\d:\d\d:\d\d/.test(own.stamp), 'conversation: with your message focused, Codex\'s own time beside it is hidden and this script\'s stamp is the one time shown', own);
     }
     await s.b.evaluate('document.activeElement && document.activeElement.blur()');
-    const handle = await centre(s, '.codex-extras-rail-handle');
+    const handle = await centre(s, '.codex-plus-rail-handle');
     if (handle) {
       await s.b.click(handle[0], handle[1]);
       await sleep(500);
       await shot(s, 'list-open');
       await s.b.hover(handle[0], handle[1]);
       await sleep(300);
-      const hover = await s.b.evaluate(`(() => { const h = document.querySelector('.codex-extras-rail-handle'); const c = getComputedStyle(h);
+      const hover = await s.b.evaluate(`(() => { const h = document.querySelector('.codex-plus-rail-handle'); const c = getComputedStyle(h);
         return { color: c.backgroundColor, image: c.backgroundImage }; })()`);
       results.scenes.conversation.handleHover = hover;
       const opaque = /rgb\(/.test(hover.color) || (/rgba\([^)]*,\s*1\)/.test(hover.color));
@@ -440,24 +440,24 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       await s.b.hover(10, 10);
       await s.b.hover(handle[0], handle[1]);
       await sleep(200);
-      const label = await s.b.evaluate(`(() => { const b = document.querySelector('[data-codex-extras="label"]'); return b ? b.textContent : null; })()`);
+      const label = await s.b.evaluate(`(() => { const b = document.querySelector('[data-codex-plus="label"]'); return b ? b.textContent : null; })()`);
       const look = await s.b.evaluate(LABEL_LOOK);
       results.scenes.conversation.labelLook = look;
       await shot(s, 'rail-handle-hover');
       check(/Your messages in this conversation/.test(label || ''), 'conversation: resting on the rail\'s handle shows its explanation in a box of this script\'s own', label);
       check(labelLooks(look), 'conversation: the box is Claude Code Plus\'s: the menu background, the input border, 8 px corners and padding, 0.9 of the page\'s font', look);
-      const row = await centre(s, '[data-codex-extras="nav-row"]');
+      const row = await centre(s, '[data-codex-plus="nav-row"]');
       if (row) {
         await s.b.hover(row[0], row[1]);
         await sleep(300);
-        const tip = await s.b.evaluate(`(() => { const t = document.querySelector('[data-codex-extras="nav-tip"]'); const p = document.querySelector('.codex-extras-panel');
+        const tip = await s.b.evaluate(`(() => { const t = document.querySelector('[data-codex-plus="nav-tip"]'); const p = document.querySelector('.codex-plus-panel');
           if (!t || !p) return null; const a = t.getBoundingClientRect(), b = p.getBoundingClientRect();
           return { text: t.textContent.slice(0, 60), right: Math.round(a.right), panelLeft: Math.round(b.left), panelWidth: Math.round(b.width), top: Math.round(a.top) }; })()`);
         results.scenes.conversation.rowTip = tip;
         await shot(s, 'list-row-hover');
         check(!!tip && /^\d\d:\d\d/.test(tip.text) && tip.right <= tip.panelLeft && tip.panelWidth === 280,
           'conversation: resting on a row of the 280-wide list shows its time and words in a box to the left of the list', tip);
-        const lines = await s.b.evaluate(`[...document.querySelectorAll('.codex-extras-row')].map((x) => { const t = x.firstElementChild;
+        const lines = await s.b.evaluate(`[...document.querySelectorAll('.codex-plus-row')].map((x) => { const t = x.firstElementChild;
           const b = t && t.getBoundingClientRect();
           return { text: x.textContent, time: t && t.textContent, left: b ? +b.left.toFixed(2) : null, width: b ? +b.width.toFixed(2) : null,
             words: t ? x.textContent.slice(t.textContent.length) : null }; })`);
@@ -476,8 +476,8 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
        After the attributes it finds messages by are renamed, as a Codex release might rename them, one appears after
        three passes and five seconds, at the top right of the conversation and over none of Codex's buttons. */
     {
-      const warnAt = () => s.b.evaluate(`(() => { const w = document.querySelector('[data-codex-extras="warn"]'); if (!w) return null;
-        const a = w.getBoundingClientRect(); const over = [...document.querySelectorAll('button')].filter((b) => !b.closest('[data-codex-extras]')).filter((b) => {
+      const warnAt = () => s.b.evaluate(`(() => { const w = document.querySelector('[data-codex-plus="warn"]'); if (!w) return null;
+        const a = w.getBoundingClientRect(); const over = [...document.querySelectorAll('button')].filter((b) => !b.closest('[data-codex-plus]')).filter((b) => {
           const r = b.getBoundingClientRect(); return r.width > 0 && r.left < a.right && a.left < r.right && r.top < a.bottom && a.top < r.bottom; }).length;
         const sc = document.querySelector('[data-app-action-timeline-scroll]'); return { x: [a.left, a.right].map(Math.round), y: [a.top, a.bottom].map(Math.round),
         scrollerTop: sc ? Math.round(sc.getBoundingClientRect().top) : null, vw: innerWidth, over }; })()`);
@@ -520,7 +520,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       }
       await scrollTo(s, 'top');
       geometry(await measured(s, name, 'top'), `${name}, top`);
-      const handle = await centre(s, '.codex-extras-rail-handle');
+      const handle = await centre(s, '.codex-plus-rail-handle');
       if (handle) { await s.b.click(handle[0], handle[1]); await sleep(500); await shot(s, `${name}-list-open`); await s.b.click(handle[0], handle[1]); await sleep(300); }
       if (name === 'narrow') { await scrollTo(s, 'bottom'); await floating(s, name); }
       results.blocked.push(...s.b.blocked);
@@ -534,9 +534,9 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
    * the time.
    */
   function stampsOnScreen() {
-    return [...document.querySelectorAll('.codex-extras-stamp')].filter((e) => e.getClientRects().length).map((e) => {
+    return [...document.querySelectorAll('.codex-plus-stamp')].filter((e) => e.getClientRects().length).map((e) => {
       const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(), st = getComputedStyle(e);
-      const text = e.textContent + (e.getAttribute('data-codex-extras-figures') || '');
+      const text = e.textContent + (e.getAttribute('data-codex-plus-figures') || '');
       const copy = document.createElement('div');
       for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'whiteSpace', 'overflowWrap', 'wordBreak']) copy.style[k] = st[k];
       Object.assign(copy.style, { position: 'absolute', visibility: 'hidden', left: '0', top: '0', width: e.clientWidth + 'px' });
@@ -555,7 +555,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       }
       copy.remove();
       const plain = (t) => t.replace(/\u2060/g, '');
-      return { side: e.classList.contains('codex-extras-stamp-user') ? 'user' : 'assistant', text: plain(text), lines: starts.length,
+      return { side: e.classList.contains('codex-plus-stamp-user') ? 'user' : 'assistant', text: plain(text), lines: starts.length,
         past: e.scrollWidth - e.clientWidth, over: Math.round(r.right - p.right), whiteSpace: st.whiteSpace,
         splitAt: starts.slice(1).filter((i) => !/(\u00b7 | {2})$/.test(text.slice(0, i))).map((i) => plain(text.slice(Math.max(0, i - 8), i) + '|' + text.slice(i, i + 8))) };
     });
@@ -590,10 +590,10 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       await shot(s, name);
       await shot(s, `${name}-edge`, { x: width - 140, y: 0, width: 140, height, scale: 2 });
       await railEdges(s, name);
-      const placed = await s.b.evaluate(`(() => { const r = document.querySelector('.codex-extras-rail'); if (!r) return null;
+      const placed = await s.b.evaluate(`(() => { const r = document.querySelector('.codex-plus-rail'); if (!r) return null;
         const b = r.getBoundingClientRect(); return { top: b.top, height: b.height, vh: innerHeight, off: Math.abs(b.top + b.height / 2 - innerHeight / 2) }; })()`);
       check(!!placed && Number.isInteger(placed.top) && placed.off <= 1, `${name}: the rail is centred on a whole pixel, so its arrows are drawn sharp`, placed);
-      const handle = await centre(s, '.codex-extras-rail-handle');
+      const handle = await centre(s, '.codex-plus-rail-handle');
       if (handle) {
         await s.b.click(handle[0], handle[1]);
         await sleep(500);
@@ -611,7 +611,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     s = await opened(name, { width, height });
     try {
       const ID = (n) => `01a1f0f0-0000-7000-8000-${String(n).padStart(12, '0')}`;
-      const map = { type: 'codex-extras-agent-map', shown: true, me: { title: 'Can you find where the retry delay for the inventory sync is set?', dot: 'working' },
+      const map = { type: 'codex-plus-agent-map', shown: true, me: { title: 'Can you find where the retry delay for the inventory sync is set?', dot: 'working' },
         wakeups: [{ everyMinutes: 10, prompt: 'Keep going with the open rows of the plan.', nextMs: Date.now() + 7 * 60e3, expiresMs: Date.now() + 6 * 86400e3, paused: false }],
         goal: { status: 'active', objective: 'Make the nightly export skip archived rows and report how many it skipped', tokensUsed: 182000, tokenBudget: 1000000 },
         agents: [{ id: ID(3), name: 'scout', title: 'Find where the retry delay is set', dot: 'working', updatedMs: Date.now() - 20e3 },
@@ -620,15 +620,15 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       await sleep(700);
       await scrollTo(s, 'bottom');
       const pill = await s.b.evaluate(`(() => {
-        const p = document.querySelector('[data-codex-extras="agents"]');
+        const p = document.querySelector('[data-codex-plus="agents"]');
         if (!p) return null;
         const b = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { x0: r.left, x1: r.right, y0: r.top, y1: r.bottom, mid: (r.top + r.bottom) / 2 }; };
-        const meter = document.querySelector('[data-codex-extras="meter"]'), info = document.querySelector('[data-codex-extras="tools"]');
+        const meter = document.querySelector('[data-codex-plus="meter"]'), info = document.querySelector('[data-codex-plus="tools"]');
         const st = getComputedStyle(p);
-        return { text: p.textContent, rect: b(p), meter: b(meter), tools: b(info), inBar: !!p.closest('[data-codex-extras="bar"]'),
-          inLine: !!p.closest('[data-codex-extras="line"]'),
+        return { text: p.textContent, rect: b(p), meter: b(meter), tools: b(info), inBar: !!p.closest('[data-codex-plus="bar"]'),
+          inLine: !!p.closest('[data-codex-plus="line"]'),
           model: b(document.querySelector('[data-codex-composer-root] [data-composer-navigation-target="reasoning"]')),
-          radius: st.borderRadius, bg: st.backgroundColor, dot: (() => { const d = p.querySelector('[data-codex-extras-dot]'); return d ? [b(d).x1 - b(d).x0, d.getAttribute('data-codex-extras-dot')] : null; })() };
+          radius: st.borderRadius, bg: st.backgroundColor, dot: (() => { const d = p.querySelector('[data-codex-plus-dot]'); return d ? [b(d).x1 - b(d).x0, d.getAttribute('data-codex-plus-dot')] : null; })() };
       })()`);
       results.scenes[name].measures.pill = pill;
       await shot(s, `${name}-pill`, { x: 0, y: Math.max(0, height - 120), width, height: 120, scale: 2 });
@@ -641,32 +641,32 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       `${name}: it sits on the line of the context meter and just after it, as Claude Code's pill follows its meter, `
       + `${pill && pill.inBar ? 'in the row below the box' : pill && pill.inLine ? 'in the controls\' own line inside the box'
         : 'before Codex\'s model picker, 4 px after the meter and 10 px before the picker'}`, pill);
-      const at = await centre(s, '[data-codex-extras="agents"]');
+      const at = await centre(s, '[data-codex-plus="agents"]');
       if (!at) { check(false, `${name}: the Agent map pill is in the page to be clicked`); continue; }
       const t0 = await s.b.evaluate('performance.now()');
       await s.b.click(at[0], at[1]);
-      const opened2 = await s.b.evaluate(`(() => { const d = document.querySelector('[data-codex-extras="map-dialog"]'); void (d && d.offsetHeight); return performance.now(); })()`);
+      const opened2 = await s.b.evaluate(`(() => { const d = document.querySelector('[data-codex-plus="map-dialog"]'); void (d && d.offsetHeight); return performance.now(); })()`);
       await sleep(300);
       await shot(s, name);
       const dlg = await s.b.evaluate(`(() => {
-        const o = document.querySelector('[data-codex-extras="agent-map"]'), d = document.querySelector('[data-codex-extras="map-dialog"]');
+        const o = document.querySelector('[data-codex-plus="agent-map"]'), d = document.querySelector('[data-codex-plus="map-dialog"]');
         if (!o || !d) return null;
         const r = d.getBoundingClientRect(), or = o.getBoundingClientRect(), st = getComputedStyle(d), h = d.querySelector('h3');
-        const rows = [...d.querySelectorAll('[data-codex-extras="map-agent"]')].map((x) => { const b = x.getBoundingClientRect(); return [Math.round(b.width), getComputedStyle(x).borderRadius]; });
+        const rows = [...d.querySelectorAll('[data-codex-plus="map-agent"]')].map((x) => { const b = x.getBoundingClientRect(); return [Math.round(b.width), getComputedStyle(x).borderRadius]; });
         return { cover: [or.left, or.top, or.right, or.bottom], box: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)],
           vw: innerWidth, vh: innerHeight, radius: st.borderRadius, bg: st.backgroundColor, overlay: getComputedStyle(o).backgroundColor,
           title: [h.textContent, getComputedStyle(h).fontSize, getComputedStyle(h).fontWeight],
-          sections: [...d.querySelectorAll('[data-codex-extras^="map-"]')].map((x) => x.getAttribute('data-codex-extras')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
-          rows, dots: [...d.querySelectorAll('[data-codex-extras="map-agent"] [data-codex-extras-dot]')].map((x) => Math.round(x.getBoundingClientRect().width)),
-          heads: [...d.querySelectorAll('[data-codex-extras-head]')].map((x) => { const st = getComputedStyle(x), lab = getComputedStyle(x.firstChild);
-            return [x.getAttribute('data-codex-extras-head'), (x.querySelector('[data-codex-extras-count]') || {}).textContent || null, lab.textTransform,
+          sections: [...d.querySelectorAll('[data-codex-plus^="map-"]')].map((x) => x.getAttribute('data-codex-plus')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
+          rows, dots: [...d.querySelectorAll('[data-codex-plus="map-agent"] [data-codex-plus-dot]')].map((x) => Math.round(x.getBoundingClientRect().width)),
+          heads: [...d.querySelectorAll('[data-codex-plus-head]')].map((x) => { const st = getComputedStyle(x), lab = getComputedStyle(x.firstChild);
+            return [x.getAttribute('data-codex-plus-head'), (x.querySelector('[data-codex-plus-count]') || {}).textContent || null, lab.textTransform,
               st.borderTopWidth, st.fontSize, st.fontWeight]; }),
-          cards: [...d.querySelectorAll('[data-codex-extras-card]')].map((x) => { const b = x.getBoundingClientRect(); return [x.getAttribute('data-codex-extras-card'),
+          cards: [...d.querySelectorAll('[data-codex-plus-card]')].map((x) => { const b = x.getBoundingClientRect(); return [x.getAttribute('data-codex-plus-card'),
             Math.round(b.width), getComputedStyle(x).borderRadius]; }),
-          tones: [...d.querySelectorAll('[data-codex-extras="map-agent"] [data-codex-extras-dot]')].map((x) => [x.getAttribute('data-codex-extras-dot'), getComputedStyle(x).backgroundColor]),
+          tones: [...d.querySelectorAll('[data-codex-plus="map-agent"] [data-codex-plus-dot]')].map((x) => [x.getAttribute('data-codex-plus-dot'), getComputedStyle(x).backgroundColor]),
           border: st.borderTopColor, focusBorder: (() => { const q = document.createElement('span'); q.style.color = 'color-mix(in srgb, #2488db 65%, transparent)';
             document.body.appendChild(q); const v = getComputedStyle(q).color; q.remove(); return v; })(),
-          focused: document.activeElement === d, acts: [...d.querySelectorAll('[data-codex-extras-act]')].map((x) => [x.textContent, x.getAttribute('data-codex-extras-act')]) };
+          focused: document.activeElement === d, acts: [...d.querySelectorAll('[data-codex-plus-act]')].map((x) => [x.textContent, x.getAttribute('data-codex-plus-act')]) };
       })()`);
       results.scenes[name].measures.dialog = { ...dlg, openMs: +(opened2 - t0).toFixed(1) };
       check(!!dlg && dlg.cover.join() === `0,0,${dlg.vw},${dlg.vh}` && dlg.overlay === 'rgba(0, 0, 0, 0.75)' && dlg.radius === '8px' && dlg.bg === 'rgb(24, 24, 24)'
@@ -685,27 +685,27 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       check(!!dlg && dlg.tones.some(([k, c]) => k === 'working' && c === 'rgb(34, 197, 94)'), `${name}: a working sub-agent's dot is the session list's green, #22c55e`, dlg && dlg.tones);
       const press = async (sel) => { const c = await centre(s, sel); if (c) { await s.b.click(c[0], c[1]); await sleep(150); } return !!c; };
       await s.b.evaluate('window.__posted.length = 0');
-      const pressed = [await press('[data-codex-extras-act="removeWakeup"]'), await press('[data-codex-extras-act="pauseGoal"]')];
+      const pressed = [await press('[data-codex-plus-act="removeWakeup"]'), await press('[data-codex-plus-act="pauseGoal"]')];
       const sent = await s.b.evaluate('window.__posted.filter((m) => m.kind === "agentMap").map((m) => m.action)');
       check(pressed.every(Boolean) && sent.join() === 'removeWakeup,pauseGoal', `${name}: Remove and Pause send their requests to the host`, { pressed, sent });
       await s.b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       await sleep(200);
-      const gone = await s.b.evaluate('!document.querySelector(\'[data-codex-extras="agent-map"]\')');
+      const gone = await s.b.evaluate('!document.querySelector(\'[data-codex-plus="agent-map"]\')');
       check(gone && results.scenes[name].measures.dialog.openMs < 100, `${name}: Esc closes it and takes it off the page; it was on screen within 100 ms of the click`,
         { gone, openMs: results.scenes[name].measures.dialog.openMs });
 
       await s.toPage({ ...map, goal: null });
       await sleep(300);
-      const pillNoGoal = await s.b.evaluate(`(document.querySelector('[data-codex-extras="agents"]') || {}).textContent || ''`);
-      const at2 = await centre(s, '[data-codex-extras="agents"]');
+      const pillNoGoal = await s.b.evaluate(`(document.querySelector('[data-codex-plus="agents"]') || {}).textContent || ''`);
+      const at2 = await centre(s, '[data-codex-plus="agents"]');
       if (at2) await s.b.click(at2[0], at2[1]);
       await sleep(300);
       await shot(s, `${name}-nogoal`);
       const bare = await s.b.evaluate(`(() => {
-        const d = document.querySelector('[data-codex-extras="map-dialog"]');
+        const d = document.querySelector('[data-codex-plus="map-dialog"]');
         if (!d) return null;
-        return { sections: [...d.querySelectorAll('[data-codex-extras^="map-"]')].map((x) => x.getAttribute('data-codex-extras')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
-          acts: [...d.querySelectorAll('[data-codex-extras-act]')].map((x) => x.getAttribute('data-codex-extras-act')), goalWord: /goal/i.test(d.textContent) };
+        return { sections: [...d.querySelectorAll('[data-codex-plus^="map-"]')].map((x) => x.getAttribute('data-codex-plus')).filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k)),
+          acts: [...d.querySelectorAll('[data-codex-plus-act]')].map((x) => x.getAttribute('data-codex-plus-act')), goalWord: /goal/i.test(d.textContent) };
       })()`);
       results.scenes[name].measures.dialogNoGoal = { pill: pillNoGoal, ...bare };
       check(pillNoGoal === '2 agents · 1 timer' && !!bare && bare.sections.join() === 'map-me,map-agents,map-wakeups' && bare.acts.join() === 'removeWakeup' && !bare.goalWord,
@@ -751,7 +751,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     let tool = null;
     for (const m of live.background()) {
       await s.toPage(m);
-      if (m.type === 'mcp-notification') globalThis.__codexExtrasAppServer('notification', { method: m.method, params: m.params });
+      if (m.type === 'mcp-notification') globalThis.__codexPlusAppServer('notification', { method: m.method, params: m.params });
       if (m.method === 'item/started' && m.params.item.type === 'commandExecution') tool = { name: 'exec_command', startedMs: m.params.startedAtMs, endedMs: 0, callId: m.params.item.id };
       await sleep(120);
     }
@@ -793,11 +793,11 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
    */
   if (want('compact')) {
     const asked = [];
-    s = await opened('compact', { onAppServer: (kind, m) => { if (kind === 'notification' && globalThis.__codexExtrasAppServer) globalThis.__codexExtrasAppServer('notification', m); } });
+    s = await opened('compact', { onAppServer: (kind, m) => { if (kind === 'notification' && globalThis.__codexPlusAppServer) globalThis.__codexPlusAppServer('notification', m); } });
     try {
       patching.installHooks();
       /* What an earlier scene of this run left: its live turn on the same made-up conversation, never ended there. */
-      globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: fake.THREAD, turn: { id: 'earlier' } } });
+      globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: fake.THREAD, turn: { id: 'earlier' } } });
       patching._approvals.clear();
       let handler = null;
       const conn = {
@@ -809,25 +809,25 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       };
       const webview = {};
       const provider = { postMessageToWebview: (w, msg) => { s.toPage(msg); }, sendMessageToPanel() {}, codexMcpConnection: conn };
-      globalThis.__codexExtrasPanel({ webview, reveal() {}, onDidDispose() {}, iconPath: null }, fake.THREAD, provider);
+      globalThis.__codexPlusPanel({ webview, reveal() {}, onDidDispose() {}, iconPath: null }, fake.THREAD, provider);
       let handled = 0;
       const relay = async () => {
         const list = await s.b.evaluate("(window.__posted || []).filter((m) => m.kind === 'compact')");
-        for (const msg of list.slice(handled)) globalThis.__codexExtrasMessage(webview, msg, provider);
+        for (const msg of list.slice(handled)) globalThis.__codexPlusMessage(webview, msg, provider);
         handled = list.length;
       };
       const editor = '[data-codex-composer-root] [contenteditable="true"]';
       const at = await centre(s, editor);
       await s.b.click(at[0], at[1]);
       await s.b.send('Input.insertText', { text: 'a draft to keep' });
-      const meter = await centre(s, '[data-codex-extras="meter"]');
+      const meter = await centre(s, '[data-codex-plus="meter"]');
       await s.b.click(meter[0], meter[1]);
       await sleep(300);
       await relay();
       await sleep(2500);
       const after = await s.b.evaluate(`(() => ({ draft: (document.querySelector('${editor}') || {}).innerText || '',
         focused: !!(document.activeElement && document.activeElement.closest('${editor}')),
-        said: (document.querySelector('[data-codex-extras="label"]') || {}).textContent || '',
+        said: (document.querySelector('[data-codex-plus="label"]') || {}).textContent || '',
         drawn: /Compacting context|Context compacted/.test((document.querySelector('[data-app-action-timeline-scroll]') || {}).innerText || ''),
         posted: (window.__posted || []).filter((m) => m.kind === 'compact').map((m) => Object.keys(m).sort().join(',')) }))()`);
       results.scenes.compact.first = { after, asked };
@@ -841,7 +841,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       await sleep(300);
       await relay();
       await sleep(600);
-      const busy = await s.b.evaluate("(document.querySelector('[data-codex-extras=\"label\"]') || {}).textContent || ''");
+      const busy = await s.b.evaluate("(document.querySelector('[data-codex-plus=\"label\"]') || {}).textContent || ''");
       results.scenes.compact.second = { busy, asked: asked.length };
       await shot(s, 'compact-busy', { x: 500, y: 600, width: 600, height: 160, scale: 2 });
       check(asked.length === 1 && busy === 'Compact is disabled while a chat is in progress',
@@ -866,7 +866,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
         const make = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__osc++; return make.apply(this, arguments); }; })()`);
       const heard = () => s.b.evaluate(`({ told: (window.__posted || []).filter((m) => m.kind === 'chime').map((m) => m.state),
         state: window.__ctxs[0] ? window.__ctxs[0].state : 'none', osc: window.__osc })`);
-      await s.toPage({ type: 'codex-extras-chime', kind: 'done' });
+      await s.toPage({ type: 'codex-plus-chime', kind: 'done' });
       await sleep(800);
       const before = await heard();
       results.scenes.chime.before = before;
@@ -875,7 +875,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       const at = await centre(s, '[data-app-action-timeline-scroll]');
       await s.b.click(at[0], at[1]);
       await sleep(500);
-      await s.toPage({ type: 'codex-extras-chime', kind: 'done' });
+      await s.toPage({ type: 'codex-plus-chime', kind: 'done' });
       await sleep(800);
       const after = await heard();
       results.scenes.chime.after = after;
@@ -897,11 +897,11 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
       const ul = reply && reply.querySelector('ul'), li = ul && ul.querySelector('li');
       const lh = (e) => parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5;
       return {
-        fold: notice && notice.getAttribute('data-codex-extras-hook'),
+        fold: notice && notice.getAttribute('data-codex-plus-hook'),
         line: root && getComputedStyle(root, '::before').content,
         lines: root && Math.round(root.getBoundingClientRect().height / lh(root) * 10) / 10,
         listShown: !!(root && root.querySelector('ul') && root.querySelector('ul').getBoundingClientRect().height > 0),
-        otherFolded: !!(other && other.hasAttribute('data-codex-extras-hook')),
+        otherFolded: !!(other && other.hasAttribute('data-codex-plus-hook')),
         marker: ul && getComputedStyle(ul).listStyleType, dash: li && getComputedStyle(li, '::before').content,
         text: reply && reply.textContent.trim(),
         replyLines: reply && Math.round(reply.getBoundingClientRect().height / lh(reply) * 10) / 10 };
@@ -918,7 +918,7 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
        it draws the dash as text. */
     check((folded.marker === 'none' && folded.dash === '"-"' || folded.marker === null && folded.text === '-') && folded.replyLines <= 1.5,
       'notices: a reply that is a lone "-" shows a dash on one line, not an empty bullet', folded);
-    const at = await centre(s, '[data-codex-extras-hook="fold"]');
+    const at = await centre(s, '[data-codex-plus-hook="fold"]');
     if (at) { await s.b.click(at[0], at[1]); await sleep(500); }
     const opened3 = await read();
     results.scenes.notices.opened = opened3;
@@ -937,18 +937,18 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     console.log(`  note  long: Codex keeps ${c.turns} of 25 turns in the page; ${c.userAnchors} messages of yours found, the list has ${nav.rows} rows`);
     await shot(s, 'long-bottom');
     geometry(await measured(s, 'long', 'bottom'), 'long, bottom');
-    const handle = await centre(s, '.codex-extras-rail-handle');
+    const handle = await centre(s, '.codex-plus-rail-handle');
     if (handle) { await s.b.click(handle[0], handle[1]); await sleep(600); }
     await shot(s, 'long-list-open');
-    const list = await s.b.evaluate(`(() => { const p = document.querySelector('.codex-extras-panel'); const f = document.querySelector('[data-codex-composer-root]');
+    const list = await s.b.evaluate(`(() => { const p = document.querySelector('.codex-plus-panel'); const f = document.querySelector('[data-codex-composer-root]');
       if (!p) return null; const a = p.getBoundingClientRect(), b = f ? f.getBoundingClientRect() : null;
-      const rows = [...p.querySelectorAll('.codex-extras-row')].map((x) => (/^(\\d\\d\\/\\d\\d )?\\d\\d:\\d\\d(:\\d\\d)?(?= {2})/.exec(x.textContent) || [''])[0]);
+      const rows = [...p.querySelectorAll('.codex-plus-row')].map((x) => (/^(\\d\\d\\/\\d\\d )?\\d\\d:\\d\\d(:\\d\\d)?(?= {2})/.exec(x.textContent) || [''])[0]);
       return { rows: rows.length, whens: rows, panel: [a.left, a.top, a.right, a.bottom].map(Math.round),
         overComposer: b ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) * Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) : 0 }; })()`);
     results.scenes.long.list = list;
-    const stamps = await s.b.evaluate(`[...document.querySelectorAll('.codex-extras-stamp-user')].map((e) => e.textContent)`);
+    const stamps = await s.b.evaluate(`[...document.querySelectorAll('.codex-plus-stamp-user')].map((e) => e.textContent)`);
     results.scenes.long.userStamps = stamps;
-    const leftNav = await s.b.evaluate(`(() => [...document.querySelectorAll('body *')].filter((e) => { if (e.closest('[data-codex-extras]')) return false;
+    const leftNav = await s.b.evaluate(`(() => [...document.querySelectorAll('body *')].filter((e) => { if (e.closest('[data-codex-plus]')) return false;
       const st = getComputedStyle(e); if (st.position !== 'fixed' && st.position !== 'sticky' && st.position !== 'absolute') return false;
       const b = e.getBoundingClientRect(); return b.left <= 4 && b.width > 0 && b.width < 60 && b.height > 80; }).length)()`);
     results.scenes.long.leftNav = leftNav;
@@ -962,8 +962,8 @@ function selfchecked(r, where, { turns, users, rows, replies = turns }) {
     const early = await s.b.evaluate(`(() => ({ divider: [...document.querySelectorAll('[data-app-action-timeline-scroll] time[datetime]')].map((x) => x.textContent.trim()),
       day: [...document.querySelectorAll('[data-app-action-timeline-scroll] time[datetime]')].map((x) => { const d = new Date(x.getAttribute('datetime'));
         return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); })[0] || '',
-      users: [...document.querySelectorAll('.codex-extras-stamp-user')].map((x) => x.textContent),
-      replies: [...document.querySelectorAll('.codex-extras-stamp-assistant')].map((x) => x.textContent) }))()`);
+      users: [...document.querySelectorAll('.codex-plus-stamp-user')].map((x) => x.textContent),
+      replies: [...document.querySelectorAll('.codex-plus-stamp-assistant')].map((x) => x.textContent) }))()`);
     results.scenes.long.top = early;
     await shot(s, 'long-top');
     console.log(`  note  long, top: Codex's day divider reads ${JSON.stringify(early.divider)}; stamps there ${JSON.stringify(early.users.slice(0, 2))}...`);

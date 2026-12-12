@@ -31,21 +31,21 @@ function page(root, { own = '' } = {}) {
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, innerWidth: 1100 };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const send = (m) => listeners.message({ data: m });
-  const view = (over = {}) => send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
+  const view = (over = {}) => send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
   view();
   return { dom, posted, send, view, q: (sel) => dom.document.root.querySelectorAll(sel) };
 }
 
 module.exports = async ({ eq, root }) => {
-  const source = fs.readFileSync(path.join(root, 'src', 'page', 'codex-extras-page.js'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'src', 'page', 'codex-plus-page.js'), 'utf8');
   const p = page(root, { own: '9:08 AM' });
-  const css = () => (p.q('[data-codex-extras="style"]')[0] || {}).textContent || '';
+  const css = () => (p.q('[data-codex-plus="style"]')[0] || {}).textContent || '';
   const ruleOf = (text, sel) => { const i = text.indexOf(sel + '{'); return i < 0 ? '' : text.slice(i + sel.length + 1, text.indexOf('}', i)); };
 
   /* ── the hover label: Claude Code Plus's box ── */
-  const [info, mute] = p.q('[data-codex-extras="bar-button"]');
+  const [info, mute] = p.q('[data-codex-plus="bar-button"]');
   mute.dispatch('mouseenter', {});
-  const label = p.q('[data-codex-extras="label"]')[0];
+  const label = p.q('[data-codex-plus="label"]')[0];
   const look = label ? label.style.cssText : '';
   eq(['padding:8px;', 'background:var(--vscode-menu-background,', 'border:1px solid var(--vscode-inlineChatInput-border,var(--vscode-input-border,',
     'border-radius:8px;', 'color:var(--vscode-foreground,', 'font-size:.9em;'].map((x) => look.includes(x)).concat(/font:/.test(look)),
@@ -54,29 +54,29 @@ module.exports = async ({ eq, root }) => {
   mute.dispatch('mouseleave', {});
 
   /* ── the time stamps: monospace, 0.8em, the text's own colour at 60% ── */
-  const stamp = ruleOf(css(), '.codex-extras-stamp');
+  const stamp = ruleOf(css(), '.codex-plus-stamp');
   eq([stamp.includes('font-family:var(--vscode-editor-font-family,monospace)'), stamp.includes('font-size:.8em'), stamp.includes('opacity:.6'),
     /(^|;)color:/.test(stamp), /font:/.test(stamp)], [true, true, true, false, false],
   'a stamp is in the editor\'s monospace font at 0.8em, in the colour of the text around it at 60%, as Claude Code Plus\'s');
 
   /* ── Codex's own time beside a message of yours is hidden while the stamps are on ── */
   const own = p.q('[data-own]')[0];
-  eq([own.classList.contains('codex-extras-own-time'), /\.codex-extras-own-time\{display:none !important;\}/.test(css())], [true, true],
+  eq([own.classList.contains('codex-plus-own-time'), /\.codex-plus-own-time\{display:none !important;\}/.test(css())], [true, true],
     'the clock Codex renders beside your message is hidden while this script stamps it, as Claude Code Plus hides Claude Code\'s');
   p.view({ timestamps: false });
-  eq(/\.codex-extras-own-time\{/.test(css()), false, 'and shown again with the stamps off');
+  eq(/\.codex-plus-own-time\{/.test(css()), false, 'and shown again with the stamps off');
   p.view();
 
   /* ── the two glyphs: ℹ and ♪, the note struck straight through at 40% while chimes are off ── */
   const parts = (b) => b.querySelectorAll('svg')[0].childNodes;
   eq(parts(info).some((n) => n.getAttribute('fill') === 'none'), false, 'the information button is the letter ℹ, not a ringed i');
-  const strike = parts(mute).find((n) => n.getAttribute('data-codex-extras-mute') !== null);
+  const strike = parts(mute).find((n) => n.getAttribute('data-codex-plus-mute') !== null);
   eq(!!strike && /^M[\d.]+ ([\d.]+)h[\d.]+$/.test(strike.getAttribute('d')), true, 'the note\'s strike is a horizontal line through it, as text-decoration draws one');
   p.view({ chime: false });
-  eq(p.q('[data-codex-extras="bar-button"]')[1].style.opacity, '0.4', 'and while chimes are off the note is at 40%, as Claude Code Plus\'s is');
+  eq(p.q('[data-codex-plus="bar-button"]')[1].style.opacity, '0.4', 'and while chimes are off the note is at 40%, as Claude Code Plus\'s is');
 
   /* ── button labels, as Claude Code Plus words them ── */
-  eq([p.q('[data-codex-extras="bar-button"]')[1].getAttribute('aria-label'), (p.view(), p.q('[data-codex-extras="bar-button"]')[1].getAttribute('aria-label'))],
+  eq([p.q('[data-codex-plus="bar-button"]')[1].getAttribute('aria-label'), (p.view(), p.q('[data-codex-plus="bar-button"]')[1].getAttribute('aria-label'))],
     ['Chimes are muted - click to hear a chime when a turn finishes', 'A chime when a turn finishes, and when Codex is waiting for you - click to mute'],
     'the chime button says what Claude Code Plus\'s says, with Codex for Claude');
   const infoLabel = info.getAttribute('aria-label');
@@ -86,8 +86,8 @@ module.exports = async ({ eq, root }) => {
   /* ── the session information box ── */
   info.dispatch('click', { stopPropagation() {} });
   const ask = p.posted.filter((m) => m.kind === 'infoAsk').pop();
-  p.send({ type: 'codex-extras-info', id: ask.id, rows: [{ label: 'Thread', value: 'abc' }, { label: 'Process', value: '42' }] });
-  const box = p.q('[data-codex-extras="info"]')[0];
+  p.send({ type: 'codex-plus-info', id: ask.id, rows: [{ label: 'Thread', value: 'abc' }, { label: 'Process', value: '42' }] });
+  const box = p.q('[data-codex-plus="info"]')[0];
   const line = box.childNodes[0];
   eq([/width:400px;/.test(box.style.cssText), /align-items:baseline;/.test(line.style.cssText), /flex:0 0 72px;/.test(line.childNodes[0].style.cssText)],
     [true, true, true], 'the box is 400 px wide, its names in a 72 px column on the values\' baseline, as Claude Code Plus\'s');
@@ -96,10 +96,10 @@ module.exports = async ({ eq, root }) => {
   eq([value.textContent, value.style.opacity], ['copied', '0.6'], 'a value clicked says "copied" at 60% for a moment');
 
   /* ── the strip's tool clock: the reply's duration format, at 80% ── */
-  p.send({ type: 'codex-extras-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 120000 });
-  const strip = p.q('[data-codex-extras="figures"]')[0];
+  p.send({ type: 'codex-plus-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 120000 });
+  const strip = p.q('[data-codex-plus="figures"]')[0];
   const two = strip.textContent;
-  p.send({ type: 'codex-extras-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 3903000 });
+  p.send({ type: 'codex-plus-figures', text: '', tool: 'exec_command', toolSince: Date.now() - 3903000 });
   eq([/^exec_command running for 2m \(since /.test(two), /^exec_command running for 1h5m \(since /.test(strip.textContent), /opacity:\.8;/.test(strip.style.cssText)],
     [true, true, true], 'a tool clock writes 2m and 1h5m as a reply\'s duration is written, at 80% as Claude Code Plus\'s is');
 
@@ -121,15 +121,15 @@ module.exports = async ({ eq, root }) => {
   /* ── the Agent map: the session list's dots, the dialog's border while it has the focus ── */
   eq([/var GREEN = '#22c55e', RED = '#ef4444', ORANGE = 'var\(--vscode-charts-orange, #d18616\)';/.test(source), /'border:2px solid ' \+ GREEN/.test(source)], [true, true],
     'a sub-agent\'s dot has the colours of Agent Plus\'s session list: green, a green ring and red; a wake-up that will be sent is the theme\'s orange, as in Claude Code Plus\'s map');
-  eq(/\[data-codex-extras="map-dialog"\]:focus-within\{border-color:color-mix\(in srgb,var\(--vscode-inputOption-activeBorder,#2488db\) 65%,transparent\) !important;\}/.test(css()),
+  eq(/\[data-codex-plus="map-dialog"\]:focus-within\{border-color:color-mix\(in srgb,var\(--vscode-inputOption-activeBorder,#2488db\) 65%,transparent\) !important;\}/.test(css()),
     true, 'the dialog\'s border turns to the active input border at 65% while it holds the focus, as Claude Code\'s');
 
   /* ── the context box and the rail's list ── */
   eq([/width:330px;/.test(source.slice(source.indexOf('function ctxShow'), source.indexOf('function ctxHideNow'))),
     /width:54px;/.test(source.slice(source.indexOf('function ctxRow'), source.indexOf('function ctxNote')))], [true, true],
   'the context box is 330 px wide with a 54 px column for the figures, as Claude Code Plus\'s');
-  const panel = ruleOf(css(), '.codex-extras-panel');
-  eq([panel.includes('line-height:1.4;'), /\.codex-extras-row-when/.test(css()),
+  const panel = ruleOf(css(), '.codex-plus-panel');
+  eq([panel.includes('line-height:1.4;'), /\.codex-plus-row-when/.test(css()),
     /setAttribute\('title'/.test(source.slice(source.indexOf('function addRule'), source.indexOf('function addRule') + 1200))], [true, false, false],
   'the list\'s rows are 1.4 high with the time in the same text as the words, and a compaction line has a drawn label rather than a native title');
 

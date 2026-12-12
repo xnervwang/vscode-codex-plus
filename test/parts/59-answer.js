@@ -46,7 +46,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the page ── */
   {
     const p = page(root, { onKey: (e, el) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) el.textContent = ''; } });
-    p.send({ type: 'codex-extras-answer', id: 'a1', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'a1', text: ANSWER });
     for (let i = 0; i < 3; i++) p.dom.runTimers();
     eq(p.replies().length, 0, 'while the draft has not appeared yet, the page waits');
     p.editor.textContent = ANSWER.replace(', and', ',\n and');
@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   {
     const p = page(root, { onKey: (e, el) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) el.textContent = ''; } });
-    p.send({ type: 'codex-extras-answer', id: 'a2', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'a2', text: ANSWER });
     p.editor.textContent = ANSWER;
     const r = p.settle();
     eq([r && r.outcome, (p.editor.dispatched || []).map((e) => !!(e.ctrlKey || e.metaKey))], ['submitted', [false, true]],
@@ -66,19 +66,19 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   {
     const p = page(root);
-    p.send({ type: 'codex-extras-answer', id: 'a3', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'a3', text: ANSWER });
     p.editor.textContent = ANSWER;
     eq((p.settle() || {}).outcome, 'drafted', 'a box that keeps the text through both is reported as drafted, for the user to send');
   }
   {
     const p = page(root, { holds: 'a draft of my own' });
-    p.send({ type: 'codex-extras-answer', id: 'a5', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'a5', text: ANSWER });
     eq([(p.settle() || {}).outcome, (p.editor.dispatched || []).length], ['occupied', 0],
       'a box that holds something else, which Codex does not overwrite, is reported as occupied and nothing is pressed');
   }
   {
     const p = page(root, { box: false });
-    p.send({ type: 'codex-extras-answer', id: 'a6', text: ANSWER });
+    p.send({ type: 'codex-plus-answer', id: 'a6', text: ANSWER });
     eq((p.settle() || {}).outcome, 'noComposer', 'a page with no message box says so');
   }
 
@@ -101,18 +101,18 @@ module.exports = async ({ eq, tmp, root }) => {
     sendMessageToPanel: (panel, msg) => asked.push(['panel', msg.type]),
     navigateToRoute: (p, st) => asked.push(['sidebar route', p, st && st.prefillPromptOnlyIfEmpty]),
     postMessageToWebview: (webview, msg) => {
-      if (msg.type !== 'codex-extras-answer') return;
+      if (msg.type !== 'codex-plus-answer') return;
       asked.push(['page', msg.text === ANSWER]);
-      setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: says }, provider));
+      setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'answer', id: msg.id, outcome: says }, provider));
     },
     postMessageToSidebar: (msg) => {
-      if (msg.type !== 'codex-extras-answer') return;
+      if (msg.type !== 'codex-plus-answer') return;
       asked.push(['sidebar page', msg.text === ANSWER]);
-      setImmediate(() => globalThis.__codexExtrasMessage({}, { kind: 'answer', id: msg.id, outcome: says }, provider));
+      setImmediate(() => globalThis.__codexPlusMessage({}, { kind: 'answer', id: msg.id, outcome: says }, provider));
     },
   };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   const outcomes = [];
   for (const word of ['submitted', 'drafted', 'occupied', 'noDraft']) { says = word; outcomes.push(await patching.deliver(THREAD, ANSWER)); }
   eq(outcomes.map((o) => o.outcome), ['submitted', 'drafted', 'notReceived', 'uncertain'],
@@ -121,7 +121,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* A conversation shown only in Codex's sidebar takes it too, through Codex's own route and the sidebar's page. */
   const SIDE = '019a6a10-0000-7000-8000-0000000000a2';
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: SIDE, following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: SIDE, following: true });
   asked.length = 0;
   says = 'submitted';
   eq([patching.canDeliver(SIDE), (await patching.deliver(SIDE, ANSWER)).outcome, asked],

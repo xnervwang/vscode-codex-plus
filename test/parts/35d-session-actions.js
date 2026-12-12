@@ -70,7 +70,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await control.state.handlers['codexPlus.renameThread'](row(made[0]));
     eq(control.state.said.some((s) => /could not rename/.test(s.message)), true, 'with nothing to send it on, renaming says it could not');
 
-    globalThis.__codexExtrasMessage({}, { kind: 'none' }, provider);
+    globalThis.__codexPlusMessage({}, { kind: 'none' }, provider);
     control.state.inputAnswer = (o) => (o.value === 'First' ? 'Renamed' : undefined);
     eq(await run('renameThread', row(made[0])), [['thread/name/set', { threadId: made[0].id, name: 'Renamed' }]],
       'Rename asks for the new title, starting from the old one, and sets it on Codex\'s connection');

@@ -1,5 +1,5 @@
 {
-  "name": "codex-extras",
+  "name": "codex-plus",
   "description": "The work plan plugin shipped with the Codex Plus VS Code extension.",
   "owner": { "name": "xnervwang" },
   "plugins": [

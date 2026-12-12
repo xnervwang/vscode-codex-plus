@@ -103,7 +103,7 @@ module.exports = async ({ ok, bad, eq, tmp }) => {
     try {
       eq([source.protocol, source.id, source.label, source.extensionId, PROTOCOL, EXTENSION_ID], [1, 'codex', 'Codex', 'xnervwang.codex-plus', 1, 'xnervwang.codex-plus'],
         'the source speaks protocol 1 and names its extension');
-      eq(source.planPath(idle.id), path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras', `${idle.id}.json`), 'its plans are in the plugin\'s data directory');
+      eq(source.planPath(idle.id), path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus', `${idle.id}.json`), 'its plans are in the plugin\'s data directory');
       eq([source.planPath('../x'), source.sessionForTab(control.codexTab(unread.id)), source.sessionForTab(newTab), source.sessionForTab(control.fileTab('/x'))],
         [null, unread.id, '', null], 'sessionForTab: a thread, \'\' for a new Codex tab, null for a file');
       control.setTabs([control.codexTab(idle.id)], 0);

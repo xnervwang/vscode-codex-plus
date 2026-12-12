@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * foldHooks (src/page/codex-extras-page.js) reads hookFeedback from React's props, so each bubble here carries a fiber
+ * foldHooks (src/page/codex-plus-page.js) reads hookFeedback from React's props, so each bubble here carries a fiber
  * chain ending in the message item Codex renders.
  */
 const path = require('path');
@@ -22,7 +22,7 @@ function pageUnder(root, dom) {
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), ctx);
   return {
     view(over = {}) {
-      listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over) });
+      listeners.message({ data: Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over) });
     },
   };
 }
@@ -52,15 +52,15 @@ module.exports = async ({ eq, root }) => {
   const scroller = dom.el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn] });
   dom.setBody(dom.el('body', { kids: [scroller] }));
 
-  const state = () => [asked.bubble, hook.bubble].map((b) => [b.getAttribute('data-codex-extras-hook'), b.classList.contains('codex-extras-user-edge')]);
-  const sheets = () => dom.document.head.querySelectorAll('style[data-codex-extras="hook-fold"]').length;
+  const state = () => [asked.bubble, hook.bubble].map((b) => [b.getAttribute('data-codex-plus-hook'), b.classList.contains('codex-plus-user-edge')]);
+  const sheets = () => dom.document.head.querySelectorAll('style[data-codex-plus="hook-fold"]').length;
 
   page.view();
   eq(state(), [[null, true], ['fold', false]],
     "the hook's prompt is folded and has no user edge, and the user's own message is left as it is with its edge");
-  eq(notice.bubble.getAttribute('data-codex-extras-hook'), 'fold', 'Codex Plus\'s own notice is folded too, though no hook sent it');
-  eq(supNotice.bubble.getAttribute('data-codex-extras-hook'), 'fold', 'and so is a supervisor notice another extension sent this conversation');
-  const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-extras-hook-line');
+  eq(notice.bubble.getAttribute('data-codex-plus-hook'), 'fold', 'Codex Plus\'s own notice is folded too, though no hook sent it');
+  eq(supNotice.bubble.getAttribute('data-codex-plus-hook'), 'fold', 'and so is a supervisor notice another extension sent this conversation');
+  const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-plus-hook-line');
   eq(line(listNotice.bubble), 'Supervisor notice from OpenCode Agent Plus: "Port the parser" finished its turn. · Now: idle · '
     + '"Docs pass" is waiting for the user. · Reply with exactly [[quiet]] or a single dash.',
   'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys');
@@ -70,14 +70,14 @@ module.exports = async ({ eq, root }) => {
     "a hook's prompt is joined onto one line as it is");
   eq(line(asked.bubble), null, "the user's own message gets no folded line");
   eq(sheets(), 1, 'one stylesheet does the folding');
-  const sheet = dom.document.head.querySelector('style[data-codex-extras="hook-fold"]').textContent;
+  const sheet = dom.document.head.querySelector('style[data-codex-plus="hook-fold"]').textContent;
   const colourRules = sheet.split('}').map((r) => r.split('{')).filter(([sel, body]) => sel && !sel.includes('::') && /(^|;)color:/.test(body || '')).map(([sel]) => sel);
   const coloured = (bubble) => { const text = bubble.querySelector('[data-markdown-text-tone]'); return colourRules.some((sel) => text.matches(sel)); };
   eq([coloured(hook.bubble), coloured(asked.bubble)], [true, false],
     "the dim colour is given to the prompt's text itself, inside Codex's markdown, and not to the user's own message");
 
   hook.bubble.dispatch('click', {});
-  eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'open', 'a click shows the whole prompt');
+  eq(hook.bubble.getAttribute('data-codex-plus-hook'), 'open', 'a click shows the whole prompt');
   /* Codex's own fold of a long user message, as 26.1201.41126 draws it inside the bubble: the text clipped to a height,
      an ellipsis line and Show more. */
   const clip = dom.el('div', { attrs: { style: 'max-height: 7lh;' } });
@@ -99,14 +99,14 @@ module.exports = async ({ eq, root }) => {
     'folded again, only Codex\'s Show more stays hidden');
   hook.bubble.dispatch('click', {});
   page.view();
-  eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'open', 'and it stays open through the next pass');
+  eq(hook.bubble.getAttribute('data-codex-plus-hook'), 'open', 'and it stays open through the next pass');
   hook.bubble.dispatch('click', {});
-  eq(hook.bubble.getAttribute('data-codex-extras-hook'), 'fold', 'another click folds it again');
+  eq(hook.bubble.getAttribute('data-codex-plus-hook'), 'fold', 'another click folds it again');
   asked.bubble.dispatch('click', {});
-  eq(asked.bubble.getAttribute('data-codex-extras-hook'), null, "a click on the user's own message changes nothing");
+  eq(asked.bubble.getAttribute('data-codex-plus-hook'), null, "a click on the user's own message changes nothing");
 
   page.view({ buttons: false });
   eq([state(), sheets(), line(listNotice.bubble)], [[[null, true], [null, true]], 0, null], 'with the additions off, nothing of this is left in the page');
   hook.bubble.dispatch('click', {});
-  eq(hook.bubble.getAttribute('data-codex-extras-hook'), null, 'and a click on it then does nothing');
+  eq(hook.bubble.getAttribute('data-codex-plus-hook'), null, 'and a click on it then does nothing');
 };

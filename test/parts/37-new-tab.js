@@ -33,11 +33,12 @@ function pristineBundle() {
     try { names = fs.readdirSync(root); } catch (_) { continue; }
     for (const n of names.filter((x) => /^openai\.chatgpt-/.test(x)).sort()) {
       const file = path.join(root, n, 'out', 'extension.js');
-      const bak = file + '.codex-extras-host.bak';
-      if (fs.existsSync(bak)) return { name: n, src: fs.readFileSync(bak, 'utf8') };
+      const host = require('../../src/host');
+      const use = require('../fixture').shipped(file, host);
+      if (use !== file) return { name: n, src: fs.readFileSync(use, 'utf8') };
       if (fs.existsSync(file)) {
         const src = fs.readFileSync(file, 'utf8');
-        if (!src.includes('/* CODEX-EXTRAS-HOST v')) return { name: n, src };
+        if (!host.carriesMark(src)) return { name: n, src };
       }
     }
   }
@@ -84,31 +85,31 @@ module.exports = async ({ eq, bad, note, tmp }) => {
       globalThis.__h = globalThis[hook];
       try { return run(args, names, values, self); } finally { delete globalThis.__h; }
     };
-    const panels = callArgs(out, '__codexExtrasPanel');
-    const requests = callArgs(out, '__codexExtrasPageRequest');
-    const [response] = callArgs(out, '__codexExtrasPageResponse');
+    const panels = callArgs(out, '__codexPlusPanel');
+    const requests = callArgs(out, '__codexPlusPageRequest');
+    const [response] = callArgs(out, '__codexPlusPageResponse');
     const cp = groups('conversation panels'), op = groups('other panels'), pr = groups('page requests'), ps = groups('page responses');
     callPanel = (panel, uri, provider) => {
       const parsed = parse(uri);
-      return bind('__codexExtrasPanel', panels[0])([cp[5], cp[2], cp[3]], [panel, parsed.conversationId, parsed], provider);
+      return bind('__codexPlusPanel', panels[0])([cp[5], cp[2], cp[3]], [panel, parsed.conversationId, parsed], provider);
     };
-    callOther = (panel, opts, provider) => bind('__codexExtrasPanel', panels[1])([op[1], op[2]], [panel, opts], provider);
-    callRequest = (webview, msg, which) => bind('__codexExtrasPageRequest', requests[which === 'prewarm' ? 1 : 0])([pr[4], pr[2]], [webview, msg]);
-    callResponse = (webview, resp) => bind('__codexExtrasPageResponse', response)([ps[3], ps[1]], [webview, resp]);
+    callOther = (panel, opts, provider) => bind('__codexPlusPanel', panels[1])([op[1], op[2]], [panel, opts], provider);
+    callRequest = (webview, msg, which) => bind('__codexPlusPageRequest', requests[which === 'prewarm' ? 1 : 0])([pr[4], pr[2]], [webview, msg]);
+    callResponse = (webview, resp) => bind('__codexPlusPageResponse', response)([ps[3], ps[1]], [webview, resp]);
     const parser = uriParser(src);
     if (parser) {
       parse = (p) => parser.parse({ scheme: parser.scheme, authority: parser.authority, path: p, query: '' });
     } else {
       bad(`${bundle.name}: Codex's URI parser was not found in its bundle, so a tab's thread is read by hand; test/codex-uri-parser.js does not match this build`);
     }
-    eq([panels.length, requests.length, callArgs(out, '__codexExtrasPageResponse').length], [2, 2, 1],
+    eq([panels.length, requests.length, callArgs(out, '__codexPlusPageResponse').length], [2, 2, 1],
       `${bundle.name}: the patch hands over panels from two places, page requests from two and page responses from one`);
   } else {
     note('no Codex extension installed here: the hooks are called by hand rather than as the patched host calls them');
-    callPanel = (panel, uri, provider) => { const p = parse(uri); return globalThis.__codexExtrasPanel(panel, p.conversationId, provider, p.path); };
-    callOther = (panel, opts, provider) => globalThis.__codexExtrasPanel(panel, null, provider, opts && opts.initialRoute);
-    callRequest = (webview, msg, which) => globalThis.__codexExtrasPageRequest(webview, msg.request, which === 'prewarm' ? 'prewarm' : 'request');
-    callResponse = (webview, resp) => globalThis.__codexExtrasPageResponse(webview, resp);
+    callPanel = (panel, uri, provider) => { const p = parse(uri); return globalThis.__codexPlusPanel(panel, p.conversationId, provider, p.path); };
+    callOther = (panel, opts, provider) => globalThis.__codexPlusPanel(panel, null, provider, opts && opts.initialRoute);
+    callRequest = (webview, msg, which) => globalThis.__codexPlusPageRequest(webview, msg.request, which === 'prewarm' ? 'prewarm' : 'request');
+    callResponse = (webview, resp) => globalThis.__codexPlusPageResponse(webview, resp);
   }
   if (!parse) {
     parse = (p) => { const m = /^\/(local|remote)\/([^/]+)/.exec(p); return { path: p, conversationId: m ? m[2] : null }; };
@@ -130,11 +131,11 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   /* Titled "Codex", as VS Code hands a Codex panel over until something names it. */
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: undefined, active: false, iconPath: null,
     reveal() { this.revealed = (this.revealed || 0) + 1; }, onDidDispose(fn) { this.dispose = fn; } });
-  const say = (webview, on) => globalThis.__codexExtrasMessage(webview, { type: 'codex-extras', kind: 'approval', on }, provider);
+  const say = (webview, on) => globalThis.__codexPlusMessage(webview, { type: 'codex-plus', kind: 'approval', on }, provider);
   const toPanel = (p) => sent.filter((s) => s.to === p || s.to === p.webview).map((s) => s.msg);
 
   /* The sidebar went to another conversation earlier. */
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: SIDEBAR, following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: SIDEBAR, following: true });
 
   /* ── a New tab, before anything is typed ── */
   const one = panelOf('first new tab');
@@ -161,15 +162,15 @@ module.exports = async ({ eq, bad, note, tmp }) => {
     'once the first message is sent the thread is in Codex\'s list, and the tab is that conversation\'s');
   sent.length = 0;
   const r = await patching.deliver(NEW, 'an answer', { waitMs: 50 });
-  eq([r.outcome, toPanel(one).map((m) => m.type).filter((t) => t === 'codex-extras-answer' || t === 'navigate-to-route')],
-    ['uncertain', ['codex-extras-answer', 'navigate-to-route']],
+  eq([r.outcome, toPanel(one).map((m) => m.type).filter((t) => t === 'codex-plus-answer' || t === 'navigate-to-route')],
+    ['uncertain', ['codex-plus-answer', 'navigate-to-route']],
     'so an answer for it goes into that tab, through its message box as this window has no app-server connection, '
       + 'and the outcome is uncertain, since the page never answers here');
-  globalThis.__codexExtrasAppServer('request', { id: 41, method: 'item/commandExecution/requestApproval', params: { threadId: NEW } });
+  globalThis.__codexPlusAppServer('request', { id: 41, method: 'item/commandExecution/requestApproval', params: { threadId: NEW } });
   say(one.webview, true);
   eq([patching._approvals.threads(), patching._approvals.decideCount(), patching.approvalsOf(SIDEBAR).decide], [[NEW], 1, 0],
     'its approval card counts for its own conversation only: one request waiting is one answer owed');
-  globalThis.__codexExtrasAppServer('answer', { id: 41 });
+  globalThis.__codexPlusAppServer('answer', { id: 41 });
   say(one.webview, false);
 
   /* What the source answers for that tab, with the patch itself rather than a stand-in. */
@@ -211,7 +212,7 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   callPanel(three, '/extension/panel/new', provider);
   sent.length = 0;
   await patching.refreshPanels();
-  eq(toPanel(three).some((m) => m.type === 'codex-extras-view'), true, 'the settings reach a New tab before its conversation is known');
+  eq(toPanel(three).some((m) => m.type === 'codex-plus-view'), true, 'the settings reach a New tab before its conversation is known');
 
   /* ── a side chat, and a new conversation in the same tab ── */
   callRequest(one.webview, { type: 'mcp-request', request: { id: 'fork-1', method: 'thread/fork', params: { threadId: NEW, ephemeral: true } } });
@@ -221,7 +222,7 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   conversations = [...conversations, { sessionId: SIDE_CHAT, state: 'working', working: true }];
   await patching.refreshPanels();
   eq(patching._registry.get(one).thread, NEW, 'a side chat beside the conversation never becomes the tab\'s conversation');
-  globalThis.__codexExtrasAppServer('request', { id: 42, method: 'item/commandExecution/requestApproval', params: { threadId: NEW } });
+  globalThis.__codexPlusAppServer('request', { id: 42, method: 'item/commandExecution/requestApproval', params: { threadId: NEW } });
   say(one.webview, true);
   callRequest(one.webview, { type: 'mcp-request', request: { id: 'start-3', method: 'thread/start', params: {} } });
   callResponse(one.webview, { id: 'start-3', result: { thread: { id: NEW3 } } });
@@ -231,7 +232,7 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   await patching.refreshPanels();
   eq([patching._registry.get(one).thread, patching.canDeliver(NEW), patching.canDeliver(NEW3)], [NEW3, false, true],
     'then the tab follows it, and the conversation it left takes no more answers through it');
-  globalThis.__codexExtrasAppServer('answer', { id: 42 });
+  globalThis.__codexPlusAppServer('answer', { id: 42 });
   eq(patching.approvalsOf(NEW).decide, 0, 'and what its page said about the card of the conversation it left is dropped');
   say(one.webview, false);
 
@@ -267,7 +268,7 @@ module.exports = async ({ eq, bad, note, tmp }) => {
   sent.length = 0;
   control.state.extensions.set('openai.chatgpt', { extensionPath: tmp('no-codex-files'), packageJSON: { version: '0' } });
   patching.removePatch(vscode);
-  eq([one, two, three, named, diff].map((p) => toPanel(p).some((m) => m.type === 'codex-extras-view' && m.timestamps === false)),
+  eq([one, two, three, named, diff].map((p) => toPanel(p).some((m) => m.type === 'codex-plus-view' && m.timestamps === false)),
     [true, true, true, true, true], 'taking the patch off tells every page to clear what it drew, known conversation or not');
   three.dispose();
   eq(patching._registry.has(three), false, 'a closed tab is forgotten');

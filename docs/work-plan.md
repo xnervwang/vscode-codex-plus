@@ -8,7 +8,7 @@ In Agent Plus's [Work plan view](https://github.com/xnervwang/vscode-agent-plus/
 
 The work plan needs the work plan plugin, which Codex Plus installs into Codex, and needs its hooks to be trusted. Codex changes rows with the plugin's `set_row` and `add_row` tools, and changes the [brief](#the-brief) with `set_summary` and `set_status`. These tools come from the plugin's MCP server, a process the plugin runs that offers Codex tools through the Model Context Protocol. Calling them needs no sandbox approval. If Codex edits the plan file directly, the edit is refused.
 
-Agent Plus's Work plan view shows the plan, which Codex receives with every message. Each conversation's plan is a file, `<conversation ID>.json` (the thread ID the [information button](message-box-toolbar.md#the-information-button) shows), in the work plan plugin's data folder, `plugins/data/agent-work-plan-codex-extras/` in Codex's home folder (`~/.codex` unless you set another).
+Agent Plus's Work plan view shows the plan, which Codex receives with every message. Each conversation's plan is a file, `<conversation ID>.json` (the thread ID the [information button](message-box-toolbar.md#the-information-button) shows), in the work plan plugin's data folder, `plugins/data/agent-work-plan-codex-plus/` in Codex's home folder (`~/.codex` unless you set another).
 
 When a turn ends, Codex Plus writes `<conversation ID>.reply.json` in the same folder, even if your conversation has no plan yet. The file contains your last five messages, as many as a supervisor reads, and what Codex wrote after the last one. A supervisor conversation (see [A Codex conversation as supervisor](supervisor.md)) reads the file to see what yours last said. The file is deleted with your conversation.
 
@@ -62,7 +62,7 @@ Elsewhere, install Python 3 and click the line, or run `Codex Plus: Install the 
 
 ## Stopping the plugin
 
-`Codex Plus: Stop Loading the Work Plan Plugin` keeps the plugin, its marketplace entry (`codex-extras` in Codex's `config.toml`) and the trust you gave its hooks. It sets `enabled = false` under `[plugins."agent-work-plan@codex-extras"]` in `config.toml`, so Codex does not load it. Run `Codex Plus: Install the Work Plan Plugin into Codex` to load it again; the install at start-up does not do that. Uninstalling this extension instead removes all three, as [Uninstall](uninstall.md) describes.
+`Codex Plus: Stop Loading the Work Plan Plugin` keeps the plugin, its marketplace entry (`codex-plus` in Codex's `config.toml`) and the trust you gave its hooks. It sets `enabled = false` under `[plugins."agent-work-plan@codex-plus"]` in `config.toml`, so Codex does not load it. Run `Codex Plus: Install the Work Plan Plugin into Codex` to load it again; the install at start-up does not do that. Uninstalling this extension instead removes all three, as [Uninstall](uninstall.md) describes.
 
 The Interface features token mode, set with `agentPlus.tokenMode` or from Agent Plus's token mode entry in the status bar, makes the work plan, brief, time zone and [wake-ups](wake-ups.md) add nothing. Codex is set not to load the plugin, as with Stop Loading. Any other mode loads it again unless you stopped loading it yourself.
 

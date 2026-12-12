@@ -38,14 +38,12 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   for (const dir of installs) {
     const name = path.basename(dir);
     const file = host.targetFile(dir);
-    const backup = file + host.BACKUP_SUFFIX;
-    const pristine = fs.readFileSync(fs.existsSync(backup) ? backup : file, 'utf8');
+    const pristine = fs.readFileSync(require('../fixture').shipped(file, host), 'utf8');
     const r = host.patchSource(pristine);
     if (r.error) bad(`${name}: ${r.error}`);
     else ok(`${name}: every host edit matches once (${r.chosen.map((c) => c.name).join(', ')}) and the result parses`);
     const html = page.targetFile(dir);
-    const pbackup = html + page.BACKUP_SUFFIX;
-    const p = page.patchSource(fs.readFileSync(fs.existsSync(pbackup) ? pbackup : html, 'utf8'));
+    const p = page.patchSource(fs.readFileSync(require('../fixture').shipped(html, page), 'utf8'));
     if (p.error) bad(`${name}: page: ${p.error}`);
     else if (p.out.indexOf(`src="./${page.PAGE_FILE}"`) < p.out.search(/<script type="module"[^>]*src="\.\/assets\//)) ok(`${name}: the page script goes in ahead of Codex's entry script`);
     else bad(`${name}: the page script is not ahead of Codex's entry script`);
@@ -59,17 +57,17 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const got = [];
     let resets = -1, before = false;
     if (!r.error) {
-      before = r.out.indexOf('case"codex-extras":') < r.out.indexOf(ready) && r.out.includes(ready);
+      before = r.out.indexOf('case"codex-plus":') < r.out.indexOf(ready) && r.out.includes(ready);
       const box = vm.createContext({ globalThis: null });
       box.globalThis = box;
-      box.__codexExtrasMessage = (webview, msg) => got.push([webview, msg.type]);
+      box.__codexPlusMessage = (webview, msg) => got.push([webview, msg.type]);
       const p = vm.runInContext(`${r.out};const p=new P();p.resets=0;p`, box);
-      await p.handleMessage('w', { type: 'codex-extras' });
+      await p.handleMessage('w', { type: 'codex-plus' });
       await p.handleMessage('w', { type: 'ready' });
       await p.handleMessage('w', { type: 'persisted-atom-reset' });
       resets = p.resets;
     }
-    eq([r.error || '', before, got, resets], ['', true, [['w', 'codex-extras']], 1],
+    eq([r.error || '', before, got, resets], ['', true, [['w', 'codex-plus']], 1],
       `${build}'s shape: the page messages edit puts this extension's case ahead of "ready", and Codex's own cases still run`);
   }
 
@@ -80,7 +78,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     if (!r.error) {
       const box = vm.createContext({ globalThis: null, Map });
       box.globalThis = box;
-      box.__codexExtrasBroadcast = (method, params) => got.push([method, params.conversationId, params.following]);
+      box.__codexPlusBroadcast = (method, params) => got.push([method, params.conversationId, params.following]);
       const s = vm.runInContext(`${r.out};const s=new S();s.seen=new Map();s`, box);
       s.retainActiveConversation('t-1', () => {});
       seen = [...s.seen.keys()];
@@ -98,7 +96,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     if (!r.error) {
       const box = vm.createContext({ globalThis: null, Symbol, Set, Map });
       box.globalThis = box;
-      box.__codexExtrasBroadcast = (method, params) => got.push([params.conversationId, params.following]);
+      box.__codexPlusBroadcast = (method, params) => got.push([params.conversationId, params.following]);
       const s = vm.runInContext(`${r.out};const s=new S();s.interests=new Map();s`, box);
       const tab = s.retainActiveConversation('t-1', (on) => heard.push(on));
       const side = s.retainActiveConversation('t-1', (on) => heard.push(on));
@@ -116,7 +114,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const wrapper = 'class W{retainActiveConversation(t,r){this.assertActive();let n=this.store.retainActiveConversation(t,(on)=>{});return n}}';
     const r = applyEdits(`${wrapper}class S{retainActiveConversation(t,r){let n=this.interests.get(t)??new Set;this.interests.set(t,n);return r(!0),()=>{}}}`,
       host.EDITS.filter((e) => e.name === 'window broadcasts'), 'Codex');
-    eq([r.error || '', !!r.out && r.out.startsWith(wrapper), !!r.out && r.out.slice(wrapper.length).includes('__codexExtrasBroadcast')],
+    eq([r.error || '', !!r.out && r.out.startsWith(wrapper), !!r.out && r.out.slice(wrapper.length).includes('__codexPlusBroadcast')],
       ['', true, true], 'window broadcasts, 26.1209\'s shape: only the store\'s retainActiveConversation is patched');
   }
   {
@@ -129,15 +127,15 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     if (!r.error) {
       const box = vm.createContext({ globalThis: null, Set });
       box.globalThis = box;
-      box.__codexExtrasMessage = (webview, msg) => got.push([webview, msg.type]);
+      box.__codexPlusMessage = (webview, msg) => got.push([webview, msg.type]);
       const p = vm.runInContext(`${r.out};const p=new P();p.resets=0;p.syncs=0;p`, box);
-      await p.handleMessage('w', { type: 'codex-extras' });
+      await p.handleMessage('w', { type: 'codex-plus' });
       await p.handleMessage('w', { type: 'ready' });
       await p.handleMessage('w', { type: 'persisted-atom-sync-request' });
       await p.handleMessage('w', { type: 'persisted-atom-reset' });
       counts = [p.syncs, p.resets];
     }
-    eq([r.error || '', got, counts], ['', [['w', 'codex-extras']], [1, 1]],
+    eq([r.error || '', got, counts], ['', [['w', 'codex-plus']], [1, 1]],
       '26.1209\'s shape: the edit\'s case is reached past the test that drops "ready", and Codex\'s own cases still run');
   }
 
@@ -147,9 +145,9 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     fs.mkdirSync(path.join(copy, 'out'));
     fs.mkdirSync(path.join(copy, 'webview'));
     const src = installs[0];
-    const origHost = fs.readFileSync(fs.existsSync(host.targetFile(src) + host.BACKUP_SUFFIX) ? host.targetFile(src) + host.BACKUP_SUFFIX : host.targetFile(src));
-    const origPage = fs.readFileSync(fs.existsSync(page.targetFile(src) + page.BACKUP_SUFFIX) ? page.targetFile(src) + page.BACKUP_SUFFIX : page.targetFile(src));
-    const origMan = fs.readFileSync(fs.existsSync(manifest.targetFile(src) + manifest.BACKUP_SUFFIX) ? manifest.targetFile(src) + manifest.BACKUP_SUFFIX : manifest.targetFile(src));
+    const origHost = fs.readFileSync(require('../fixture').shipped(host.targetFile(src), host));
+    const origPage = fs.readFileSync(require('../fixture').shipped(page.targetFile(src), page));
+    const origMan = fs.readFileSync(require('../fixture').shipped(manifest.targetFile(src), manifest));
     fs.writeFileSync(host.targetFile(copy), origHost);
     fs.writeFileSync(page.targetFile(copy), origPage);
     fs.writeFileSync(manifest.targetFile(copy), origMan);
@@ -306,7 +304,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const st = (e) => targets.map((t) => t.status(e.codex));
     eq([st(mine), st(kept), st(former)], [['clean', 'clean', 'clean'], ['patched', 'patched', 'patched'], ['patched', 'patched', 'patched']],
       'uninstalling puts back the Codex in its own extensions folder and leaves one whose editor still has this extension, '
-      + 'under this name or the one it had before, codex-extras');
+      + 'under this name or the one it had before, codex-plus');
     eq([st(leaving), st(lookalike)], [['clean', 'clean', 'clean'], ['clean', 'clean', 'clean']],
       'and puts back another editor\'s Codex when that editor has no copy of this extension left: only one '
       + 'marked for deletion, or only an extension whose name merely starts with this one\'s');
@@ -355,7 +353,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   }
   if (installs.length) {
     const src = installs[0];
-    const pristine = (t) => fs.readFileSync(fs.existsSync(t.targetFile(src) + t.BACKUP_SUFFIX) ? t.targetFile(src) + t.BACKUP_SUFFIX : t.targetFile(src));
+    const pristine = (t) => fs.readFileSync(require('../fixture').shipped(t.targetFile(src), t));
     for (const t of require('../../src/adapters').filter((t) => t.name !== 'Codex page code')) {
       const dir = tmp(`race-real-${t.name.replace(/\W+/g, '-')}`);
       fs.mkdirSync(path.dirname(t.targetFile(dir)), { recursive: true });
@@ -381,7 +379,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       listConversations: async () => [], logo: null }, settings: () => ({ patchCodex: 'off', chime: true, figures: true }),
     context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) } });
   eq(patching.canDeliver(thread), false, 'before Codex hands over a panel, nothing can be typed');
-  globalThis.__codexExtrasPanel(panel, thread, provider);
+  globalThis.__codexPlusPanel(panel, thread, provider);
   eq(patching.canDeliver(thread), true, 'once its panel is handed over, that conversation can take an answer');
   /*
    * What goes to the panel depends on whether Codex's page carries the page script. Both cases are set up here: the
@@ -401,7 +399,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const route = ['navigate-to-route', `/local/${thread}`, 'My answer to row 1', true];
   eq(await answerWith(plainCodex), ['uncertain', [route]],
     'to a page without the page script the answer goes only as a route draft, into an empty box only, and is reported uncertain');
-  eq(await answerWith(''), ['uncertain', [['codex-extras-answer', 'My answer to row 1'], route]],
+  eq(await answerWith(''), ['uncertain', [['codex-plus-answer', 'My answer to row 1'], route]],
     'with no Codex to read the page from, the page is told about the answer first, and with no reply in time it is reported uncertain');
   eq((await patching.deliver('aaaaaaaa-0000-0000-0000-000000000000', 'x')).outcome, 'notReceived', 'a conversation with no panel here does not receive it');
   /* prefill: text for a conversation's message box, never sent. */
@@ -409,7 +407,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     control.state.extensions.delete('openai.chatgpt');
     sent.length = 0;
     const quiet = await patching.prefill(thread, 'About row 1 (Pick the branch): ', { waitMs: 150, againMs: 40 });
-    const posted = sent.filter((m) => m.type === 'codex-extras-prefill');
+    const posted = sent.filter((m) => m.type === 'codex-plus-prefill');
     eq([quiet.outcome, posted.length >= 2, posted.every((m) => m.text === 'About row 1 (Pick the branch): ' && m.id === posted[0].id),
       sent.some((m) => m.type === 'navigate-to-route')], ['uncertain', true, true, false],
     'the page is sent the text under one id, again and again until it answers; with no answer the outcome is uncertain');
@@ -417,8 +415,8 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       sent.length = 0;
       const p = patching.prefill(thread, 'About row 2 (Port it): ', { waitMs: 2000, againMs: 1000 });
       await new Promise((r) => setTimeout(r, 10));
-      const m = sent.find((x) => x.type === 'codex-extras-prefill');
-      globalThis.__codexExtrasMessage(panel.webview, { kind: 'prefill', id: m && m.id, outcome: word }, provider);
+      const m = sent.find((x) => x.type === 'codex-plus-prefill');
+      globalThis.__codexPlusMessage(panel.webview, { kind: 'prefill', id: m && m.id, outcome: word }, provider);
       return p;
     };
     eq([await answered('drafted'), await answered('noComposer'), (await answered('changed')).outcome],
@@ -426,21 +424,21 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
       'what the page saw becomes the protocol\'s outcome');
     eq((await patching.prefill('aaaaaaaa-0000-0000-0000-000000000000', 'x')).outcome, 'notReceived', 'prefill for a conversation with no panel here is notReceived');
   }
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
   eq(focused, [], 'following a thread that has a tab here is not the sidebar');
   vscode.commands.executeCommand = async () => {};
   eq([await patching.openInSidebar(thread), navigated[0]], [true, `/local/${thread}`], 'opening in the sidebar navigates Codex\'s sidebar to it');
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
   eq([focused.splice(0), patching.sidebarThread()], [[thread], thread], 'and the next broadcast for it, right after that request, is the sidebar\'s');
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: true });
   eq([focused, patching.sidebarThread()], [['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'], 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'],
     'following one with no tab here puts it in front (the sidebar), and is remembered for isFocused()');
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: false });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: thread, following: false });
   const kept = patching.sidebarThread();
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: false });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: false });
   eq([kept, patching.sidebarThread()], ['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', ''],
     'once no page shows the sidebar\'s conversation, as when the sidebar starts a new one, the sidebar shows none; another conversation let go changes nothing');
-  globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: true });
+  globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', following: true });
   disposed();
   eq(patching.canDeliver(thread), false, 'a closed panel takes no more answers');
   const f = patching.figuresOf({ state: 'working', lastTurnMs: 130000, context: { used: 85000, window: 258400 }, model: 'openai.gpt-6.1-sol', effort: 'ultra',
@@ -463,9 +461,9 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   vm.runInContext(page.pageScript(), sandbox);
   const first = win.acquireVsCodeApi(), second = win.acquireVsCodeApi();
   eq([first === second, handles], [true, 1], 'the page script and Codex share one API handle');
-  eq(posted[0] && [posted[0].type, posted[0].kind, typeof posted[0].timeZone], ['codex-extras', 'tz', 'string'], 'it reports the page\'s time zone');
-  listeners.message({ data: { type: 'codex-extras-figures', text: '12s · ctx 4%' } });
-  eq([body.children.length, body.children[0] && body.children[0].textContent, body.children[0] && body.children[0]['data-codex-extras']],
+  eq(posted[0] && [posted[0].type, posted[0].kind, typeof posted[0].timeZone], ['codex-plus', 'tz', 'string'], 'it reports the page\'s time zone');
+  listeners.message({ data: { type: 'codex-plus-figures', text: '12s · ctx 4%' } });
+  eq([body.children.length, body.children[0] && body.children[0].textContent, body.children[0] && body.children[0]['data-codex-plus']],
     [1, '12s · ctx 4%', 'figures'], 'figures are drawn in one node of its own, appended to the body');
   listeners.message({ data: { type: 'navigate-to-route', path: '/x' } });
   eq(body.children.length, 1, 'Codex\'s own messages are left alone');

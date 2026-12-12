@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A message a supervisor sent for the user, on Codex's page (src/page/codex-extras-page.js markSupervisors): the bubble
+ * A message a supervisor sent for the user, on Codex's page (src/page/codex-plus-page.js markSupervisors): the bubble
  * is built as Codex 26.1120 draws a user message, each line a span with a <br> after it inside one paragraph.
  */
 const path = require('path');
@@ -27,7 +27,7 @@ function pageUnder(root, dom, { highlights = true } = {}) {
   return {
     win, posted,
     view(over = {}) {
-      listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true }, over) });
+      listeners.message({ data: Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: false, userColor: '', userEdge: true }, over) });
     },
     send(m) { listeners.message({ data: m }); },
   };
@@ -50,16 +50,16 @@ function conversation(dom, messages) {
   dom.setBody(dom.el('body', { kids: [dom.el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn] })] }));
 }
 
-const badgeOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-extras') === 'sup-badge') || null;
-const parts = (bubble) => { const b = badgeOf(bubble); return b ? Object.fromEntries(b.children.map((c) => [c.getAttribute('data-codex-extras-sup'), c.textContent])) : null; };
-const hidden = (el) => el.classList.contains('codex-extras-sup-line');
+const badgeOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-plus') === 'sup-badge') || null;
+const parts = (bubble) => { const b = badgeOf(bubble); return b ? Object.fromEntries(b.children.map((c) => [c.getAttribute('data-codex-plus-sup'), c.textContent])) : null; };
+const hidden = (el) => el.classList.contains('codex-plus-sup-line');
 /* Whether `el` starts with the drawn compass: an svg of a ring and a filled needle, in the colour of the text. */
 const compassFirst = (el) => {
   const svg = el && el.firstChild;
-  return !!svg && svg.tagName === 'SVG' && svg.getAttribute('data-codex-extras') === 'sup-compass' && svg.getAttribute('stroke') === 'currentColor'
+  return !!svg && svg.tagName === 'SVG' && svg.getAttribute('data-codex-plus') === 'sup-compass' && svg.getAttribute('stroke') === 'currentColor'
     && svg.children.map((c) => c.tagName).join(',') === 'CIRCLE,PATH' && svg.children[1].getAttribute('fill') === 'currentColor';
 };
-const partEl = (bubble, name) => badgeOf(bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === name);
+const partEl = (bubble, name) => badgeOf(bubble).children.find((c) => c.getAttribute('data-codex-plus-sup') === name);
 
 module.exports = async ({ eq, root }) => {
   /* ── a supervisor's message among the user's own ── */
@@ -71,8 +71,8 @@ module.exports = async ({ eq, root }) => {
     conversation(dom, [own, own2, sup]);
     const page = pageUnder(root, dom);
     page.view({ displayLanguage: 'zh-cn' });
-    eq([sup.bubble.classList.contains('codex-extras-sup'), sup.bubble.classList.contains('codex-extras-user-edge'),
-      own.bubble.classList.contains('codex-extras-sup'), own.bubble.classList.contains('codex-extras-user-edge')], [true, false, false, true],
+    eq([sup.bubble.classList.contains('codex-plus-sup'), sup.bubble.classList.contains('codex-plus-user-edge'),
+      own.bubble.classList.contains('codex-plus-sup'), own.bubble.classList.contains('codex-plus-user-edge')], [true, false, false, true],
     'a message whose first line is a supervisor\'s gets the supervisor\'s mark and not the bar of the user\'s own messages, which keep theirs');
     eq([hidden(sup.spans[0]), hidden(sup.brs[0]), hidden(sup.spans[1])], [true, true, false],
       'its first line, the span and the <br> after it, is hidden, and the rest of the message is not');
@@ -83,32 +83,32 @@ module.exports = async ({ eq, root }) => {
       badgeOf(sup.bubble).textContent.includes('\u{1F9ED}')], [true, true, false, false],
     'the badge\'s full and narrow forms each start with a drawn compass, the link beside them does not, and the badge holds no 🧭 character');
     eq(sup.p.textContent.startsWith(LINE('夜班主管')), true, 'the line itself stays in the message');
-    const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open');
+    const open = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-plus-sup') === 'open');
     open.dispatch('click', { preventDefault() {}, stopPropagation() {} });
-    const short = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'short');
+    const short = badgeOf(sup.bubble).children.find((c) => c.getAttribute('data-codex-plus-sup') === 'short');
     short.dispatch('click', { preventDefault() {}, stopPropagation() {} });
-    eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [{ type: 'codex-extras', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP },
-      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP }],
+    eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [{ type: 'codex-plus', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP },
+      { type: 'codex-plus', kind: 'openSupervisor', sourceId: 'claude-code', sessionId: SUP }],
     'its link, and the narrow badge, each ask the host to open the supervisor\'s conversation, a Claude Code one by the session id on the first line');
-    const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
+    const notes = page.win.CSS.highlights.get('codex-plus-sup-note');
     const text = sup.spans[1].firstChild.nodeValue;
     eq(notes && notes.ranges.map((r) => [r.node === sup.spans[1].firstChild, text.slice(r.start, r.end)]), [[true, '先看日志里第一条报错，再改重试次数。（主管的安排）']],
       'only the marked sentence is tinted: one range, from the end of the sentence before to the end of the mark');
-    const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]');
-    eq(!!sheet && ['@media (max-width:560px)', 'body.vscode-light', '::highlight(codex-extras-sup-note)', '#c084fc'].every((x) => sheet.textContent.includes(x)), true,
+    const sheet = dom.document.head.querySelector('style[data-codex-plus="sup-style"]');
+    eq(!!sheet && ['@media (max-width:560px)', 'body.vscode-light', '::highlight(codex-plus-sup-note)', '#c084fc'].every((x) => sheet.textContent.includes(x)), true,
       'one stylesheet of its own holds the purple, the light themes\' colours, the narrow-page badge and the tint of the marked sentences');
     page.view({ displayLanguage: 'zh-cn' });
-    eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
+    eq([dom.document.querySelectorAll('[data-codex-plus="sup-badge"]').length, sup.bubble.firstChild === badgeOf(sup.bubble)], [1, true],
       'the next pass leaves the one badge where it is');
-    eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-extras', kind: 'supervisorAsk', keys: [`claude-code:${SUP}`] }],
+    eq(page.posted.filter((m) => m.kind === 'supervisorAsk'), [{ type: 'codex-plus', kind: 'supervisorAsk', keys: [`claude-code:${SUP}`] }],
       'the page asks the host once for the supervisor\'s title, sending only its key');
-    page.send({ type: 'codex-extras-supervisors', titles: { [`claude-code:${SUP}`]: '夜班主管（值班）' } });
+    page.send({ type: 'codex-plus-supervisors', titles: { [`claude-code:${SUP}`]: '夜班主管（值班）' } });
     eq(parts(sup.bubble).full, '主管「夜班主管（值班）」的指示', 'the badge takes the title the host answers with, the one Agent Plus gives the supervisor');
-    page.send({ type: 'codex-extras-supervisors', titles: { [`claude-code:${SUP}`]: '' } });
+    page.send({ type: 'codex-plus-supervisors', titles: { [`claude-code:${SUP}`]: '' } });
     eq(parts(sup.bubble).short, '夜班主管', 'with no title from the host, the badge keeps the one on the line');
     page.view({ buttons: false });
-    eq([dom.document.querySelectorAll('[data-codex-extras="sup-badge"]').length, sup.bubble.classList.contains('codex-extras-sup'), hidden(sup.spans[0]),
-      hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-extras="sup-style"]'), page.win.CSS.highlights.has('codex-extras-sup-note')],
+    eq([dom.document.querySelectorAll('[data-codex-plus="sup-badge"]').length, sup.bubble.classList.contains('codex-plus-sup'), hidden(sup.spans[0]),
+      hidden(sup.brs[0]), !!dom.document.head.querySelector('style[data-codex-plus="sup-style"]'), page.win.CSS.highlights.has('codex-plus-sup-note')],
     [0, false, false, false, false, false], 'with the additions off, none of it is left on the page');
   }
 
@@ -145,14 +145,14 @@ module.exports = async ({ eq, root }) => {
     conversation(dom, [flat, quoted, untitled]);
     const page = pageUnder(root, dom, { highlights: false });
     page.view({ displayLanguage: 'en' });
-    eq([!!badgeOf(flat.bubble), flat.p.classList.contains('codex-extras-sup-line')], [true, false],
+    eq([!!badgeOf(flat.bubble), flat.p.classList.contains('codex-plus-sup-line')], [true, false],
       'when Codex did not draw the first line on its own, the badge still goes on, and the line is left showing, since hiding it would hide the whole message');
-    eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-extras-sup')], [false, false],
+    eq([!!badgeOf(quoted.bubble), quoted.bubble.classList.contains('codex-plus-sup')], [false, false],
       'a message that quotes such a line further down is the user\'s own');
     eq([parts(untitled.bubble), hidden(untitled.spans[0])],
       [{ full: 'Instruction from a supervisor', short: 'Supervisor', open: 'Open the supervisor ↗' }, true],
       'a line without a title, in the older wording, is recognised too, and the badge names no one');
-    eq(untitled.spans[1].classList.contains('codex-extras-sup-note-line'), true,
+    eq(untitled.spans[1].classList.contains('codex-plus-sup-note-line'), true,
       'on a page without the Custom Highlight API, the line holding a marked sentence is tinted instead');
   }
 
@@ -164,9 +164,9 @@ module.exports = async ({ eq, root }) => {
     conversation(dom, [own, sup]);
     const page = pageUnder(root, dom);
     page.view({ displayLanguage: 'en', navigation: true });
-    const rows = dom.document.root.querySelectorAll('[data-codex-extras="nav-row"]');
+    const rows = dom.document.root.querySelectorAll('[data-codex-plus="nav-row"]');
     const svgIn = (r) => r.children.filter((c) => c.tagName === 'SVG');
-    eq(rows.map((r) => [svgIn(r).length, svgIn(r).length === 1 && svgIn(r)[0].getAttribute('data-codex-extras') === 'sup-compass',
+    eq(rows.map((r) => [svgIn(r).length, svgIn(r).length === 1 && svgIn(r)[0].getAttribute('data-codex-plus') === 'sup-compass',
       r.textContent.includes('\u{1F9ED}'), r.textContent.replace(/\s+/g, ' ').trim()]),
     [[0, false, false, 'Can you find where the retry delay is set?'], [1, true, false, 'Run the tests again.']],
     'in the list of the user\'s messages, the row for the supervisor\'s message shows the badge\'s drawn compass and then the message\'s own words, '
@@ -197,17 +197,17 @@ module.exports = async ({ eq, root }) => {
       ['Instruction from supervisor Parser lead', 'Instruction from supervisor Release desk', false],
       'a supervisor of OpenCode Agent Plus or of Codex is named by its key <source id>:<session id>, also when Codex split the line at the colon; a source id in capitals is no key');
     const kids = fromOc.p.childNodes;
-    eq([hidden(kids[0]), hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), fromOc.p.classList.contains('codex-extras-msg-bare')], [true, true, true, false, true],
+    eq([hidden(kids[0]), hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), fromOc.p.classList.contains('codex-plus-msg-bare')], [true, true, true, false, true],
       'that split line is hidden, the bare part of the key staying in a paragraph with no font size');
-    eq(page.posted.filter((m) => m.kind === 'supervisorAsk').pop(), { type: 'codex-extras', kind: 'supervisorAsk', keys: [CX, OC] },
+    eq(page.posted.filter((m) => m.kind === 'supervisorAsk').pop(), { type: 'codex-plus', kind: 'supervisorAsk', keys: [CX, OC] },
       'the page asks for their titles by their keys, keeping the capitals of the OpenCode session id');
-    page.send({ type: 'codex-extras-supervisors', titles: { [OC]: 'Parser lead (lead)', [CX.toUpperCase()]: 'Wrong key' } });
+    page.send({ type: 'codex-plus-supervisors', titles: { [OC]: 'Parser lead (lead)', [CX.toUpperCase()]: 'Wrong key' } });
     eq([parts(fromOc.bubble).full, parts(fromCx.bubble).full], ['Instruction from supervisor Parser lead (lead)', 'Instruction from supervisor Release desk'],
       'the page takes a title only under the exact key it asked with, not under the same key in other capitals');
-    for (const b of [fromOc.bubble, fromCx.bubble]) badgeOf(b).children.find((c) => c.getAttribute('data-codex-extras-sup') === 'open').dispatch('click', { preventDefault() {}, stopPropagation() {} });
+    for (const b of [fromOc.bubble, fromCx.bubble]) badgeOf(b).children.find((c) => c.getAttribute('data-codex-plus-sup') === 'open').dispatch('click', { preventDefault() {}, stopPropagation() {} });
     eq(page.posted.filter((m) => m.kind === 'openSupervisor'), [
-      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_5f2C8a1b9d' },
-      { type: 'codex-extras', kind: 'openSupervisor', sourceId: 'codex', sessionId: '019a6a10-0000-7000-8000-0000000000e1' }],
+      { type: 'codex-plus', kind: 'openSupervisor', sourceId: 'opencode-plus', sessionId: 'ses_5f2C8a1b9d' },
+      { type: 'codex-plus', kind: 'openSupervisor', sourceId: 'codex', sessionId: '019a6a10-0000-7000-8000-0000000000e1' }],
     'the link opens each supervisor by its agent and session id');
   }
 
@@ -232,25 +232,25 @@ module.exports = async ({ eq, root }) => {
     conversation(dom, [one, both]);
     const page = pageUnder(root, dom);
     page.view({ displayLanguage: 'en' });
-    eq([one, both].map((m) => [m.bubble.classList.contains('codex-extras-sup'), parts(m.bubble) && parts(m.bubble).full]),
+    eq([one, both].map((m) => [m.bubble.classList.contains('codex-plus-sup'), parts(m.bubble) && parts(m.bubble).full]),
       [[true, 'Instruction from supervisor Docs:review'], [true, 'Instruction from supervisor Docs:review']],
       'a supervisor\'s first line Codex split into spans and bare text is still read, title and all, and the bubble gets the badge');
     const kids = one.p.childNodes;
-    eq([hidden(kids[0]), kids[1].parentNode === one.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), one.p.classList.contains('codex-extras-msg-bare'),
-      one.p.style.getPropertyValue('--codex-extras-msg-size')], [true, true, true, true, false, true, '13px'],
+    eq([hidden(kids[0]), kids[1].parentNode === one.p, hidden(kids[2]), hidden(kids[3]), hidden(kids[4]), one.p.classList.contains('codex-plus-msg-bare'),
+      one.p.style.getPropertyValue('--codex-plus-msg-size')], [true, true, true, true, false, true, '13px'],
     'its spans and the <br> are hidden the way a message\'s from another conversation are; the bare text stays where Codex put it, '
       + 'and its paragraph gets no font size while the paragraph\'s other children keep the size it had');
-    const notes = page.win.CSS.highlights.get('codex-extras-sup-note');
+    const notes = page.win.CSS.highlights.get('codex-plus-sup-note');
     eq(notes && notes.ranges.map((r) => r.node.nodeValue.slice(r.start, r.end)), ['Run the tests again. (the supervisor\'s arrangement)'],
       'the bare text of the hidden line is not read for marked sentences, and the marked sentence after it is tinted');
-    eq([both.p.classList.contains('codex-extras-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
+    eq([both.p.classList.contains('codex-plus-msg-bare'), both.p.childNodes.some((n) => n.nodeType === 1 && hidden(n))], [false, false],
       'when the rest of the message also has bare text, the first line is left showing rather than hiding the message\'s own words');
-    const sheet = dom.document.head.querySelector('style[data-codex-extras="sup-style"]').textContent;
-    eq(sheet.includes('.codex-extras-msg-bare{font-size:0 !important;}.codex-extras-msg-bare>:not(.codex-extras-sup-line){font-size:var(--codex-extras-msg-size) !important;}'),
+    const sheet = dom.document.head.querySelector('style[data-codex-plus="sup-style"]').textContent;
+    eq(sheet.includes('.codex-plus-msg-bare{font-size:0 !important;}.codex-plus-msg-bare>:not(.codex-plus-sup-line){font-size:var(--codex-plus-msg-size) !important;}'),
       true, 'the supervisor\'s style sheet carries the rule for a paragraph with no font size, with no message from another conversation on the page');
     page.view({ displayLanguage: 'en' });
-    eq(one.p.classList.contains('codex-extras-msg-bare'), true, 'the pass that marks messages from other conversations, which runs after the supervisor pass, leaves that paragraph as it is');
+    eq(one.p.classList.contains('codex-plus-msg-bare'), true, 'the pass that marks messages from other conversations, which runs after the supervisor pass, leaves that paragraph as it is');
     page.view({ buttons: false });
-    eq([one.p.classList.contains('codex-extras-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
+    eq([one.p.classList.contains('codex-plus-msg-bare'), hidden(kids[0])], [false, false], 'with the page additions off, that paragraph gets its font size back');
   }
 };

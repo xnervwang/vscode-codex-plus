@@ -37,9 +37,9 @@ process.stdin.on('data', (d) => {
     const msg = JSON.parse(line);
     if (msg.id === undefined) continue;
     if (failing.includes(msg.method)) { refuse(msg.id, msg.method + ' failed in the stand-in'); continue; }
-    if (msg.method === 'plugin/uninstall') fs.rmSync(path.join(home, 'plugins', 'cache', 'codex-extras'), { recursive: true, force: true });
-    if (msg.method === 'marketplace/remove') keep((s) => s.startsWith('[marketplaces.codex-extras]'));
-    if (msg.method === 'config/batchWrite') keep((s) => s.startsWith('[hooks.state."agent-work-plan@codex-extras:'));
+    if (msg.method === 'plugin/uninstall') fs.rmSync(path.join(home, 'plugins', 'cache', 'codex-plus'), { recursive: true, force: true });
+    if (msg.method === 'marketplace/remove') keep((s) => s.startsWith('[marketplaces.codex-plus]'));
+    if (msg.method === 'config/batchWrite') keep((s) => s.startsWith('[hooks.state."agent-work-plan@codex-plus:'));
     answer(msg.id, msg.method === 'config/batchWrite' ? { status: 'ok' } : {});
   }
 });

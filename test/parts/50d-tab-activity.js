@@ -42,7 +42,7 @@ module.exports = async ({ eq, tmp }) => {
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
   const onX = panelOf('tab on X');
-  globalThis.__codexExtrasPanel(onX, X, provider, `/local/${X}`);
+  globalThis.__codexPlusPanel(onX, X, provider, `/local/${X}`);
   const conv = (activity, unseen, title = 'Fix the retry delay', steward = false) => [{ sessionId: X, title, activity, unseen, working: activity === 'working',
     ...(steward ? { steward: true } : {}) }];
   const drawn = async (activity, unseen, title, steward) => {
@@ -98,9 +98,9 @@ module.exports = async ({ eq, tmp }) => {
 
   /* ── a New tab is still found by its title, envelope and all ── */
   const fresh = panelOf('new tab');
-  globalThis.__codexExtrasPanel(fresh, null, provider, '/extension/panel/new');
-  globalThis.__codexExtrasPageRequest(fresh.webview, { id: 'start-1', method: 'thread/start', params: {} }, 'request');
-  globalThis.__codexExtrasPageResponse(fresh.webview, { id: 'start-1', result: { thread: { id: Y } } });
+  globalThis.__codexPlusPanel(fresh, null, provider, '/extension/panel/new');
+  globalThis.__codexPlusPageRequest(fresh.webview, { id: 'start-1', method: 'thread/start', params: {} }, 'request');
+  globalThis.__codexPlusPageResponse(fresh.webview, { id: 'start-1', result: { thread: { id: Y } } });
   conversations = [...conv('stopped', false), { sessionId: Y, title: 'Draft the release notes', activity: 'stopped', unseen: true }];
   await patching.refreshPanels();
   eq([fresh.title, patching.newPanelThreadsTitled(`Draft the release notes ${COLOUR}`), patching.newPanelThreadsTitled('Draft the release notes')],

@@ -38,9 +38,9 @@ module.exports = async ({ eq, tmp }) => {
   try {
     /* ── a New tab: its URI names nothing, its panel names the conversation ── */
     const one = panelOf('new tab');
-    globalThis.__codexExtrasPanel(one, null, provider, '/extension/panel/new');
-    globalThis.__codexExtrasPageRequest(one.webview, { id: 's1', method: 'thread/start' }, 'request');
-    globalThis.__codexExtrasPageResponse(one.webview, { id: 's1', result: { thread: { id: NEW } } });
+    globalThis.__codexPlusPanel(one, null, provider, '/extension/panel/new');
+    globalThis.__codexPlusPageRequest(one.webview, { id: 's1', method: 'thread/start' }, 'request');
+    globalThis.__codexPlusPageResponse(one.webview, { id: 's1', result: { thread: { id: NEW } } });
     conversations = [{ sessionId: NEW }];
     await patching.refreshPanels();
     const newTab = tabOf('/extension/panel/new');
@@ -56,9 +56,9 @@ module.exports = async ({ eq, tmp }) => {
 
     /* ── a tab opened on a conversation whose page then started another one, panel disposed first ── */
     const two = panelOf('named tab');
-    globalThis.__codexExtrasPanel(two, NAMED, provider, `/local/${NAMED}`);
-    globalThis.__codexExtrasPageRequest(two.webview, { id: 's2', method: 'thread/start' }, 'request');
-    globalThis.__codexExtrasPageResponse(two.webview, { id: 's2', result: { thread: { id: LATER } } });
+    globalThis.__codexPlusPanel(two, NAMED, provider, `/local/${NAMED}`);
+    globalThis.__codexPlusPageRequest(two.webview, { id: 's2', method: 'thread/start' }, 'request');
+    globalThis.__codexPlusPageResponse(two.webview, { id: 's2', result: { thread: { id: LATER } } });
     conversations = [{ sessionId: NEW }, { sessionId: NAMED }, { sessionId: LATER }];
     await patching.refreshPanels();
     const namedTab = tabOf(`/local/${NAMED}`);
@@ -72,9 +72,9 @@ module.exports = async ({ eq, tmp }) => {
 
     /* ── the same tab, with the tab event first ── */
     const three = panelOf('named tab again');
-    globalThis.__codexExtrasPanel(three, NAMED, provider, `/local/${NAMED}`);
-    globalThis.__codexExtrasPageRequest(three.webview, { id: 's3', method: 'thread/start' }, 'request');
-    globalThis.__codexExtrasPageResponse(three.webview, { id: 's3', result: { thread: { id: LATER } } });
+    globalThis.__codexPlusPanel(three, NAMED, provider, `/local/${NAMED}`);
+    globalThis.__codexPlusPageRequest(three.webview, { id: 's3', method: 'thread/start' }, 'request');
+    globalThis.__codexPlusPageResponse(three.webview, { id: 's3', result: { thread: { id: LATER } } });
     await patching.refreshPanels();
     await mem.update(CLOSED_KEY, []);
     control.setTabs([namedTab], 0);
@@ -87,7 +87,7 @@ module.exports = async ({ eq, tmp }) => {
     /* ── a panel disposed with no tab closed, as when the window shuts down ── */
     await mem.update(CLOSED_KEY, []);
     const four = panelOf('shutting down');
-    globalThis.__codexExtrasPanel(four, NAMED, provider, `/local/${NAMED}`);
+    globalThis.__codexPlusPanel(four, NAMED, provider, `/local/${NAMED}`);
     const realNow = Date.now;
     Date.now = () => realNow() + 60000;
     try { four.dispose(); } finally { Date.now = realNow; }

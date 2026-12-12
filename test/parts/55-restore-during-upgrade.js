@@ -31,7 +31,7 @@ module.exports = async ({ eq, note, tmp }) => {
   const src = codexInstall();
   if (!src) { note('no Codex extension installed here: a restore during an upgrade is not tried against its files'); return; }
   for (const t of [host, page]) {
-    const pristine = fs.readFileSync(fs.existsSync(t.targetFile(src) + t.BACKUP_SUFFIX) ? t.targetFile(src) + t.BACKUP_SUFFIX : t.targetFile(src));
+    const pristine = fs.readFileSync(require('../fixture').shipped(t.targetFile(src), t));
     const dir = tmp(`upgrade-race-${t.name.replace(/\W+/g, '-')}`);
     fs.mkdirSync(path.join(dir, 'out'));
     fs.mkdirSync(path.join(dir, 'webview'));

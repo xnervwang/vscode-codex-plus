@@ -29,7 +29,7 @@ const OPEN = 'agentPlus.openConversation';
 const KEPT = 200;
 const MAX_ID = 200;
 /* What a page is sent: whether the bar is on at all, and the summary of the page's conversation, null for no bar. */
-const PAGE_TYPE = 'codex-extras-plan-bar';
+const PAGE_TYPE = 'codex-plus-plan-bar';
 const NO_BAR = Object.freeze({ type: PAGE_TYPE, on: false, summary: null });
 
 const usableId = (v) => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;

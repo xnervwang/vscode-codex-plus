@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Checks that the plan bar's room does not move a conversation away from its end (keepEnd in
- * src/page/codex-extras-page.js). Codex's conversation scroller and the message box sit one above the other, so the
+ * src/page/codex-plus-page.js). Codex's conversation scroller and the message box sit one above the other, so the
  * 32 px of top margin the box gets while the bar is drawn come out of the scroller's height. Codex measures the turns
  * a pass made taller on its next frame. While it is not following the end, it then keeps the passage at the top of the
  * view where it was. The window test (test/vscode/ui.js) checks the same on Codex's own page.
@@ -29,7 +29,7 @@ module.exports = async ({ eq, root }) => {
   const scroller = el('div', { attrs: { 'data-app-action-timeline-scroll': '' } });
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-request-input-activity-root': '' }, kids: [scroller, box] })] }));
   const q = (sel) => dom.document.root.querySelectorAll(sel);
-  const room = () => (/\[data-codex-composer-root\]\{margin-top:32px !important;\}/.test((q('[data-codex-extras="style"]')[0] || { textContent: '' }).textContent) ? 32 : 0);
+  const room = () => (/\[data-codex-composer-root\]\{margin-top:32px !important;\}/.test((q('[data-codex-plus="style"]')[0] || { textContent: '' }).textContent) ? 32 : 0);
   let top = 0, content = 1000;
   const most = () => content - (VIEW - room());
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, set() {}, get: () => VIEW - room() });
@@ -41,8 +41,8 @@ module.exports = async ({ eq, root }) => {
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, innerWidth: 1100 };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const send = (m) => listeners.message({ data: m });
-  const bar = (summary) => send({ type: 'codex-extras-plan-bar', on: !!summary, summary: summary || null });
-  const view = (more) => send(Object.assign({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, more));
+  const bar = (summary) => send({ type: 'codex-plus-plan-bar', on: !!summary, summary: summary || null });
+  const view = (more) => send(Object.assign({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, more));
   const at = () => ({ room: room(), fromEnd: content - scroller.clientHeight - scroller.scrollTop });
   const grows = (px) => { const keep = scroller.scrollTop; content += px; scroller.scrollTop = keep; };
   const toEnd = (short = 0) => { scroller.scrollTop = most() - short; };
@@ -53,11 +53,11 @@ module.exports = async ({ eq, root }) => {
   bar(SUMMARY);
   eq(at(), { room: 32, fromEnd: 0 }, 'the bar drawn takes 32 px from the scroller, and a conversation at its end is scrolled by them and stays at its end');
   bar(LONGER);
-  eq([at(), q('[data-codex-extras="plan-bar"] .apb-q').length], [{ room: 32, fromEnd: 0 }, 1],
+  eq([at(), q('[data-codex-plus="plan-bar"] .apb-q').length], [{ room: 32, fromEnd: 0 }, 1],
     'the bar saying more, with a red part, takes no more room, and the conversation stays at its end');
   box.rect = Object.assign({}, BOX, { width: 300 });
   if (listeners.resize) listeners.resize();
-  eq([at(), (q('[data-codex-extras="plan-bar"]')[0] || { getAttribute: () => null }).getAttribute('data-compact')], [{ room: 32, fromEnd: 0 }, '1'],
+  eq([at(), (q('[data-codex-plus="plan-bar"]')[0] || { getAttribute: () => null }).getAttribute('data-compact')], [{ room: 32, fromEnd: 0 }, '1'],
     'the compact bar over a narrow box takes the same room, and the conversation stays at its end');
   box.rect = Object.assign({}, BOX);
   if (listeners.resize) listeners.resize();
@@ -76,10 +76,10 @@ module.exports = async ({ eq, root }) => {
 
   toEnd();
   view({ buttons: false });
-  eq([at(), q('[data-codex-extras="plan-bar"]').length], [{ room: 0, fromEnd: 0 }, 0], 'Codex Plus turned off takes the bar and its room away, and the conversation is at its end');
+  eq([at(), q('[data-codex-plus="plan-bar"]').length], [{ room: 0, fromEnd: 0 }, 0], 'Codex Plus turned off takes the bar and its room away, and the conversation is at its end');
   view();
   bar(SUMMARY);
-  eq([at(), q('[data-codex-extras="plan-bar"]').length], [{ room: 32, fromEnd: 0 }, 1], 'turned on again the bar takes its room again, and the conversation is still at its end');
+  eq([at(), q('[data-codex-plus="plan-bar"]').length], [{ room: 32, fromEnd: 0 }, 1], 'turned on again the bar takes its room again, and the conversation is still at its end');
   grows(87);
   eq(at().fromEnd, 87, 'Codex measuring the turns the pass made taller, a frame later, moves the end down');
   dom.runTimers();

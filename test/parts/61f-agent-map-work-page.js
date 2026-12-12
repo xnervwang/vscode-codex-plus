@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The Agent map's pill and dialog in Codex's page (src/page/codex-extras-page.js), on the stand-in DOM. The pill is
+ * The Agent map's pill and dialog in Codex's page (src/page/codex-plus-page.js), on the stand-in DOM. The pill is
  * green while anything the conversation started still runs, red while a sub-agent waits for the user, and grey once it
  * has all ended; its label has one count per kind. The dialog lists that work in one section, as cards with a green
  * dot. The host's side is test/parts/35x-agent-map-work.js.
@@ -38,7 +38,7 @@ function page(root) {
   return { dom, q, posted, send(m) { listeners.message({ data: m }); } };
 }
 
-const BASE = { type: 'codex-extras-agent-map', shown: true, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [], envelope: '✉️' };
+const BASE = { type: 'codex-plus-agent-map', shown: true, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [], envelope: '✉️' };
 const map = (o) => Object.assign({}, BASE, o);
 const click = (e, extra = {}) => e.dispatch('click', Object.assign({ stopPropagation() {}, preventDefault() {} }, extra));
 const now = Date.now();
@@ -53,9 +53,9 @@ const agent = (n, dot, extra) => Object.assign({ id: ID(n), name: `nick${n}`, ti
 
 module.exports = async ({ eq, root }) => {
   const p = page(root);
-  p.send({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true });
-  const pill = () => p.q('[data-codex-extras="agents"]')[0];
-  const pillDot = () => { const d = pill() && pill().querySelectorAll('[data-codex-extras-dot]')[0]; return d ? d.getAttribute('data-codex-extras-dot') : ''; };
+  p.send({ type: 'codex-plus-view', timestamps: true, navigation: false, userColor: '', userEdge: true });
+  const pill = () => p.q('[data-codex-plus="agents"]')[0];
+  const pillDot = () => { const d = pill() && pill().querySelectorAll('[data-codex-plus-dot]')[0]; return d ? d.getAttribute('data-codex-plus-dot') : ''; };
   const look = () => [!!pill(), pillDot(), pill() ? pill().textContent : ''];
 
   /* ── each kind alone ── */
@@ -86,7 +86,7 @@ module.exports = async ({ eq, root }) => {
   eq(pillDot(), 'working', 'a sub-agent with only background work left keeps it green');
   p.send(map({ agents: [agent(3, 'stopped'), agent(4, 'unknown')] }));
   eq(pillDot(), 'idle', 'and once everything has ended it is grey');
-  const style = () => { const d = pill().querySelectorAll('[data-codex-extras-dot]')[0]; return d ? d.style.cssText : ''; };
+  const style = () => { const d = pill().querySelectorAll('[data-codex-plus-dot]')[0]; return d ? d.style.cssText : ''; };
   const grey = style();
   p.send(map({ agents: [agent(3, 'waiting')] }));
   const red = style();
@@ -99,21 +99,21 @@ module.exports = async ({ eq, root }) => {
   p.send(map({ detached: [job], background: [W.command, W.codexExec, W.claudeWorker, W.claudeBg], kinds: ['command', 'detached', 'codexExec', 'claudeWorker', 'claudeBg'],
     agents: [agent(3, 'working'), agent(4, 'background', { unseen: true }), agent(5, 'waiting'), agent(6, 'stopped', { unseen: true }), agent(7, 'unknown')] }));
   click(pill());
-  const order = p.q('[data-codex-extras="agent-map"] [data-codex-extras^="map-"]').map((s) => s.getAttribute('data-codex-extras'))
+  const order = p.q('[data-codex-plus="agent-map"] [data-codex-plus^="map-"]').map((s) => s.getAttribute('data-codex-plus'))
     .filter((k) => /^map-(me|agents|work|wakeups|goal)$/.test(k));
-  const workHead = p.q('[data-codex-extras="map-work"] [data-codex-extras-head]')[0];
-  eq([order, workHead && workHead.getAttribute('data-codex-extras-head'), workHead && workHead.querySelectorAll('[data-codex-extras-count]')[0].textContent],
+  const workHead = p.q('[data-codex-plus="map-work"] [data-codex-plus-head]')[0];
+  eq([order, workHead && workHead.getAttribute('data-codex-plus-head'), workHead && workHead.querySelectorAll('[data-codex-plus-count]')[0].textContent],
     [['map-me', 'map-agents', 'map-work'], 'Work left running', '5'],
     'the work left running is one section after the sub-agents, which Claude Code Plus splits into its background tasks, detached commands, '
     + 'claude -p and claude --bg sessions, with one count for all of it');
-  const rows = p.q('[data-codex-extras="map-work"] [data-codex-extras="map-bg"]');
-  eq(p.q('[data-codex-extras="map-work"] [data-codex-extras-card]').map((r) => r.getAttribute('data-codex-extras') + ' ' + (r.getAttribute('data-codex-extras-kind') || '')),
+  const rows = p.q('[data-codex-plus="map-work"] [data-codex-plus="map-bg"]');
+  eq(p.q('[data-codex-plus="map-work"] [data-codex-plus-card]').map((r) => r.getAttribute('data-codex-plus') + ' ' + (r.getAttribute('data-codex-plus-kind') || '')),
     ['map-job ', 'map-bg command', 'map-bg codexExec', 'map-bg claudeWorker', 'map-bg claudeBg'],
     'the detached commands first, then the rest of the work, oldest first');
-  eq(rows.map((r) => (r.querySelectorAll('[data-codex-extras-dot]')[0] || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot')),
+  eq(rows.map((r) => (r.querySelectorAll('[data-codex-plus-dot]')[0] || { getAttribute: () => '' }).getAttribute('data-codex-plus-dot')),
     ['working', 'working', 'working', 'working'], 'each with a green dot');
-  const lines = rows.map((r) => [(r.querySelectorAll('[data-codex-extras-name]')[0] || {}).textContent,
-    ((r.querySelectorAll('[data-codex-extras-meta]')[0] || {}).textContent || '').replace(/ · started .*$/, ''), String(r.getAttribute('aria-label') || '').split('\n')[0].replace(/ · started .*$/, '')]);
+  const lines = rows.map((r) => [(r.querySelectorAll('[data-codex-plus-name]')[0] || {}).textContent,
+    ((r.querySelectorAll('[data-codex-plus-meta]')[0] || {}).textContent || '').replace(/ · started .*$/, ''), String(r.getAttribute('aria-label') || '').split('\n')[0].replace(/ · started .*$/, '')]);
   eq(lines, [['bash -lc npm run watch', 'background terminal · pid 11', '/bin/bash -lc npm run watch'],
     ['codex exec --skip-git-repo-check Wait for the job.', 'codex exec · pid 40',
       '/tmp/x/exts/openai.chatgpt-26.1117.41037-linux-x64/bin/linux-x86_64/codex exec --skip-git-repo-check Wait for the job.'],
@@ -121,15 +121,15 @@ module.exports = async ({ eq, root }) => {
   'a background terminal and a codex exec are titled by their command line, its program named by the last part of its path, a claude -p worker '
   + 'and a claude --bg session by their name, each over what it is, its pid and when it started, with the whole command line on hover, or the second '
   + 'line for a session that has none');
-  const jobs = p.q('[data-codex-extras="map-work"] [data-codex-extras="map-job"]');
-  eq(jobs.map((r) => (r.querySelectorAll('[data-codex-extras-dot]')[0] || { getAttribute: () => '' }).getAttribute('data-codex-extras-dot')), ['working'],
+  const jobs = p.q('[data-codex-plus="map-work"] [data-codex-plus="map-job"]');
+  eq(jobs.map((r) => (r.querySelectorAll('[data-codex-plus-dot]')[0] || { getAttribute: () => '' }).getAttribute('data-codex-plus-dot')), ['working'],
     'a detached command has the green dot too');
 
   /* ── Stop ── */
-  const stops = p.q('[data-codex-extras="map-work"] [data-codex-extras-act="stop"]');
-  const cardOf = (b) => b.parentNode.parentNode.querySelectorAll('[data-codex-extras-card]')[0];
-  eq(stops.map((b) => [b.textContent, b.tagName.toLowerCase(), b.getAttribute('data-codex-extras'),
-    ((cardOf(b).querySelectorAll('[data-codex-extras-meta]')[0] || {}).textContent || '').replace(/ · started .*$/, '')]),
+  const stops = p.q('[data-codex-plus="map-work"] [data-codex-plus-act="stop"]');
+  const cardOf = (b) => b.parentNode.parentNode.querySelectorAll('[data-codex-plus-card]')[0];
+  eq(stops.map((b) => [b.textContent, b.tagName.toLowerCase(), b.getAttribute('data-codex-plus'),
+    ((cardOf(b).querySelectorAll('[data-codex-plus-meta]')[0] || {}).textContent || '').replace(/ · started .*$/, '')]),
   [['Stop', 'button', 'map-act', 'detached · pid 4100'], ['Stop', 'button', 'map-act', 'background terminal · pid 11'], ['Stop', 'button', 'map-act', 'codex exec · pid 40'],
     ['Stop', 'button', 'map-act', 'claude -p · pid 50'], ['Stop', 'button', 'map-act', 'claude --bg · job abcd1234 · pid 60']],
   'every card of work left running has a Stop button below it');
@@ -138,20 +138,20 @@ module.exports = async ({ eq, root }) => {
   click(stops[4]);
   click(stops[0]);
   click(stops[3]);
-  eq([p.posted, stops.map((b) => !!b.disabled)], [[{ type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 60, job: 'abcd1234' },
-    { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 4100, job: '' }, { type: 'codex-extras', kind: 'agentMap', action: 'stop', id: '', pid: 50, job: '' }], [true, false, false, true, true]],
+  eq([p.posted, stops.map((b) => !!b.disabled)], [[{ type: 'codex-plus', kind: 'agentMap', action: 'stop', id: '', pid: 60, job: 'abcd1234' },
+    { type: 'codex-plus', kind: 'agentMap', action: 'stop', id: '', pid: 4100, job: '' }, { type: 'codex-plus', kind: 'agentMap', action: 'stop', id: '', pid: 50, job: '' }], [true, false, false, true, true]],
   'a click sends the host the pid to stop, and the job id for a claude --bg session; a second click sends nothing, and the user is not asked to confirm');
-  const agents = p.q('[data-codex-extras="map-agent"]');
-  const dots = agents.map((b) => b.querySelectorAll('[data-codex-extras-dot]')[0]);
-  eq(dots.map((d) => (d ? d.getAttribute('data-codex-extras-dot') : '')), ['working', 'background', 'waiting', 'stopped', 'unknown'],
+  const agents = p.q('[data-codex-plus="map-agent"]');
+  const dots = agents.map((b) => b.querySelectorAll('[data-codex-plus-dot]')[0]);
+  eq(dots.map((d) => (d ? d.getAttribute('data-codex-plus-dot') : '')), ['working', 'background', 'waiting', 'stopped', 'unknown'],
     'each sub-agent\'s dot is its own activity');
   eq(dots.map((d) => (d || { style: {} })).map((d) => [/#22c55e/.test(d.style.cssText) && !/border:/.test(d.style.cssText), /border:\s*2px solid #22c55e/.test(d.style.cssText),
     /#ef4444/.test(d.style.cssText), /width:\s*8px/.test(d.style.cssText) && /height:\s*8px/.test(d.style.cssText)]),
   [[true, false, false, true], [false, true, false, true], [false, false, true, true], [false, false, false, true], [false, false, false, true]],
   'green while working, a green ring for background work only, red while waiting, and none once stopped, each in a space of the same size');
-  const marks = agents.map((b) => b.querySelectorAll('[data-codex-extras-unseen]')[0] || null);
+  const marks = agents.map((b) => b.querySelectorAll('[data-codex-plus-unseen]')[0] || null);
   eq(marks.map((x) => (x ? x.textContent : '')), ['', '✉️', '', '✉️', ''], 'an unread reply puts the envelope the host chose after the name');
-  const nameOf = (b) => b.querySelectorAll('[data-codex-extras-name]')[0];
+  const nameOf = (b) => b.querySelectorAll('[data-codex-plus-name]')[0];
   eq([!!nameOf(agents[1]), nameOf(agents[1]) && nameOf(agents[1]).textContent, marks[1] && marks[1].parentNode === nameOf(agents[1]).parentNode,
     marks[1] && /flex-shrink:\s*0/.test(marks[1].style.cssText)], [true, 'nick4', true, true],
   'beside the name rather than in it, so the name\'s ellipsis never cuts it off');
@@ -160,22 +160,22 @@ module.exports = async ({ eq, root }) => {
   p.send(map({ background: [Object.assign({}, W.command, { pid: 0 })], kinds: ['command', 'detached', 'claudeBg'],
     wakeups: [{ everyMinutes: 10, prompt: 'p', nextMs: now + 60e3, expiresMs: now + 9e6, paused: false }] }));
   click(pill());
-  const remove = p.q('[data-codex-extras="map-wakeups"] [data-codex-extras-act="removeWakeup"]')[0];
-  eq([p.q('[data-codex-extras="map-work"] [data-codex-extras-card]').length, p.q('[data-codex-extras="map-work"] [data-codex-extras-act]').length],
+  const remove = p.q('[data-codex-plus="map-wakeups"] [data-codex-plus-act="removeWakeup"]')[0];
+  eq([p.q('[data-codex-plus="map-work"] [data-codex-plus-card]').length, p.q('[data-codex-plus="map-work"] [data-codex-plus-act]').length],
     [3, 0], 'neither a background terminal with no pid, which only this window\'s Codex reports, nor a kind known to run but not listed has a Stop');
   p.posted.length = 0;
   click(remove);
-  eq([p.posted, Object.keys(p.posted[0] || {})], [[{ type: 'codex-extras', kind: 'agentMap', action: 'removeWakeup', id: '' }], ['type', 'kind', 'action', 'id']], 'and Remove sends only its action');
+  eq([p.posted, Object.keys(p.posted[0] || {})], [[{ type: 'codex-plus', kind: 'agentMap', action: 'removeWakeup', id: '' }], ['type', 'kind', 'action', 'id']], 'and Remove sends only its action');
   click(pill());
   p.send(map({ detached: [job], wakeups: [{ everyMinutes: 10, prompt: 'p', nextMs: now + 60e3, expiresMs: now + 9e6, paused: false }] }));
   click(pill());
   const look2 = (sel) => (p.q(sel)[0] || { style: { cssText: '' } }).style.cssText;
-  eq([look2('[data-codex-extras-act="stop"]') === look2('[data-codex-extras-act="removeWakeup"]'), look2('[data-codex-extras-act="stop"]') !== ''], [true, true],
+  eq([look2('[data-codex-plus-act="stop"]') === look2('[data-codex-plus-act="removeWakeup"]'), look2('[data-codex-plus-act="stop"]') !== ''], [true, true],
     'Stop looks like the wake-up\'s Remove');
   click(pill());
 
   p.send(map({ kinds: [] }));
   eq(!!pill(), true, 'a map the host still sends shows the pill');
-  p.send({ type: 'codex-extras-agent-map', shown: false, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [] });
+  p.send({ type: 'codex-plus-agent-map', shown: false, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [] });
   eq(!!pill(), false, 'and once the host has nothing to show it goes');
 };

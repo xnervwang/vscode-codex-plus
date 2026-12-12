@@ -41,7 +41,7 @@ process.stdin.on('data', (d) => {
       const stage = path.dirname(path.dirname(path.dirname(msg.params.marketplacePath)));
       const plugin = path.join(stage, msg.params.pluginName);
       const version = JSON.parse(fs.readFileSync(path.join(plugin, '.codex-plugin', 'plugin.json'), 'utf8')).version;
-      const into = path.join(home, 'plugins', 'cache', 'codex-extras', msg.params.pluginName, version);
+      const into = path.join(home, 'plugins', 'cache', 'codex-plus', msg.params.pluginName, version);
       fs.rmSync(into, { recursive: true, force: true });
       fs.mkdirSync(path.dirname(into), { recursive: true });
       fs.cpSync(plugin, into, { recursive: true });

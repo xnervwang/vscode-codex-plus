@@ -40,8 +40,8 @@ module.exports = async ({ eq, tmp, root }) => {
     settings: () => ({ patchCodex: 'off', chime: false, figures: false, enabled: true, timestamps: false }) });
   const open = (thread, webview) => {
     const p = { webview, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null, reveal() {}, onDidDispose(fn) { this.dispose = fn; } };
-    (globalThis.__codexExtrasPanelUris || (globalThis.__codexExtrasPanelUris = new WeakMap())).set(p, uri(`/local/${thread}`));
-    globalThis.__codexExtrasPanel(p, thread, provider, `/local/${thread}`);
+    (globalThis.__codexPlusPanelUris || (globalThis.__codexPlusPanelUris = new WeakMap())).set(p, uri(`/local/${thread}`));
+    globalThis.__codexPlusPanel(p, thread, provider, `/local/${thread}`);
     return p;
   };
   const again = /^<html>codex page<\/html><!-- Codex Plus loaded this page again at \d+ -->$/;

@@ -31,7 +31,7 @@ function writerOf(text) {
 }
 function hostWriterIn(dir) {
   const file = path.join(dir, 'out', 'extension.js');
-  for (const f of [`${file}.codex-extras-host.bak`, file]) {
+  for (const f of [`${file}.codex-plus-host.bak`, file]) {
     try { return writerOf(fs.readFileSync(f, 'utf8')); } catch (_) { /* the next one */ }
   }
   return null;

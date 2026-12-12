@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The page clicks Retry for the user on Codex's notice that a conversation is open in another app
- * (src/page/codex-extras-page.js conflictNotice), and the host logs what the page reports about it (src/patching.js
+ * (src/page/codex-plus-page.js conflictNotice), and the host logs what the page reports about it (src/patching.js
  * writerConflictLine). Once the retry has stopped, the host names what still holds the conversation's writer lock in a
  * notification (src/patching.js tellHeld).
  *
@@ -189,10 +189,10 @@ module.exports = async ({ eq, root, tmp }) => {
     context: { globalStorageUri: vscode.Uri.file(tmp('gs2')) }, lockHolders });
   const provider = { postMessageToWebview() {}, sendMessageToPanel() {} };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   const tick = () => new Promise((r) => setTimeout(r, 10));
   const said = () => control.state.said.map((s) => s.message).filter((m) => /clicking Retry 48 times/.test(m));
-  const report = (event, p = panel, thread = THREAD) => globalThis.__codexExtrasMessage(p.webview, { kind: 'writerConflict', event, thread, tries: 48 }, provider);
+  const report = (event, p = panel, thread = THREAD) => globalThis.__codexPlusMessage(p.webview, { kind: 'writerConflict', event, thread, tries: 48 }, provider);
   const terminal = { pid: 7001, kind: 'terminal', label: 'terminal pts/3 in ~/work', detail: ['process 7001'] };
   const window2 = { pid: 7002, kind: 'vscode', label: 'another VS Code window in ~/work', detail: ['process 7002'] };
 
@@ -217,7 +217,7 @@ module.exports = async ({ eq, root, tmp }) => {
   await tick();
   eq(said().length, 1, 'and is not shown again for the same conversation straight away');
   const otherPanel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(otherPanel, OTHER, provider);
+  globalThis.__codexPlusPanel(otherPanel, OTHER, provider);
   report('stopped', otherPanel, OTHER);
   await tick();
   eq([askedOf.slice(-1), said().length], [[OTHER], 2], 'another conversation gets a notification of its own');

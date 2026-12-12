@@ -39,24 +39,24 @@ module.exports = async ({ eq, tmp, root }) => {
   const open = (name, u, thread, route) => {
     const p = { name, webview: { name, html: `<html>${name}</html>` }, title: 'Codex', visible: true, viewColumn: 1, active: false, iconPath: null,
       reveal() {}, onDidDispose(fn) { this.dispose = fn; } };
-    (globalThis.__codexExtrasPanelUris || (globalThis.__codexExtrasPanelUris = new WeakMap())).set(p, u);
-    globalThis.__codexExtrasPanel(p, thread, provider, route);
+    (globalThis.__codexPlusPanelUris || (globalThis.__codexPlusPanelUris = new WeakMap())).set(p, u);
+    globalThis.__codexPlusPanel(p, thread, provider, route);
     panels[name] = p;
     return p;
   };
-  const ask = (p, id, kind = 'request') => globalThis.__codexExtrasPageRequest(p.webview, { id, method: 'thread/start', params: {} }, kind);
-  const answer = (p, id, thread) => globalThis.__codexExtrasPageResponse(p.webview, { id, result: { thread: { id: thread } } });
-  const turn = (thread, id) => globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: thread, turn: { id } } });
+  const ask = (p, id, kind = 'request') => globalThis.__codexPlusPageRequest(p.webview, { id, method: 'thread/start', params: {} }, kind);
+  const answer = (p, id, thread) => globalThis.__codexPlusPageResponse(p.webview, { id, result: { thread: { id: thread } } });
+  const turn = (thread, id) => globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: thread, turn: { id } } });
   const breaks = async (p) => {
-    globalThis.__codexExtrasMessage(p.webview, { type: 'codex-extras', kind: 'brokenPage', reason: 'module', file: 'local-conversation-page-x.js' }, provider);
+    globalThis.__codexPlusMessage(p.webview, { type: 'codex-plus', kind: 'brokenPage', reason: 'module', file: 'local-conversation-page-x.js' }, provider);
     await tick(60);
   };
   /* Two ways a new page shows that Codex's code in it is running: `up` reports that Codex drew the message box, and
      `asks` sends a first request of Codex's own. Both send the page script's first message before that. */
-  const hello = (p) => globalThis.__codexExtrasMessage(p.webview, { type: 'codex-extras', kind: 'tz', timeZone: 'UTC' }, provider);
+  const hello = (p) => globalThis.__codexPlusMessage(p.webview, { type: 'codex-plus', kind: 'tz', timeZone: 'UTC' }, provider);
   let reqs = 0;
-  const up = (p) => { hello(p); globalThis.__codexExtrasMessage(p.webview, { type: 'codex-extras', kind: 'boxShown' }, provider); };
-  const asks = (p) => { hello(p); globalThis.__codexExtrasPageRequest(p.webview, { id: `u${++reqs}`, method: 'config/read', params: {} }, 'request'); };
+  const up = (p) => { hello(p); globalThis.__codexPlusMessage(p.webview, { type: 'codex-plus', kind: 'boxShown' }, provider); };
+  const asks = (p) => { hello(p); globalThis.__codexPlusPageRequest(p.webview, { id: `u${++reqs}`, method: 'config/read', params: {} }, 'request'); };
   const to = (name) => sent.filter(([n, m]) => n === name && m.type === 'navigate-to-route').map(([, m]) => m.path);
 
   const NEW = '/extension/panel/new';

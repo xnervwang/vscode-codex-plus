@@ -10,7 +10,7 @@
  * commands, background terminals, codex exec runs, claude -p workers and claude --bg sessions, so the user can see why
  * its dot is green and stop any of it (src/map-stop.js). Everything comes from the in-memory snapshot
  * (src/codex-reader.js) and the last scan for work left running; nothing here touches the disk. The page script draws
- * the button and the dialog (src/page/codex-extras-page.js).
+ * the button and the dialog (src/page/codex-plus-page.js).
  *
  * A sub-agent's dot is its own activity, as on the tabs and in the session list: working, background (only work it
  * started is left), waiting (for the user) or stopped, and unknown while its rollout has not been read. `unseen` marks
@@ -46,12 +46,12 @@ function mapOf(thread, { reader, stateOf = () => null, detached = () => [], left
   const kinds = (thread ? left(thread) || [] : []).filter((k) => k !== 'subagent');
   const own = thread ? (reader.threads() || []).find((t) => t.id === thread) : null;
   const me = thread ? { title: String((own && (own.title || own.nickname)) || ''), dot: dotOf(stateOf(thread)) } : null;
-  return { type: 'codex-extras-agent-map',
+  return { type: 'codex-plus-agent-map',
     shown: wakeups.length > 0 || !!goal || agents.length > 0 || jobs.length > 0 || background.length > 0 || kinds.length > 0, me,
     wakeups, goal, agents, detached: jobs, background, kinds, envelope: String(envelope || '') };
 }
 
 /* What a page is sent while there is nothing to draw, or no conversation. */
-const NO_MAP = { type: 'codex-extras-agent-map', shown: false, me: null, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [], envelope: '' };
+const NO_MAP = { type: 'codex-plus-agent-map', shown: false, me: null, wakeups: [], goal: null, agents: [], detached: [], background: [], kinds: [], envelope: '' };
 
 module.exports = { mapOf, ACTIONS, NO_MAP };

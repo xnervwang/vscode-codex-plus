@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * How Codex's page draws a message a wake-up sent (src/page/codex-extras-page.js markWakeups). The bubble is built as
+ * How Codex's page draws a message a wake-up sent (src/page/codex-plus-page.js markWakeups). The bubble is built as
  * Codex draws a user message, one paragraph with each line in a span and a <br> between lines. Its first line is the
  * one the wake-up's timer puts before its prompt (src/wakeup.js PREFIX).
  */
@@ -19,7 +19,7 @@ function pageUnder(root, dom) {
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   return {
     view(over = {}) {
-      listeners.message({ data: Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: false, userColor: '', userEdge: true }, over) });
+      listeners.message({ data: Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: false, userColor: '', userEdge: true }, over) });
     },
   };
 }
@@ -44,9 +44,9 @@ module.exports = async ({ eq, root }) => {
   const turn = dom.el('div', { attrs: { 'data-turn-key': 'history-content:turn:t1' }, kids: [own.anchor, woke.anchor, quoted.anchor] });
   dom.setBody(dom.el('body', { kids: [dom.el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 700 }, kids: [turn] })] }));
   const page = pageUnder(root, dom);
-  const badgeOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-extras') === 'wake-badge') || null;
-  const hidden = (el) => el.classList.contains('codex-extras-sup-line');
-  const sheet = () => dom.document.head.children.find((c) => c.getAttribute('data-codex-extras') === 'wake-style') || null;
+  const badgeOf = (bubble) => bubble.children.find((c) => c.getAttribute('data-codex-plus') === 'wake-badge') || null;
+  const hidden = (el) => el.classList.contains('codex-plus-sup-line');
+  const sheet = () => dom.document.head.children.find((c) => c.getAttribute('data-codex-plus') === 'wake-style') || null;
 
   page.view({ displayLanguage: 'en' });
   const badge = badgeOf(woke.bubble);
@@ -55,12 +55,12 @@ module.exports = async ({ eq, root }) => {
     'only a bubble whose whole first line is the timer\'s line (PREFIX) gets the badge at its top');
   eq([hidden(woke.spans[0]), hidden(woke.brs[0]), hidden(woke.spans[1]), woke.p.textContent.startsWith(line)], [true, true, false, true],
     'only its first line is hidden, and that line stays in the message the model reads');
-  eq([woke.bubble.classList.contains('codex-extras-user-edge'), own.bubble.classList.contains('codex-extras-user-edge')], [true, true],
+  eq([woke.bubble.classList.contains('codex-plus-user-edge'), own.bubble.classList.contains('codex-plus-user-edge')], [true, true],
     'and the bubble keeps the bar of the user\'s own messages');
   const css = sheet() ? sheet().textContent : '';
   eq([/border:1px solid #6b7280;border-radius:9999px;background:#2d2f33;color:#d4d4d8;font-size:\.85em;line-height:1\.6;font-weight:normal/.test(css),
-    /body\.vscode-light \[data-codex-extras="wake-badge"\]\{border-color:#9ca3af;background:#eef0f3;color:#374151;\}/.test(css),
-    /body\.vscode-high-contrast-light \[data-codex-extras="wake-badge"\]\{border-color:var\(--vscode-contrastBorder\);background:transparent;/.test(css)],
+    /body\.vscode-light \[data-codex-plus="wake-badge"\]\{border-color:#9ca3af;background:#eef0f3;color:#374151;\}/.test(css),
+    /body\.vscode-high-contrast-light \[data-codex-plus="wake-badge"\]\{border-color:var\(--vscode-contrastBorder\);background:transparent;/.test(css)],
   [true, true, true], 'the badge is a grey bordered pill the size of the supervisor\'s, with its own colours in a light theme and no fill in high contrast');
 
   page.view({ displayLanguage: 'zh-cn' });

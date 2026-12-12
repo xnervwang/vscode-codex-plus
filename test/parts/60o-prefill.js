@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The page script's side of Agent Plus's pen on a plan row (src/page/codex-extras-page.js takePrefill): the text goes
+ * The page script's side of Agent Plus's pen on a plan row (src/page/codex-plus-page.js takePrefill): the text goes
  * at the end of Codex's message box; nothing is sent, and the page tells the host what it saw. The editor's insertText
  * stands in for the browser's, appending to the box.
  */
@@ -33,7 +33,7 @@ module.exports = async ({ eq, root }) => {
   };
   const ctx = vm.createContext(Object.assign({ globalThis: win }, dom.sandbox));
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), ctx);
-  const send = (id, text) => { for (const fn of listeners) fn({ data: { type: 'codex-extras-prefill', id, text } }); };
+  const send = (id, text) => { for (const fn of listeners) fn({ data: { type: 'codex-plus-prefill', id, text } }); };
   const replies = () => posted.filter((m) => m.kind === 'prefill').map((m) => [m.id, m.outcome]);
   const settle = () => { for (let i = 0; i < 60; i++) dom.runTimers(); };
 

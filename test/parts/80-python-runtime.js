@@ -189,8 +189,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
 
   /* The fitted line as Codex hands it to PowerShell on Windows, or to cmd when it finds no PowerShell. A `$` or a
      `%` left in it would be read by one of those shells as a variable of its own. */
-  const winRoot = 'C:\\Users\\Jo Ann\\.codex\\plugins\\cache\\codex-extras\\agent-work-plan\\1.0.0';
-  const winData = 'C:\\Users\\Jo Ann\\.codex\\plugins\\data\\agent-work-plan-codex-extras';
+  const winRoot = 'C:\\Users\\Jo Ann\\.codex\\plugins\\cache\\codex-plus\\agent-work-plan\\1.0.0';
+  const winData = 'C:\\Users\\Jo Ann\\.codex\\plugins\\data\\agent-work-plan-codex-plus';
   const filled = commands(fitted).map((c) => codexFills(c, winRoot, winData));
   eq(filled[0], `py -3 "${winRoot}/hooks/inject-work-plan.py" "${winData}"`,
     'on Windows Codex turns a fitted hook command into the launcher and the two paths, each in double quotes');

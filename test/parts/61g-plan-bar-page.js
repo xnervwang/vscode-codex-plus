@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The plan bar in Codex's page (src/page/codex-extras-page.js), on the stand-in DOM: drawn by Agent Plus's shared
+ * The plan bar in Codex's page (src/page/codex-plus-page.js), on the stand-in DOM: drawn by Agent Plus's shared
  * fragment from the summary the host sends, on <body> just above the message box. The window test (test/vscode/ui.js)
  * checks the bar on Codex's own page in a real VS Code window.
  */
@@ -33,16 +33,16 @@ const SUMMARY = { total: 5, done: 2, counts: { discussing: 0, todo: 2, doing: 1,
   current: { number: '3.2', title: 'CLI: budget subcommand with set, list and remove', state: 'doing', dim: false }, allDone: false, questions: 0,
   open: [{ number: '3', title: 'CLI', state: 'todo', depth: 1 }, { number: '3.2', title: 'CLI: budget subcommand with set, list and remove', state: 'doing', depth: 2 },
     { number: '4', title: 'Docs', state: 'todo', depth: 1 }] };
-const bar = (m) => Object.assign({ type: 'codex-extras-plan-bar', on: true, summary: SUMMARY }, m);
+const bar = (m) => Object.assign({ type: 'codex-plus-plan-bar', on: true, summary: SUMMARY }, m);
 const click = (e) => e.dispatch('click', { stopPropagation() {}, preventDefault() {} });
 
 module.exports = async ({ eq, root }) => {
   const p = page(root);
-  const drawn = () => p.q('[data-codex-extras="plan-bar"]')[0] || null;
-  const sheet = () => (p.q('[data-codex-extras="style"]')[0] || { textContent: '' }).textContent;
+  const drawn = () => p.q('[data-codex-plus="plan-bar"]')[0] || null;
+  const sheet = () => (p.q('[data-codex-plus="style"]')[0] || { textContent: '' }).textContent;
   const room = () => /\[data-codex-composer-root\]\{margin-top:32px !important;\}/.test(sheet());
   const barStyle = () => p.q('style[data-agent-plus-plan-bar-style]').length;
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
   eq(drawn(), null, 'with no summary from the host there is no plan bar');
 
   p.send(bar());
@@ -65,13 +65,13 @@ module.exports = async ({ eq, root }) => {
   p.posted.length = 0;
   click(red);
   click(drawn());
-  eq(p.posted.filter((m) => m.kind === 'planBar'), [{ type: 'codex-extras', kind: 'planBar', action: 'answer' }, { type: 'codex-extras', kind: 'planBar', action: 'open' }],
+  eq(p.posted.filter((m) => m.kind === 'planBar'), [{ type: 'codex-plus', kind: 'planBar', action: 'answer' }, { type: 'codex-plus', kind: 'planBar', action: 'open' }],
     'a click on "to decide" asks for the Answer view and one on the bar for the plan, sending only which part was clicked');
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false, hostHears: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false, hostHears: false });
   p.send(bar());
   eq(drawn() && drawn().style.display !== 'none' ? 'drawn' : 'not drawn', 'not drawn',
     'with hostHears false (the "page messages" group left out, src/host.js), no plan bar is drawn');
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
   p.send(bar({ summary: Object.assign({}, SUMMARY, { questions: 2 }) }));
 
   p.box.rect = Object.assign({}, BOX, { left: 4, width: 300 });
@@ -84,7 +84,7 @@ module.exports = async ({ eq, root }) => {
 
   const first = drawn();
   first.remove();
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
   eq([drawn() === first, drawn() && drawn().parentNode === p.body, drawn() && drawn().style.top], [true, true, `${BOX.top - 32}px`],
     'a bar a redraw took off the page is put back on the next pass');
   p.box.rect = Object.assign({}, BOX, { top: 540, height: 204 });
@@ -104,9 +104,9 @@ module.exports = async ({ eq, root }) => {
   p.send(bar({ on: false, summary: null }));
   eq([drawn(), room()], [null, false], 'the bar turned off takes it away');
   p.send(bar());
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false, buttons: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false, buttons: false });
   eq(drawn(), null, 'and so does Codex Plus turned off, even before the host\'s next summary');
-  p.send({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
+  p.send({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false });
   eq(!!drawn(), true, 'turned on again it is back');
   p.box.remove();
   p.resize();

@@ -93,7 +93,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
      another holder has it and taken over from a holder that is gone; where no lock can be made, the work goes on
      with nothing to release. */
   {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-extras-trylock-'));
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-plus-trylock-'));
     try {
       const f = path.join(d, 'agents.json');
       const first = lk.tryLock(f), second = lk.tryLock(f);

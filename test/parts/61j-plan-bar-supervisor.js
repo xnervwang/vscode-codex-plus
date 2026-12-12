@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The supervisor label at the right end of the plan bar in Codex's page (src/page/codex-extras-page.js makePlanBar), on
+ * The supervisor label at the right end of the plan bar in Codex's page (src/page/codex-plus-page.js makePlanBar), on
  * the stand-in DOM. The page draws it with Agent Plus's shared fragment from the supervisors in the summary the host
  * sends, in the language of the badge on a supervisor's message (codexPlus.supervisorBadgeLanguage, or VS Code's
  * display language while the setting is auto), and a click on a label naming the lead sends the host the lead's ids.
@@ -37,12 +37,12 @@ const PLAN = { total: 2, done: 0, counts: { discussing: 0, todo: 1, doing: 1, wa
   current: { number: '1', title: 'Change the retry delay', state: 'doing', dim: false }, allDone: false, questions: 0,
   open: [{ number: '1', title: 'Change the retry delay', state: 'doing', depth: 1 }, { number: '2', title: 'Update the docs', state: 'todo', depth: 1 }] };
 const withSupervisors = (supervisors) => Object.assign({}, PLAN, { supervisors });
-const bar = (summary) => ({ type: 'codex-extras-plan-bar', on: true, summary });
-const view = (m) => Object.assign({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, m);
+const bar = (summary) => ({ type: 'codex-plus-plan-bar', on: true, summary });
+const view = (m) => Object.assign({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, m);
 
 module.exports = async ({ eq, root }) => {
   const p = page(root);
-  const drawn = () => p.q('[data-codex-extras="plan-bar"]')[0] || null;
+  const drawn = () => p.q('[data-codex-plus="plan-bar"]')[0] || null;
   const labelEl = () => (drawn() ? drawn().querySelector('.apb-sup') : null);
   /* `dim` is the grey mark after the label's words, and `next` the class of the part of the bar after it. */
   const label = () => {
@@ -66,11 +66,11 @@ module.exports = async ({ eq, root }) => {
 
   p.posted.length = 0;
   labelEl().bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
     'a click on it sends the host the lead it names, and not the bar\'s own \'open\' as well');
   p.posted.length = 0;
   labelEl().bubble('keydown', { key: 'Enter' });
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'supervisor', sourceId: LEAD.sourceId, sessionId: LEAD.sessionId }],
     'and so does Enter on it');
 
   p.send(view({ supervisorLanguage: 'chinese' }));
@@ -97,7 +97,7 @@ module.exports = async ({ eq, root }) => {
     + 'and is not a button of its own');
   p.posted.length = 0;
   labelEl().bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'so a click on it is a click on the bar, which shows the plan');
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'open' }], 'so a click on it is a click on the bar, which shows the plan');
   p.send(view({ supervisorLanguage: 'chinese' }));
   eq(label() && label().text, '无人监督', 'in Chinese it says no one supervises it');
   p.send(view({}));
@@ -117,7 +117,7 @@ module.exports = async ({ eq, root }) => {
     + 'bar no onManaged callback');
   p.posted.length = 0;
   labelEl().bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'a click on that label shows the plan');
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'open' }], 'a click on that label shows the plan');
   p.send(view({ supervisorLanguage: 'chinese' }));
   eq(label() && label().text, '监督 2 · 旁观 1', 'in Chinese too');
   p.send(view({ displayLanguage: 'zh-tw' }));
@@ -139,6 +139,6 @@ module.exports = async ({ eq, root }) => {
   const p2 = page(root);
   p2.send(view({ supervisorLanguage: 'chinese' }));
   p2.send(bar(withSupervisors({ lead: LEAD, observers: [], manages: 0 })));
-  const first = p2.q('[data-codex-extras="plan-bar"] .apb-sup .apb-text')[0];
+  const first = p2.q('[data-codex-plus="plan-bar"] .apb-sup .apb-text')[0];
   eq(first && first.textContent, '主管：Night desk', 'set to Chinese before any summary came, a page draws its first label in that language');
 };

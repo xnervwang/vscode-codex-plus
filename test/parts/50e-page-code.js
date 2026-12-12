@@ -60,12 +60,12 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
   const asModule = path.join(tmp('module'), 'patched.mjs');
   fs.writeFileSync(asModule, patched);
   const S = (await import(pathToFileURL(asModule).href)).S;
-  const run = (lines, props) => { if (lines === undefined) delete globalThis.codexExtrasFoldLines; else globalThis.codexExtrasFoldLines = lines; return S(props); };
+  const run = (lines, props) => { if (lines === undefined) delete globalThis.codexPlusFoldLines; else globalThis.codexPlusFoldLines = lines; return S(props); };
   eq([run(8, { textTone: 'user-message' }), run(12, { textTone: 'user-message' }), run(8, {}), run(8, { textTone: 'user-message', collapsedLineCount: 3 }),
     run(undefined, { textTone: 'user-message' }), run(0, { textTone: 'user-message' }), run(1, { textTone: 'user-message' })],
   [8, 12, 20, 3, 20, 20, 20], 'the patched fold takes the page\'s count for a user message, keeps Codex\'s 20 for any other tone and for a count '
     + 'below 2 or none, and leaves a count Codex passes alone');
-  delete globalThis.codexExtrasFoldLines;
+  delete globalThis.codexPlusFoldLines;
 
   eq(code.apply(a.dir).changed, false, 'a second apply() leaves the patched file as it is');
   eq(code.restore(a.dir).changed, true, 'restore() puts the original back');
@@ -131,8 +131,7 @@ module.exports = async ({ ok, bad, note, eq, tmp }) => {
     const found = await code.holders(dir);
     if (found.length !== 1) { bad(`${name}: the fold is in ${found.length} files of Codex's page code, expected one`); continue; }
     const at = path.basename(found[0]);
-    const backup = found[0] + code.BACKUP_SUFFIX;
-    const p = code.patchSource(fs.readFileSync(fs.existsSync(backup) ? backup : found[0], 'utf8'));
+    const p = code.patchSource(fs.readFileSync(require('../fixture').shipped(found[0], code), 'utf8'));
     if (p.error) { bad(`${name}: page code: ${p.error}`); continue; }
     const out = path.join(tmp(`check-${name}`), 'patched.mjs');
     fs.writeFileSync(out, p.out);

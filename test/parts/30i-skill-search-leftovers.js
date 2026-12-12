@@ -67,7 +67,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   put(other, `${B}.json`);
   eq([workplan.removeSkillSearchLeftovers({ dir: other, doneFile }), Object.keys(tree(other))], [{ folder: false, files: 1, failed: '' }, [`${B}.json`]],
     'another plan directory, as of another CODEX_HOME, is cleared once of its own');
-  const missing = path.join(tmp('no-plans'), 'agent-work-plan-codex-extras');
+  const missing = path.join(tmp('no-plans'), 'agent-work-plan-codex-plus');
   eq([workplan.removeSkillSearchLeftovers({ dir: missing, doneFile }), fs.existsSync(missing)], [{ folder: false, files: 0, failed: '' }, false],
     'a plan directory that does not exist has nothing to delete and is not created');
   eq(JSON.parse(fs.readFileSync(doneFile, 'utf8')), [dir, other, missing], 'and each is recorded once');

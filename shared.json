@@ -1,5 +1,5 @@
 {
-  "core": "b908d9f5b59e3e2ef1bbdacc988b2587dabb8308",
+  "core": "5c69b369f88886360981eb08c3bd56f9f28cc8f5",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -129,7 +129,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/claude_data.py",
       "from": "shared/plugin/hooks/claude_data.py",
-      "sha256": "2576578c0c8431e455eb7538db546bb4fa3202b5b0dcd1bcf74845ebac512af8"
+      "sha256": "6fa262567633ea3a4596cb7efb06ff3c3c6d91d2dae25b39842ae103aa13d96b"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_common.py",
@@ -189,13 +189,13 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_agent.py",
       "from": "shared/plugin/codex/plan_agent.py",
-      "sha256": "cc48ce7d64edc8f07d19aacf83f99bd2c6eca466106fc6f7344809d68d99fd4c"
+      "sha256": "f6902606f5c157a508e9a4092cd6d7f6ef1481315b3ea4567f0c57aeff793bc3"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/maintain/SKILL.md",
       "from": "shared/plugin/skills/maintain/SKILL.md",
       "fill": "shared/plugin/codex/maintain-skill.txt",
-      "sha256": "fefb302e3d4a72d045ef30d7c4ca3e7a14c978284b1a840f7d28d322ab98d7b1"
+      "sha256": "a7c343ff7d747a8da95d348a32c855b68e30357d05fafa41bbfeaa84ea8aabea"
     },
     {
       "path": "codex-plugin/agent-work-plan/skills/retitle/SKILL.md",

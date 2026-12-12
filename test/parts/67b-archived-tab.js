@@ -33,8 +33,8 @@ module.exports = async ({ eq, tmp }) => {
   const preview = (id) => ({ type: 'navigate-to-route', path: `/local/${id}`, state: { archivedConversationPreview: true } });
   const tab = panel('tab'), restored = panel('restored');
   try {
-    globalThis.__codexExtrasPanel(tab, T, provider, `/local/${T}`);
-    globalThis.__codexExtrasPanel(restored, R, provider, `/local/${R}`);
+    globalThis.__codexPlusPanel(tab, T, provider, `/local/${T}`);
+    globalThis.__codexPlusPanel(restored, R, provider, `/local/${R}`);
     conversations = [{ sessionId: T, archived: false }, { sessionId: R, archived: true }];
     await patching.refreshPanels();
     eq(routes(), [], 'nothing is sent to a tab on a conversation that is not archived, or on one archived before this window saw it');
@@ -51,8 +51,8 @@ module.exports = async ({ eq, tmp }) => {
     await patching.refreshPanels();
     eq(routes().length, 2, 'archived again after being unarchived, it is sent again');
 
-    globalThis.__codexExtrasMessage({ id: 'sidebar page' }, { type: 'codex-extras', kind: 'none' }, provider);
-    globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: S, following: true });
+    globalThis.__codexPlusMessage({ id: 'sidebar page' }, { type: 'codex-plus', kind: 'none' }, provider);
+    globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: S, following: true });
     conversations = [{ sessionId: S, archived: false }];
     await patching.refreshPanels();
     conversations = [{ sessionId: S, archived: true }];

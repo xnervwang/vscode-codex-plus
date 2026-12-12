@@ -34,7 +34,7 @@ process.stdin.on('data', (d) => {
     if (msg.method === 'marketplace/add') {
       const had = fs.existsSync(registered) ? fs.readFileSync(registered, 'utf8') : '';
       if (had && had !== msg.params.source) {
-        send({ id: msg.id, error: { code: -32600, message: "marketplace 'codex-extras' is already added from a different source; remove it before adding this source" } });
+        send({ id: msg.id, error: { code: -32600, message: "marketplace 'codex-plus' is already added from a different source; remove it before adding this source" } });
         continue;
       }
       fs.writeFileSync(registered, msg.params.source);

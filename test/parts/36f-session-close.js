@@ -49,8 +49,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(await src.runSessionAction('close', [made[2].id], {}),
       { results: [{ sessionId: made[2].id, outcome: 'refused', reason: 'this window does not show it' }] }, 'a conversation not shown in this window is refused');
     const provider = { sidebarView: { visible: true, onDidChangeVisibility() { return { dispose() {} }; } }, postMessageToSidebar() {}, navigateToRoute() {} };
-    globalThis.__codexExtrasMessage({ id: 'sidebar page' }, { type: 'codex-extras', kind: 'none' }, provider);
-    globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: made[1].id, following: true });
+    globalThis.__codexPlusMessage({ id: 'sidebar page' }, { type: 'codex-plus', kind: 'none' }, provider);
+    globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: made[1].id, following: true });
     eq(patching.sidebarShowing(), made[1].id, 'the sidebar shows the second conversation');
     eq(await src.runSessionAction('close', [made[1].id], {}), { results: [{ sessionId: made[1].id, outcome: 'refused',
       reason: 'it is shown in the sidebar here, and only an editor tab can be closed' }] }, 'a conversation shown only in the sidebar is refused');

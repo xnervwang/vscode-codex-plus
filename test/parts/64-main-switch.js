@@ -140,7 +140,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const panel = { webview: {}, active: true, reveal() {}, onDidDispose() {}, iconPath: null };
   let on = true;
   patching.installHooks();
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
     vscode, log: () => {},
     settings: () => (on
@@ -154,17 +154,17 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     context: { globalStorageUri: vscode.Uri.file(tmp('gs')) } });
 
   await patching.refreshPanels();
-  const lit = posted.filter((m) => m.type === 'codex-extras-view').pop();
+  const lit = posted.filter((m) => m.type === 'codex-plus-view').pop();
   eq([lit.timestamps, lit.navigation, lit.userColor, lit.userEdge], [true, true, 'lightgreen', true],
     'with the additions on, a page is sent what each of their settings says');
   eq(panel.iconPath !== logo, true, 'and a working conversation\'s tab carries a dot rather than Codex\'s plain logo');
   on = false;
   await patching.refreshPanels();
-  const dark = posted.filter((m) => m.type === 'codex-extras-view').pop();
+  const dark = posted.filter((m) => m.type === 'codex-plus-view').pop();
   eq([dark.timestamps, dark.navigation, dark.userColor, dark.userEdge], [false, false, '', false],
     'with them off the page is told to clear everything of this extension\'s off Codex\'s tree');
   eq(panel.iconPath, logo, 'and the tab gets Codex\'s own logo back rather than keeping the dot it had');
-  eq(posted.filter((m) => m.type === 'codex-extras-figures').pop().text, '',
+  eq(posted.filter((m) => m.type === 'codex-plus-figures').pop().text, '',
     'the figures strip is sent nothing to show');
   /* The patch is a file on disk and the switch never writes one: whether it is in place is the patch commands' business. */
   eq(typeof patching.removePatch, 'function',
@@ -190,10 +190,10 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   /* Preceded by the user's own sections, which is what the file looks like: the section is found by its header and not
      by where in the file it is. */
   eq(install.pluginLoadState(write('real', `model = "gpt-5"\n\n[analytics]\nenabled = true\n\n${SECTION}\nenabled = false\n\n`
-    + '[marketplaces.codex-extras]\nsource_type = "local"\n')), 'not loaded',
+    + '[marketplaces.codex-plus]\nsource_type = "local"\n')), 'not loaded',
   'and it is found among the user\'s own sections, with one of the same key name before it');
 
-  eq(install.pluginEnabledEdits(false), [{ keyPath: 'plugins."agent-work-plan@codex-extras".enabled', value: false,
+  eq(install.pluginEnabledEdits(false), [{ keyPath: 'plugins."agent-work-plan@codex-plus".enabled', value: false,
     mergeStrategy: 'upsert' }], 'the write is one key of one section, upserted, so the rest of config.toml stands');
   eq(install.pluginEnabledEdits(true)[0].value, true, 'and the same key the other way to have Codex load it again');
 

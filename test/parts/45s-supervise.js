@@ -163,10 +163,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     /* The patch hands over a tab for each of the three Codex conversations. */
     const typed = [];
     const provider = { sendMessageToPanel: (panel, msg) => typed.push([panel.thread, msg]), postMessageToWebview: (webview, msg) => {
-      if (msg && msg.type === 'codex-extras-answer') setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
-      if (msg && msg.type === 'codex-extras-prefill') setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'prefill', id: msg.id, outcome: 'drafted' }, provider));
+      if (msg && msg.type === 'codex-plus-answer') setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
+      if (msg && msg.type === 'codex-plus-prefill') setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'prefill', id: msg.id, outcome: 'drafted' }, provider));
     } };
-    for (const t of [desk, parser, writer]) globalThis.__codexExtrasPanel({ thread: t.id, webview: { thread: t.id }, reveal() {}, onDidDispose() {}, iconPath: null }, t.id, provider);
+    for (const t of [desk, parser, writer]) globalThis.__codexPlusPanel({ thread: t.id, webview: { thread: t.id }, reveal() {}, onDidDispose() {}, iconPath: null }, t.id, provider);
     const into = (thread) => typed.filter(([th, m]) => th === thread && m.type === 'navigate-to-route').map(([, m]) => m.state.prefillPrompt);
 
     const listed = await until(() => {

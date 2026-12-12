@@ -42,7 +42,7 @@ region = "eu-west-1"
 [projects."/home/someone/work"]
 trust_level = "trusted"
 
-[plugins."agent-work-plan@codex-extras"]
+[plugins."agent-work-plan@codex-plus"]
 enabled = true
 `;
 
@@ -62,7 +62,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq(config.accountLine(home), 'Amazon Bedrock · us-west-2', 'and the account line names both');
   eq(config.compactLimit(home), 0, 'with no compaction limit set, none is read');
   const t = config.tablesOf(REAL_SHAPE);
-  eq([t['mcp_servers.some-mcp'].args, t['plugins."agent-work-plan@codex-extras"'].enabled, t[''].check_for_update_on_startup],
+  eq([t['mcp_servers.some-mcp'].args, t['plugins."agent-work-plan@codex-plus"'].enabled, t[''].check_for_update_on_startup],
     [undefined, true, false], 'an array reads as absent; a boolean in a quoted table name, or at the top, is read');
 
   fs.writeFileSync(path.join(home, 'config.toml'), `model_auto_compact_token_limit = 150_000  # lower\n${REAL_SHAPE}`);

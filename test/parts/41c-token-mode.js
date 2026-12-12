@@ -50,16 +50,16 @@ process.stdin.on('data', (d) => {
       const stage = path.dirname(path.dirname(path.dirname(msg.params.marketplacePath)));
       const plugin = path.join(stage, msg.params.pluginName);
       const version = JSON.parse(fs.readFileSync(path.join(plugin, '.codex-plugin', 'plugin.json'), 'utf8')).version;
-      const into = path.join(home, 'plugins', 'cache', 'codex-extras', msg.params.pluginName, version);
+      const into = path.join(home, 'plugins', 'cache', 'codex-plus', msg.params.pluginName, version);
       fs.rmSync(into, { recursive: true, force: true });
       fs.mkdirSync(path.dirname(into), { recursive: true });
       fs.cpSync(plugin, into, { recursive: true });
-      const key = 'plugins.' + JSON.stringify(msg.params.pluginName + '@codex-extras') + '.enabled';
+      const key = 'plugins.' + JSON.stringify(msg.params.pluginName + '@codex-plus') + '.enabled';
       let text = '';
       try { text = fs.readFileSync(config, 'utf8'); } catch (_) { text = ''; }
-      if (!text.includes('[plugins.' + JSON.stringify(msg.params.pluginName + '@codex-extras') + ']')) setEnabled(key, true);
+      if (!text.includes('[plugins.' + JSON.stringify(msg.params.pluginName + '@codex-plus') + ']')) setEnabled(key, true);
       answer(msg.id, {});
-    } else if (msg.method === 'hooks/list') answer(msg.id, { data: [{ hooks: [{ pluginId: 'agent-work-plan@codex-extras', key: 'k', eventName: 'Stop',
+    } else if (msg.method === 'hooks/list') answer(msg.id, { data: [{ hooks: [{ pluginId: 'agent-work-plan@codex-plus', key: 'k', eventName: 'Stop',
       command: 'stop', trustStatus: 'untrusted', currentHash: 'h' }] }] });
     else if (msg.method === 'config/batchWrite') { for (const e of msg.params.edits || []) setEnabled(e.keyPath, e.value); answer(msg.id, { status: 'ok' }); }
     else answer(msg.id, {});

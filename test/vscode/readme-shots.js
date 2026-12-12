@@ -41,7 +41,7 @@ const { sleep, until } = win;
 
 /* Short, because Codex listens on a Unix socket under CODEX_HOME. */
 const ROOT = path.join(os.tmpdir(), 'codex-plus-demo');
-const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-extras');
+const PLAN_DIR = path.join('plugins', 'data', 'agent-work-plan-codex-plus');
 const SHOTS = ['work-plan', 'images-in-replies', 'reply-figures', 'navigation', 'plan-bar', 'context-meter', 'session-info',
   'agent-map', 'wake-up', 'tabs', 'session-list', 'token-mode', 'answer-view', 'patch-reload-prompt', 'your-messages-bar', 'status-output'];
 
@@ -302,7 +302,7 @@ async function main() {
     /* Codex draws only the turns in view, and the plan bar above the box leaves room for fewer of them, so any reply
        with a time on it shows the conversation is open. */
     const conv = await frameWhere(() => innerWidth > 600 && document.querySelectorAll('[data-response-annotation-target]').length > 0
-      && !!document.querySelector('[data-codex-extras="stamp"]'), 120000);
+      && !!document.querySelector('[data-codex-plus="stamp"]'), 120000);
     if (!conv) throw new Error('the demo conversation did not open in 120 s');
     await sleep(3000);
     /* Scrolls the conversation so that your message starting with `text` is at the top, leaving the rail's copy alone. */
@@ -391,25 +391,25 @@ async function main() {
     }
     if (want('navigation')) {
       await toMessage('What should happen when a row matches no rule');
-      await conv.locator('.codex-extras-rail-handle').first().click();
-      if (!await until(() => conv.evaluate(() => { const p = document.querySelector('.codex-extras-panel'); return !!(p && getComputedStyle(p).display !== 'none'); }), 5000, 200)) {
-        throw new Error(`the rail's list did not open: ${await conv.evaluate(() => document.querySelectorAll('[data-codex-extras="nav-row"]').length)} rows`);
+      await conv.locator('.codex-plus-rail-handle').first().click();
+      if (!await until(() => conv.evaluate(() => { const p = document.querySelector('.codex-plus-panel'); return !!(p && getComputedStyle(p).display !== 'none'); }), 5000, 200)) {
+        throw new Error(`the rail's list did not open: ${await conv.evaluate(() => document.querySelectorAll('[data-codex-plus="nav-row"]').length)} rows`);
       }
       await away();
       /* The list holds only the messages Codex has drawn. */
-      const rows = conv.locator('[data-codex-extras="nav-row"]');
+      const rows = conv.locator('[data-codex-plus="nav-row"]');
       await rows.nth(Math.min(3, await rows.count() - 1)).hover();
       await sleep(800);
       await snap('navigation', await editor());
-      await conv.locator('.codex-extras-rail-handle').first().click();
+      await conv.locator('.codex-plus-rail-handle').first().click();
       await sleep(400);
     }
     if (want('plan-bar')) {
       /* The plan bar above the message box; the demo plan's question to the user is its "to decide" part. */
       await toBottom();
-      const bar = conv.locator('[data-codex-extras="plan-bar"]').first();
+      const bar = conv.locator('[data-codex-plus="plan-bar"]').first();
       const drawn = await until(() => conv.evaluate(() => {
-        const b = document.querySelector('[data-codex-extras="plan-bar"]');
+        const b = document.querySelector('[data-codex-plus="plan-bar"]');
         return !!(b && b.style.display !== 'none' && b.getClientRects().length && b.querySelector('.apb-q'));
       }), 30000, 500);
       if (!drawn) log('the plan bar was not drawn with a question: plan-bar skipped');
@@ -422,29 +422,29 @@ async function main() {
     }
     if (want('context-meter')) {
       await toBottom();
-      await conv.locator('[data-codex-extras="meter"]').first().hover();
-      const shown = await until(() => conv.evaluate(() => { const b = document.querySelector('[data-codex-extras="context"]'); return !!(b && getComputedStyle(b).display !== 'none'); }), 10000, 200);
+      await conv.locator('[data-codex-plus="meter"]').first().hover();
+      const shown = await until(() => conv.evaluate(() => { const b = document.querySelector('[data-codex-plus="context"]'); return !!(b && getComputedStyle(b).display !== 'none'); }), 10000, 200);
       if (!shown) log('the context meter showed no hover: context-meter skipped');
       else { await sleep(2500); await snap('context-meter', await editor()); }
       await away();
     }
     if (want('session-info')) {
-      const button = conv.locator('[data-codex-extras="bar-button"][aria-label^="About this conversation"]').first();
+      const button = conv.locator('[data-codex-plus="bar-button"][aria-label^="About this conversation"]').first();
       await button.click();
-      await until(() => conv.evaluate(() => { const b = document.querySelector('[data-codex-extras="info"]'); return !!(b && getComputedStyle(b).display !== 'none'); }), 10000, 200);
+      await until(() => conv.evaluate(() => { const b = document.querySelector('[data-codex-plus="info"]'); return !!(b && getComputedStyle(b).display !== 'none'); }), 10000, 200);
       await away();
       await snap('session-info', await editor());
       await button.click();
       await sleep(400);
     }
     if (want('agent-map')) {
-      const pill = conv.locator('[data-codex-extras="agents"]').first();
-      await until(() => conv.evaluate(() => /\bdetached\b/.test((document.querySelector('[data-codex-extras="agents"]') || {}).textContent || '')),
+      const pill = conv.locator('[data-codex-plus="agents"]').first();
+      await until(() => conv.evaluate(() => /\bdetached\b/.test((document.querySelector('[data-codex-plus="agents"]') || {}).textContent || '')),
         process.platform === 'linux' ? 60000 : 1, 500);
       if (!await pill.isVisible().catch(() => false)) log('the Agent map button counted nothing: agent-map skipped');
       else {
         await pill.click();
-        await until(() => conv.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')), 5000, 200);
+        await until(() => conv.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')), 5000, 200);
         await sleep(800);
         await away();
         await snap('agent-map', await editor());
@@ -454,16 +454,16 @@ async function main() {
     }
     if (want('wake-up')) {
       /* The Agent map alone, with the wake-up's card clicked open to its whole prompt. */
-      const pill = conv.locator('[data-codex-extras="agents"]').first();
+      const pill = conv.locator('[data-codex-plus="agents"]').first();
       await until(() => pill.isVisible().catch(() => false), 30000, 500);
       if (!await pill.isVisible().catch(() => false)) log('the Agent map button is not shown: wake-up skipped');
       else {
         await pill.click();
-        await until(() => conv.evaluate(() => !!document.querySelector('[data-codex-extras="map-dialog"]')), 5000, 200);
-        await conv.locator('[data-codex-extras="map-wakeups"] summary').first().click();
+        await until(() => conv.evaluate(() => !!document.querySelector('[data-codex-plus="map-dialog"]')), 5000, 200);
+        await conv.locator('[data-codex-plus="map-wakeups"] summary').first().click();
         await sleep(800);
         await away();
-        await snap('wake-up', await around([await conv.locator('[data-codex-extras="map-dialog"]').first().boundingBox()], 16));
+        await snap('wake-up', await around([await conv.locator('[data-codex-plus="map-dialog"]').first().boundingBox()], 16));
         await page.keyboard.press('Escape');
         await sleep(400);
       }

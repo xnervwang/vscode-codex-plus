@@ -20,7 +20,7 @@ function codexManifest() {
     try { names = fs.readdirSync(root); } catch (_) { continue; }
     for (const n of names.filter((x) => /^openai\.chatgpt-/.test(x))) {
       const file = path.join(root, n, 'package.json');
-      for (const f of [file + '.codex-extras-manifest.bak', file]) { try { return fs.readFileSync(f, 'utf8'); } catch (_) { /* next */ } }
+      try { return fs.readFileSync(fixture.shipped(file, require('../../src/manifest')), 'utf8'); } catch (_) { /* next */ }
     }
   }
   return JSON.stringify({ name: 'chatgpt', publisher: 'openai', version: '26.1021.22027', contributes: {
@@ -94,7 +94,7 @@ module.exports = async ({ eq, tmp, root }) => {
       if (shown.length === 1) {
         const before = w.control.state.commands.length;
         if (shown[0].codex) {
-          const took = !!(globalThis.__codexExtrasTabBar && globalThis.__codexExtrasTabBar(FROM_TAB_BAR));
+          const took = !!(globalThis.__codexPlusTabBar && globalThis.__codexPlusTabBar(FROM_TAB_BAR));
           await tick(50);
           does = took ? (w.control.state.commands.slice(before).some((c) => c[0] === 'vscode.openWith') ? 'tab' : 'nothing') : 'sidebar';
         } else {

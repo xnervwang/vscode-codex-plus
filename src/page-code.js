@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The patch target in Codex's page code for the line count at which a user message folds behind Show more, 20 in
- * Codex. The patch has the page read the count from globalThis.codexExtrasFoldLines, which this extension's page script
+ * Codex. The patch has the page read the count from globalThis.codexPlusFoldLines, which this extension's page script
  * sets from codexPlus.foldedMessageLines, and keeps Codex's own count while the global is unset or below 2, as without
  * the page script. Only the default for messages Codex draws with textTone "user-message" changes; a count Codex
  * passes is left alone.
@@ -20,18 +20,23 @@ const fs = require('fs');
 const path = require('path');
 const { applyEdits } = require('./edits');
 const { patchTarget } = require('./patch-target');
+const { adopting } = require('./earlier-name');
 
 const VERSION = 1;
-const ANY_MARK = '/*CODEX-EXTRAS-FOLD v';
+const ANY_MARK = '/*CODEX-PLUS-FOLD v';
 const MARK = `${ANY_MARK}${VERSION}*/`;
-const BACKUP_SUFFIX = '.codex-extras-fold.bak';
+const BACKUP_SUFFIX = '.codex-plus-fold.bak';
+/* The mark and backup suffix of a build from when Codex Plus was called Codex Extras, still recognised (src/earlier-name.js). */
+const EARLIER_MARK = '/*CODEX-EXTRAS-FOLD v';
+const EARLIER_BACKUP = '.codex-extras-fold.bak';
+const carriesMark = (text) => text.includes(ANY_MARK) || text.includes(EARLIER_MARK);
 /* The description Codex gives its Show more label. Codex's translations name the label by its id, so only page code
    that draws the label holds it. Since 26.1204.51411 a second file draws it too, for a message clipped at a fixed height
    with no line count to change; the edit has no anchor in that file. */
 const KEY = 'Button label for expanding a truncated user message';
 /* The numbers that file has had, newest first: 354905 in 26.1204.51411, 754838 in 26.1201.41126. */
 const KNOWN = ['354905', '754838', '979776'];
-const GLOBAL = 'globalThis.codexExtrasFoldLines';
+const GLOBAL = 'globalThis.codexPlusFoldLines';
 
 const EDITS = [{
   name: 'user messages fold at the page\'s line count',
@@ -70,7 +75,7 @@ function quick(dir) {
 function holdersAmong(list) {
   const out = list.filter((f) => f.text.includes(KEY))
     /* A file this extension patched no longer has the shape the edit anchors on, but it is still the one with the fold. */
-    .map((f) => ({ file: f.file, anchored: f.text.includes(ANY_MARK) || new RegExp(EDITS[0].re.source).test(f.text) }));
+    .map((f) => ({ file: f.file, anchored: carriesMark(f.text) || new RegExp(EDITS[0].re.source).test(f.text) }));
   return (out.length > 1 ? out.filter((h) => h.anchored) : out).map((h) => h.file);
 }
 
@@ -122,11 +127,11 @@ function patchSource(text) {
 }
 
 function usableBackup(text) {
-  return text.includes(KEY) && !text.includes(ANY_MARK) && new RegExp(EDITS[0].re.source).test(text);
+  return text.includes(KEY) && !carriesMark(text) && new RegExp(EDITS[0].re.source).test(text);
 }
 
 const target = patchTarget({
-  file: fileOf, mark: MARK, anyMark: ANY_MARK, backupSuffix: BACKUP_SUFFIX, tmpTag: '.codex-extras-fold',
+  file: fileOf, mark: MARK, anyMark: [ANY_MARK, EARLIER_MARK], backupSuffix: BACKUP_SUFFIX, tmpTag: '.codex-plus-fold',
   transform: patchSource, usableBackup,
   say: {
     missing: () => 'the code of Codex\'s page that folds user messages was not found',
@@ -137,6 +142,6 @@ const target = patchTarget({
 });
 
 module.exports = {
-  id: 'openai.chatgpt', name: 'Codex page code', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, KEY, KNOWN, EDITS,
-  patchSource, usableBackup, located, prepare, holders, holdersAmong, quick, status: target.status, apply: target.apply, restore: target.restore, targetFile: fileOf,
+  id: 'openai.chatgpt', name: 'Codex page code', standsAlone: true, VERSION, MARK, ANY_MARK, BACKUP_SUFFIX, EARLIER_BACKUP, KEY, KNOWN, EDITS,
+  patchSource, usableBackup, located, prepare, holders, holdersAmong, quick, ...adopting(target, fileOf, BACKUP_SUFFIX, EARLIER_BACKUP), targetFile: fileOf,
 };

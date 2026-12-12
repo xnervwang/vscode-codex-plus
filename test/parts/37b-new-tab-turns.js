@@ -43,9 +43,9 @@ module.exports = async ({ eq, tmp, root }) => {
     settings: () => ({ patchCodex: 'off', chime: false, figures: false, enabled: true, timestamps: false }) });
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
-  const shows = (panel, turn) => globalThis.__codexExtrasMessage(panel.webview, { type: 'codex-extras', kind: 'turnShown', turn }, provider);
-  const started = (thread, turn) => globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: thread, turn: { id: turn } } });
-  const retained = (thread) => globalThis.__codexExtrasBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
+  const shows = (panel, turn) => globalThis.__codexPlusMessage(panel.webview, { type: 'codex-plus', kind: 'turnShown', turn }, provider);
+  const started = (thread, turn) => globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: thread, turn: { id: turn } } });
+  const retained = (thread) => globalThis.__codexPlusBroadcast('thread-stream-following-changed', { conversationId: thread, following: true });
   const newTab = (label, fragment) => ({ label, input: new vscode.TabInputCustom(vscode.Uri.from({ scheme: 'openai-codex', authority: 'route',
     path: '/extension/panel/new', fragment }), 'chatgpt.conversationEditor') });
   const reader = { threads: () => [], sections: () => new Map(), state: () => null, unread: () => new Map(), hasPlan: () => false,
@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
   /* ── the first message in a New tab ── */
   const fresh = panelOf('new tab');
   fresh.visible = true; fresh.active = true;
-  globalThis.__codexExtrasPanel(fresh, null, provider, '/extension/panel/new');
+  globalThis.__codexPlusPanel(fresh, null, provider, '/extension/panel/new');
   shows(fresh, 'turn-index-0');
   retained(NEW);
   started(NEW, TURN);
@@ -79,7 +79,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
   /* ── the page telling its turn before the app-server's notification arrives ── */
   const second = panelOf('second new tab');
-  globalThis.__codexExtrasPanel(second, null, provider, '/extension/panel/new');
+  globalThis.__codexPlusPanel(second, null, provider, '/extension/panel/new');
   shows(second, TURN2);
   await patching.refreshPanels();
   eq(patching._registry.get(second).thread, '', 'a turn no notification has named yet names no conversation');
@@ -114,7 +114,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const win = { acquireVsCodeApi: () => ({ postMessage: (m) => posted.push(m) }), addEventListener: (t, fn) => { listeners[t] = fn; },
     location: { pathname: '/index.html', hash: '' } };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
-  const view = () => listeners.message({ data: { type: 'codex-extras-view', timestamps: true, navigation: true } });
+  const view = () => listeners.message({ data: { type: 'codex-plus-view', timestamps: true, navigation: true } });
   const told = () => posted.filter((m) => m.kind === 'turnShown').map((m) => m.turn);
   view();
   dom.setBody(page(TURN));

@@ -191,7 +191,7 @@ async function testStage() {
       const data = claudeData(path.join(p.home, '.claude'));
       const relayDir = path.join(data, 'relay');
       fs.writeFileSync(path.join(data, 'stewards.json'), JSON.stringify({ version: 5,
-        stewards: { [a]: { manages: [b], at: 1, title: A, names: { [b]: B }, paths: { [b]: path.join(handle.codexHome, 'plugins', 'data', 'agent-work-plan-codex-extras', `${idb}.json`) } } },
+        stewards: { [a]: { manages: [b], at: 1, title: A, names: { [b]: B }, paths: { [b]: path.join(handle.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus', `${idb}.json`) } } },
         leads: { [b]: { lead: a, term: 1, at: 1, why: 'first' } }, tickets: {} }));
       const KIND = { send: 'relay', rename: 'relay', take: 'manage', drop: 'manage', all: 'manage', new: 'manage', 'take-lead': 'take-lead', 'hand-over': 'hand-over' };
       const taker = { on: true, seen: [] };

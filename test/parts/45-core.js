@@ -63,7 +63,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     { title: 'Elsewhere', cwd: elsewhere, turns: [{}] },
     { title: 'Shelved elsewhere', cwd: tmp('shelved'), archived: true, turns: [{}] },
   ]);
-  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras');
+  const plans = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus');
   fs.mkdirSync(plans, { recursive: true });
   /* Agent Plus's status bar counts only a question asked after the conversation's last user message. */
   fs.writeFileSync(path.join(plans, asking.id + '.json'), JSON.stringify({ nodes: [{ title: 'Merge', state: 'waiting', waitingOn: 'user', question: 'Merge it?',
@@ -139,10 +139,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const posted = [];
     /* The page script answers what it saw; this stand-in says the box let go of the text, as it does once sent. */
     const provider = { sendMessageToPanel: (panel, msg) => posted.push(msg), postMessageToWebview: (webview, msg) => {
-      if (msg && msg.type === 'codex-extras-answer') setImmediate(() => globalThis.__codexExtrasMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
+      if (msg && msg.type === 'codex-plus-answer') setImmediate(() => globalThis.__codexPlusMessage(webview, { kind: 'answer', id: msg.id, outcome: 'submitted' }, provider));
     } };
     const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-    globalThis.__codexExtrasPanel(panel, asking.id, provider);
+    globalThis.__codexPlusPanel(panel, asking.id, provider);
     const view2 = control.state.webviews['agentPlus.answer'];
     const qrow2 = tree.getChildren(tree.getChildren().find((e) => e.kind === 'conversation'))[0];
     await control.state.handlers['agentPlus.answerQuestion'](Object.assign({}, tree.getTreeItem(qrow2).command.arguments[0], { row: '1' }));

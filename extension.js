@@ -992,7 +992,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
    */
   const fromTabBar = (args) => (Array.isArray(args) ? args : []).some((a) => !!a && typeof a === 'object'
     && ((typeof a.scheme === 'string' && typeof a.path === 'string') || typeof a.groupId === 'number'));
-  globalThis.__codexExtrasTabBar = (args) => {
+  globalThis.__codexPlusTabBar = (args) => {
     if (!fromTabBar(args) || settings().enabled === false || cfg().get('tabBarButton', 'tab') !== 'tab') return false;
     newConversationInTab(say).catch((e) => say(`new conversation in a tab: ${e.message}`));
     return true;
@@ -1001,7 +1001,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
    * Codex's own New Codex Agent, once patched (src/host.js, "new conversation tabs"), calls this for the fragment of
    * the tab it opens. '' leaves Codex's URI as it built it.
    */
-  globalThis.__codexExtrasNewPanelFragment = () => (settings().enabled === false ? '' : tabs.newPanelFragment());
+  globalThis.__codexPlusNewPanelFragment = () => (settings().enabled === false ? '' : tabs.newPanelFragment());
   /* Set below, beside Unarchive. */
   let unarchiveToOpen = async () => {};
   reg('openThreadInTab', async (arg) => {
@@ -1714,8 +1714,8 @@ async function trustPlugin(say, { interactive, command = false, installed = fals
    (src/uninstall-plan.js finishUninstall). */
 function deactivate() {
   /* A patched Codex still running then finds no one to ask, and its button opens its sidebar again. */
-  delete globalThis.__codexExtrasTabBar;
-  delete globalThis.__codexExtrasNewPanelFragment;
+  delete globalThis.__codexPlusTabBar;
+  delete globalThis.__codexPlusNewPanelFragment;
   files.closeAll();
   try { uninstallPlan.finishUninstall(selfPath, [ID, ...uninstallPlan.FORMER_IDS]); } catch (_) { /* VS Code runs the hook later */ }
 }

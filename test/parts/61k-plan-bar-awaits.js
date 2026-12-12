@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What a row waits for, in the plan bar's hover list in Codex's page (src/page/codex-extras-page.js makePlanBar), on the
+ * What a row waits for, in the plan bar's hover list in Codex's page (src/page/codex-plus-page.js makePlanBar), on the
  * stand-in DOM. Agent Plus's shared fragment draws the link; a click on it sends the host the row's number for a row,
  * or the conversation's ids for a conversation, which src/plan-bars.js turns into Agent Plus's commands. The window
  * test (test/vscode/ui.js) follows both links in Codex's own page.
@@ -36,13 +36,13 @@ const PLAN = { total: 3, done: 0, counts: { discussing: 0, todo: 0, doing: 1, wa
   open: [{ number: '1', title: 'Build the export', state: 'doing', depth: 1 },
     { number: '2', title: 'Wait for the release desk', state: 'waiting', depth: 1, awaits: OTHER },
     { number: '3', title: 'Ship it', state: 'waiting', depth: 1, awaits: { kind: 'row', number: '1', title: 'Build the export', state: '' } }] };
-const view = (m) => Object.assign({ type: 'codex-extras-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, m);
+const view = (m) => Object.assign({ type: 'codex-plus-view', timestamps: false, navigation: false, userColor: '', userEdge: false }, m);
 
 module.exports = async ({ eq, root }) => {
   const p = page(root);
   p.send(view({}));
-  p.send({ type: 'codex-extras-plan-bar', on: true, summary: PLAN });
-  const bar = () => p.q('[data-codex-extras="plan-bar"]')[0] || null;
+  p.send({ type: 'codex-plus-plan-bar', on: true, summary: PLAN });
+  const bar = () => p.q('[data-codex-plus="plan-bar"]')[0] || null;
   /* Rests the pointer on the bar and lets its hover delay pass, which draws the list of open rows. */
   const hover = () => {
     bar().bubble('mouseover', { target: bar() });
@@ -57,15 +57,15 @@ module.exports = async ({ eq, root }) => {
 
   p.posted.length = 0;
   links.find((l) => l.getAttribute('data-row') === '1').bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open', row: '1' }],
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'open', row: '1' }],
     'a "waiting for" link to a row sends the host only that row\'s number, with the action that shows the plan');
 
   p.posted.length = 0;
   hover().find((l) => l.getAttribute('data-session')).bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'conversation', sourceId: OTHER.sourceId, sessionId: OTHER.sessionId }],
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'conversation', sourceId: OTHER.sourceId, sessionId: OTHER.sessionId }],
     'a "waiting for" link to a conversation sends the host its ids, and not the lead supervisor\'s action');
 
   p.posted.length = 0;
   bar().bubble('click');
-  eq(clicks(), [{ type: 'codex-extras', kind: 'planBar', action: 'open' }], 'a click elsewhere on the bar still sends no row');
+  eq(clicks(), [{ type: 'codex-plus', kind: 'planBar', action: 'open' }], 'a click elsewhere on the bar still sends no row');
 };

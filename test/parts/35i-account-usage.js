@@ -99,8 +99,8 @@ module.exports = async ({ eq }) => {
   patching.installHooks();
   const heard = [];
   const sub = patching.onAccountNotification((m, p) => heard.push([m, p]));
-  globalThis.__codexExtrasAppServer('notification', { method: 'account/rateLimits/updated', params: { rateLimits: { primary: null } } });
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: 'x', turn: { id: 't' } } });
+  globalThis.__codexPlusAppServer('notification', { method: 'account/rateLimits/updated', params: { rateLimits: { primary: null } } });
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: 'x', turn: { id: 't' } } });
   sub.dispose();
   eq(heard, [['account/rateLimits/updated', { rateLimits: { primary: null } }]], 'the patch passes on the account notifications, and only those');
 };

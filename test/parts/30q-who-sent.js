@@ -63,7 +63,7 @@ module.exports = async ({ eq, root }) => {
 
   /* This window's app-server: the turn's messages arrive as userMessage items before the rollout records the end. */
   patching.installHooks();
-  const hear = (method, params) => globalThis.__codexExtrasAppServer('notification', { method, params });
+  const hear = (method, params) => globalThis.__codexPlusAppServer('notification', { method, params });
   const item = (thread, turn, clientId, text, n) => hear('item/started', { threadId: thread, turnId: turn,
     item: { type: 'userMessage', id: `item-${n}`, clientId, content: [{ type: 'text', text, text_elements: [] }] } });
   const T1 = '019a6a10-0000-7000-8000-0000000000f1', T2 = '019a6a10-0000-7000-8000-0000000000f2', T3 = '019a6a10-0000-7000-8000-0000000000f3';

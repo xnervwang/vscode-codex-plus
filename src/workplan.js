@@ -8,7 +8,7 @@
  *
  * One file per conversation, in the data directory Codex gives the companion plugin:
  *
- *   $CODEX_HOME/plugins/data/agent-work-plan-codex-extras/<thread id>.json
+ *   $CODEX_HOME/plugins/data/agent-work-plan-codex-plus/<thread id>.json
  *
  * That location is not a choice of ours - it is what a plugin is given. A thread id is unique across every project on a
  * machine, so it is the whole name and no grouping directory is needed.

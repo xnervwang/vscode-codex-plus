@@ -47,7 +47,7 @@ process.stdin.on('data', (d) => {
     const msg = JSON.parse(line);
     if (msg.id === undefined) continue;
     fs.appendFileSync(log, JSON.stringify({ method: msg.method, params: msg.params || null }) + '\\n');
-    if (msg.method === 'plugin/uninstall') fs.rmSync(path.join(home, 'plugins', 'cache', 'codex-extras'), { recursive: true, force: true });
+    if (msg.method === 'plugin/uninstall') fs.rmSync(path.join(home, 'plugins', 'cache', 'codex-plus'), { recursive: true, force: true });
     answer(msg.id, msg.method === 'config/batchWrite' ? { status: 'ok' } : {});
   }
 });

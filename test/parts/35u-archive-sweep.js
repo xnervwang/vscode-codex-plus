@@ -144,7 +144,7 @@ module.exports = async ({ eq, tmp, root }) => {
   await ext.activate({ subscriptions: subs, workspaceState: fake.memento(), globalState: fake.memento({ 'codexPlus.patchRemoved': true }),
     globalStorageUri: vscode.Uri.file(storage), extensionPath: self });
   /* A live window, played by the test's parent process, has the conversation archived 40 days ago open. */
-  const windowsDir = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-extras', 'windows');
+  const windowsDir = path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus', 'windows');
   const otherEntry = path.join(windowsDir, `${process.ppid}.json`);
   fs.mkdirSync(windowsDir, { recursive: true });
   fs.writeFileSync(otherEntry, JSON.stringify({ pid: process.ppid, at: Date.now(), name: 'Window B', folders: ['/b'], sessions: [ID(6)] }));
@@ -155,7 +155,7 @@ module.exports = async ({ eq, tmp, root }) => {
     registerProvider(name, h) { handler = Object.assign({ name }, h); return { dispose() { handler = null; } }; },
     sendRequest(name, id, method, params) { requests.push({ method, params }); setTimeout(() => handler && handler.onResult({ id, result: {} }), 1); },
   };
-  globalThis.__codexExtrasMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
+  globalThis.__codexPlusMessage({}, { kind: 'none' }, { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} });
   control.setTabs([control.codexTab(ID(3))], 0);
   control.fireTabs();
   await tick(100);

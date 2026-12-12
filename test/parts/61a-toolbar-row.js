@@ -66,19 +66,19 @@ function page(root, build) {
   /* One pass of the watcher over the message box, as after Codex redraws something in it. */
   const pass = () => { dom.fire([{ type: 'childList', target: box.root }]); dom.runTimers(); };
   return { dom, box, posted, q, pass, send(m) { listeners.message({ data: m }); },
-    view(over = {}) { this.send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over)); } };
+    view(over = {}) { this.send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over)); } };
 }
 
 module.exports = async ({ eq, root }) => {
   {
     const p = page(root, (dom) => toolbar(dom));
     p.view();
-    const tools = p.q('[data-codex-extras="tools"]')[0];
-    const buttons = p.q('[data-codex-extras="bar-button"]');
+    const tools = p.q('[data-codex-plus="tools"]')[0];
+    const buttons = p.q('[data-codex-plus="bar-button"]');
     eq([!!tools, tools && tools.parentNode === p.box.left, tools && tools.previousElementSibling === p.box.perm, buttons.length,
       buttons.every((b) => tools && tools.contains(b))], [true, true, true, 2, true],
     'the information and chime buttons go into Codex\'s toolbar row, straight after its permissions button');
-    eq(p.q('[data-codex-extras="bar"]').length + p.q('[data-codex-extras="line"]').length, 0,
+    eq(p.q('[data-codex-plus="bar"]').length + p.q('[data-codex-plus="line"]').length, 0,
       'and with them there, no line of this script\'s own is drawn in the message box or below it');
     eq([buttons.map((b) => b.tagName), buttons.map((b) => b.getAttribute('type')), buttons.map((b) => b.getAttribute('tabindex')),
       buttons.map((b) => b.className === ICON_CLASS)],
@@ -96,33 +96,33 @@ module.exports = async ({ eq, root }) => {
     /* Codex redrawing the left group drops what this script added to it; the next pass puts it back in the same place. */
     tools.remove();
     p.pass();
-    const back = p.q('[data-codex-extras="tools"]')[0];
+    const back = p.q('[data-codex-plus="tools"]')[0];
     eq([!!back, back && back.previousElementSibling === p.box.perm], [true, true], 'buttons Codex\'s redraw took out are put back after its permissions button');
     /* Something Codex adds after its permissions button pushes this script's buttons away from it; they are moved back. */
     const chip = p.dom.el('button', { attrs: { 'data-composer-navigation-target': 'some-chip' }, rect: { top: 708, left: 170, width: 40, height: 28 } });
     p.box.left.insertBefore(chip, p.box.perm.nextSibling);
     p.pass();
-    eq([p.q('[data-codex-extras="tools"]')[0].previousElementSibling === p.box.perm, p.box.left.children.slice(-1)[0] === chip], [true, true],
+    eq([p.q('[data-codex-plus="tools"]')[0].previousElementSibling === p.box.perm, p.box.left.children.slice(-1)[0] === chip], [true, true],
       'and moved back next to it when Codex puts something of its own between them');
     const before = p.dom.takeMutations().length;
     p.pass();
     eq(p.dom.takeMutations().length - before <= 0, true, 'a pass that finds them in place changes nothing in Codex\'s tree');
 
     p.view({ chimeButton: false });
-    eq(p.q('[data-codex-extras="bar-button"]').map((b) => /About this conversation/.test(b.getAttribute('aria-label'))), [true],
+    eq(p.q('[data-codex-plus="bar-button"]').map((b) => /About this conversation/.test(b.getAttribute('aria-label'))), [true],
       'codexPlus.chimeButton off leaves the information button alone');
     p.view({ infoButton: false });
-    eq(p.q('[data-codex-extras="bar-button"]').map((b) => /chime/i.test(b.getAttribute('aria-label'))), [true],
+    eq(p.q('[data-codex-plus="bar-button"]').map((b) => /chime/i.test(b.getAttribute('aria-label'))), [true],
       'codexPlus.infoButton off leaves the chime button alone');
     p.view({ infoButton: false, chimeButton: false, contextMeter: false });
-    eq(p.q('[data-codex-extras="tools"]').length + p.q('[data-codex-extras="bar-button"]').length, 0, 'both off, neither is drawn');
+    eq(p.q('[data-codex-plus="tools"]').length + p.q('[data-codex-plus="bar-button"]').length, 0, 'both off, neither is drawn');
     p.view({ buttons: false });
-    eq(p.q('[data-codex-extras="tools"]').length + p.q('[data-codex-extras="bar"]').length + p.q('[data-codex-extras="line"]').length, 0, 'and the main switch off draws neither');
+    eq(p.q('[data-codex-plus="tools"]').length + p.q('[data-codex-plus="bar"]').length + p.q('[data-codex-plus="line"]').length, 0, 'and the main switch off draws neither');
   }
   {
     const p = page(root, (dom) => toolbar(dom, { build: '26.1021' }));
     p.view();
-    const tools = p.q('[data-codex-extras="tools"]')[0];
+    const tools = p.q('[data-codex-plus="tools"]')[0];
     eq([!!tools, tools && tools.previousElementSibling === p.box.perm], [true, true],
       'with the model picker as 26.1021 marks it, the buttons go into the toolbar row the same way');
   }
@@ -131,23 +131,23 @@ module.exports = async ({ eq, root }) => {
        below Codex's row, as Claude Code's footer wraps its buttons onto another line. */
     const p = page(root, (dom) => toolbar(dom, { rightAt: 172 }));
     p.view();
-    const line = p.q('[data-codex-extras="line"]')[0];
-    eq([p.q('[data-codex-extras="tools"]').filter((t) => t.parentNode === p.box.left).length, !!line, line && line.parentNode === p.box.grid,
-      line && p.box.grid.children.slice(-1)[0] === line, line && p.q('[data-codex-extras="bar-button"]').every((b) => line.contains(b)),
-      p.q('[data-codex-extras="bar"]').length], [0, true, true, true, true, 0],
+    const line = p.q('[data-codex-plus="line"]')[0];
+    eq([p.q('[data-codex-plus="tools"]').filter((t) => t.parentNode === p.box.left).length, !!line, line && line.parentNode === p.box.grid,
+      line && p.box.grid.children.slice(-1)[0] === line, line && p.q('[data-codex-plus="bar-button"]').every((b) => line.contains(b)),
+      p.q('[data-codex-plus="bar"]').length], [0, true, true, true, true, 0],
     'where the toolbar has no room for them they are not squeezed in: they go to a line of their own inside the message box, the last row of Codex\'s footer grid, and none is drawn below the box');
     eq([/grid-column:1\/-1/.test(line.style.cssText), /flex-wrap:wrap/.test(line.style.cssText), /min-width:0/.test(line.style.cssText)], [true, true, true],
       'that line spans the grid\'s columns and wraps inside the box\'s width rather than widening Codex\'s columns');
-    eq([/pointer-events:none/.test(line.style.cssText), p.q('[data-codex-extras="bar-button"]').every((b) => /pointer-events:auto/.test(b.style.cssText))],
+    eq([/pointer-events:none/.test(line.style.cssText), p.q('[data-codex-plus="bar-button"]').every((b) => /pointer-events:auto/.test(b.style.cssText))],
       [true, true], 'and it takes no clicks, only its buttons do');
-    eq(p.q('[data-codex-extras="bar-button"]').map((b) => b.className === ICON_CLASS), [true, true],
+    eq(p.q('[data-codex-plus="bar-button"]').map((b) => b.className === ICON_CLASS), [true, true],
       'there they keep the classes of Codex\'s add-context button, as in Codex\'s row');
     eq(!!p.q('style').find((x) => /margin-bottom:4px/.test(x.textContent || '')), false, 'and the box is given no room below it, since nothing is drawn there');
     /* Codex redrawing its grid drops the line; the next pass puts it back as the grid's last row. */
     line.remove();
     p.pass();
-    const again = p.q('[data-codex-extras="line"]')[0];
-    eq([!!again, again && p.box.grid.children.slice(-1)[0] === again, p.q('[data-codex-extras="bar-button"]').every((b) => again && again.contains(b))], [true, true, true],
+    const again = p.q('[data-codex-plus="line"]')[0];
+    eq([!!again, again && p.box.grid.children.slice(-1)[0] === again, p.q('[data-codex-plus="bar-button"]').every((b) => again && again.contains(b))], [true, true, true],
       'a line Codex\'s redraw took out is put back as the last row of its grid, with the buttons in it');
     const quiet = p.dom.takeMutations().length;
     p.pass();
@@ -158,12 +158,12 @@ module.exports = async ({ eq, root }) => {
        its buttons end up over the send button, so this also counts as no room. */
     const p = page(root, (dom) => toolbar(dom, { squeeze: true }));
     p.view();
-    const line = p.q('[data-codex-extras="line"]')[0];
-    eq([!!line && line.parentNode === p.box.grid, p.q('[data-codex-extras="tools"]').filter((t) => t.parentNode === p.box.left).length], [true, 0],
+    const line = p.q('[data-codex-plus="line"]')[0];
+    eq([!!line && line.parentNode === p.box.grid, p.q('[data-codex-plus="tools"]').filter((t) => t.parentNode === p.box.left).length], [true, 0],
       'a right group pushed past the box that holds it counts as no room, and the buttons go to their own line in the message box');
     p.dom.takeMutations();
     p.pass(); p.pass();
-    eq(p.dom.takeMutations().filter((m) => !(m.target.closest && m.target.closest('[data-codex-extras]'))).length, 0,
+    eq(p.dom.takeMutations().filter((m) => !(m.target.closest && m.target.closest('[data-codex-plus]'))).length, 0,
       'and the passes after that do not try the row again at the same width, so Codex\'s tree is left still');
   }
   /* The model picker's label hides whatever does not fit, so the picker can shrink to its icon while the gap between
@@ -173,16 +173,16 @@ module.exports = async ({ eq, root }) => {
     const box = toolbar(dom);
     const label = dom.el('span', { computed: { overflowX } });
     box.trigger.appendChild(label);
-    const inRow = () => box.left.querySelectorAll('[data-codex-extras="tools"]').length > 0;
+    const inRow = () => box.left.querySelectorAll('[data-codex-plus="tools"]').length > 0;
     const full = () => (shown() ? 90 : 0);
     Object.defineProperty(label, 'scrollWidth', { get: full, configurable: true });
     Object.defineProperty(label, 'clientWidth', { configurable: true,
       get: () => (!shown() || (cut === 'with-tools' && inRow()) ? 0 : cut === 'always' ? 60 : 90) });
     return box;
   };
-  const inLeft = (p) => p.q('[data-codex-extras="tools"]').filter((t) => t.parentNode === p.box.left).length;
+  const inLeft = (p) => p.q('[data-codex-plus="tools"]').filter((t) => t.parentNode === p.box.left).length;
   /* Whether the buttons are out of Codex's row, in their own line inside the box. */
-  const outside = (p) => { const l = p.q('[data-codex-extras="line"]')[0]; return !!l && l.parentNode === p.box.grid && !p.q('[data-codex-extras="bar"]').length; };
+  const outside = (p) => { const l = p.q('[data-codex-plus="line"]')[0]; return !!l && l.parentNode === p.box.grid && !p.q('[data-codex-plus="bar"]').length; };
   {
     let shown = false;
     const p = page(root, withLabel('with-tools', () => shown));
@@ -246,9 +246,9 @@ module.exports = async ({ eq, root }) => {
     let shown = false;
     const p = page(root, withLabel('with-tools', () => shown));
     p.view();
-    p.send({ type: 'codex-extras-usage', usage: { used: 251000, window: 400000, line: 378947, lineFrom: 'default', model: 'gpt-6.1-sol',
+    p.send({ type: 'codex-plus-usage', usage: { used: 251000, window: 400000, line: 378947, lineFrom: 'default', model: 'gpt-6.1-sol',
       effort: 'medium', windowFrom: null, total: { input: 1, cached: 0, output: 1, reasoning: 0, total: 2 } } });
-    const meter = p.q('[data-codex-extras="meter"]')[0];
+    const meter = p.q('[data-codex-plus="meter"]')[0];
     meter.dispatch('mouseenter', {});
     p.dom.runTimers();
     shown = true;
@@ -257,7 +257,7 @@ module.exports = async ({ eq, root }) => {
     meter.dispatch('mouseleave', {});
     p.dom.runTimers();
     p.pass();
-    eq([resting, inLeft(p), (p.q('[data-codex-extras="context"]')[0] || {}).style.display],
+    eq([resting, inLeft(p), (p.q('[data-codex-plus="context"]')[0] || {}).style.display],
       [[1, true], 0, 'none'],
       'while the pointer rests on the meter nothing is moved, so its figures close when it leaves; the next pass moves the buttons');
   }

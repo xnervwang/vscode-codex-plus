@@ -28,7 +28,7 @@ const path = require('path');
 const { withAppServer } = require('./appserver');
 const hookSettings = require('./hook-settings');
 
-const MARKETPLACE = 'codex-extras';
+const MARKETPLACE = 'codex-plus';
 const PLUGIN = 'agent-work-plan';
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 /* Codex names a plugin's data directory <plugin>-<marketplace>; the hooks fall back to the same name (plan_path.py). */
@@ -43,7 +43,7 @@ const cacheDir = (home) => path.join(home, 'plugins', 'cache', MARKETPLACE, PLUG
 const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(source, PLUGIN, '.codex-plugin', 'plugin.json'), 'utf8')).version;
 /* In the plugin's own directory, which is what Codex copies into its cache; a dot file at that level (.mcp.json) is
    copied like the rest. */
-const DIGEST_FILE = '.codex-extras-digest';
+const DIGEST_FILE = '.codex-plus-digest';
 
 /** Whether some version of the plugin is in Codex's cache, and which. */
 function installedVersions(home) {

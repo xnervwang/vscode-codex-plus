@@ -31,8 +31,8 @@
  *     marked out. Those three write into Codex's own tree; everything else this script draws sits in a strip of its
  *     own alongside.
  *
- * Messages to the host are of type "codex-extras", which the patched host hands to this extension; messages from it
- * are of types starting "codex-extras-", which Codex's page ignores.
+ * Messages to the host are of type "codex-plus", which the patched host hands to this extension; messages from it
+ * are of types starting "codex-plus-", which Codex's page ignores.
  */
 (function () {
   'use strict';
@@ -42,7 +42,7 @@
      through this, so whichever asks first creates it and the other gets the same one. */
   var api = null;
   globalThis.acquireVsCodeApi = function () { if (!api) api = orig(); return api; };
-  var post = function (m) { try { globalThis.acquireVsCodeApi().postMessage(Object.assign({ type: 'codex-extras' }, m)); } catch (e) { /* lost */ } };
+  var post = function (m) { try { globalThis.acquireVsCodeApi().postMessage(Object.assign({ type: 'codex-plus' }, m)); } catch (e) { /* lost */ } };
 
   try { post({ kind: 'tz', timeZone: String(Intl.DateTimeFormat().resolvedOptions().timeZone || '') }); } catch (e) { /* none */ }
   /* A page drawn in a window reports in at least once a minute, a page in a background tab too (Codex keeps those
@@ -51,7 +51,7 @@
   var ALIVE_MS = 30000;
   try { setInterval(function () { post({ kind: 'alive' }); }, ALIVE_MS); } catch (e) { /* none */ }
 
-  var MARK = 'data-codex-extras';
+  var MARK = 'data-codex-plus';
   /* agentPlusKit comes from Agent Plus's shared page code, put in front of this script (src/webview-inject.js). */
   var kit = agentPlusKit;
 
@@ -121,7 +121,7 @@
    * read. Checked on the approval watcher's pass, which already sees the composer change, and on the marks' pass. Only a
    * class goes on Codex's element.
    */
-  var LOW_CLASS = 'codex-extras-ctx-low', LOW_AT = 80;
+  var LOW_CLASS = 'codex-plus-ctx-low', LOW_AT = 80;
   var COMPOSER_SEL = '[data-codex-composer-root],[data-codex-composer]', METER_SEL = 'span[role="img"][aria-label]';
   var meter = { found: false, percent: null, low: false, ours: false, oursPercent: null };
   function markLowContext() {
@@ -148,7 +148,7 @@
    * switch off, or with no box recognised, nothing is drawn.
    *
    * The information comes from the host. Clicking a value sends back only its position in the list, and the host copies
-   * it from its own copy, so no text leaves the page. The meter draws the usage the host sends (codex-extras-usage),
+   * it from its own copy, so no text leaves the page. The meter draws the usage the host sends (codex-plus-usage),
    * and a click on it asks the host to compact the conversation, sending nothing but an id.
    */
   /* Font declarations for the boxes this script draws: a fixed size, and the font family inherited from Codex's page.
@@ -191,7 +191,7 @@
     return icon([{ tag: 'ellipse', attrs: mix(SOLID, { cx: '6.2', cy: '12.1', rx: '2.5', ry: '1.85', transform: 'rotate(-20 6.2 12.1)' }) },
       { tag: 'path', attrs: mix(SOLID, { d: 'M7.9 1.8h1.4v10.4H7.9z' }) },
       { tag: 'path', attrs: mix(SOLID, { d: 'M9.3 1.8c.3 1.5 1.3 2.3 2.4 3.1 1.1.8 1.6 2 1.1 3.5-.2-1.3-.8-2.1-1.7-2.7-.6-.4-1.2-.8-1.8-1.3z' }) },
-      { tag: 'path', attrs: mix(LINE, { d: 'M1.5 8.5h13', 'data-codex-extras-mute': '' }) }]);
+      { tag: 'path', attrs: mix(LINE, { d: 'M1.5 8.5h13', 'data-codex-plus-mute': '' }) }]);
   };
   /* The ring as Codex draws its own meter: a faint track and the share in use as an arc from the top, in a 12-unit box. */
   var ringIcon = function () {
@@ -607,7 +607,7 @@
     }
     if (muteBtn) {
       var muted = view.chime === false;
-      var slash = one(muteBtn, '[data-codex-extras-mute]');
+      var slash = one(muteBtn, '[data-codex-plus-mute]');
       if (slash) { var vis = muted ? 'visible' : 'hidden'; if (slash.getAttribute('visibility') !== vis) slash.setAttribute('visibility', vis); }
       if (muteBtn.getAttribute(MARK + '-muted') !== (muted ? 'true' : 'false')) muteBtn.setAttribute(MARK + '-muted', muted ? 'true' : 'false');
       var dim = muted ? '0.4' : rowMode === 'bar' ? '0.75' : '';
@@ -625,12 +625,12 @@
   /*
    * The plan bar: one line just above the message box, saying where the conversation's work plan stands. Agent Plus's
    * shared fragment draws the bar. The host sends this page's conversation summary from src/plan-bars.js in a
-   * codex-extras-plan-bar message, and a click posts only the action: 'open' for the bar, with a row number for a
+   * codex-plus-plan-bar message, and a click posts only the action: 'open' for the bar, with a row number for a
    * "waiting for" link to a row in a hover list, 'answer' for its questions part, 'supervisor', with the lead's ids, for
    * its supervisor label, and 'conversation', with its ids, for a "waiting for" link to a conversation. That label and "to decide" follow the language of
    * the badge on a supervisor's message, but get VS Code's own Chinese display language (planLanguage below), since the
    * bar has words for Traditional Chinese too. placePlanBar sets that language on the bar at each pass, so a change of
-   * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next codex-extras-view
+   * codexPlus.supervisorBadgeLanguage or of VS Code's display language reaches it with the next codex-plus-view
    * message.
    *
    * Like the row below the box it is this script's own element on <body>, placed by measuring the box, since nothing of
@@ -704,7 +704,7 @@
   /*
    * The Agent map: a copy of Claude Code's dialog of that name and of the "N agents" pill that opens it, with Claude
    * Code Plus's timers added. It shows this conversation's own row, its sub-agents, the work it started that still
-   * runs, its wake-up and its goal, which the host sends (codex-extras-agent-map, src/agent-map.js) whenever they
+   * runs, its wake-up and its goal, which the host sends (codex-plus-agent-map, src/agent-map.js) whenever they
    * change. The pill sits in the row with the other controls whenever there is something to show. Its dot is green
    * while any of that work runs, red while a sub-agent waits for the user, and grey once it has all ended. The dialog
    * is built when it opens and removed when it closes. Each button posts one of the host's ACTIONS; Open also posts the
@@ -1188,7 +1188,7 @@
    * compaction marks and the line beside each reply do. Hiding it only adds a class to the node that holds Codex's
    * meter in the row, and the class is removed as soon as this script's meter is not drawn.
    */
-  var HIDE_CLASS = 'codex-extras-ctx-hidden', codexMeterHidden = false;
+  var HIDE_CLASS = 'codex-plus-ctx-hidden', codexMeterHidden = false;
   function codexMeter() {
     var boxes = all(document, COMPOSER_SEL);
     for (var b = 0; b < boxes.length; b++) {
@@ -1230,7 +1230,7 @@
    */
   var ctxBox = null, ctxOpenAt = 0, ctxShutAt = 0, ctxOverMeter = false, ctxOverBox = false;
   var CTX_OPEN_MS = 300, CTX_SHUT_MS = 200;
-  /* The work plan line from the host's last codex-extras-plan message. The host reads the rollout to build it, so the
+  /* The work plan line from the host's last codex-plus-plan message. The host reads the rollout to build it, so the
      page asks at most once every PLAN_ASK_MS, when the pointer reaches the meter. */
   var planText = '', planAskedAt = 0, PLAN_ASK_MS = 15000;
   function askPlan() {
@@ -1899,7 +1899,7 @@
    *
    * This is the only part of the script that works inside Codex's own tree. It adds two things there: a line of its
    * own above a message, and class names that one of its own rules then styles. Codex's nodes are only read, and
-   * everything this script adds carries data-codex-extras, so one query finds all of it again when a setting goes off.
+   * everything this script adds carries data-codex-plus, so one query finds all of it again when a setting goes off.
    *
    * Codex's elements are found by the data-* attributes it puts on them and never by class name, since its class names
    * are a build's output. Every attribute named in ATTR is checked by test/parts/60-page-features.js against a real
@@ -1935,7 +1935,7 @@
   var hears = function () { return view.hostHears !== false; };
   /* The patched page code reads this when it draws a user message (src/page-code.js); below 2 it keeps Codex's own
      count. */
-  var setFoldLines = function () { try { globalThis.codexExtrasFoldLines = view.foldLines; } catch (e) { /* none */ } };
+  var setFoldLines = function () { try { globalThis.codexPlusFoldLines = view.foldLines; } catch (e) { /* none */ } };
   setFoldLines();
   /* Each turn's model, effort and context as the host read them from the rollout, by turn id: { turnId: text }. They
      are placed by the turn id Codex puts on each turn (data-content-search-turn-key), never by position. */
@@ -1943,7 +1943,7 @@
   /* Each turn's times as the host read them from the rollout, keyed by the same turn id: { u: send times of the user's
      messages in the turn, r: times of its replies, d: its duration once it has ended }. */
   var hostTurnTimes = {};
-  var FIG_ATTR = 'data-codex-extras-figures';
+  var FIG_ATTR = 'data-codex-plus-figures';
   /* One time per user message of this conversation, in the order the rollout has them.
      Used only when there are exactly as many as the page shows - see stampAll. */
   var hostWhen = null;
@@ -1959,7 +1959,7 @@
    */
   var lastPass = { fromClock: 0, fromRollout: 0, unstamped: 0, hostTimes: 0, linedUp: false };
 
-  var INK_CLASS = 'codex-extras-user-ink', EDGE_CLASS = 'codex-extras-user-edge';
+  var INK_CLASS = 'codex-plus-user-ink', EDGE_CLASS = 'codex-plus-user-edge';
   var OWN_FILL = function (share) {
     return 'color-mix(in srgb,var(--vscode-charts-blue,#3794ff) ' + share + '%,var(--vscode-input-background))';
   };
@@ -2226,7 +2226,7 @@
     if (!el) {
       el = document.createElement('div');
       el.setAttribute(MARK, 'stamp');
-      el.setAttribute('class', 'codex-extras-stamp codex-extras-stamp-' + side);
+      el.setAttribute('class', 'codex-plus-stamp codex-plus-stamp-' + side);
       /* Codex reads a reply's own sent time out to a screen reader already; a second one would be read twice. */
       el.setAttribute('aria-hidden', 'true');
       if (host.firstChild) host.insertBefore(el, host.firstChild); else host.appendChild(el);
@@ -2382,7 +2382,7 @@
 
   /*
    * Other conversations a reply names, drawn as links (codexPlus.conversationLinks). The host sends every agent's
-   * conversations and the one this page shows (codex-extras-conversations); agentPlusKit finds the names and puts one
+   * conversations and the one this page shows (codex-plus-conversations); agentPlusKit finds the names and puts one
    * of this script's own elements in place of each. A click sends the host the conversation's agent and id, nothing
    * else.
    *
@@ -2539,7 +2539,7 @@
   }
 
   var sheet = null, sheetText = '';
-  var OWN_TIME_CLASS = 'codex-extras-own-time';
+  var OWN_TIME_CLASS = 'codex-plus-own-time';
   function dropSheet() {
     if (sheet) { try { sheet.remove(); } catch (e) { /* gone */ } }
     sheet = null; sheetText = '';
@@ -2548,12 +2548,12 @@
   /* One stylesheet of this script's own for everything it shows. Stamps copy Claude Code Plus's: the editor's
      monospace font, 0.8em, and the message's text colour at 60% opacity. */
   function restyle() {
-    var css = '.codex-extras-stamp{font-family:var(--vscode-editor-font-family,monospace);font-size:.8em;font-weight:normal;'
+    var css = '.codex-plus-stamp{font-family:var(--vscode-editor-font-family,monospace);font-size:.8em;font-weight:normal;'
       + 'font-style:normal;opacity:.6;line-height:1.4;white-space:normal;overflow-wrap:anywhere;user-select:none;pointer-events:none;}'
-      + '.codex-extras-stamp-user{text-align:end;}'
+      + '.codex-plus-stamp-user{text-align:end;}'
       /* Keeps a reply's time line from reaching into the buttons under the message above. */
-      + '.codex-extras-stamp-assistant{width:fit-content;max-width:100%;}'
-      + '.codex-extras-stamp[' + FIG_ATTR + ']::after{content:attr(' + FIG_ATTR + ');}';
+      + '.codex-plus-stamp-assistant{width:fit-content;max-width:100%;}'
+      + '.codex-plus-stamp[' + FIG_ATTR + ']::after{content:attr(' + FIG_ATTR + ');}';
     if (view.userColor && SAFE_COLOR.test(view.userColor)) {
       css += '.' + INK_CLASS + ',.' + INK_CLASS + ' *{color:' + view.userColor + ' !important;}';
     }
@@ -2588,7 +2588,7 @@
     if (convos.on) css += LINK_SEL + '{color:var(--vscode-textLink-foreground,#4493f8);cursor:pointer;}' + LINK_SEL + ':hover{text-decoration:underline;}';
     css += NAV_CSS;
     if (gutter) {
-      css += '.codex-extras-rail{right:' + gutter + 'px;}.codex-extras-panel{right:' + (RAIL_W + 2 + gutter) + 'px;'
+      css += '.codex-plus-rail{right:' + gutter + 'px;}.codex-plus-panel{right:' + (RAIL_W + 2 + gutter) + 'px;'
         + 'width:min(' + PANEL_W + 'px,calc(100vw - ' + (RAIL_W + 14 + gutter) + 'px));}';
     }
     if (!sheet || !sheet.isConnected) {
@@ -2603,44 +2603,44 @@
   /* Sized as Claude Code Plus sizes its own rail, so the two read as one control. Codex's stylesheet makes every
      element border-box and Claude Code's page does not, so the buttons say content-box: otherwise each comes out a
      pixel narrower and two shorter here, the border taken out of the size instead of added to it. */
-  var NAV_CSS = '.codex-extras-rail{position:fixed;right:0;top:0;z-index:' + Z_RAIL + ';'
+  var NAV_CSS = '.codex-plus-rail{position:fixed;right:0;top:0;z-index:' + Z_RAIL + ';'
     + 'display:flex;flex-direction:column;align-items:flex-end;}'
-    + '.codex-extras-rail-btn{box-sizing:content-box;width:' + RAIL_W + 'px;height:24px;display:flex;align-items:center;'
+    + '.codex-plus-rail-btn{box-sizing:content-box;width:' + RAIL_W + 'px;height:24px;display:flex;align-items:center;'
     + 'justify-content:center;cursor:pointer;user-select:none;font-size:13px;border-radius:3px 0 0 3px;'
     + 'background-color:var(--vscode-editorWidget-background,#282828);'
     + 'border:1px solid var(--vscode-widget-border,rgba(255,255,255,.14));border-right:none;'
     + 'color:var(--vscode-textLink-activeForeground,var(--vscode-focusBorder,#4493f8));}'
-    + '.codex-extras-rail-handle{height:60px;font-size:18px;border-radius:4px 0 0 4px;}'
+    + '.codex-plus-rail-handle{height:60px;font-size:18px;border-radius:4px 0 0 4px;}'
     /* The hover colour is a tint over the button's own colour, so the button stays opaque while it shows. */
-    + '.codex-extras-rail-btn:hover{background-image:linear-gradient(var(--vscode-toolbar-hoverBackground,rgba(255,255,255,.12)),'
+    + '.codex-plus-rail-btn:hover{background-image:linear-gradient(var(--vscode-toolbar-hoverBackground,rgba(255,255,255,.12)),'
     + 'var(--vscode-toolbar-hoverBackground,rgba(255,255,255,.12)));}'
     /* Codex's sidebar loads this script too, and there the window is a few hundred pixels wide: the list is as wide as
        it fits rather than as wide as it would like, or in the sidebar it would reach past both edges. */
-    + '.codex-extras-panel{position:fixed;right:' + (RAIL_W + 2) + 'px;top:8px;'
+    + '.codex-plus-panel{position:fixed;right:' + (RAIL_W + 2) + 'px;top:8px;'
     + 'width:min(' + PANEL_W + 'px,calc(100vw - ' + (RAIL_W + 14) + 'px));'
     + 'max-height:calc(100vh - 16px);overflow-y:auto;z-index:' + Z_PANEL + ';display:none;'
     + 'padding:5px 0;border-radius:5px;box-sizing:border-box;' + pageFont(11)
     + 'line-height:1.4;background:var(--vscode-editorWidget-background,rgba(35,35,35,.98));'
     + 'border:1px solid var(--vscode-widget-border,rgba(255,255,255,.14));box-shadow:0 4px 14px rgba(0,0,0,.45);}'
-    + '.codex-extras-panel-head{position:sticky;top:0;z-index:1;padding:3px 8px 6px 8px;'
+    + '.codex-plus-panel-head{position:sticky;top:0;z-index:1;padding:3px 8px 6px 8px;'
     + 'background:var(--vscode-editorWidget-background,rgba(35,35,35,.98));}'
-    + '.codex-extras-filter{width:100%;margin:0;padding:3px 6px;box-sizing:border-box;font-size:11px;border-radius:3px;'
+    + '.codex-plus-filter{width:100%;margin:0;padding:3px 6px;box-sizing:border-box;font-size:11px;border-radius:3px;'
     + 'outline:none;background:var(--vscode-input-background,rgba(0,0,0,.3));'
     + 'color:var(--vscode-input-foreground,#ddd);border:1px solid var(--vscode-input-border,rgba(255,255,255,.16));}'
-    + '.codex-extras-row{padding:4px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+    + '.codex-plus-row{padding:4px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
     + 'color:var(--vscode-foreground,#ccc);}'
-    + '.codex-extras-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08));}'
-    + '.codex-extras-rule{display:flex;align-items:center;gap:6px;padding:4px 10px;opacity:.6;cursor:pointer;font-size:10px;}'
-    + '.codex-extras-rule:hover{opacity:.9;}'
-    + '.codex-extras-rule-line{flex:1 1 auto;height:1px;background:var(--vscode-widget-border,rgba(255,255,255,.22));}'
+    + '.codex-plus-row:hover{background:var(--vscode-list-hoverBackground,rgba(255,255,255,.08));}'
+    + '.codex-plus-rule{display:flex;align-items:center;gap:6px;padding:4px 10px;opacity:.6;cursor:pointer;font-size:10px;}'
+    + '.codex-plus-rule:hover{opacity:.9;}'
+    + '.codex-plus-rule-line{flex:1 1 auto;height:1px;background:var(--vscode-widget-border,rgba(255,255,255,.22));}'
     /* The Agent map's pill, its rows and its buttons, hovered as Claude Code's are. */
-    + '[data-codex-extras="agents"]:hover{background:color-mix(in srgb,var(--vscode-foreground,#ccc) 18%,transparent) !important;}'
-    + '[data-codex-extras="map-agent"]:hover,summary[data-codex-extras-card]:hover{background-color:var(--vscode-list-hoverBackground,rgba(255,255,255,.08)) !important;}'
-    + 'summary[data-codex-extras-card]::-webkit-details-marker{display:none;}'
-    + 'details[open]>summary [data-codex-extras-more]{transform:rotate(90deg);}'
-    + '[data-codex-extras="map-close"]:hover,[data-codex-extras="map-act"]:hover{background:var(--vscode-toolbar-hoverBackground,rgba(255,255,255,.12)) !important;}'
+    + '[data-codex-plus="agents"]:hover{background:color-mix(in srgb,var(--vscode-foreground,#ccc) 18%,transparent) !important;}'
+    + '[data-codex-plus="map-agent"]:hover,summary[data-codex-plus-card]:hover{background-color:var(--vscode-list-hoverBackground,rgba(255,255,255,.08)) !important;}'
+    + 'summary[data-codex-plus-card]::-webkit-details-marker{display:none;}'
+    + 'details[open]>summary [data-codex-plus-more]{transform:rotate(90deg);}'
+    + '[data-codex-plus="map-close"]:hover,[data-codex-plus="map-act"]:hover{background:var(--vscode-toolbar-hoverBackground,rgba(255,255,255,.12)) !important;}'
     /* Claude Code's dialog border while the dialog holds the focus: the active input border at 65%. */
-    + '[data-codex-extras="map-dialog"]:focus-within{border-color:color-mix(in srgb,var(--vscode-inputOption-activeBorder,#2488db) 65%,transparent) !important;}';
+    + '[data-codex-plus="map-dialog"]:focus-within{border-color:color-mix(in srgb,var(--vscode-inputOption-activeBorder,#2488db) 65%,transparent) !important;}';
 
   /* ── the list of your own messages, and stepping between them ── */
   var nav = null, railBox = null, panel = null, rowsBox = null, filter = null, chevron = null;
@@ -2824,7 +2824,7 @@
 
   function railButton(label, cls, onClick) {
     var b = document.createElement('div');
-    b.setAttribute('class', 'codex-extras-rail-btn' + (cls ? ' ' + cls : ''));
+    b.setAttribute('class', 'codex-plus-rail-btn' + (cls ? ' ' + cls : ''));
     b.setAttribute(MARK, 'nav-button');
     labelled(b, label);
     b.addEventListener('click', function (ev) { try { ev.stopPropagation(); } catch (e) { /* none */ } onClick(); });
@@ -2901,14 +2901,14 @@
     nav.setAttribute(MARK, 'nav');
 
     railBox = document.createElement('div');
-    railBox.setAttribute('class', 'codex-extras-rail');
+    railBox.setAttribute('class', 'codex-plus-rail');
     var top = railButton('Top of the conversation', '', function () { toEdge(false); });
     top.appendChild(edgeIcon(false));
     railBox.appendChild(top);
     var up = railButton('Previous message', '', function () { step(-1); });
     up.textContent = String.fromCharCode(9652);
     railBox.appendChild(up);
-    chevron = railButton('Your messages in this conversation - click one to jump to it', 'codex-extras-rail-handle',
+    chevron = railButton('Your messages in this conversation - click one to jump to it', 'codex-plus-rail-handle',
       function () { if (panelOpen()) closeList(); else openList(); });
     chevron.textContent = SHUT;
     railBox.appendChild(chevron);
@@ -2921,13 +2921,13 @@
     nav.appendChild(railBox);
 
     panel = document.createElement('div');
-    panel.setAttribute('class', 'codex-extras-panel');
+    panel.setAttribute('class', 'codex-plus-panel');
     panel.setAttribute(MARK, 'nav-list');
     var head = document.createElement('div');
-    head.setAttribute('class', 'codex-extras-panel-head');
+    head.setAttribute('class', 'codex-plus-panel-head');
     filter = document.createElement('input');
     filter.setAttribute('type', 'text');
-    filter.setAttribute('class', 'codex-extras-filter');
+    filter.setAttribute('class', 'codex-plus-filter');
     filter.setAttribute('placeholder', 'Filter your messages');
     filter.addEventListener('input', applyFilter);
     head.appendChild(filter);
@@ -3009,7 +3009,7 @@
       placeRules(j);
       (function (node, text, when, sup) {
         var row = document.createElement('div');
-        row.setAttribute('class', 'codex-extras-row');
+        row.setAttribute('class', 'codex-plus-row');
         row.setAttribute(MARK, 'nav-row');
         /* tabular-nums on the time keeps every row's message starting at the same x. */
         if (when) {
@@ -3050,11 +3050,11 @@
   function addRule(rule) {
     var label = 'Context compacted' + (rule.at ? ' ' + clockOf({ ms: rule.at, secs: false }) : '');
     var d = document.createElement('div');
-    d.setAttribute('class', 'codex-extras-rule');
+    d.setAttribute('class', 'codex-plus-rule');
     d.setAttribute(MARK, 'nav-rule');
     d.addEventListener('mouseenter', function () { showTip(d, label); });
     d.addEventListener('mouseleave', hideTip);
-    var line = function () { var l = document.createElement('div'); l.setAttribute('class', 'codex-extras-rule-line'); return l; };
+    var line = function () { var l = document.createElement('div'); l.setAttribute('class', 'codex-plus-rule-line'); return l; };
     var t = document.createElement('span');
     t.textContent = label;
     d.appendChild(line()); d.appendChild(t); d.appendChild(line());
@@ -3267,7 +3267,7 @@
    * The notices from src/detached-ends.js and src/bg-ends.js, about work a conversation left running, go in as user
    * messages as well, and so do the supervisor notices that Claude Code Plus and OpenCode Agent Plus send.
    */
-  var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexExtrasHookWired';
+  var HOOK = MARK + '-hook', HOOK_UP = 16, HOOK_SHEET = 'hook-fold', HOOK_WIRED = '__codexPlusHookWired';
   var HOOK_LINE = MARK + '-hook-line';
   var OWN_NOTICE = /^(?:Codex Plus notice, not a message from the user:|Supervisor notice from |Steward notice from )/;
   function hookText(el) {
@@ -3363,7 +3363,7 @@
    * giving the paragraph no font size and its other children the size it had (BARE_CSS), unless the rest of the message
    * also has bare text.
    */
-  var MSG_BARE = 'codex-extras-msg-bare', MSG_SIZE = '--codex-extras-msg-size', SUP_HIDE = 'codex-extras-sup-line';
+  var MSG_BARE = 'codex-plus-msg-bare', MSG_SIZE = '--codex-plus-msg-size', SUP_HIDE = 'codex-plus-sup-line';
   var BARE_CSS = '.' + MSG_BARE + '{font-size:0 !important;}.' + MSG_BARE + '>:not(.' + SUP_HIDE + '){font-size:var(' + MSG_SIZE + ') !important;}';
 
   /*
@@ -3419,7 +3419,7 @@
    * A supervisor conversation passes the user's words on to this one, and its message starts with a line naming the
    * supervisor: Sent by the supervisor "<title>" (<key>) for the user:, the key being a Claude Code conversation's
    * session id or another agent's <sourceId>:<sessionId> (Agent Plus's src/supervisor-line.js, here
-   * codexExtrasSupervisorLine, parses the line). The line stays in the message, which is what the model reads. On the
+   * codexPlusSupervisorLine, parses the line). The line stays in the message, which is what the model reads. On the
    * page the line is hidden, and a badge at the top of the bubble, just below the message's time, says who sent it,
    * with a link that opens the supervisor's conversation (the page posts kind 'openSupervisor' and the host asks Agent
    * Plus). The bubble gets a purple bar and tint in place of the bar of the user's own messages, and each sentence the
@@ -3436,11 +3436,11 @@
    * The badge is in Chinese or English, following codexPlus.supervisorBadgeLanguage; set to auto, it follows VS Code's
    * display language. The supervisor's title is shown as it stands: the one Agent Plus gives it (the host is asked with
    * kind 'supervisorAsk' and the supervisors' keys, formed as in supervisorOf below, and answers with
-   * codex-extras-supervisors), or else the line's.
+   * codex-plus-supervisors), or else the line's.
    */
   var SUP_NOTE = /[（(](?:主管的安排|主管查到的|the supervisor['’]s arrangement|what the supervisor found)[)）]/gi;
-  var SUP_CLASS = 'codex-extras-sup', SUP_NOTE_LINE = 'codex-extras-sup-note-line';
-  var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-extras-sup-note';
+  var SUP_CLASS = 'codex-plus-sup', SUP_NOTE_LINE = 'codex-plus-sup-note-line';
+  var SUP_BADGE = 'sup-badge', SUP_PART = MARK + '-sup', SUP_SHEET = 'sup-style', SUP_HIGHLIGHT = 'codex-plus-sup-note';
   var SUP_NARROW_PX = 560;
   var SUP_WORDS = {
     zh: { badge: function (t) { return t ? '主管「' + t + '」的指示' : '主管的指示'; },
@@ -3493,8 +3493,8 @@
      <sourceId>:<sessionId> as the line gives them, claude-code:<session id> for a Claude Code supervisor, which the
      host is asked about and gives the titles by. */
   function supervisorOf(bubble) {
-    if (typeof codexExtrasSupervisorLine === 'undefined') return null;
-    var line = firstLineOf(bubble, function (head) { return codexExtrasSupervisorLine.parse(head); });
+    if (typeof codexPlusSupervisorLine === 'undefined') return null;
+    var line = firstLineOf(bubble, function (head) { return codexPlusSupervisorLine.parse(head); });
     if (!line) return null;
     var g = line.got;
     return { title: g.title || '', id: g.sourceId + ':' + g.sessionId, sourceId: g.sourceId, sessionId: g.sessionId,
@@ -3672,17 +3672,17 @@
    * ── A message from another conversation ──
    *
    * A message from another conversation arrives as a user message whose first line names the sender (Agent Plus's
-   * src/message-line.js, here codexExtrasMessageLine). The script hides that line, as it hides a supervisor's, and
+   * src/message-line.js, here codexPlusMessageLine). The script hides that line, as it hides a supervisor's, and
    * puts a label naming the sender at the top of the bubble in its place; clicking the name opens that conversation
    * (the page posts kind 'openConversation'). The bubble gets a grey ground and a bar down its leading edge in the
    * sender's title colour, or grey for one without. When a supervisor of this conversation sends a message under its
    * own name rather than for the user, the bubble gets the supervisor's purple bar and a label saying it is not the
    * user's. The page asks the host with kind 'messageAsk' and the senders' keys; the host answers with
-   * codex-extras-message-senders: each one's title, title colour and whether it supervises this conversation. Until it
+   * codex-plus-message-senders: each one's title, title colour and whether it supervises this conversation. Until it
    * answers, the label uses the title in the first line. The label's language follows the supervisor badge's.
    */
-  var MSG_CLASS = 'codex-extras-msg', MSG_SUP_CLASS = 'codex-extras-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
-  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-extras-msg-bar';
+  var MSG_CLASS = 'codex-plus-msg', MSG_SUP_CLASS = 'codex-plus-msg-sup', MSG_LABEL = 'msg-label', MSG_PART = MARK + '-msg';
+  var MSG_SHEET = 'msg-style', MSG_BAR = '--codex-plus-msg-bar';
   var MSG_WORDS = {
     zh: { peer: ['来自 ', ' 的消息'], sup: ['主管 ', ' 发来的消息 · 不是你的话'], tip: '打开这个对话' },
     en: { peer: ['Message from ', ''], sup: ['Message from supervisor ', ' · not from you'], tip: 'Open this conversation' },
@@ -3704,8 +3704,8 @@
 
   /* The sender named in a bubble's first line and that line (firstLineOf), or null if it has no such line. */
   function messageOf(bubble) {
-    if (!bubble || typeof codexExtrasMessageLine === 'undefined') return null;
-    var line = firstLineOf(bubble, function (head) { return codexExtrasMessageLine.parse(head); });
+    if (!bubble || typeof codexPlusMessageLine === 'undefined') return null;
+    var line = firstLineOf(bubble, function (head) { return codexPlusMessageLine.parse(head); });
     if (!line) return null;
     var m = line.got;
     return { key: m.key, sourceId: m.sourceId, sessionId: m.sessionId, title: m.title, hide: line.hide, br: line.br, bare: line.bare };
@@ -3921,7 +3921,7 @@
    * one command copies out.
    *
    * Two sources, and the difference matters when they disagree. What Codex drew is counted by querying Codex's own
-   * data-* attributes, and what this script drew by querying its own `data-codex-extras` marks - so a count of turns
+   * data-* attributes, and what this script drew by querying its own `data-codex-plus` marks - so a count of turns
    * with no stamps against them says the anchors were found and the times were not, which is a different fault from
    * finding no turns at all. The one thing neither query can answer is which source a user-side time came from, since
    * both render the same stamp; that comes from `lastPass`, recorded where the choice is made.
@@ -3937,8 +3937,8 @@
     refresh();
     var list = entries();
     var turns = all(scrollerEl(), SEL.turn);
-    var userStamps = all(document, '.codex-extras-stamp-user');
-    var assistantStamps = all(document, '.codex-extras-stamp-assistant').filter(function (el) { return !!el.textContent; });
+    var userStamps = all(document, '.codex-plus-stamp-user');
+    var assistantStamps = all(document, '.codex-plus-stamp-assistant').filter(function (el) { return !!el.textContent; });
     var users = 0, assistants = 0;
     for (var i = 0; i < (list || []).length; i++) { if (list[i].kind === 'user') users++; else assistants++; }
     var card = null;
@@ -4058,31 +4058,31 @@
 
   globalThis.addEventListener('message', function (e) {
     var m = e && e.data;
-    if (!m || typeof m.type !== 'string' || m.type.indexOf('codex-extras-') !== 0) return;
-    if (m.type === 'codex-extras-chime') chime(m.kind);
-    else if (m.type === 'codex-extras-answer' && typeof m.text === 'string' && m.id) takeAnswer(m);
-    else if (m.type === 'codex-extras-prefill' && typeof m.text === 'string' && m.id) takePrefill(m);
-    else if (m.type === 'codex-extras-info') showInfo(m);
-    else if (m.type === 'codex-extras-plan') tookPlan(m);
-    else if (m.type === 'codex-extras-usage') { usage = usageFrom(m.usage); if (document.body) placeBar(); drawOwnUsage(); }
-    else if (m.type === 'codex-extras-agent-map') {
+    if (!m || typeof m.type !== 'string' || m.type.indexOf('codex-plus-') !== 0) return;
+    if (m.type === 'codex-plus-chime') chime(m.kind);
+    else if (m.type === 'codex-plus-answer' && typeof m.text === 'string' && m.id) takeAnswer(m);
+    else if (m.type === 'codex-plus-prefill' && typeof m.text === 'string' && m.id) takePrefill(m);
+    else if (m.type === 'codex-plus-info') showInfo(m);
+    else if (m.type === 'codex-plus-plan') tookPlan(m);
+    else if (m.type === 'codex-plus-usage') { usage = usageFrom(m.usage); if (document.body) placeBar(); drawOwnUsage(); }
+    else if (m.type === 'codex-plus-agent-map') {
       agentMap = m.shown === true && Array.isArray(m.wakeups) && Array.isArray(m.agents) ? m : null;
       if (agentMap) drawMap(); else closeMap();
       if (document.body) placeBar();
     }
-    else if (m.type === 'codex-extras-compacted') compacted(m);
-    else if (m.type === 'codex-extras-plan-bar') {
+    else if (m.type === 'codex-plus-compacted') compacted(m);
+    else if (m.type === 'codex-plus-plan-bar') {
       planBarMsg = { on: m.on === true, summary: m.on === true && m.summary && typeof m.summary === 'object' ? m.summary : null };
       if (document.body) placeBar();
     }
-    else if (m.type === 'codex-extras-sample') {
+    else if (m.type === 'codex-plus-sample') {
       var reply = { kind: 'sample', id: m.id };
       try {
         var s = sample();
         if (s.error) reply.error = s.error; else reply.sample = s;
       } catch (err) { reply.error = 'sampling the layout failed: ' + String((err && err.name) || 'Error'); }
       post(reply);
-    } else if (m.type === 'codex-extras-selfcheck') {
+    } else if (m.type === 'codex-plus-selfcheck') {
       var answer = { kind: 'selfcheck', id: m.id };
       try {
         var r = selfCheck();
@@ -4090,12 +4090,12 @@
         /* The error's name and never its message: a message can quote a selector or a node's text. */
       } catch (err2) { answer.error = 'the self-check failed: ' + String((err2 && err2.name) || 'Error'); }
       post(answer);
-    } else if (m.type === 'codex-extras-figures') {
+    } else if (m.type === 'codex-plus-figures') {
       figures = m;
       if (timer) { clearInterval(timer); timer = null; }
       if (m.tool) timer = setInterval(draw, 1000);
       if (document.body) draw(); else document.addEventListener('DOMContentLoaded', draw);
-    } else if (m.type === 'codex-extras-view') {
+    } else if (m.type === 'codex-plus-view') {
       var wasOn = view.chime !== false;
       view = { timestamps: m.timestamps !== false, navigation: m.navigation !== false,
         userColor: typeof m.userColor === 'string' ? m.userColor : '', userEdge: m.userEdge !== false,
@@ -4111,13 +4111,13 @@
       if (!anythingOn() && view.buttons === false) showWarn(false);
       ready();
       placeBar();
-    } else if (m.type === 'codex-extras-supervisors') {
+    } else if (m.type === 'codex-plus-supervisors') {
       supTitles = {};
       if (m.titles && typeof m.titles === 'object') {
         Object.keys(m.titles).forEach(function (k) { if (typeof m.titles[k] === 'string') supTitles[String(k)] = m.titles[k].slice(0, 200); });
       }
       ready();
-    } else if (m.type === 'codex-extras-message-senders') {
+    } else if (m.type === 'codex-plus-message-senders') {
       msgSenders = {};
       if (m.senders && typeof m.senders === 'object') {
         Object.keys(m.senders).forEach(function (k) {
@@ -4128,7 +4128,7 @@
         });
       }
       ready();
-    } else if (m.type === 'codex-extras-conversations') {
+    } else if (m.type === 'codex-plus-conversations') {
       var self = m.self && typeof m.self === 'object' ? m.self : {};
       convos.on = m.on === true && Array.isArray(m.list);
       convos.version++;
@@ -4137,7 +4137,7 @@
       /* Drawn again from the new list, so a link to a conversation gone or renamed does not stay. */
       unlinkAll();
       ready();
-    } else if (m.type === 'codex-extras-user-times') {
+    } else if (m.type === 'codex-plus-user-times') {
       hostWhen = Array.isArray(m.times)
         ? m.times.filter(function (n) { return typeof n === 'number' && isFinite(n); })
         : null;

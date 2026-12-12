@@ -141,14 +141,14 @@ function pageUnder(root, dom) {
     posted,
     send(message) { listeners.message({ data: message }); },
     view(over = {}) {
-      this.send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
+      this.send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over));
     },
-    times(list) { this.send({ type: 'codex-extras-user-times', times: list }); },
-    figures(over = {}) { this.send(Object.assign({ type: 'codex-extras-figures', text: '' }, over)); },
+    times(list) { this.send({ type: 'codex-plus-user-times', times: list }); },
+    figures(over = {}) { this.send(Object.assign({ type: 'codex-plus-figures', text: '' }, over)); },
     /** One self-check, as the host asks for it, and the reply to that request alone. */
     ask() {
       const id = `check-${++n}`;
-      this.send({ type: 'codex-extras-selfcheck', id });
+      this.send({ type: 'codex-plus-selfcheck', id });
       return posted.filter((m) => m.kind === 'selfcheck' && m.id === id)[0];
     },
   };
@@ -165,8 +165,8 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const first = page.ask();
   if (!first) { bad('the page script sent no reply to a self-check request'); return; }
   eq([first.type, first.kind, first.id, !!first.report, first.error],
-    ['codex-extras', 'selfcheck', 'check-1', true, undefined],
-    'a self-check request is answered once, as a codex-extras message of kind selfcheck');
+    ['codex-plus', 'selfcheck', 'check-1', true, undefined],
+    'a self-check request is answered once, as a codex-plus message of kind selfcheck');
 
   const r = first.report;
   eq(r.script.version, pkg.version,
@@ -232,7 +232,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   };
   /* Everything the reply may hold: the message's own envelope, the version, the words for a time's source, and the
      selectors - which are constants of the script, already in its source, and the reason the reply is useful at all. */
-  const ALLOWED = new Set(['codex-extras', 'selfcheck', 'check-1', pkg.version, 'clock', 'rollout', 'both', 'none', 'zh', 'en',
+  const ALLOWED = new Set(['codex-plus', 'selfcheck', 'check-1', pkg.version, 'clock', 'rollout', 'both', 'none', 'zh', 'en',
     '[data-app-action-timeline-scroll]', '[data-request-input-activity-root]', 'body',
     '[data-codex-approval-surface]:not([data-app-shell-active-page="false"] *)']);
   eq([...new Set(strings(first))].filter((s) => !ALLOWED.has(s)), [],
@@ -243,7 +243,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     `and none of the ${searchable.length} planted strings long enough for a hit to mean anything is in it`);
   /* The stamps the script wrote are a time rendered in the user's own zone, a different string from the clock it read,
      so a check of the planted strings alone would miss them. */
-  const stamps = dom.document.root.querySelectorAll('[data-codex-extras="stamp"]').map((s) => s.textContent).filter(Boolean);
+  const stamps = dom.document.root.querySelectorAll('[data-codex-plus="stamp"]').map((s) => s.textContent).filter(Boolean);
   eq([stamps.length > 0, stamps.filter((t) => whole.includes(t))], [true, []],
     'nor is any of the times it rendered itself, which it made rather than found');
   eq(/\d{1,2}:\d{2}/.test(whole), false, 'the reply holds nothing shaped like a time at all');
@@ -346,14 +346,14 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   eq(told().length, 1, 'once the miss has held for five seconds the host is told');
   eq([told()[0].turns > 0, told()[0].scroller], [true, true], 'with how many turns were on the page, and that the scroller itself was found');
   /* And the page says it too, as Claude Code Plus does: a yellow "!" at the top right that explains itself on hover. */
-  const warnOf = (dom) => dom.document.root.querySelectorAll('[data-codex-extras="warn"]')[0] || null;
+  const warnOf = (dom) => dom.document.root.querySelectorAll('[data-codex-plus="warn"]')[0] || null;
   const warn = warnOf(moved);
   eq([!!warn, warn && warn.textContent, /width:16px/.test((warn && warn.style.cssText) || ''), /Show Status/.test((warn && warn.getAttribute('aria-label')) || '')],
     [true, '!', true, true], 'the page shows a 16 px "!" that says what went wrong and where to read more');
   clockMs += 60000;
   movedPage.view(); movedPage.view();
   eq(told().length, 1, 'and only once while it stays that way');
-  eq([...new Set(strings(told()[0]))].filter((x) => !['codex-extras', 'anchorsMissing', pkg.version].includes(x)), [],
+  eq([...new Set(strings(told()[0]))].filter((x) => !['codex-plus', 'anchorsMissing', pkg.version].includes(x)), [],
     'every string in that message is one of the script\'s own constants');
   eq(searchable.filter((p) => JSON.stringify(told()).includes(p.text)).map((p) => p.text), [],
     'and none of the page\'s planted text is in it');
@@ -362,7 +362,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   for (let i = 0; i < 4; i++) page.view();
   eq(page.posted.filter((m) => m.kind === 'anchorsMissing').length, 0,
     'the real sample, whose messages are all recognised, never says it');
-  eq(page.posted.length && dom.document.root.querySelectorAll('[data-codex-extras="warn"]').length, 0, 'and never shows the "!"');
+  eq(page.posted.length && dom.document.root.querySelectorAll('[data-codex-plus="warn"]').length, 0, 'and never shows the "!"');
 
   /*
    * ── a page Codex draws with no message box on purpose ──
@@ -436,17 +436,17 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     p.view();
     const turnsSent = {};
     keyed.slice(1).forEach((el, i) => { turnsSent[el.getAttribute('data-content-search-turn-key')] = `ctx ${10 + i}% · gpt-test high`; });
-    p.send({ type: 'codex-extras-user-times', times: null, compactions: [], turns: turnsSent });
+    p.send({ type: 'codex-plus-user-times', times: null, compactions: [], turns: turnsSent });
     const rf = p.ask().report.replyFigures;
     eq([keyed.length > 1, rf.turnsKeyed, rf.matched, rf.drawn, rf.fromHost], [true, keyed.length, keyed.length - 1, keyed.length - 1, keyed.length - 1],
       'every turn on the page has an id, all but the one the host sent nothing for line up, and each of those is drawn once');
-    const drawn = d.document.root.querySelectorAll('[data-codex-extras-figures]');
-    eq([drawn.length, drawn.every((el) => /^ {2}ctx\u00a0\d+%\u00a0\u00b7 gpt-\u2060test\u00a0high$/.test(el.getAttribute('data-codex-extras-figures')))],
+    const drawn = d.document.root.querySelectorAll('[data-codex-plus-figures]');
+    eq([drawn.length, drawn.every((el) => /^ {2}ctx\u00a0\d+%\u00a0\u00b7 gpt-\u2060test\u00a0high$/.test(el.getAttribute('data-codex-plus-figures')))],
       [keyed.length - 1, true], 'the line follows the time on the stamp, which keeps the time as its only text');
     const firstTurn = d.document.root.querySelectorAll('[data-turn-key]')[0];
-    eq(firstTurn.querySelectorAll('[data-codex-extras-figures]').length, 0, 'and the turn the host knew nothing about has none');
+    eq(firstTurn.querySelectorAll('[data-codex-plus-figures]').length, 0, 'and the turn the host knew nothing about has none');
     p.view({ replyFigures: false });
-    eq([d.document.root.querySelectorAll('[data-codex-extras-figures]').length, p.ask().report.replyFigures.drawn], [0, 0],
+    eq([d.document.root.querySelectorAll('[data-codex-plus-figures]').length, p.ask().report.replyFigures.drawn], [0, 0],
       'with the setting off none is drawn');
   }
 
@@ -458,7 +458,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
     const p = pageUnder(root, d);
     p.view(over);
     const r = p.ask().report;
-    return { r, outlined: d.document.root.querySelectorAll('.codex-extras-ctx-low').length };
+    return { r, outlined: d.document.root.querySelectorAll('.codex-plus-ctx-low').length };
   };
   const high = meterPage('Context usage: 87%');
   eq([high.r.context.meterFound, high.r.context.percentUsed, high.r.context.outlined, high.outlined], [true, 87, true, 1],
@@ -508,24 +508,24 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const provider = { postMessageToWebview: (w, m) => sent.push(m) };
   const panel = { webview: {}, active: false, reveal() {}, onDidDispose() {}, iconPath: null };
   patching.installHooks();
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   eq(/in front/.test((await patching.selfCheckPage()).error || ''), true,
     'with the patch but no Codex tab in front it says to bring one forward, rather than checking the wrong page');
-  globalThis.__codexExtrasMessage(panel.webview, told()[0], provider);
+  globalThis.__codexPlusMessage(panel.webview, told()[0], provider);
   eq(patching.statusLines().filter((l) => /showed \d+ turns and the page script recognised none of the messages in them[,:]/.test(l)).length, 1,
     'the host keeps what such a page told it, and Show Status says it in one line naming the command that finds which part moved');
   panel.active = true;
   const wanted = patching.selfCheckPage();
   const request = sent[sent.length - 1];
-  eq([request.type, typeof request.id], ['codex-extras-selfcheck', 'string'], 'the request goes to the panel in front, with a nonce');
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'selfcheck', id: request.id, report: r }, provider);
+  eq([request.type, typeof request.id], ['codex-plus-selfcheck', 'string'], 'the request goes to the panel in front, with a nonce');
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'selfcheck', id: request.id, report: r }, provider);
   eq((await wanted).report.codex.turns, r.codex.turns, 'and the page\'s answer to that nonce is what comes back');
   const stale = patching.selfCheckPage({ timeoutMs: 60 });
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'selfcheck', id: 'the-nonce-of-an-older-request', report: r }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'selfcheck', id: 'the-nonce-of-an-older-request', report: r }, provider);
   eq(/did not answer/.test((await stale).error || ''), true,
     'an answer carrying another request\'s nonce is dropped, and that request times out');
   const refused = patching.selfCheckPage({ timeoutMs: 2000 });
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'selfcheck', id: sent[sent.length - 1].id, error: 'the page has no body yet' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'selfcheck', id: sent[sent.length - 1].id, error: 'the page has no body yet' }, provider);
   eq((await refused).error, 'Codex\'s page could not finish its self-check: the page has no body yet',
     'and a page that could not run one says so in the same sentence as the reason');
   /*
@@ -534,7 +534,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
    */
   const codexDir = tmp('codex-of-this-window');
   fs.mkdirSync(path.join(codexDir, 'webview'), { recursive: true });
-  fs.writeFileSync(path.join(codexDir, 'webview', 'index.html'), '<!-- CODEX-EXTRAS-PAGE v1-0123456789ab -->\n<html></html>\n');
+  fs.writeFileSync(path.join(codexDir, 'webview', 'index.html'), '<!-- CODEX-PLUS-PAGE v1-0123456789ab -->\n<html></html>\n');
   control.state.extensions.set('openai.chatgpt', { extensionPath: codexDir, packageJSON: { version: '26.1021.22027' } });
   patching.activate({ subscriptions: [], globalStorageUri: vscode.Uri.file(tmp('gs')), globalState: fake.memento() }, {
     vscode, log: () => {}, settings: () => ({ patchCodex: 'off', chime: false, figures: false }),

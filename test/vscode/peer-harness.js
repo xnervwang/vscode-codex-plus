@@ -56,7 +56,7 @@ const { rolloutState } = require('../../src/codex-files');
 const { withoutMarks } = require('../../src/title-marks');
 
 const COMPOSER = '[data-codex-composer-root] [contenteditable="true"]';
-/* Codex's permissions button in the message box's toolbar, as src/page/codex-extras-page.js finds it. */
+/* Codex's permissions button in the message box's toolbar, as src/page/codex-plus-page.js finds it. */
 const PERMISSIONS = '[data-composer-navigation-target="permissions"]';
 const NAMESPACE = 'mcp__work_plan';
 const TOOL = 'message_conversation';
@@ -345,7 +345,7 @@ async function open(page, handle, title) {
   }, 60000, 500);
   if (!f) throw new Error(`open: "${NEW_TAB}" opened no new Codex page`);
   /* The page script puts its buttons in the message box's toolbar only where the patch is in effect. */
-  if (!await until(() => f.evaluate(() => !!document.querySelector('[data-codex-extras]')).catch(() => false), 15000, 500)) {
+  if (!await until(() => f.evaluate(() => !!document.querySelector('[data-codex-plus]')).catch(() => false), 15000, 500)) {
     throw new Error(`open: the new Codex page has none of Codex Plus's additions, so its patch is not in effect in this window (start(): ${handle.patched.said.join('; ')})`);
   }
   await sendFrom(page, f, title);
@@ -572,18 +572,18 @@ async function setInbound(handle, key, { mode } = {}) {
 async function lastReceived(page, handle, key) {
   const f = await pageOf(page, known(handle, key));
   /* A message from another conversation carries a label naming the sender. A message passed on by a supervisor for the
-     user carries a badge instead, whose part marked data-codex-extras-sup="full" has the supervisor's title. */
+     user carries a badge instead, whose part marked data-codex-plus-sup="full" has the supervisor's title. */
   const read = () => f.evaluate(() => {
-    const LABELS = '[data-codex-extras="msg-label"], [data-codex-extras="sup-badge"]';
-    const all = [...document.querySelectorAll('.codex-extras-msg, .codex-extras-sup')].filter((b) => b.querySelector(LABELS));
+    const LABELS = '[data-codex-plus="msg-label"], [data-codex-plus="sup-badge"]';
+    const all = [...document.querySelectorAll('.codex-plus-msg, .codex-plus-sup')].filter((b) => b.querySelector(LABELS));
     const b = all[all.length - 1];
     if (!b) return null;
-    const label = b.querySelector(LABELS), badge = label.getAttribute('data-codex-extras') === 'sup-badge';
-    const said = badge ? (label.querySelector('[data-codex-extras-sup="full"]') || label).textContent : label.innerText;
+    const label = b.querySelector(LABELS), badge = label.getAttribute('data-codex-plus') === 'sup-badge';
+    const said = badge ? (label.querySelector('[data-codex-plus-sup="full"]') || label).textContent : label.innerText;
     /* The words the page shows under the label. innerText would also count the bare text of a first line Codex split,
-       which the page hides by giving its paragraph no font size (codex-extras-msg-bare) rather than by moving it. */
+       which the page hides by giving its paragraph no font size (codex-plus-msg-bare) rather than by moving it. */
     const shown = (el) => {
-      let out = '', skip = el.classList && el.classList.contains('codex-extras-msg-bare');
+      let out = '', skip = el.classList && el.classList.contains('codex-plus-msg-bare');
       for (const n of el.childNodes) {
         if (skip && n.nodeName === 'BR') { skip = false; continue; }
         if (skip) continue;
@@ -594,7 +594,7 @@ async function lastReceived(page, handle, key) {
       return out;
     };
     const css = getComputedStyle(b);
-    return { text: shown(b).trim(), kind: badge ? 'supervisor' : label.getAttribute('data-codex-extras-kind') || '',
+    return { text: shown(b).trim(), kind: badge ? 'supervisor' : label.getAttribute('data-codex-plus-kind') || '',
       label: said.trim(), barColor: css.borderInlineStartColor || css.borderLeftColor, n: all.length };
   }).catch(() => null);
   /* A message delivered a moment ago may still be on its way into the page; the label's name can change once the host
@@ -603,7 +603,7 @@ async function lastReceived(page, handle, key) {
   /* For the log: the newest message bubble, when the page did not draw it as one from another conversation. */
   const newest = await f.evaluate(() => {
     const all = document.querySelectorAll('[data-user-message-bubble]'), b = all[all.length - 1];
-    return b && !b.classList.contains('codex-extras-msg') && !b.classList.contains('codex-extras-sup') ? b.outerHTML.slice(0, 3000) : '';
+    return b && !b.classList.contains('codex-plus-msg') && !b.classList.contains('codex-plus-sup') ? b.outerHTML.slice(0, 3000) : '';
   }).catch(() => '');
   if (newest) note(handle, `lastReceived: the newest message bubble of ${key} is not drawn as one from another conversation: ${newest}`);
   if (!last) return null;

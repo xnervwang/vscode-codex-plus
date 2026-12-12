@@ -32,10 +32,10 @@ module.exports = async ({ eq, tmp }) => {
   /* A Codex panel as VS Code hands it over: titled "Codex" until something names it. */
   const panelOf = (id) => ({ webview: { id }, title: 'Codex', visible: false, viewColumn: 1, active: false, iconPath: null,
     reveal() {}, onDidDispose(fn) { this.dispose = fn; } });
-  const adopt = (panel, thread, route) => globalThis.__codexExtrasPanel(panel, thread, provider, route);
+  const adopt = (panel, thread, route) => globalThis.__codexPlusPanel(panel, thread, provider, route);
   const start = async (panel, id, n) => {
-    globalThis.__codexExtrasPageRequest(panel.webview, { id: `start-${n}`, method: 'thread/start', params: {} }, 'request');
-    globalThis.__codexExtrasPageResponse(panel.webview, { id: `start-${n}`, result: { thread: { id } } });
+    globalThis.__codexPlusPageRequest(panel.webview, { id: `start-${n}`, method: 'thread/start', params: {} }, 'request');
+    globalThis.__codexPlusPageResponse(panel.webview, { id: `start-${n}`, result: { thread: { id } } });
   };
   const show = (front, ...behind) => {
     front.visible = true; front.active = true;

@@ -175,10 +175,10 @@ module.exports = async ({ eq, tmp, root }) => {
     },
   };
   const provider = { codexMcpConnection: conn, postMessageToWebview() {}, sendMessageToPanel() {} };
-  globalThis.__codexExtrasMessage({}, { kind: 'none' }, provider);
+  globalThis.__codexPlusMessage({}, { kind: 'none' }, provider);
   const panel = { webview: { postMessage: () => Promise.resolve(true) }, onDidDispose: () => ({ dispose() {} }), viewType: 'chatgpt.conversationEditor', visible: true };
   try {
-    globalThis.__codexExtrasPanel(panel, t1.id, provider, `/local/${t1.id}`);
+    globalThis.__codexPlusPanel(panel, t1.id, provider, `/local/${t1.id}`);
     control.state.config = { reopenDroppedTabs: false, contextWindow: { 'gpt-6.1-sol': '1.05M', 'gpt-test': '400K' } };
     control.state.said.length = 0;
     changed({ affectsConfiguration: (k) => k === 'codexPlus' || k === 'codexPlus.contextWindow' });
@@ -190,11 +190,11 @@ module.exports = async ({ eq, tmp, root }) => {
       'with a conversation open in this window, the user is told once that it keeps its window until a reload');
 
     const start = { id: 'p1', method: 'thread/start', params: { model: 'gpt-test', cwd: home } };
-    globalThis.__codexExtrasPageRequest(panel.webview, start, 'request');
+    globalThis.__codexPlusPageRequest(panel.webview, start, 'request');
     const resume = { id: 'p2', method: 'thread/resume', params: { threadId: t1.id } };
-    globalThis.__codexExtrasPageRequest(panel.webview, resume, 'request');
+    globalThis.__codexPlusPageRequest(panel.webview, resume, 'request');
     const plain = { id: 'p3', method: 'thread/start', params: { cwd: home } };
-    globalThis.__codexExtrasPageRequest({}, plain, 'prewarm');
+    globalThis.__codexPlusPageRequest({}, plain, 'prewarm');
     eq([start.params.config, resume.params.config, plain.params.config], [{ model_context_window: 400000 }, { model_context_window: 400000 }, undefined],
       'a page\'s start and resume get the value of their own model, in a tab or the sidebar, and a prewarm of the default model is left to config.toml');
 

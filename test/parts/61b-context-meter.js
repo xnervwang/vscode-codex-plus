@@ -55,9 +55,9 @@ function page(root, opts) {
     location: { pathname: '/index.html', hash: '' }, innerHeight: 760, innerWidth: 1100 };
   vm.runInContext(require(path.join(root, 'src', 'webview-inject.js')).pageScript(), vm.createContext(Object.assign({ globalThis: win }, dom.sandbox)));
   const q = (sel) => dom.document.root.querySelectorAll(sel);
-  const sheet = () => (q('[data-codex-extras="style"]')[0] || dom.document.head.querySelectorAll('[data-codex-extras="style"]')[0] || { textContent: '' }).textContent;
+  const sheet = () => (q('[data-codex-plus="style"]')[0] || dom.document.head.querySelectorAll('[data-codex-plus="style"]')[0] || { textContent: '' }).textContent;
   return { dom, box, posted, q, sheet, send(m) { listeners.message({ data: m }); },
-    view(over = {}) { this.send(Object.assign({ type: 'codex-extras-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over)); } };
+    view(over = {}) { this.send(Object.assign({ type: 'codex-plus-view', timestamps: true, navigation: true, userColor: '', userEdge: true }, over)); } };
 }
 
 const USAGE = { used: 251000, window: 400000, line: 378947, lineFrom: 'default', model: 'gpt-6.1-sol', effort: 'medium', windowFrom: null,
@@ -87,10 +87,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
       let names = [];
       try { names = fs.readdirSync(base); } catch (_) { continue; }
       for (const n of names.filter((x) => /^openai\.chatgpt-/.test(x))) {
-        const f = path.join(base, n, 'out', 'extension.js'), bak = f + '.codex-extras-host.bak';
+        const f = path.join(base, n, 'out', 'extension.js');
         if (!fs.existsSync(f)) continue;
         seen++;
-        eq(connectionParts(fs.readFileSync(fs.existsSync(bak) ? bak : f, 'utf8')), { connection: true, registerProvider: true, sendRequest: true, routedByName: true },
+        eq(connectionParts(fs.readFileSync(require('../fixture').shipped(f, require('../../src/host')), 'utf8')), { connection: true, registerProvider: true, sendRequest: true, routedByName: true },
           `${n}: Codex's provider keeps its app-server connection, which takes a provider and a request of this extension's own name`);
       }
     }
@@ -100,8 +100,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const p = page(root);
     p.view();
-    p.send({ type: 'codex-extras-usage', usage: USAGE });
-    const meter = p.q('[data-codex-extras="meter"]')[0];
+    p.send({ type: 'codex-plus-usage', usage: USAGE });
+    const meter = p.q('[data-codex-plus="meter"]')[0];
     eq([!!meter, meter && meter.parentNode === p.box.right, meter && meter.nextElementSibling === p.box.modelSlot], [true, true, true],
       'the meter goes into Codex\'s toolbar row, just left of the model picker, where Codex draws its own');
     const arc = meter && meter.querySelectorAll('circle')[1];
@@ -112,7 +112,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
 
     meter.dispatch('mouseenter', {});
     p.dom.runTimers();
-    const box = p.q('[data-codex-extras="context"]')[0];
+    const box = p.q('[data-codex-plus="context"]')[0];
     const text = box ? box.textContent : '';
     eq([box && box.style.display, ['gpt-6.1-sol', 'medium', '251.0k / 400.0k', 'In context', 'Free', 'Auto-compact at', '378.9k', '127.9k to go',
       'This conversation', 'Input', '1.2M', 'Cached input', '980.0k', 'Output', '45.0k', 'Reasoning', '12.0k', 'Total', 'Click to compact now']
@@ -123,9 +123,9 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(box.style.display, 'none', 'and they go when the pointer leaves');
 
     /* The window this conversation uses, with where it came from. */
-    const rows = () => p.q('[data-codex-extras="context"]')[0].childNodes.map((n) => n.textContent);
+    const rows = () => p.q('[data-codex-plus="context"]')[0].childNodes.map((n) => n.textContent);
     const hover = (from, window = 828400) => {
-      p.send({ type: 'codex-extras-usage', usage: { ...USAGE, window, line: Math.floor(window * 0.9 / 0.95), windowFrom: from } });
+      p.send({ type: 'codex-plus-usage', usage: { ...USAGE, window, line: Math.floor(window * 0.9 / 0.95), windowFrom: from } });
       meter.dispatch('mouseenter', {});
       p.dom.runTimers();
       const all = rows();
@@ -145,7 +145,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'set when Codex opened this conversation, before the window set now; a reload of the window applies it',
       'or a value from before the setting changed, with what applies the current one');
     eq(hover(null, 400000), ['Context window400.0k', 'In context251.0k62.8%', false], 'with nothing said about it, the row has no note');
-    p.send({ type: 'codex-extras-usage', usage: { ...USAGE, window: 828400, line: 784800 } });
+    p.send({ type: 'codex-plus-usage', usage: { ...USAGE, window: 828400, line: 784800 } });
     eq([/30%/.test(meter.textContent), meter.getAttribute('aria-label')], [true, 'Context: 30% of the window in use. Click to compact this conversation now.'],
       'the meter\'s share follows the window Codex reports');
 
@@ -156,19 +156,19 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const asks = p.posted.filter((m) => m.kind === 'compact');
     eq([prevented, asks.length, asks[0] && Object.keys(asks[0]).sort()], [1, 1, ['id', 'kind', 'type']],
       'a click asks the host to compact, with nothing but an id, keeps the caret in the message box, and a second click while it waits asks nothing');
-    p.send({ type: 'codex-extras-compacted', id: asks[0].id, outcome: 'busy' });
-    eq((p.q('[data-codex-extras="label"]')[0] || {}).textContent, 'Compact is disabled while a chat is in progress',
+    p.send({ type: 'codex-plus-compacted', id: asks[0].id, outcome: 'busy' });
+    eq((p.q('[data-codex-plus="label"]')[0] || {}).textContent, 'Compact is disabled while a chat is in progress',
       'a turn running is said in Codex\'s own words for its /compact');
     meter.dispatch('click', { stopPropagation() {} });
     const again = p.posted.filter((m) => m.kind === 'compact');
-    p.send({ type: 'codex-extras-compacted', id: again[1] && again[1].id, outcome: 'started' });
-    eq([again.length, (p.q('[data-codex-extras="label"]')[0] || {}).textContent], [2, 'Compaction started'],
+    p.send({ type: 'codex-plus-compacted', id: again[1] && again[1].id, outcome: 'started' });
+    eq([again.length, (p.q('[data-codex-plus="label"]')[0] || {}).textContent], [2, 'Compaction started'],
       'once answered it can be asked again, and a compaction under way is said');
 
     /* hostHears false in the view: the "page messages" group was left out (src/host.js). */
     p.view({ hostHears: false });
-    p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 120000 }) });
-    const silent = p.q('[data-codex-extras="meter"]')[0];
+    p.send({ type: 'codex-plus-usage', usage: Object.assign({}, USAGE, { used: 120000 }) });
+    const silent = p.q('[data-codex-plus="meter"]')[0];
     const before = p.posted.filter((m) => m.kind === 'compact').length;
     silent.dispatch('click', { stopPropagation() {} });
     eq([!!silent, silent && silent.getAttribute('aria-label'), p.posted.filter((m) => m.kind === 'compact').length - before],
@@ -176,43 +176,43 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'with hostHears false, the meter still shows the share, but it offers no compaction and a click asks for none');
     p.view({});
 
-    p.send({ type: 'codex-extras-usage', usage: Object.assign({}, USAGE, { used: 340000 }) });
-    eq(p.q('[data-codex-extras="meter"]')[0].classList.contains('codex-extras-ctx-low'), true,
+    p.send({ type: 'codex-plus-usage', usage: Object.assign({}, USAGE, { used: 340000 }) });
+    eq(p.q('[data-codex-plus="meter"]')[0].classList.contains('codex-plus-ctx-low'), true,
       'at 80% or more it is outlined, as Codex\'s own was (codexPlus.lowContextOutline)');
-    p.send({ type: 'codex-extras-usage', usage: null });
-    eq(p.q('[data-codex-extras="meter"]').length, 0, 'with no figures yet, a conversation not started, nothing is drawn');
-    p.send({ type: 'codex-extras-usage', usage: USAGE });
+    p.send({ type: 'codex-plus-usage', usage: null });
+    eq(p.q('[data-codex-plus="meter"]').length, 0, 'with no figures yet, a conversation not started, nothing is drawn');
+    p.send({ type: 'codex-plus-usage', usage: USAGE });
     p.view({ contextMeter: false });
-    eq(p.q('[data-codex-extras="meter"]').length, 0, 'codexPlus.contextMeter off draws no meter');
+    eq(p.q('[data-codex-plus="meter"]').length, 0, 'codexPlus.contextMeter off draws no meter');
   }
   {
     /* Codex's own meter on (its setting Show context window usage): hidden while this one is drawn, back when it is not. */
     const p = page(root, { codexMeter: 63 });
     p.view();
-    p.send({ type: 'codex-extras-usage', usage: USAGE });
-    eq([p.box.wrap.classList.contains('codex-extras-ctx-hidden'), /\.codex-extras-ctx-hidden\{display:none !important;\}/.test(p.sheet()),
-      p.q('[data-codex-extras="meter"]').length], [true, true, 1],
+    p.send({ type: 'codex-plus-usage', usage: USAGE });
+    eq([p.box.wrap.classList.contains('codex-plus-ctx-hidden'), /\.codex-plus-ctx-hidden\{display:none !important;\}/.test(p.sheet()),
+      p.q('[data-codex-plus="meter"]').length], [true, true, 1],
     'Codex\'s own meter is hidden while this one is drawn, so the row never shows two');
     p.view({ contextMeter: false });
-    eq([p.box.wrap.classList.contains('codex-extras-ctx-hidden'), p.q('[data-codex-extras="meter"]').length], [false, 0],
+    eq([p.box.wrap.classList.contains('codex-plus-ctx-hidden'), p.q('[data-codex-plus="meter"]').length], [false, 0],
       'and shown again when this one is turned off');
   }
   {
     const p = page(root, { rightAt: 172 });
     p.view();
-    p.send({ type: 'codex-extras-usage', usage: USAGE });
-    const bar = p.q('[data-codex-extras="bar"]')[0];
-    eq([!!bar, bar && bar.contains(p.q('[data-codex-extras="meter"]')[0])], [true, true],
+    p.send({ type: 'codex-plus-usage', usage: USAGE });
+    const bar = p.q('[data-codex-plus="bar"]')[0];
+    eq([!!bar, bar && bar.contains(p.q('[data-codex-plus="meter"]')[0])], [true, true],
       'with no room in the toolbar and no footer grid to hold a line, the meter goes below the message box with the two buttons');
   }
   {
     const p = page(root, { rightAt: 172, grid: true });
     p.view();
-    p.send({ type: 'codex-extras-usage', usage: USAGE });
-    const line = p.q('[data-codex-extras="line"]')[0], end = p.q('[data-codex-extras="line-end"]')[0];
-    const meter = p.q('[data-codex-extras="meter"]')[0], tools = p.q('[data-codex-extras="tools"]')[0];
+    p.send({ type: 'codex-plus-usage', usage: USAGE });
+    const line = p.q('[data-codex-plus="line"]')[0], end = p.q('[data-codex-plus="line-end"]')[0];
+    const meter = p.q('[data-codex-plus="meter"]')[0], tools = p.q('[data-codex-plus="tools"]')[0];
     eq([!!line && line.parentNode === p.box.grid, !!end && end.parentNode === line, meter && meter.parentNode === end, tools && tools.parentNode === line,
-      line && line.children[0] === tools, line && line.children.slice(-1)[0] === end, p.q('[data-codex-extras="bar"]').length],
+      line && line.children[0] === tools, line && line.children.slice(-1)[0] === end, p.q('[data-codex-plus="bar"]').length],
     [true, true, true, true, true, true, 0],
     'with no room in the toolbar but a footer grid, the two buttons start a line of their own inside the box and the meter ends it, on the right as in the row');
     eq([meter.className, /margin-left:auto/.test(end.style.cssText)], [PILL_CLASS, true], 'the meter keeps the permissions pill\'s classes there, pushed to the line\'s end');
@@ -252,17 +252,17 @@ module.exports = async ({ eq, note, tmp, root }) => {
   };
   const provider = { postMessageToWebview: (w, m) => sent.push(m), sendMessageToPanel() {}, codexMcpConnection: conn };
   const panel = { webview: {}, reveal() {}, onDidDispose() {}, iconPath: null };
-  globalThis.__codexExtrasPanel(panel, THREAD, provider);
+  globalThis.__codexPlusPanel(panel, THREAD, provider);
   await patching.refreshPanels();
-  const usage = sent.filter((m) => m.type === 'codex-extras-usage').pop();
+  const usage = sent.filter((m) => m.type === 'codex-plus-usage').pop();
   eq(usage && usage.usage && usage.usage.used, 251000, 'each panel is sent its conversation\'s usage on the pass that draws its figures');
   meterOn = false;
   await patching.refreshPanels();
-  eq(sent.filter((m) => m.type === 'codex-extras-usage').pop().usage, null, 'and none with codexPlus.contextMeter off');
+  eq(sent.filter((m) => m.type === 'codex-plus-usage').pop().usage, null, 'and none with codexPlus.contextMeter off');
 
-  const answer = () => sent.filter((m) => m.type === 'codex-extras-compacted').pop();
+  const answer = () => sent.filter((m) => m.type === 'codex-plus-compacted').pop();
   const tick = () => new Promise((r) => setTimeout(r, 10));
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k1' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k1' }, provider);
   await tick();
   eq([requests.length, requests[0] && requests[0].method, requests[0] && requests[0].params, handler && requests[0].name === handler.name],
     [1, 'thread/compact/start', { threadId: THREAD }, true],
@@ -270,41 +270,41 @@ module.exports = async ({ eq, note, tmp, root }) => {
   handler.onResult({ id: requests[0].id, result: {} });
   await tick();
   eq([answer().id, answer().outcome], ['k1', 'started'], 'and the page is told it started');
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k2' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k2' }, provider);
   await tick();
   eq([requests.length, answer().outcome], [1, 'busy'], 'a compaction just started counts as a turn running, so a second click sends nothing');
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't1' } } });
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k3' }, provider);
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't1' } } });
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k3' }, provider);
   await tick();
   handler.onResult({ id: requests[1].id, error: { code: -32600, message: 'thread not found: x' } });
   await tick();
   eq([requests.length, answer().outcome, answer().reason], [2, 'failed', 'thread not found: x'], 'once that turn ends it can be asked again, and a refusal is passed on');
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't2' } } });
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k4' }, provider);
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't2' } } });
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k4' }, provider);
   await tick();
   eq([requests.length, answer().outcome], [2, 'busy'], 'while a turn runs nothing is sent, as Codex refuses its own /compact then');
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't2' } } });
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't2' } } });
   list = [Object.assign({ sessionId: THREAD, state: 'working', working: true }, st)];
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k5' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k5' }, provider);
   await tick();
   eq([requests.length, answer().outcome], [2, 'busy'], 'and so is a turn the rollout says is running, which a window reloaded mid-turn learns only from there');
   list = [Object.assign({ sessionId: THREAD, state: 'idle', working: false }, st)];
   /* A turn whose turn/completed never arrived, as when the app-server restarts mid-turn: after ten minutes, and with the
      rollout showing no turn running, it no longer blocks a compaction. */
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't3' } } });
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/started', params: { threadId: THREAD, turn: { id: 't3' } } });
   const realNow = Date.now;
   Date.now = () => realNow() + 11 * 60 * 1000;
   try {
-    globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k5b' }, provider);
+    globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k5b' }, provider);
     await tick();
   } finally { Date.now = realNow; }
   handler.onResult({ id: requests[2] && requests[2].id, result: {} });
   await tick();
   eq([requests.length, answer().id, answer().outcome], [3, 'k5b', 'started'],
     'a turn start whose end never came stops counting after ten minutes, unless the rollout says it still runs');
-  globalThis.__codexExtrasAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't3' } } });
+  globalThis.__codexPlusAppServer('notification', { method: 'turn/completed', params: { threadId: THREAD, turn: { id: 't3' } } });
   delete provider.codexMcpConnection;
-  globalThis.__codexExtrasMessage(panel.webview, { kind: 'compact', id: 'k6' }, provider);
+  globalThis.__codexPlusMessage(panel.webview, { kind: 'compact', id: 'k6' }, provider);
   await tick();
   eq([requests.length, answer().outcome], [3, 'unavailable'], 'a Codex whose connection is not reachable says so rather than doing nothing');
   /* What Show Status says of them, from the page's self-check. */

@@ -33,7 +33,7 @@ module.exports = async ({ eq, note, tmp }) => {
   const patching = require('../../src/patching');
   const src = codexInstall();
   if (!src) { note('no Codex extension installed here: a backup cut short is not tried against its files'); return; }
-  const original = (t) => fs.readFileSync(fs.existsSync(t.targetFile(src) + t.BACKUP_SUFFIX) ? t.targetFile(src) + t.BACKUP_SUFFIX : t.targetFile(src));
+  const original = (t) => fs.readFileSync(require('../fixture').shipped(t.targetFile(src), t));
   const origHost = original(host), origPage = original(page);
   const copyOf = (label) => {
     const dir = tmp(label);

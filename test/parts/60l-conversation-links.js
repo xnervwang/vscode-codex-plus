@@ -61,9 +61,9 @@ module.exports = async ({ eq, root }) => {
   dom.setBody(el('body', { kids: [el('div', { attrs: { 'data-app-action-timeline-scroll': '' }, rect: { top: 0, height: 600 }, kids: [
     turnEl(T1, userEl('first'), r1), turnEl(T2, userEl('second'), r2), turnEl(T3, userEl('third'), r3a, r3b)] })] }));
   const page = pageUnder(root, dom);
-  page.send({ type: 'codex-extras-view', timestamps: true, navigation: false, userEdge: false, buttons: true });
+  page.send({ type: 'codex-plus-view', timestamps: true, navigation: false, userEdge: false, buttons: true });
   /* While the last turn runs, the rollout holds its first reply but not yet the one being written. */
-  const times = (replies3, ended3) => ({ type: 'codex-extras-user-times', times: null, compactions: [], turns: {},
+  const times = (replies3, ended3) => ({ type: 'codex-plus-user-times', times: null, compactions: [], turns: {},
     turnTimes: { [T1]: { u: [now - 9e5], r: [now - 8e5], d: 9000 }, [T2]: { u: [now - 7e5], r: [now - 6e5], d: 9000 },
       [T3]: { u: [now - 5e5], r: replies3.map((k) => now - 4e5 + k), ...(ended3 ? { e: true } : {}) } } });
   page.send(times([1]));
@@ -78,7 +78,7 @@ module.exports = async ({ eq, root }) => {
   eq(links().length, 0, 'before the host sends the conversations, nothing is linked');
 
   const later = () => { skew += 1000; dom.runTimers(); };
-  page.send({ type: 'codex-extras-conversations', on: true, list, self: { sessionId: SELF, title: list[0].title } });
+  page.send({ type: 'codex-plus-conversations', on: true, list, self: { sessionId: SELF, title: list[0].title } });
   eq(links().length, 0, 'a reply is not linked on the pass that first finds it finished, while Codex may still be drawing it for the last time');
   later();
   eq(linkTo(p1), [`claude-code:${A}=回归测试 CSV和 JSON`],
@@ -96,22 +96,22 @@ module.exports = async ({ eq, root }) => {
   eq(linkTo(p3b), [`claude-code:${A}=回归测试 CSV和 JSON`], 'and is linked once the rollout holds it');
 
   const link = p1.querySelectorAll(`[${MENTION}]`)[0];
-  eq([link.getAttribute('role'), link.getAttribute('tabindex'), link.getAttribute('data-codex-extras')], ['link', '0', 'convo-link'],
+  eq([link.getAttribute('role'), link.getAttribute('tabindex'), link.getAttribute('data-codex-plus')], ['link', '0', 'convo-link'],
     'a link is one of this script\'s own elements, taken as a link by the keyboard and a screen reader');
   const sheet = dom.document.head.querySelectorAll('style').map((s) => s.textContent).join('');
-  eq(/\[data-codex-extras="convo-link"\]\{[^}]*color:var\(--vscode-textLink-foreground/.test(sheet), true, 'and is drawn in the theme\'s link colour');
+  eq(/\[data-codex-plus="convo-link"\]\{[^}]*color:var\(--vscode-textLink-foreground/.test(sheet), true, 'and is drawn in the theme\'s link colour');
 
   link.dispatch('mouseenter', {});
-  const label = dom.document.querySelectorAll('[data-codex-extras="label"]')[0];
+  const label = dom.document.querySelectorAll('[data-codex-plus="label"]')[0];
   eq(!!label && /^回归测试 CSV和 JSON\nClaude Code conversation 7c1e2d3f, active 2m ago$/.test(label.textContent), true,
     'hovering it shows the conversation, its agent and when it was last active, in the page\'s own label');
   link.dispatch('mouseleave', {});
-  eq(dom.document.querySelectorAll('[data-codex-extras="label"]').length, 0, 'and leaving it takes the label away');
+  eq(dom.document.querySelectorAll('[data-codex-plus="label"]').length, 0, 'and leaving it takes the label away');
 
   let stopped = false;
   link.dispatch('click', { preventDefault() {}, stopPropagation() { stopped = true; } });
   eq([page.posted.filter((m) => m.kind === 'openConversation').pop(), stopped],
-    [{ type: 'codex-extras', kind: 'openConversation', sourceId: 'claude-code', sessionId: A }, true],
+    [{ type: 'codex-plus', kind: 'openConversation', sourceId: 'claude-code', sessionId: A }, true],
     'a click asks the host to open that conversation by its agent and id alone, and goes no further in Codex\'s page');
 
   /* Codex draws the reply again with nodes of its own. */
@@ -128,16 +128,16 @@ module.exports = async ({ eq, root }) => {
   const wrote = dom.takeMutations().filter((m) => [r1, r2, r3a, r3b].some((r) => r.contains(m.target)));
   eq([wrote.length, links().length], [0, 5], 'and a pass over replies already linked writes nothing into them');
 
-  page.send({ type: 'codex-extras-conversations', on: true, list: list.filter((c) => c.sessionId !== B), self: { sessionId: SELF, title: list[0].title } });
+  page.send({ type: 'codex-plus-conversations', on: true, list: list.filter((c) => c.sessionId !== B), self: { sessionId: SELF, title: list[0].title } });
   eq([linkTo(p2), p2.textContent], [[], 'Fix the retry delay in the uploader landed yesterday.'],
     'a conversation gone from the list loses its links');
 
-  page.send({ type: 'codex-extras-conversations', on: false, list: [], self: { sessionId: SELF, title: '' } });
+  page.send({ type: 'codex-plus-conversations', on: false, list: [], self: { sessionId: SELF, title: '' } });
   eq([links().length, p1.textContent, p3a.textContent], [0, 'See 「回归测试 CSV和 JSON」, and 「整理发布说明的草稿」 here.',
     `It started in ${C}, and ${C.slice(0, 8)}`], 'with the setting off no link is left, and the replies read as before');
   eq(p1.childNodes.filter((n) => n.nodeType === 3).length, 1, 'with the text a link took joined back to the words around it');
 
-  page.send({ type: 'codex-extras-conversations', on: true, list, self: { sessionId: SELF, title: list[0].title } });
+  page.send({ type: 'codex-plus-conversations', on: true, list, self: { sessionId: SELF, title: list[0].title } });
   eq(linkTo(p1), [`claude-code:${A}=回归测试 CSV和 JSON`], 'and turned on again, the title in brackets is found again');
 
   /* A stopped turn: it ended before its last reply reached the rollout. */
