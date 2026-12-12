@@ -6718,7 +6718,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      */
     await step('a model and an effort picked in one conversation', async () => {
       const { threadOf } = require('./lib/fake-model');
-      const pair = [threads[0], threads[1]];
+      /* The second conversation is begun in this step: one that an earlier step had open when the extension host restarted
+         can stay busy sending its next message. */
+      const pair = [threads[1], null];
       const configFile = path.join(profile.codexHome, 'config.toml');
       const kept = fs.readFileSync(configFile, 'utf8');
       const configSays = () => {
@@ -6732,24 +6734,35 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         try { return b ? { model: JSON.parse(b).model || null, effort: (JSON.parse(b).reasoning || {}).effort || null } : null; } catch (_) { return null; }
       };
       const settled = (f) => until(async () => !await f.locator('[data-codex-composer-root] button[aria-label="Stop"]').count().catch(() => 0), 20000, 300);
-      /* Sends `text` in `t`'s tab; the model and effort its request carried, or null. A question card Codex draws takes
-         the focus, and an Enter that reaches it sends nothing, so Enter goes to the message box itself and the text
-         counts as sent once the box is empty; otherwise the box gets the text again, at most three times in all. */
-      const say = async (t, text) => {
-        const f = await openShown(t);
-        if (!f) return null;
-        const turns = model.turns();
+      /* Sends `text` from the message box of page `f`; whether it went. A question card Codex draws takes the focus, and an
+         Enter that reaches it sends nothing, so Enter goes to the message box itself and the text counts as sent once
+         the box is empty; otherwise the box gets the text again, at most three times in all. */
+      const sendIn = async (f, text, who) => {
         const box = f.locator(`${COMPOSER}:not([data-codex-composer-request-navigation] *)`).first();
         const boxSays = () => box.evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null);
-        let went = false;
-        for (let attempt = 1; attempt <= 3 && !went; attempt++) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
           await intoComposer(f);
           const held = attempt === 1 ? (await intoBox(f, text)).put : (await putText(boxSays, text)).put;
           if (!held) continue;
           await box.press('Enter');
-          went = !!await until(async () => (await boxSays()) === '', 5000, 100);
-          if (!went) note(`${stepNow}: the message to "${t.title}" was still in its box after Enter (try ${attempt})`);
+          if (await until(async () => (await boxSays()) === '', 5000, 100)) return true;
+          note(`${stepNow}: the message to ${who} was still in its box after Enter (try ${attempt})`);
         }
+        return false;
+      };
+      /* The page of `t`'s tab, in front. The conversation begun in this step is in the New tab it was begun in, whose
+         address does not name it, so its tab is clicked by its title. */
+      const pageOf = async (t) => {
+        if (!t.newTab) return openShown(t);
+        await tabNamed(t.title).click().catch(() => {});
+        return until(async () => { const f = await frontPage(); const p = await pageSays(f); return p && p.turns >= 1 && p.text.includes(t.title.slice(0, 30)) && f; }, 30000, 500);
+      };
+      /* Sends `text` in `t`'s tab; the model and effort its request carried, or null. */
+      const say = async (t, text) => {
+        const f = await pageOf(t);
+        if (!f) return null;
+        const turns = model.turns();
+        const went = await sendIn(f, text, `"${t.title}"`);
         const sent = went && await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === t.id && x.includes(text)), 30000, 300);
         await settled(f);
         return sent || null;
@@ -6796,11 +6809,22 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         return (await btn.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
       };
       try {
+        const begun = await newTabPage();
+        if (begun) {
+          await emptyBox(begun);
+          const opening = 'Start a checklist for the export release.';
+          const went = await sendIn(begun, opening, 'the new conversation');
+          const id = went && await until(() => rolloutWith(opening), 30000, 500);
+          if (id) pair[1] = { id, title: opening, newTab: true };
+          await settled(begun);
+        }
+        check(!!pair[1], 'a conversation begun in a tab for this step has a thread', { begun: !!begun });
+        if (!pair[1]) return;
         const before = await both('before any pick', 'Which file holds the retry delay?', 'Which file holds the export filter?');
         check(!!before.a && !!before.b, 'a message sent in each of two conversations reaches the made-up model', before);
         if (!before.a || !before.b) return;
 
-        const fa = await openShown(pair[0]);
+        const fa = await pageOf(pair[0]);
         const moved = fa && await moveEffort(fa, 'ArrowLeft');
         const afterEffort = await both('after the effort was moved down in the first', 'And where is it read?', 'And which column marks a row archived?');
         check(!!moved && !!moved.now && !!afterEffort.a && afterEffort.a.effort !== before.a.effort,
@@ -6808,7 +6832,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         check(!!afterEffort.b && afterEffort.b.effort === before.b.effort, 'and the other conversation\'s next turn keeps its own effort', { before, afterEffort });
         check(afterEffort.config.effort === before.config.effort, 'and config.toml\'s default effort is left as it was', { before: before.config, after: afterEffort.config });
 
-        const fb = await openShown(pair[1]);
+        const fb = await pageOf(pair[1]);
         const otherModel = /terra/.test(String(before.b.model)) ? '6.1 Sol' : '6.1 Terra';
         const picked = fb && await pickModel(fb, otherModel);
         const afterModel = await both(`after ${otherModel} was picked in the second`, 'Is the delay read on every retry?', 'Does the filter run before the join?');
@@ -6825,9 +6849,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           const text = 'Start a changelog for the export job.';
           const pickedNew = await pickModel(fresh, '6.2 Sol');
           const turns = model.turns();
-          await intoComposer(fresh);
-          await intoBox(fresh, text);
-          await page.keyboard.press('Enter');
+          await sendIn(fresh, text, 'the second new conversation');
           /* The new conversation's own request, told by its thread id: a request for its title quotes the message too. */
           const id = await until(() => rolloutWith(text), 30000, 500);
           const first = id && await until(() => model.turns() > turns && sentBy((x) => threadOf(x) === id && x.includes(text)), 30000, 300);
@@ -6847,10 +6869,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           && reloaded.b.model === afterModel.b.model && reloaded.b.effort === afterModel.b.effort,
           'after a reload each conversation goes on with the model and effort picked in it', { afterModel, reloaded });
 
-        /* The two conversations get their model and effort back for the steps after this one. */
-        const backB = await openShown(pair[1]);
-        if (backB) await pickModel(backB, /terra/.test(String(before.b.model)) ? '6.1 Terra' : '6.1 Sol');
-        const backA = await openShown(pair[0]);
+        /* The fixed conversation gets its effort back for the steps after this one. */
+        const backA = await pageOf(pair[0]);
         if (backA) await moveEffort(backA, 'ArrowRight');
       } finally {
         fs.writeFileSync(configFile, kept);
