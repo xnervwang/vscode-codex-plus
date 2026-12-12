@@ -20,7 +20,7 @@ module.exports = async ({ eq, tmp }) => {
   eq([mf.lastSettings([applied('gpt-6.1-sol', 'ultra'), turn('gpt-6.1-sol', 'ultra'), user].join('\n')),
     mf.lastSettings([turn('gpt-6-luna', 'low'), applied('gpt-6.2-sol', 'high'), user].join('\n')), mf.lastSettings(user)],
   [{ model: 'gpt-6.1-sol', effort: 'ultra' }, { model: 'gpt-6.2-sol', effort: 'high' }, null],
-  'a rollout\'s last settings are its last thread_settings_applied event or turn_context; a rollout with neither has none');
+  'a rollout\'s last settings are its last thread_settings_applied event or turn_context');
 
   const listed = { data: [
     { model: 'gpt-6.3-astra', displayName: 'GPT-6.3-Astra', hidden: false, defaultReasoningEffort: 'low',
@@ -114,5 +114,5 @@ module.exports = async ({ eq, tmp }) => {
   await files.pass(true);
   eq([fs.existsSync(pending), sent.filter(([m]) => m === 'thread/settings/update').map(([, p]) => p), told.length, read().change && read().change.by],
     [false, [{ threadId: id, model: 'gpt-6.1-sol', effort: 'ultra' }], 1, by.key],
-    'once a window here shows it, the kept choice is sent and its file deleted, and that window shows the notice');
+    'once a window here shows it, the kept choice is sent');
 };

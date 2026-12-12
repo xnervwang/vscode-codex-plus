@@ -12,8 +12,7 @@
  * Codex keeps a conversation's model and effort in its settings. The app-server changes them with
  * thread/settings/update, which Codex's own model picker sends too, and then tells its clients with
  * thread/settings/updated; the page's picker follows that. The rollout records the settings each turn starts with
- * (a thread_settings_applied event, and the turn's turn_context). The models come from model/list, less the hidden ones;
- * a model's label is its displayName and its efforts are its supportedReasoningEfforts, in that order.
+ * (a thread_settings_applied event, and the turn's turn_context). The models come from model/list, less the hidden ones.
  *
  * While no window shows a conversation, this window's app-server has not loaded it and cannot change its settings. The
  * choice is kept beside its plan (PENDING) and sent once a window here shows the conversation, with the notice the
@@ -35,8 +34,8 @@ const LIST_MS = 10 * 60000;
 /* The tail of a rollout read for its last settings. */
 const TAIL = 256 * 1024;
 const CONTROL = /[\u0000-\u001f\u007f]/;
-/* The notice of a change, translated through vscode.l10n: the supervisor's title, the conversation's, the model's label
-   and the effort. */
+/* The notice of a change, translated through vscode.l10n. {0} is the supervisor's title, {1} the conversation's title,
+   {2} the model's label and {3} the effort. */
 const NOTICE = Object.freeze({
   effort: 'Supervisor "{0}" changed the model of "{1}" to {2}, effort {3}, as you asked.',
   model: 'Supervisor "{0}" changed the model of "{1}" to {2}, as you asked.',
@@ -127,8 +126,8 @@ function decide(now, want, choices) {
  */
 function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf = () => '', notify = () => {}, log = () => {},
   enabled = () => true, now = () => Date.now() }) {
-  /* Per conversation: the settings last heard of ({ model, effort }), and the last change made here at a supervisor's
-     request with the settings it set. */
+  /* Per conversation: the settings last heard of ({ model, effort }), and the last change made here for a supervisor,
+     with the settings it asked for. */
   const heard = new Map();
   const changes = new Map();
   const checked = new Map();
@@ -188,7 +187,6 @@ function createModelFiles({ dir, ask, shownHere, rolloutOf = () => '', titleOf =
     notify({ supervisor: (by && by.title) || '', title: titleOf(id) || id, label: set.label, effort: set.effort || '' });
   }
 
-  /* Sends the choice kept for a conversation, once this window shows it. */
   async function sendPending(id) {
     const pending = readJson(fileOf(id, PENDING));
     if (!pending || typeof pending.model !== 'string') return;
