@@ -58,7 +58,7 @@ module.exports = async ({ eq, note, tmp }) => {
   fs.chmodSync(codex, 0o755);
 
   const home = tmp('codex-home-source');
-  fs.writeFileSync(path.join(home, 'registered-source'), '/elsewhere/xnervwang.codex-extras/marketplace');
+  fs.writeFileSync(path.join(home, 'registered-source'), `/elsewhere/${require('../../src/uninstall-plan').FORMER_IDS[0]}/marketplace`);
   const stage = tmp('stage-source');
   const r = await install.install({ binary: codex, home, stage });
   const sent = fs.readFileSync(path.join(home, 'requests.jsonl'), 'utf8').trim().split('\n').filter((m) => m.includes('/'));

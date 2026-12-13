@@ -291,7 +291,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const inHome = (d) => path.join(home, d, 'extensions');
     const mine = editor(inHome('.vscode-server'));
     const kept = editor(inHome('.vscode-server-insiders'), ['xnervwang.codex-plus-0.2.0']);
-    const former = editor(inHome('.cursor'), ['xnervwang.codex-extras-0.1.0']);
+    const former = editor(inHome('.cursor'), [`${require('../../src/uninstall-plan').FORMER_IDS[0]}-0.1.0`]);
     const leaving = editor(inHome('.vscode'), ['xnervwang.codex-plus-1.0.0'], { 'xnervwang.codex-plus-1.0.0': true });
     const lookalike = editor(inHome('.vscode-insiders'), ['xnervwang.codex-plus-plus-1.0.0']);
     const elsewhere = editor(tmp('editor-elsewhere'));

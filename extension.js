@@ -1468,6 +1468,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
  */
 async function ensurePlugin(context, say) {
   if (!trusted() || standsDown()) return;
+  try { if (install.dropEarlierLink(files.codexHome())) say('removed the link to the plans at the plugin\'s earlier data directory'); } catch (e) { say(`removing the link to the plans at the earlier data directory: ${e.message}`); }
   if (await followTokenMode(context, say) === 'loaded') return;
   if (!runs('workPlan')) { for (const k of Object.keys(problems)) problem(k, null); return; }
   /* The Python found now is part of it: a copy installed while there was none has no hooks, and one is fitted to the

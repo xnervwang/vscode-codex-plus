@@ -45,6 +45,23 @@ const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(
    copied like the rest. */
 const DIGEST_FILE = '.codex-plus-digest';
 
+/*
+ * The plugin's marketplace from when Codex Plus was called Codex Extras. Codex files a plugin, its data directory,
+ * whether it loads and the trust given to its hooks under its marketplace's name, so a Codex that still holds the plugin
+ * under the earlier name is taken over once, inside an install (takeOverEarlier): the data directory is moved to this
+ * name and the earlier path left as a link to it, for the hooks of a conversation started before the move, which Codex
+ * still hands the earlier path; then the earlier plugin, its marketplace and the trust in its hooks are removed. Codex
+ * asks the user to trust the hooks again, since it keeps that trust by plugin id. The link goes LINK_MS after the move.
+ */
+const EARLIER_MARKETPLACE = 'codex-extras';
+const EARLIER_ID = `${PLUGIN}@${EARLIER_MARKETPLACE}`;
+const EARLIER_DATA_DIR = `${PLUGIN}-${EARLIER_MARKETPLACE}`;
+const earlierPlanDir = (home) => path.join(home, 'plugins', 'data', EARLIER_DATA_DIR);
+const earlierCacheDir = (home) => path.join(home, 'plugins', 'cache', EARLIER_MARKETPLACE, PLUGIN);
+/* When the data directory was moved, written beside the plans. */
+const MOVED_FILE = 'moved-from-earlier-name.json';
+const LINK_MS = 7 * 24 * 3600 * 1000;
+
 /** Whether some version of the plugin is in Codex's cache, and which. */
 function installedVersions(home) {
   try { return fs.readdirSync(cacheDir(home)).filter((v) => fs.existsSync(path.join(cacheDir(home), v, '.codex-plugin'))); } catch (_) { return []; }
@@ -100,6 +117,7 @@ function installedFit(home, version) { return digestLines(home, version)[1] || '
  */
 function installState(home, source = SOURCE, python = undefined) {
   const versions = installedVersions(home);
+  if (versions.length && earlierHeld(home)) return { current: false, why: 'earlier name', versions, want: pluginVersion(source), digest: sourceDigest(source) };
   const want = pluginVersion(source);
   const digest = sourceDigest(source);
   let why = 'current';
@@ -122,10 +140,10 @@ function installState(home, source = SOURCE, python = undefined) {
  * fixed: it runs from its own header to the next header, and `enabled` in it is a bare boolean. Another plugin's
  * section of the very same shape is therefore passed over rather than mistaken for this one.
  */
-function pluginLoadState(home) {
+function pluginLoadState(home, id = PLUGIN_ID) {
   let text;
   try { text = fs.readFileSync(path.join(home, 'config.toml'), 'utf8'); } catch (_) { return 'no entry'; }
-  const header = `[plugins.${JSON.stringify(PLUGIN_ID)}]`;
+  const header = `[plugins.${JSON.stringify(id)}]`;
   const lines = text.split(/\r?\n/);
   const at = lines.findIndex((l) => l.trim() === header);
   if (at < 0) return 'no entry';
@@ -345,6 +363,100 @@ function writeClientZone(home, zone) {
   return hookSettings.writeClientZone(planDir(home), zone);
 }
 
+/* The lines of config.toml, trimmed; none when there is no file. */
+function configLines(home) {
+  try { return fs.readFileSync(path.join(home, 'config.toml'), 'utf8').split(/\r?\n/).map((l) => l.trim()); } catch (_) { return []; }
+}
+
+/* What kind of thing is at `p`: 'none', 'link' (a symbolic link, or on Windows a junction) or 'dir'. */
+function kindAt(p) {
+  let st;
+  try { st = fs.lstatSync(p); } catch (e) { if (e && e.code === 'ENOENT') return 'none'; throw e; }
+  return st.isSymbolicLink() ? 'link' : 'dir';
+}
+
+/** Whether Codex in `home` still holds anything of the plugin under its earlier name, the link to the plans apart. */
+function earlierHeld(home) {
+  const lines = configLines(home);
+  return fs.existsSync(earlierCacheDir(home)) || lines.includes(`[marketplaces.${EARLIER_MARKETPLACE}]`)
+    || lines.includes(`[plugins.${JSON.stringify(EARLIER_ID)}]`) || lines.some((l) => l.startsWith(`[hooks.state."${EARLIER_ID}:`))
+    || kindAt(earlierPlanDir(home)) === 'dir';
+}
+
+/* Moves what is in `from` into `to`, keeping the later of two files of one name. */
+function mergeInto(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const name of fs.readdirSync(from)) {
+    const a = path.join(from, name), b = path.join(to, name);
+    const st = fs.lstatSync(a);
+    if (st.isDirectory()) { mergeInto(a, b); continue; }
+    let keep = true;
+    try { keep = st.mtimeMs > fs.statSync(b).mtimeMs; } catch (_) { /* not in `to` */ }
+    if (keep) { try { fs.renameSync(a, b); } catch (_) { fs.copyFileSync(a, b); } }
+  }
+}
+
+/*
+ * Moves the plans and everything else in the earlier data directory to this name's, and puts a link to it at the
+ * earlier path. Every file is moved before the earlier folder goes, so a failure leaves the plans in one folder or the
+ * other. Resolves to 'none' when there was nothing to move, 'linked' or 'kept' (moved, but the link could not be made).
+ */
+function moveEarlierData(home, now = Date.now()) {
+  const from = earlierPlanDir(home), to = planDir(home);
+  if (kindAt(from) !== 'dir') return 'none';
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  let moved = false;
+  if (kindAt(to) === 'none') { try { fs.renameSync(from, to); moved = true; } catch (_) { /* merged below */ } }
+  if (!moved) {
+    mergeInto(from, to);
+    fs.rmSync(from, { recursive: true, force: true });
+  }
+  try { fs.writeFileSync(path.join(to, MOVED_FILE), JSON.stringify({ at: now }) + '\n'); } catch (_) { /* the link then stays */ }
+  return linkEarlier(home) ? 'linked' : 'kept';
+}
+
+/* The link at the earlier path to the data directory; true when it is there. */
+function linkEarlier(home) {
+  const from = earlierPlanDir(home);
+  if (kindAt(from) !== 'none') return kindAt(from) === 'link';
+  try { fs.symlinkSync(planDir(home), from, process.platform === 'win32' ? 'junction' : 'dir'); return true; } catch (_) { return false; }
+}
+
+/*
+ * The link at the earlier path goes once LINK_MS has passed since the move and Codex holds nothing of the earlier
+ * plugin. Resolves to whether it was removed.
+ */
+function dropEarlierLink(home, now = Date.now()) {
+  if (kindAt(earlierPlanDir(home)) !== 'link' || earlierHeld(home)) return false;
+  let at = 0;
+  try { at = Number(JSON.parse(fs.readFileSync(path.join(planDir(home), MOVED_FILE), 'utf8')).at) || 0; } catch (_) { /* no record */ }
+  if (at && now - at < LINK_MS) return false;
+  fs.unlinkSync(earlierPlanDir(home));
+  try { fs.unlinkSync(path.join(planDir(home), MOVED_FILE)); } catch (_) { /* gone */ }
+  return true;
+}
+
+/*
+ * The take-over inside an install, through its app-server: the data directory first, so that removing the earlier
+ * plugin finds no folder of its own to delete, then the plugin, its marketplace, its load setting and the trust in its
+ * hooks. A refusal of something that is not there is no failure. Resolves to whether the earlier plugin was set not to
+ * be loaded, which the install keeps.
+ */
+async function takeOverEarlier(server, home) {
+  if (!earlierHeld(home)) return false;
+  const off = pluginLoadState(home, EARLIER_ID) === 'not loaded';
+  moveEarlierData(home);
+  const quietly = async (method, params) => { try { await server.request(method, params); } catch (_) { /* nothing of it */ } };
+  await quietly('plugin/uninstall', { pluginId: EARLIER_ID });
+  await quietly('marketplace/remove', { marketplaceName: EARLIER_MARKETPLACE });
+  const edits = [`plugins.${JSON.stringify(EARLIER_ID)}`, ...new Set([...hookKeys(SOURCE, EARLIER_ID), ...pastHookKeys(EARLIER_ID)].map((k) => `hooks.state.${JSON.stringify(k)}`))]
+    .map((keyPath) => ({ keyPath, value: null, mergeStrategy: 'replace' }));
+  await quietly('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
+  /* A hook of the earlier plugin may have made its folder again meanwhile. */
+  if (moveEarlierData(home) === 'none') linkEarlier(home);
+  return off;
+}
+
 /*
  * Install or upgrade the plugin into `home`. Resolves to { version, marketplace, python, loaded }.
  *
@@ -360,8 +472,9 @@ async function install(opts) {
 
 async function installLocked({ binary, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true }) {
   const manifest = stageMarketplace(stage, source, python);
-  const keepOff = load === 'keep' && pluginLoadState(home) === 'not loaded';
+  let keepOff = load === 'keep' && pluginLoadState(home) === 'not loaded';
   return withAppServer(binary, home, async (server) => {
+    if (await takeOverEarlier(server, home) && load === 'keep' && pluginLoadState(home) === 'no entry') keepOff = true;
     const add = () => server.request('marketplace/add', { source: stage });
     let added;
     try {
@@ -400,6 +513,8 @@ async function installLocked({ binary, home, stage, source = SOURCE, python = SH
  * are.
  */
 async function uninstall({ binary, home }) {
+  /* Plans still under the earlier name are moved first, so that they are among those copied. */
+  try { moveEarlierData(home); } catch (_) { /* copied from where they are below, or the uninstall stops */ }
   const kept = savePlans(home);
   const said = [];
   const ask = async (server, method, params) => {
@@ -408,11 +523,16 @@ async function uninstall({ binary, home }) {
   await withAppServer(binary, home, async (server) => {
     await ask(server, 'plugin/uninstall', { pluginId: PLUGIN_ID });
     await ask(server, 'marketplace/remove', { marketplaceName: MARKETPLACE });
+    if (earlierHeld(home)) {
+      await ask(server, 'plugin/uninstall', { pluginId: EARLIER_ID });
+      await ask(server, 'marketplace/remove', { marketplaceName: EARLIER_MARKETPLACE });
+    }
     // The trust the user gave the hooks is kept by Codex under each hook's key; a null removes it.
-    const edits = [...new Set([...hookKeys(), ...pastHookKeys()])]
+    const edits = [...new Set([...hookKeys(), ...pastHookKeys(), ...hookKeys(SOURCE, EARLIER_ID), ...pastHookKeys(EARLIER_ID)])]
       .map((key) => ({ keyPath: `hooks.state.${JSON.stringify(key)}`, value: null, mergeStrategy: 'replace' }));
     await ask(server, 'config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
   });
+  if (kindAt(earlierPlanDir(home)) === 'link') { try { fs.unlinkSync(earlierPlanDir(home)); } catch (_) { /* reported below */ } }
   /* A request refused because there was nothing of its to remove is no failure, so what counts is what is left. */
   const left = leftAfterRemoval(home);
   if (left.length) {
@@ -431,6 +551,7 @@ function leftAfterRemoval(home) {
   try { lines = fs.readFileSync(path.join(home, 'config.toml'), 'utf8').split(/\r?\n/).map((l) => l.trim()); } catch (_) { /* none */ }
   if (lines.includes(`[marketplaces.${MARKETPLACE}]`)) left.push(`config.toml still lists the ${MARKETPLACE} marketplace`);
   if (lines.some((l) => l.startsWith(`[hooks.state."${PLUGIN_ID}:`))) left.push('config.toml still holds the trust given to its hooks');
+  if (earlierHeld(home)) left.push(`Codex still holds the plugin under its earlier name, ${EARLIER_MARKETPLACE}`);
   return left;
 }
 
@@ -468,13 +589,13 @@ function savePlans(home, stamp = new Date().toISOString().replace(/[:.]/g, '-'))
 }
 
 /* The keys Codex files the plugin's hooks under: <plugin id>:<hooks file>:<event in snake case>:<group>:<handler>. */
-function hookKeys(source = SOURCE) {
+function hookKeys(source = SOURCE, id = PLUGIN_ID) {
   const file = path.join(source, PLUGIN, 'hooks', 'hooks.json');
   const hooks = JSON.parse(fs.readFileSync(file, 'utf8')).hooks || {};
   const snake = (e) => e.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
   const out = [];
   for (const [event, groups] of Object.entries(hooks)) {
-    groups.forEach((g, gi) => (g.hooks || []).forEach((_, hi) => out.push(`${PLUGIN_ID}:hooks/hooks.json:${snake(event)}:${gi}:${hi}`)));
+    groups.forEach((g, gi) => (g.hooks || []).forEach((_, hi) => out.push(`${id}:hooks/hooks.json:${snake(event)}:${gi}:${hi}`)));
   }
   return out;
 }
@@ -485,9 +606,9 @@ function hookKeys(source = SOURCE) {
  */
 const PAST_HOOKS = { user_prompt_submit: 6, pre_tool_use: 1, permission_request: 1, post_tool_use: 3, stop: 3, subagent_stop: 1,
   interrupt: 1, session_start: 3 };
-function pastHookKeys() {
+function pastHookKeys(id = PLUGIN_ID) {
   const out = [];
-  for (const [event, n] of Object.entries(PAST_HOOKS)) for (let i = 0; i < n; i++) out.push(`${PLUGIN_ID}:hooks/hooks.json:${event}:0:${i}`);
+  for (const [event, n] of Object.entries(PAST_HOOKS)) for (let i = 0; i < n; i++) out.push(`${id}:hooks/hooks.json:${event}:0:${i}`);
   return out;
 }
 
@@ -541,6 +662,7 @@ function sameHooks(a, b) {
 module.exports = {
   MARKETPLACE, PLUGIN, PLUGIN_ID, DATA_DIR, DIGEST_FILE, SOURCE, SHIPPED, SHIPPED_PYTHON, planDir, cacheDir, installedVersions,
   pluginVersion, sourceDigest, installedDigest, installedFit, fitOf, installState, stageMarketplace, fitHooks, pluginLoadState, setPluginEnabled, pluginEnabledEdits,
-  followTokenMode, UNLOADED_MARKER,
+  followTokenMode, UNLOADED_MARKER, EARLIER_MARKETPLACE, EARLIER_ID, earlierPlanDir, earlierCacheDir, earlierHeld, moveEarlierData,
+  dropEarlierLink, takeOverEarlier, MOVED_FILE, LINK_MS,
   writeHookSettings, writeClientZone, install, uninstall, leftAfterRemoval, savePlans, hookStatus, trustHooks, sameHooks, hookKeys, pastHookKeys, PYCACHE,
 };

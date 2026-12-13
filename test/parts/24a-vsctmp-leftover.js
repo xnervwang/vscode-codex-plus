@@ -20,7 +20,7 @@ module.exports = async ({ eq, tmp }) => {
   const self = path.join(ext, `${ID}-1.0.1`);
   fs.mkdirSync(self, { recursive: true });
   fs.mkdirSync(path.join(ext, `${ID}-1.0.0.1a2b3c4d.vsctmp`));
-  fs.mkdirSync(path.join(ext, 'xnervwang.codex-extras-0.9.0.5e6f7a8b.vsctmp'));
+  fs.mkdirSync(path.join(ext, `${require('../../src/uninstall-plan').FORMER_IDS[0]}-0.9.0.5e6f7a8b.vsctmp`));
   fs.writeFileSync(path.join(ext, '.obsolete'), JSON.stringify({ [`${ID}-1.0.1`]: true }));
   const other = path.join(home, '.vscode', 'extensions');
   fs.mkdirSync(path.join(other, `${ID}-1.0.1.9f8e7d6c.VSCTMP`), { recursive: true });

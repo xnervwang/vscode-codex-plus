@@ -11,9 +11,6 @@
  */
 const fs = require('fs');
 
-/* The name the earlier marks and suffixes were made from. */
-const EARLIER = 'codex-extras';
-
 /* A backup under the earlier suffix moves to the current one. When both are there the earlier one is left over from a
    patch already replaced, and goes. */
 function adoptBackup(file, suffix, earlierSuffix) {
@@ -37,4 +34,4 @@ function adopting(target, fileOf, suffix, earlierSuffix, also = () => {}) {
   };
 }
 
-module.exports = { EARLIER, adoptBackup, adopting };
+module.exports = { adoptBackup, adopting };
