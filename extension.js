@@ -20,6 +20,7 @@ const files = require('./src/codex-files');
 const tabs = require('./src/codex-tabs');
 const loadTabs = require('./src/load-tabs');
 const install = require('./src/plugin-install');
+const switchRecord = require('./src/switch-record');
 const { codexBinary } = require('./src/appserver');
 const { createCodexSource } = require('./src/codex-source');
 const { createSupervisorMarks } = require('./src/supervisor-marks');
@@ -374,8 +375,13 @@ function tellWindowChange() {
 }
 
 /* What the plugin's hooks read: the few settings that change their behaviour, and the user's time zone. */
+/* Whether Agent Plus has taken over Codex's work plan plugin and its conversations' requests (src/switch-record.js),
+   as last read; activate() starts watching the record. */
+let codexTakenOver = () => false;
+const TAKEN_OVER = 'Codex Plus: Agent Plus now looks after the work plan plugin in Codex, so Codex Plus leaves it as it is.';
+
 function writeHookSettings(context) {
-  if (!trusted() || standsDown()) return;
+  if (!trusted() || standsDown() || codexTakenOver()) return;
   const c = cfg();
   try {
     install.writeHookSettings(files.codexHome(), {
@@ -498,10 +504,22 @@ async function activate(context) {
     if (on !== was && planSource) setImmediate(() => { if (planSource) planSource.featuresChanged(); });
     return on;
   };
+  /* Agent Plus's switch record: once it takes Codex over, this window leaves the work plan plugin and its
+     conversations' requests to it, at once and without a reload. */
+  const takeOver = switchRecord.watch((taken) => {
+    say(taken ? 'Agent Plus has taken over Codex\'s work plan plugin and its conversations\' requests; Codex Plus leaves them to it'
+      : 'the switch record gives Codex\'s work plan plugin back to Codex Plus');
+    if (planSource) planSource.featuresChanged();
+    if (!taken) setTimeout(() => { ensurePlugin(context, say).catch((e) => say(`the work plan plugin: ${e.message}`)); }, 0);
+    else for (const k of Object.keys(problems)) problem(k, null);
+  });
+  context.subscriptions.push(takeOver);
+  codexTakenOver = () => switchRecord.takenOver();
+  if (codexTakenOver()) say('Agent Plus has taken over Codex\'s work plan plugin and its conversations\' requests; Codex Plus leaves them to it');
   const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'), pluginLoaded,
     briefs: () => runs('conversationBrief'), seen: createSeen(context.globalState),
     scanLeft: () => keepsShared() && (settings().enabled !== false || listManages()), onPoll: () => { publishWindow(); if (archiveSweeper) archiveSweeper.tick(); }, onScan,
-    holdSeen: () => loadingTabs, supervisors: createSupervisorMarks() });
+    holdSeen: () => loadingTabs, supervisors: createSupervisorMarks(), takenOver: () => codexTakenOver() });
   context.subscriptions.push(source);
   planSource = source;
   /* The user's time zone, as Codex's page reported it through the patch. */
@@ -870,7 +888,8 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
         + ` (this extension ships ${install.pluginVersion()}`
         + `${installed.length ? `; Codex's copy has ${({ current: 'the same files', 'other version': 'another version',
           'no digest': 'files of unknown age', 'files differ': 'DIFFERENT FILES, reinstall to update it',
-          'python differs': 'files fitted to another Python than the one found now, reinstall to update it' })[copy] || copy}` : ''})`,
+          'python differs': 'files fitted to another Python than the one found now, reinstall to update it' })[copy] || copy}` : ''})`
+        + (codexTakenOver() ? '; Agent Plus has taken it over (~/.agent-plus/switch.json), so Codex Plus leaves it as it is' : ''),
       `Additions: ${settings().enabled ? 'on' : 'OFF (codexPlus.enabled); the patch to Codex is left as it is'}`,
       tokenModeLine(),
       `Python for the hooks: ${python ? `${python.version} as ${python.launcher.join(' ')} (${python.executable})`
@@ -959,6 +978,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
    */
   reg('stopLoadingWorkPlanPlugin', async () => {
     if (restricted()) return;
+    if (codexTakenOver()) { noticeTime.info(vscode, TAKEN_OVER); return; }
     const binary = codexProgram();
     if (!binary) { noticeTime.error(vscode, 'The codex program of the Codex extension was not found.'); return; }
     try {
@@ -1468,6 +1488,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
  */
 async function ensurePlugin(context, say) {
   if (!trusted() || standsDown()) return;
+  if (codexTakenOver()) { for (const k of Object.keys(problems)) problem(k, null); return; }
   try { if (install.dropEarlierLink(files.codexHome())) say('removed the link to the plans at the plugin\'s earlier data directory'); } catch (e) { say(`removing the link to the plans at the earlier data directory: ${e.message}`); }
   if (await followTokenMode(context, say) === 'loaded') return;
   if (!runs('workPlan')) { for (const k of Object.keys(problems)) problem(k, null); return; }
@@ -1546,6 +1567,7 @@ function notePython(context, say, python) {
 }
 
 async function installPlugin(context, say, { interactive, load }) {
+  if (codexTakenOver()) { if (interactive) noticeTime.info(vscode, TAKEN_OVER); return false; }
   const stale = standsDown();
   if (stale) { if (interactive && stale === 'replaced') await offerReloadForStale(); return false; }
   const binary = codexProgram();
@@ -1598,7 +1620,7 @@ let following = Promise.resolve('left');
 function followTokenMode(context, say) {
   following = following.then(async () => {
     const binary = codexProgram();
-    if (!trusted() || standsDown() || !binary) return 'left';
+    if (!trusted() || standsDown() || !binary || codexTakenOver()) return 'left';
     const home = files.codexHome();
     const r = await install.followTokenMode({ binary, home, unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
       load: () => installPlugin(context, say, { interactive: false, load: true }) });
@@ -1657,6 +1679,7 @@ async function showHooks(home, review) {
 }
 async function trustPlugin(say, { interactive, command = false, installed = false }) {
   if (!trusted()) return;
+  if (codexTakenOver()) { if (command) noticeTime.info(vscode, TAKEN_OVER); return; }
   const binary = codexProgram();
   if (!binary) {
     if (command) noticeTime.error(vscode, 'The codex program of the Codex extension was not found.');

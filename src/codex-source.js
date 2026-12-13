@@ -279,7 +279,7 @@ function threadOfCodexTab(vscode, patching, tab) {
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
   pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
-  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false, supervisors = null } = {}) {
+  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false, supervisors = null, takenOver = () => false } = {}) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
   /* The row above the work plan, set by the extension (_setNotice): { title, description, detail, command, arguments }. */
@@ -753,8 +753,9 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     /* ['brief'] while the conversation brief and the work plan both run; 'supervise' outside Restricted Mode while the
        work plan runs from a plugin Codex loads. */
     get features() {
-      return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() ? ['messages'] : [],
-        trusted() && enabled() && pluginLoaded() ? ['supervise'] : [], trusted() && enabled() && modelSetter ? ['setModel'] : []);
+      const own = !takenOver();
+      return (enabled() && briefs() ? ['brief'] : []).concat(['openHere', 'shows', 'shownIn', 'prefill'], trusted() && own ? ['messages'] : [],
+        trusted() && enabled() && pluginLoaded() && own ? ['supervise'] : [], trusted() && enabled() && modelSetter ? ['setModel'] : []);
     },
     setModel(sessionId, opts) {
       if (!modelSetter || !trusted() || !enabled()) return Promise.resolve({ outcome: 'refused', reason: 'this window does not change Codex models', model: '', effort: '', label: '', from: { model: '', effort: '' } });
@@ -762,7 +763,8 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     },
     useModelSetter(fn) { modelSetter = typeof fn === 'function' ? fn : null; changed.fire(); },
     messaging: { generic: true, channels: [] },
-    madeRequest(sessionId, kind, text, details) { return checks.madeRequest(sessionId, kind, text, details); },
+    /* Once Agent Plus has taken Codex over (src/switch-record.js), it confirms its conversations' requests itself. */
+    madeRequest(sessionId, kind, text, details) { return takenOver() ? Promise.resolve(false) : checks.madeRequest(sessionId, kind, text, details); },
     id: 'codex',
     label: 'Codex',
     extensionId: EXTENSION_ID,

@@ -158,6 +158,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   shared.run();
   eq([shared.requests(), shared.kept()], [[], []], 'while another editor on the machine still holds a copy, the plugin and the plans stay');
 
+  const yielded = lay('taken-over');
+  fs.mkdirSync(path.join(yielded.home, '.agent-plus'), { recursive: true });
+  fs.writeFileSync(path.join(yielded.home, '.agent-plus', 'switch.json'), JSON.stringify({ format: 1, parts: { codex: { state: 'agent-plus', since: 1, by: 'host' } } }));
+  yielded.run();
+  eq([yielded.requests(), yielded.kept()], [[], []], 'once Agent Plus has taken Codex over, the uninstall script leaves the plugin and the plans to it');
+
   /* ── deactivate ── */
   eq([plan.beingUninstalled(last.self, ID), plan.beingUninstalled(shared.self, ID)], [true, true],
     'a copy whose folder its editor marked for deletion, with no other copy beside it, is being uninstalled');

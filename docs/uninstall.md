@@ -8,6 +8,8 @@ Uninstalling this extension puts Codex's own files back in this editor's extensi
 
 Removing the plugin deletes its marketplace entry, `codex-plus`, from Codex's `config.toml` and revokes the [trust you gave its hooks](work-plan.md#trusting-the-plugins-hooks).
 
+After Agent Plus takes over, uninstalling Codex Plus leaves the plugin in place and skips the copy to `agent-work-plan-plans-<time>`. Agent Plus moves the plans and removes the plugin. See [When Agent Plus takes over](work-plan.md#when-agent-plus-takes-over).
+
 If Codex Plus could not remove the plugin, the plugin stops doing anything once VS Code has deleted the folder where VS Code keeps this extension's data: on each run the plugin checks whether that folder still exists.
 
 If Codex is already running, it keeps the patched code it loaded until you reload the window. To get Codex's own files back without uninstalling Codex Plus, run `Codex Plus: Remove the Patch from Codex`. See [Patching Codex](patch.md#removing-the-patch).

@@ -68,6 +68,14 @@ Elsewhere, install Python 3 and click the line, or run `Codex Plus: Install the 
 
 The Interface features token mode, set with `agentPlus.tokenMode` or from Agent Plus's token mode entry in the status bar, makes the work plan, brief, time zone and [wake-ups](wake-ups.md) add nothing. Codex is set not to load the plugin, as with Stop Loading. Any other mode loads it again unless you stopped loading it yourself.
 
+## When Agent Plus takes over
+
+Agent Plus, a separate extension, records its takeover of the work plan plugin in `~/.agent-plus/switch.json`; Codex Plus reads this file but never writes to it. When the `codex` part has a state other than `legacy`, Codex Plus leaves `agent-work-plan@codex-plus` in Codex: it does not install the plugin at start-up, repair it, register it again, or remove it.
+
+After takeover, `Codex Plus: Install the Work Plan Plugin into Codex`, `Codex Plus: Trust the Work Plan Hooks in Codex`, and `Codex Plus: Stop Loading the Work Plan Plugin` take no action and show a notice that Agent Plus manages the plugin. Switching token modes no longer affects whether Codex loads the plugin. Codex Plus leaves requests from its Codex conversations to message another conversation or act as a supervisor to Agent Plus, without confirming or handling them itself.
+
+Changes to `~/.agent-plus/switch.json` take effect within a minute without reloading the window. `Codex Plus: Show Status` shows when Agent Plus has taken over the plugin. The session list, the tabs and the rest of what Codex Plus adds to Codex's pages keep working as before.
+
 ## Settings
 
 | Setting | Default | What it does |
