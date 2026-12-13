@@ -43,7 +43,7 @@ module.exports = async ({ eq }) => {
     'a key names a supervisor of OpenCode Agent Plus or of Codex, with its session id as that agent writes it');
   eq([sup.named(THREAD, `opencode:${OC}`), sup.isSupervisor(THREAD, 'opencode', OC), sup.isSupervisor(THREAD, 'opencode-plus', OC)],
     [{ sourceId: 'opencode-plus', sessionId: OC, title: 'Parser lead', cwd: '' }, true, true],
-    'OpenCode\'s source ids opencode and opencode-plus name one source: a key with either finds the supervisor, under the id Agent Plus lists it with');
+    'a key with opencode or opencode-plus finds the supervisor that Agent Plus lists under opencode-plus');
   stewards = [{ sourceId: 'opencode', sessionId: OC, title: 'Parser lead', open: true, lead: true }];
   eq([sup.named(THREAD, `opencode-plus:${OC}`), sup.isSupervisor(THREAD, 'opencode-plus', OC), sup.isSupervisor(THREAD, 'codex', OC)],
     [{ sourceId: 'opencode', sessionId: OC, title: 'Parser lead', cwd: '' }, true, false],

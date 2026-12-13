@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([both.find('opencode', 'ses_1'), await both.open('opencode', 'ses_1'), opened.pop(), await both.openSession('ses_1', { sourceId: 'opencode', waitMs: 20 }), opened.pop()],
       [{ title: 'Parser', color: '' }, true, ['agentPlus.openConversation', { sourceId: 'opencode-plus', sessionId: 'ses_1', title: 'Parser', cwd: '' }],
         true, ['agentPlus.openConversation', { sourceId: 'opencode-plus', sessionId: 'ses_1', title: 'Parser', cwd: '' }]],
-      'a sender or link named with OpenCode\'s source id opencode is the conversation Agent Plus lists as opencode-plus, which the two ids name alike, and it opens under the id Agent Plus lists');
+      'a sender or link that names OpenCode as opencode finds the conversation listed under opencode-plus, and opens it under that id');
     both.dispose();
   }
 

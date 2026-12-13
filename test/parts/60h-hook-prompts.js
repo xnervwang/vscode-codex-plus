@@ -64,7 +64,7 @@ module.exports = async ({ eq, root }) => {
   const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-plus-hook-line');
   eq(line(listNotice.bubble), 'Supervisor notice from OpenCode Agent Plus: "Port the parser" finished its turn. · Now: idle · '
     + '"Docs pass" is waiting for the user. · "Index rebuild" finished its turn. · Reply with exactly [[quiet]] or a single dash.',
-  'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys, an OpenCode conversation\'s with either of its source ids');
+  'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys, including OpenCode keys that start opencode: or opencode-plus:');
   eq([line(notice.bubble), line(supNotice.bubble)], ['Codex Plus notice: a command this conversation left running detached is no longer running.',
     'Supervisor notice from Claude Code Plus: "Release checks" finished its turn.'], 'a one-line notice keeps its news after a shortened opening');
   eq(line(longHook.bubble), 'This turn did work, and the status was last written before the turn began. · Write the status with plan-row.py.',

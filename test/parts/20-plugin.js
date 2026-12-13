@@ -284,7 +284,7 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
     const onOpencode = once(call(2, 'add_row', { state: 'waiting', title: 'Wait for the index pass', waiting_on: 'session',
       awaits: 'opencode:ses_7a8b9c0d1e', awaits_title: 'Index pass' }));
     eq([onOpencode.isError, rows()[3].awaits], [false, { session: 'opencode-plus:ses_7a8b9c0d1e', title: 'Index pass' }],
-      'an OpenCode conversation\'s key with the source id opencode is written with the id OpenCode uses now, opencode-plus while source-ids.json does not name the other');
+      'an OpenCode key given as opencode:<session id> is written as opencode-plus:<session id> until source-ids.json names the new id');
     const before = fs.readFileSync(file, 'utf8');
     const lone = once(call(2, 'set_row', { row: '2', awaits_title: 'Release desk' }));
     eq([lone.isError, fs.readFileSync(file, 'utf8') === before], [true, true], 'awaits_title without awaits is refused and leaves the plan as it was');
