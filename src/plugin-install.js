@@ -46,12 +46,12 @@ const pluginVersion = (source = SOURCE) => JSON.parse(fs.readFileSync(path.join(
 const DIGEST_FILE = '.codex-plus-digest';
 
 /*
- * The plugin's marketplace from when Codex Plus was called Codex Extras. Codex files a plugin, its data directory,
- * whether it loads and the trust given to its hooks under its marketplace's name, so a Codex that still holds the plugin
- * under the earlier name is taken over once, inside an install (takeOverEarlier): the data directory is moved to this
- * name and the earlier path left as a link to it, for the hooks of a conversation started before the move, which Codex
- * still hands the earlier path; then the earlier plugin, its marketplace and the trust in its hooks are removed. Codex
- * asks the user to trust the hooks again, since it keeps that trust by plugin id. The link goes LINK_MS after the move.
+ * The plugin's marketplace from when Codex Plus was called Codex Extras. Codex names the plugin's data directory, its
+ * load setting and the keys of the trust in its hooks after the marketplace, so a Codex that still has the plugin under
+ * the earlier name is taken over once, inside an install (takeOverEarlier). The data directory moves to this name and
+ * the earlier path becomes a link to it, because a conversation started before the move still runs its hooks there.
+ * Then the earlier plugin, its marketplace and the trust in its hooks are removed, and Codex asks the user to trust the
+ * hooks again. The link is removed LINK_MS after the move.
  */
 const EARLIER_MARKETPLACE = 'codex-extras';
 const EARLIER_ID = `${PLUGIN}@${EARLIER_MARKETPLACE}`;
@@ -383,7 +383,7 @@ function earlierHeld(home) {
     || kindAt(earlierPlanDir(home)) === 'dir';
 }
 
-/* Moves what is in `from` into `to`, keeping the later of two files of one name. */
+/* Moves what is in `from` into `to`. When both have a file of the same name, the newer one is kept. */
 function mergeInto(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const name of fs.readdirSync(from)) {
@@ -397,9 +397,9 @@ function mergeInto(from, to) {
 }
 
 /*
- * Moves the plans and everything else in the earlier data directory to this name's, and puts a link to it at the
- * earlier path. Every file is moved before the earlier folder goes, so a failure leaves the plans in one folder or the
- * other. Resolves to 'none' when there was nothing to move, 'linked' or 'kept' (moved, but the link could not be made).
+ * Moves the plans and everything else in the earlier data directory into the current one, and puts a link to it at the
+ * earlier path. Every file is moved before the earlier folder is deleted, so a failure leaves the plans in one folder or
+ * the other. Returns 'none' when there was nothing to move, 'linked', or 'kept' when the link could not be made.
  */
 function moveEarlierData(home, now = Date.now()) {
   const from = earlierPlanDir(home), to = planDir(home);
@@ -415,17 +415,15 @@ function moveEarlierData(home, now = Date.now()) {
   return linkEarlier(home) ? 'linked' : 'kept';
 }
 
-/* The link at the earlier path to the data directory; true when it is there. */
+/* Makes the link at the earlier path, and returns whether a link is there. */
 function linkEarlier(home) {
   const from = earlierPlanDir(home);
   if (kindAt(from) !== 'none') return kindAt(from) === 'link';
   try { fs.symlinkSync(planDir(home), from, process.platform === 'win32' ? 'junction' : 'dir'); return true; } catch (_) { return false; }
 }
 
-/*
- * The link at the earlier path goes once LINK_MS has passed since the move and Codex holds nothing of the earlier
- * plugin. Resolves to whether it was removed.
- */
+/* Removes the link at the earlier path once LINK_MS has passed since the move, unless Codex has the earlier plugin
+   again; returns whether it did. */
 function dropEarlierLink(home, now = Date.now()) {
   if (kindAt(earlierPlanDir(home)) !== 'link' || earlierHeld(home)) return false;
   let at = 0;
@@ -437,10 +435,10 @@ function dropEarlierLink(home, now = Date.now()) {
 }
 
 /*
- * The take-over inside an install, through its app-server: the data directory first, so that removing the earlier
- * plugin finds no folder of its own to delete, then the plugin, its marketplace, its load setting and the trust in its
- * hooks. A refusal of something that is not there is no failure. Resolves to whether the earlier plugin was set not to
- * be loaded, which the install keeps.
+ * The take-over inside an install, through its app-server. The data directory moves first, so that removing the
+ * earlier plugin finds no folder of its own to delete; then the plugin, its marketplace, its load setting and the trust
+ * in its hooks go. Codex refusing to remove something that is not there is not an error. The promise holds whether the
+ * earlier plugin was set not to load, which the install keeps.
  */
 async function takeOverEarlier(server, home) {
   if (!earlierHeld(home)) return false;

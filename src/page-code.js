@@ -26,7 +26,7 @@ const VERSION = 1;
 const ANY_MARK = '/*CODEX-PLUS-FOLD v';
 const MARK = `${ANY_MARK}${VERSION}*/`;
 const BACKUP_SUFFIX = '.codex-plus-fold.bak';
-/* The mark and backup suffix of a build from when Codex Plus was called Codex Extras, still recognised (src/earlier-name.js). */
+/* The earlier name's mark and backup suffix (src/earlier-name.js). */
 const EARLIER_MARK = '/*CODEX-EXTRAS-FOLD v';
 const EARLIER_BACKUP = '.codex-extras-fold.bak';
 const carriesMark = (text) => text.includes(ANY_MARK) || text.includes(EARLIER_MARK);

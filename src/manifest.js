@@ -22,7 +22,7 @@ const { adopting } = require('./earlier-name');
 const VERSION = 1;
 const ANY_MARK = 'CODEX-PLUS-MANIFEST v';
 const BACKUP_SUFFIX = '.codex-plus-manifest.bak';
-/* The mark and backup suffix of a build from when Codex Plus was called Codex Extras, still recognised (src/earlier-name.js). */
+/* The earlier name's mark and backup suffix (src/earlier-name.js). */
 const EARLIER_MARK = 'CODEX-EXTRAS-MANIFEST v';
 const EARLIER_BACKUP = '.codex-extras-manifest.bak';
 const TMP_SUFFIX = '.codex-plus-manifest.tmp';

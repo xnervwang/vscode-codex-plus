@@ -57,7 +57,7 @@ const { adopting } = require('./earlier-name');
 const VERSION = 1;
 const ANY_MARK = '/* CODEX-PLUS-HOST v';
 const BACKUP_SUFFIX = '.codex-plus-host.bak';
-/* The mark and backup suffix of a build from when Codex Plus was called Codex Extras, still recognised (src/earlier-name.js). */
+/* The earlier name's mark and backup suffix (src/earlier-name.js). */
 const EARLIER_MARK = '/* CODEX-EXTRAS-HOST v';
 const EARLIER_BACKUP = '.codex-extras-host.bak';
 const carriesMark = (text) => text.includes(ANY_MARK) || text.includes(EARLIER_MARK);

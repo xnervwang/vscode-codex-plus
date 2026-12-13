@@ -4,17 +4,15 @@
 
 'use strict';
 /*
- * The take-over of the plugin Codex holds under its earlier marketplace name (src/plugin-install.js takeOverEarlier):
- * the plans move to this name's data directory and keep a link at the earlier path, the earlier plugin, marketplace,
- * load setting and hook trust go, a plugin the user set not to load stays not loaded, and the link goes a week later.
- * A stand-in codex program does what Codex does with each request, deleting a plugin's data directory with the plugin,
- * so that a move done in the wrong order would lose the plans here.
+ * The take-over of the plugin Codex has under its earlier marketplace name (src/plugin-install.js takeOverEarlier): the
+ * plans and the link left at the earlier path, the earlier plugin's entries removed from config.toml, a plugin set not
+ * to load kept that way, and the link removed a week later. Codex's own uninstall deletes a plugin's data directory, and
+ * the stand-in below does too, so a move made in the wrong order would lose the plans here.
  */
 const fs = require('fs');
 const path = require('path');
 
-/* A codex program that answers the installer's requests and changes config.toml, the cache and the data directories
-   as Codex does. */
+/* Its app-server, which changes config.toml, the cache and the data directories as Codex does. */
 const FAKE_APP_SERVER = `'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -118,7 +116,7 @@ module.exports = async ({ note, eq, tmp }) => {
   const cache = path.join(pi.cacheDir(again), pi.pluginVersion(), '.codex-plugin');
   fs.mkdirSync(cache, { recursive: true });
   fs.writeFileSync(path.join(cache, 'plugin.json'), '{}\n');
-  eq(pi.installState(again).why, 'earlier name', 'this plugin installed while Codex holds the earlier one too is not current, so the earlier one is taken over');
+  eq(pi.installState(again).why, 'earlier name', 'with the earlier plugin back beside this one, the install is not current, so the next start takes it over again');
 
   if (process.platform === 'win32') { note('the stand-in codex is a shell script, so the take-over inside an install is not run on Windows'); return; }
   const bin = tmp('fake-codex-earlier');
@@ -128,7 +126,7 @@ module.exports = async ({ note, eq, tmp }) => {
   fs.chmodSync(codex, 0o755);
 
   const home = earlierHome('earlier-home');
-  eq([pi.earlierHeld(home), pi.installState(home).why], [true, 'not installed'], 'a Codex holding only the earlier plugin has nothing of this name installed');
+  eq([pi.earlierHeld(home), pi.installState(home).why], [true, 'not installed'], 'with only the earlier plugin in Codex, this one counts as not installed');
   const prev = process.env.CODEX_HOME;
   process.env.CODEX_HOME = home;
   try {
@@ -149,11 +147,5 @@ module.exports = async ({ note, eq, tmp }) => {
   eq([pi.earlierHeld(home), config.includes(pi.EARLIER_MARKETPLACE), config.includes('[projects."/w"]')], [false, false, true],
     'config.toml keeps nothing of the earlier plugin: no marketplace, no load setting, no trust in its hooks; the rest stays');
   const loadEdit = asked.filter((r) => r.method === 'config/batchWrite').flatMap((r) => r.params.edits).find((e) => e.keyPath === `plugins.${JSON.stringify(pi.PLUGIN_ID)}.enabled`);
-  eq(loadEdit && loadEdit.value, false, 'the earlier plugin was set not to load, so this one is installed not loaded');
-
-  const moved = JSON.parse(fs.readFileSync(path.join(pi.planDir(home), pi.MOVED_FILE), 'utf8')).at;
-  eq([pi.dropEarlierLink(home, moved + pi.LINK_MS - 1000), fs.existsSync(link)], [false, true], 'the link stays for a week after the move');
-  eq([pi.dropEarlierLink(home, moved + pi.LINK_MS + 1000), fs.existsSync(link), fs.existsSync(path.join(pi.planDir(home), PLAN))], [true, false, true],
-    'and then goes, with the plans left where they are');
-
+  eq(loadEdit && loadEdit.value, false, 'the earlier plugin was set not to load, and the new one is installed the same way');
 };

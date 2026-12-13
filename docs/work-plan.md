@@ -20,7 +20,7 @@ Codex runs a plugin's hooks only after you trust them, and it runs them outside 
 
 You can open the same dialog at any time with `Codex Plus: Trust the Work Plan Hooks in Codex`. If you already trust all the hooks, the dialog says so.
 
-When Codex Plus was called Codex Extras, its work plan plugin was in the `codex-extras` marketplace, and Codex kept your plans in `plugins/data/agent-work-plan-codex-extras` under `CODEX_HOME`. The plugin is now in the `codex-plus` marketplace, and the first time you start a Codex Plus build from after the rename, it moves your plans to `plugins/data/agent-work-plan-codex-plus` and leaves a link at the old folder for a week for conversations that started before the move. Codex Plus also removes the old plugin and its marketplace entry; if you had set the old plugin not to load, the new plugin stays unloaded. Codex then asks you to trust the hooks again because it stores your trust under the plugin's marketplace name.
+When Codex Plus was called Codex Extras, its work plan plugin was in the `codex-extras` marketplace, and Codex kept your plans in `plugins/data/agent-work-plan-codex-extras` under `CODEX_HOME`. On the first launch of a post-rename build, Codex Plus moves your plans to `plugins/data/agent-work-plan-codex-plus`; for conversations that started before the move, it leaves a link at the old folder for a week. Codex Plus removes the old plugin and its marketplace entry, but carries over your setting if you had disabled the plugin. Codex keeps your trust under the plugin's marketplace name, so the move to `codex-plus` prompts Codex to ask you to trust the hooks again.
 
 ## Reminders and the offer of a plan
 

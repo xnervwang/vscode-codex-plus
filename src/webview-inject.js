@@ -31,8 +31,8 @@ const MESSAGE_LINE_SOURCE = path.join(__dirname, 'message-line.js');
 const SUPERVISOR_LINE_SOURCE = path.join(__dirname, 'supervisor-line.js');
 const ANY_MARK = '<!-- CODEX-PLUS-PAGE v';
 const BACKUP_SUFFIX = '.codex-plus-page.bak';
-/* The mark, backup suffix and page script of a build from when Codex Plus was called Codex Extras, still recognised, and
-   that page script taken out of Codex's folder (src/earlier-name.js). */
+/* The earlier name's mark, backup suffix and page script, which an apply or restore takes out of Codex's folder
+   (src/earlier-name.js). */
 const EARLIER_MARK = '<!-- CODEX-EXTRAS-PAGE v';
 const EARLIER_BACKUP = '.codex-extras-page.bak';
 const EARLIER_PAGE_FILE = 'codex-extras-page.js';
