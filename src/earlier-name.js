@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Codex Plus was called Codex Extras, and what a build of that name wrote into Codex's folder still carries the name:
- * its patch marks and the suffix of its backups. Each patch target lists its earlier mark beside its own, so a patch
+ * Codex Plus was called Codex Extras, and the patch marks and backup suffixes a build under that name wrote into
+ * Codex's folder still carry it. Each patch target lists its earlier mark beside its own, so a patch
  * written then reads as outdated, is replaced, and is still taken out by Remove the Patch. adopting() renames a backup
  * kept under the earlier suffix to the current one before a target writes or restores, the only steps that read it.
  */

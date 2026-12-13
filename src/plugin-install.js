@@ -375,7 +375,8 @@ function kindAt(p) {
   return st.isSymbolicLink() ? 'link' : 'dir';
 }
 
-/** Whether Codex in `home` still holds anything of the plugin under its earlier name, the link to the plans apart. */
+/** Whether Codex in `home` still holds anything of the plugin under its earlier name. The link at the earlier path does
+    not count. */
 function earlierHeld(home) {
   const lines = configLines(home);
   return fs.existsSync(earlierCacheDir(home)) || lines.includes(`[marketplaces.${EARLIER_MARKETPLACE}]`)

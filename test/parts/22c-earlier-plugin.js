@@ -99,7 +99,7 @@ module.exports = async ({ note, eq, tmp }) => {
   eq([pi.dropEarlierLink(moving, at + 1000), pi.dropEarlierLink(moving, at + pi.LINK_MS + 1000), fs.existsSync(pi.earlierPlanDir(moving)),
     fs.existsSync(path.join(pi.planDir(moving), PLAN))], [false, true, false, true], 'the link stays a week after the move and then goes, the plans with it untouched');
 
-  /* ── a data directory under this name already there ── */
+  /* ── both data directories there ── */
   const both = earlierHome('earlier-and-new');
   fs.mkdirSync(pi.planDir(both), { recursive: true });
   const older = path.join(pi.planDir(both), PLAN);
@@ -108,10 +108,10 @@ module.exports = async ({ note, eq, tmp }) => {
   fs.writeFileSync(path.join(pi.planDir(both), 'only-new.json'), '{}\n');
   eq(pi.moveEarlierData(both), 'linked', 'with both folders there, the earlier one is merged in and a link left');
   eq([fs.readFileSync(older, 'utf8'), fs.existsSync(path.join(pi.planDir(both), 'only-new.json')), fs.existsSync(path.join(pi.planDir(both), 'shared', 'kept.txt'))],
-    ['{"rows":[]}\n', true, true], 'of two plans of one conversation the later is kept, and nothing of either folder is lost');
+    ['{"rows":[]}\n', true, true], 'of two plans of one conversation the newer is kept, and a file only one folder had is there too');
   eq(pi.moveEarlierData(both), 'none', 'moving again finds only the link, and does nothing');
 
-  /* ── the earlier plugin back beside this one ── */
+  /* ── the earlier plugin installed again ── */
   const again = earlierHome('earlier-again');
   const cache = path.join(pi.cacheDir(again), pi.pluginVersion(), '.codex-plugin');
   fs.mkdirSync(cache, { recursive: true });
@@ -142,10 +142,10 @@ module.exports = async ({ note, eq, tmp }) => {
     ['{"rows":[]}\n', 'kept\n'], 'the plans and the rest of the earlier data directory are in this name\'s, though Codex deleted the earlier plugin\'s data');
   const link = pi.earlierPlanDir(home);
   eq([fs.lstatSync(link).isSymbolicLink(), fs.readFileSync(path.join(link, PLAN), 'utf8')], [true, '{"rows":[]}\n'],
-    'the earlier path is a link to the same plans, for hooks a conversation started before the move still runs');
+    'the earlier path is a link to the same plans');
   const config = fs.readFileSync(path.join(home, 'config.toml'), 'utf8');
   eq([pi.earlierHeld(home), config.includes(pi.EARLIER_MARKETPLACE), config.includes('[projects."/w"]')], [false, false, true],
-    'config.toml keeps nothing of the earlier plugin: no marketplace, no load setting, no trust in its hooks; the rest stays');
+    'config.toml has no entry of the earlier plugin left, and keeps the user\'s own');
   const loadEdit = asked.filter((r) => r.method === 'config/batchWrite').flatMap((r) => r.params.edits).find((e) => e.keyPath === `plugins.${JSON.stringify(pi.PLUGIN_ID)}.enabled`);
   eq(loadEdit && loadEdit.value, false, 'the earlier plugin was set not to load, and the new one is installed the same way');
 };
