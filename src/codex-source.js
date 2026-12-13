@@ -15,6 +15,7 @@
  *   listAllConversations           the same without the archived ones, for Agent Plus's notices
  *   reveal                         bring one to the front: only a tab already in this window
  *   canDeliver, deliverAnswer      sending an answer or a supervisor's message to one, through the patch to Codex (src/patching.js)
+ *                                  or, for one open only in a chat tab of Agent Plus here, through that tab (src/chat-pages.js)
  *   planNotice, timeZone           the row above the plan (the plugin missing, no Python, its hooks not trusted), which
  *                                  the extension sets, and the reader's time zone, which Codex's page reports
  *
@@ -276,10 +277,13 @@ function threadOfCodexTab(vscode, patching, tab) {
  * says whether this window scans for what conversations left running after their turn (src/left-running.js): no more
  * often than leftEveryMs, in procDir and in the Claude Code session records under claudeSessions. A window that stands
  * down for a newer build does not scan. While holdSeen() is true, the conversation in front is not marked as read.
+ * chatPages (src/chat-pages.js) is Agent Plus's chat tabs here: a conversation one of them shows and no Codex tab or
+ * sidebar here shows is shown in this window and takes answers through that tab; it gets no prefill, which would open
+ * it in Codex's panel as well.
  */
 function createCodexSource(vscode, { log = () => {}, reader, patching = null, enabled = () => true, trusted = () => true,
   pluginLoaded = () => false, briefs = () => true, seen = createSeen(), scanLeft = () => false, leftEveryMs = LEFT_EVERY_MS, procDir = '/proc',
-  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false, supervisors = null } = {}) {
+  claudeSessions = undefined, onPoll = () => {}, onScan = () => {}, holdSeen = () => false, supervisors = null, chatPages = null } = {}) {
   const changed = new vscode.EventEmitter();
   const focused = new vscode.EventEmitter();
   /* The row above the work plan, set by the extension (_setNotice): { title, description, detail, command, arguments }. */
@@ -290,6 +294,12 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
   /* An answer handed over twice under one delivery id is typed once, including a second request that arrives while the
      first is still running (src/core-link.js). */
   const deliverOnce = oncePerDelivery(async (sessionId, text) => {
+    if (trusted() && chatOnly(sessionId)) {
+      if (messageLine.isMessage(text) && messages.heldFor(reader.state(sessionId))) {
+        return { outcome: 'notReceived', reason: 'it is open in a chat tab of Agent Plus here, which cannot hold a message for its user to review' };
+      }
+      return chatPages.deliver(sessionId, text);
+    }
     if (!trusted() || !patching) return { outcome: 'notReceived', reason: 'this window cannot type into Codex' };
     /* Stopped on a request of Codex's (an approval, a choice, a question asked with request_user_input), a conversation
        is waiting for its user, and nothing is delivered to it, whoever sends it. A message from another conversation is
@@ -472,6 +482,12 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       try { for (const t of patching.panelThreads()) if (t && !out.includes(t)) out.push(t); } catch (_) { /* no patch */ }
     }
     return out;
+  };
+  /* Open in a chat tab of Agent Plus here and in no Codex tab or sidebar of this window (src/chat-pages.js). */
+  const chatOnly = (id) => {
+    if (!chatPages || typeof id !== 'string' || !id) return false;
+    try { if (openThreads().includes(id) || sidebarInFront() === id) return false; } catch (_) { /* not shown by Codex */ }
+    try { return chatPages.shows(id) === true; } catch (_) { return false; }
   };
   /* With the work plan off, its questions are not shown anywhere, so they do not turn a dot red either. */
   const planAskedOf = (id) => (enabled() && typeof reader.planAsked === 'function' ? reader.planAsked(id) : 0);
@@ -859,6 +875,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
        the window that does. */
     async reveal(sessionId) {
       if (!files.THREAD_ID.test(String(sessionId || ''))) return false;
+      if (chatOnly(sessionId)) return chatPages.reveal(sessionId);
       if (tabs.codexTabs(vscode).some((t) => t.thread === sessionId)) {
         try { return await tabs.openInTab(vscode, sessionId); } catch (e) { log(`reveal ${sessionId}: ${e.message}`); return false; }
       }
@@ -872,20 +889,22 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
       }
       return false;
     },
-    shows(sessionId) { return !!sessionId && (openThreads().includes(sessionId) || sidebarInFront() === sessionId); },
+    shows(sessionId) { return !!sessionId && (openThreads().includes(sessionId) || sidebarInFront() === sessionId || chatOnly(sessionId)); },
     /* Where shows() finds a conversation: 'tab' when a tab here has it, such as a New tab whose conversation only the
        patch knows, else 'sidebar' when Codex's sidebar shows it, '' for neither. Agent Plus names the place in its
        session list's hover and reopens a closed conversation there. */
     shownIn(sessionId) {
       if (!sessionId) return '';
-      if (openThreads().includes(sessionId)) return 'tab';
+      if (openThreads().includes(sessionId) || chatOnly(sessionId)) return 'tab';
       return sidebarInFront() === sessionId ? 'sidebar' : '';
     },
     async openHere(sessionId) {
       if (!files.THREAD_ID.test(String(sessionId || ''))) return false;
       try { return await tabs.openInTab(vscode, sessionId); } catch (e) { log(`open ${sessionId}: ${e.message}`); return false; }
     },
-    canDeliver(sessionId) { return trusted() && !!patching && patching.canDeliver(sessionId); },
+    canDeliver(sessionId) { return trusted() && ((!!patching && patching.canDeliver(sessionId)) || chatOnly(sessionId)); },
+    /* Whether only a chat tab of Agent Plus shows the conversation in this window, for the session list's open and close. */
+    inChatTabOnly: (sessionId) => chatOnly(sessionId),
     /*
      * Sent as a user message on Codex's app-server connection, into the running turn if there is one, and through the
      * message box only where the app-server does not take it (src/patching.js deliver). Asked again with a delivery id
@@ -901,6 +920,7 @@ function createCodexSource(vscode, { log = () => {}, reader, patching = null, en
     async prefill(sessionId, text) {
       const started = Date.now();
       if (!files.THREAD_ID.test(String(sessionId || '')) || typeof text !== 'string') return { outcome: 'notReceived', reason: 'not a Codex conversation' };
+      if (chatOnly(sessionId)) return { outcome: 'notReceived', reason: 'it is open in a chat tab of Agent Plus in this window, and text cannot be put into that tab\'s message input from here' };
       if (!patching || typeof patching.prefill !== 'function' || !patching.canType()) {
         return { outcome: 'notReceived', reason: 'Codex Plus\'s patch to Codex is not in use in this window' };
       }

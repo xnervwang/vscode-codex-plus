@@ -68,6 +68,7 @@ const archiveSweep = require('./src/archive-sweep');
 const windowEntries = require('./src/window-entries');
 const { withoutEnvelope } = require('./src/title-marks');
 const temporary = require('./src/temporary');
+const { createChatPages } = require('./src/chat-pages');
 const { withoutTemporary } = temporary;
 const { envelope } = require('./src/envelope');
 const updateNotice = require('./src/update-notice');
@@ -498,10 +499,15 @@ async function activate(context) {
     if (on !== was && planSource) setImmediate(() => { if (planSource) planSource.featuresChanged(); });
     return on;
   };
+  /* Agent Plus's chat tabs here that show Codex conversations (src/chat-pages.js). Agent Plus's interface is set once
+     this source registers, further down. */
+  let chatCore = null;
+  const chatPages = createChatPages({ core: () => chatCore, sourceId: 'codex' });
+  const chatSessions = () => { try { return chatPages.sessions(); } catch (_) { return []; } };
   const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'), pluginLoaded,
     briefs: () => runs('conversationBrief'), seen: createSeen(context.globalState),
     scanLeft: () => keepsShared() && (settings().enabled !== false || listManages()), onPoll: () => { publishWindow(); if (archiveSweeper) archiveSweeper.tick(); }, onScan,
-    holdSeen: () => loadingTabs, supervisors: createSupervisorMarks() });
+    holdSeen: () => loadingTabs, supervisors: createSupervisorMarks(), chatPages });
   context.subscriptions.push(source);
   planSource = source;
   /* The user's time zone, as Codex's page reported it through the patch. */
@@ -537,10 +543,11 @@ async function activate(context) {
   const account = accountUsage.createAccountUsage({ ask: askAppServer, onChange: () => accountHeard(), log: say });
   context.subscriptions.push(patching.onAccountNotification((method, params) => account.heard(method, params)));
   /*
-   * This window's entry (src/window-entries.js) lists the conversations its tabs and Codex's sidebar show.
-   * The other windows leave those alone when they delete. Written at once, on the source's poll and when the tabs change.
+   * This window's entry (src/window-entries.js) lists the conversations its tabs, Codex's sidebar and Agent Plus's chat
+   * tabs show. The other windows leave those alone when they delete, and a supervisor's message goes to this window.
+   * Written at once, on the source's poll and when the tabs change.
    */
-  const shownHere = () => [...new Set([...memory.openThreads(), patching.sidebarShowing()].filter(Boolean))];
+  const shownHere = () => [...new Set([...memory.openThreads(), patching.sidebarShowing(), ...chatSessions()].filter(Boolean))];
   let published = false;
   /* pageAt is rounded down to the minute, so that the entry is not rewritten at every report. Agent Plus takes a window
      whose pages have been silent for five minutes as having nothing on the screen: after the machine sleeps and the
@@ -562,6 +569,7 @@ async function activate(context) {
 
   /* ── Agent Plus draws the rest ── */
   const link = await hostLink.link(vscode, source, { log: say, memento: context.globalState });
+  chatCore = link.registered ? link.core : null;
   if (link.registered) {
     say('the Codex source is registered with Agent Plus');
     context.subscriptions.push(link.registration);
@@ -637,7 +645,7 @@ async function activate(context) {
   const userTimes = (id) => reader.request('userTimes', { home: files.codexHome(), id });
   /* How long Codex's pages took to open, from Codex's own log; read only when Show Status or its command asks. */
   const opens = openTimes.createOpenTimes(openTimes.whereLogs(context.logUri && context.logUri.fsPath));
-  registerCommands(context, { source, memory, say, link, opens, account, temp, hold });
+  registerCommands(context, { source, memory, say, link, opens, account, temp, hold, chatPages });
 
   /* Wake-ups the model set with the work plan's set_wakeup, queued for this window's conversations when due
      (src/wakeup.js). Only over Codex's own connection: hostRequest answers 'unavailable' until the patch hands it over,
@@ -820,7 +828,8 @@ function ownTabBar() {
     settings().enabled !== false && !!codex && codexManifest.carries(codex.packageJSON));
 }
 
-function registerCommands(context, { source, memory, say, link, opens, account, temp = temporary.createTemporary(), hold = null }) {
+function registerCommands(context, { source, memory, say, link, opens, account, temp = temporary.createTemporary(), hold = null, chatPages = createChatPages() }) {
+  const chatSessions = () => { try { return chatPages.sessions(); } catch (_) { return []; } };
   const reg = (name, fn) => context.subscriptions.push(vscode.commands.registerCommand(`${CONFIG}.${name}`, fn));
   /* A conversation as a command is given it: its id, the context of a session list row, or Agent Plus's. */
   const threadArg = (arg) => (typeof arg === 'string' ? arg : arg && typeof arg.threadId === 'string' ? arg.threadId
@@ -1097,7 +1106,7 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
   const openNow = () => {
     const codex = vscode.extensions.getExtension('openai.chatgpt');
     if (!patching.canType() && codex && codex.isActive) return null;
-    try { return new Set([...memory.openThreads(), patching.sidebarShowing()].filter(Boolean)); } catch (_) { return null; }
+    try { return new Set([...memory.openThreads(), patching.sidebarShowing(), ...chatSessions()].filter(Boolean)); } catch (_) { return null; }
   };
   /* The conversations other windows show, as id -> the names of those windows, from their entries (src/window-entries.js). */
   const elsewhereNow = () => { try { return windowEntries.shownElsewhere(install.planDir(files.codexHome())); } catch (_) { return new Map(); } };
@@ -1363,6 +1372,11 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
       try {
         if (action === 'open') {
           if (!ids[0]) return { results: [] };
+          /* Open in a chat tab of Agent Plus here: that tab comes to the front, so that Codex's panel does not run it in
+             a second app-server. */
+          if (source.inChatTabOnly(ids[0])) {
+            return { results: [(await chatPages.reveal(ids[0])) ? { sessionId: ids[0], outcome: 'done' } : failed(ids[0], 'its chat tab did not come to the front')] };
+          }
           await vscode.commands.executeCommand(opts.where === 'sidebar' ? 'codexPlus.openThreadInSidebar' : 'codexPlus.openThreadInTab', ids[0]);
           return { results: [{ sessionId: ids[0], outcome: 'done' }] };
         }
@@ -1379,6 +1393,10 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
             if (mine.length) {
               const closed = await Promise.resolve(vscode.window.tabGroups.close(mine)).then(() => true, () => false);
               results.push(closed ? { sessionId: id, outcome: 'done' } : failed(id, 'VS Code did not close its tab'));
+            } else if (source.inChatTabOnly(id)) {
+              /* Agent Plus has checked that it is not busy, or that the user confirmed, before asking (closeConversation). */
+              const r = await chatPages.close(id, true);
+              results.push(r.outcome === 'submitted' ? { sessionId: id, outcome: 'done' } : failed(id, r.reason || r.outcome, r.outcome === 'refused' ? 'refused' : 'failed'));
             } else if (patching.sidebarShowing() === id) {
               results.push(failed(id, 'it is shown in the sidebar here, and only an editor tab can be closed', 'refused'));
             } else {
