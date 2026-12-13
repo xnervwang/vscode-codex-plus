@@ -89,7 +89,7 @@ module.exports = async ({ note, eq, tmp }) => {
 
   /* ── the move itself, on every system: on Windows the link is a directory junction ── */
   const moving = earlierHome('earlier-move');
-  eq(pi.moveEarlierData(moving), 'linked', 'the earlier data directory moves to this name\'s, and a link is left at the earlier path');
+  eq(pi.moveEarlierData(moving), 'linked', 'the earlier data directory moves into the current one, and a link is left at the earlier path');
   eq([fs.lstatSync(pi.earlierPlanDir(moving)).isSymbolicLink(), fs.readFileSync(path.join(pi.earlierPlanDir(moving), PLAN), 'utf8')],
     [true, '{"rows":[]}\n'], 'the plans read the same through the link');
   const at = JSON.parse(fs.readFileSync(path.join(pi.planDir(moving), pi.MOVED_FILE), 'utf8')).at;
@@ -108,7 +108,7 @@ module.exports = async ({ note, eq, tmp }) => {
   fs.writeFileSync(path.join(pi.planDir(both), 'only-new.json'), '{}\n');
   eq(pi.moveEarlierData(both), 'linked', 'with both folders there, the earlier one is merged in and a link left');
   eq([fs.readFileSync(older, 'utf8'), fs.existsSync(path.join(pi.planDir(both), 'only-new.json')), fs.existsSync(path.join(pi.planDir(both), 'shared', 'kept.txt'))],
-    ['{"rows":[]}\n', true, true], 'of two plans of one conversation the newer is kept, and a file only one folder had is there too');
+    ['{"rows":[]}\n', true, true], 'of two plans of one conversation the newer is kept');
   eq(pi.moveEarlierData(both), 'none', 'moving again finds only the link, and does nothing');
 
   /* ── the earlier plugin installed again ── */
@@ -116,7 +116,7 @@ module.exports = async ({ note, eq, tmp }) => {
   const cache = path.join(pi.cacheDir(again), pi.pluginVersion(), '.codex-plugin');
   fs.mkdirSync(cache, { recursive: true });
   fs.writeFileSync(path.join(cache, 'plugin.json'), '{}\n');
-  eq(pi.installState(again).why, 'earlier name', 'with the earlier plugin back beside this one, the install is not current, so the next start takes it over again');
+  eq(pi.installState(again).why, 'earlier name', 'with the earlier plugin back beside this one, the install is not current');
 
   if (process.platform === 'win32') { note('the stand-in codex is a shell script, so the take-over inside an install is not run on Windows'); return; }
   const bin = tmp('fake-codex-earlier');

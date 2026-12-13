@@ -50,8 +50,7 @@ const DIGEST_FILE = '.codex-plus-digest';
  * load setting and the keys of the trust in its hooks after the marketplace, so a Codex that still has the plugin under
  * the earlier name is taken over once, inside an install (takeOverEarlier). The data directory moves to this name and
  * the earlier path becomes a link to it, because a conversation started before the move still runs its hooks there.
- * Then the earlier plugin, its marketplace and the trust in its hooks are removed, and Codex asks the user to trust the
- * hooks again. The link is removed LINK_MS after the move.
+ * Codex then asks the user to trust the hooks again. The link is removed LINK_MS after the move.
  */
 const EARLIER_MARKETPLACE = 'codex-extras';
 const EARLIER_ID = `${PLUGIN}@${EARLIER_MARKETPLACE}`;
