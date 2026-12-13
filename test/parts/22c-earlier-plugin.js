@@ -50,7 +50,7 @@ process.stdin.on('data', (d) => {
     else if (msg.method === 'marketplace/remove') { dropBlock('[marketplaces.' + p.marketplaceName + ']'); answer(msg.id, {}); }
     else if (msg.method === 'plugin/uninstall') {
       const [plugin, market] = p.pluginId.split('@');
-      fs.rmSync(path.join(home, 'plugins', 'cache', market), { recursive: true, force: true });
+      fs.rmSync(path.join(home, 'plugins', 'cache', market, plugin), { recursive: true, force: true });
       fs.rmSync(path.join(home, 'plugins', 'data', plugin + '-' + market), { recursive: true, force: true });
       dropBlock('[plugins.' + JSON.stringify(p.pluginId) + ']');
       answer(msg.id, {});
@@ -139,6 +139,7 @@ module.exports = async ({ note, eq, tmp }) => {
   eq(methods.slice(0, 2), [`plugin/uninstall ${pi.EARLIER_ID}`, `marketplace/remove ${pi.EARLIER_MARKETPLACE}`],
     'the install first removes the earlier plugin and its marketplace');
   eq([methods.indexOf('marketplace/add') > 2, methods.includes('plugin/install')], [true, true], 'and then installs this one');
+  eq(fs.existsSync(path.dirname(pi.earlierCacheDir(home))), false, 'the earlier marketplace\'s folder in Codex\'s cache, which Codex leaves empty, goes too');
   eq([fs.readFileSync(path.join(pi.planDir(home), PLAN), 'utf8'), fs.readFileSync(path.join(pi.planDir(home), 'shared', 'kept.txt'), 'utf8')],
     ['{"rows":[]}\n', 'kept\n'], 'the plans and the rest of the earlier data directory are in this name\'s, though Codex deleted the earlier plugin\'s data');
   const link = pi.earlierPlanDir(home);

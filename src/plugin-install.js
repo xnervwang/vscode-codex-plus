@@ -452,6 +452,8 @@ async function takeOverEarlier(server, home) {
   const edits = [`plugins.${JSON.stringify(EARLIER_ID)}`, ...new Set([...hookKeys(SOURCE, EARLIER_ID), ...pastHookKeys(EARLIER_ID)].map((k) => `hooks.state.${JSON.stringify(k)}`))]
     .map((keyPath) => ({ keyPath, value: null, mergeStrategy: 'replace' }));
   await quietly('config/batchWrite', { edits, filePath: null, expectedVersion: null, reloadUserConfig: true });
+  /* Codex removes the plugin's folder in its cache and leaves the marketplace's, empty. */
+  try { fs.rmdirSync(path.dirname(earlierCacheDir(home))); } catch (_) { /* not empty, or not there */ }
   /* A hook of the earlier plugin may have made its folder again meanwhile. */
   if (moveEarlierData(home) === 'none') linkEarlier(home);
   return off;
