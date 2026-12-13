@@ -5,8 +5,7 @@
 'use strict';
 /*
  * The lock around a file that every window on the machine writes (src/file-lock.js) and the process start times it
- * tells a gone holder by (src/proc-start.js). The managed updates of Codex keep their state under it. Both files, and
- * these checks, are the same as in Claude Code Plus.
+ * tells a gone holder by (src/proc-start.js). The managed updates of Codex keep their state under it.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -341,6 +340,38 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
         + (win ? ' (on Windows both may remove it, once each)' : '')
         + ', both additions count, and nothing moved aside is left'
         + (off.length ? `; the rounds that were not: ${JSON.stringify(off)}` : ''));
+  }
+
+  /* A waiter that thinks it can take a lock over moves it aside to check it, and puts it back when it was not the lock it
+     saw. A holder that writes or releases in that moment waits for its lock to come back. Here the test moves the
+     lock aside, as such a waiter would, and puts it back 100 ms later. */
+  {
+    const move = async (from, to) => {
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(from, to); return; } catch (e) { if (!win || i >= 100) throw e; await pause(20); }
+      }
+    };
+    const aside = async (c, signal, release) => {
+      const dir = c.f + '.lock', away = dir + '.stale-' + 'ab'.repeat(8);
+      await until(() => fs.existsSync(signal), 10000);
+      await move(dir, away);
+      fs.writeFileSync(release, '');
+      await pause(100);
+      await move(away, dir);
+    };
+    const leftOf = (c) => fs.readdirSync(c.d).filter((n) => n.includes('.lock'));
+    const cw = counter('lock-aside-write', 10);
+    const w = worker({ file: cw.f, inside: cw.at('in'), hold: cw.at('hold') });
+    await aside(cw, cw.at('in'), cw.at('hold'));
+    const rw = await w.done;
+    eq([rw.error || '', rw.n, readJson(cw.f), leftOf(cw)], ['', 11, { n: 11 }, []],
+      'a holder that writes while a waiter has its lock moved aside waits for the lock to come back and writes, and its release then removes the lock');
+    const cr = counter('lock-aside-release', 10);
+    const r = worker({ file: cr.f, wrote: cr.at('wrote'), after: cr.at('after') });
+    await aside(cr, cr.at('wrote'), cr.at('after'));
+    const rr = await r.done;
+    eq([rr.error || '', readJson(cr.f), leftOf(cr)], ['', { n: 11 }, []],
+      'a holder that releases while a waiter has its lock moved aside waits for the lock to come back and removes it, so it is not left to a holder that is done');
   }
 
   /* A holder taken over for its age wakes up, tries to write, and releases. */

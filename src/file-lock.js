@@ -18,7 +18,8 @@
  *
  * The directory is always moved aside to a name of its own before it is removed, by a waiter taking it over as by its
  * holder releasing it, and the remover then checks that it moved the lock it saw. Of two processes removing one lock,
- * only the one whose rename succeeds goes on, and a lock made in between is put back. On Windows two waiters have been
+ * only the one whose rename succeeds goes on, and a lock made in between is put back. A holder that writes or releases
+ * while a waiter has its lock moved aside waits for it to come back, up to ASIDE_WAIT_MS. On Windows two waiters have been
  * seen to each remove the same dead lock and say they took it over, as if both renames had succeeded; mkdir still lets
  * only one of them hold the lock that comes next.
  *
@@ -36,6 +37,8 @@ const OWNERLESS_MS = 1000;
 const WAIT_MS = 35000;
 const OWNER = 'owner.json';
 const STEP_MIN_MS = 2;
+/* A waiter puts back a lock it moved aside as soon as it has read it; the limit is for one that stopped in between. */
+const ASIDE_WAIT_MS = 1000;
 const STEP_MAX_MS = 20;
 const cell = new Int32Array(new SharedArrayBuffer(4));
 const nap = (ms) => { Atomics.wait(cell, 0, 0, ms); };
@@ -182,6 +185,33 @@ function drop(dir, seen, log) {
   return false;
 }
 
+/* Whether a lock this process holds with `token` is moved aside right now, by a waiter checking it. */
+function asideWith(dir, token) {
+  const parent = path.dirname(dir), prefix = path.basename(dir) + '.stale-';
+  let names = [];
+  try { names = fs.readdirSync(parent).filter((n) => n.startsWith(prefix)); } catch (_) { return false; }
+  return names.some((n) => { const o = readOwner(path.join(parent, n)); return !!o && o.token === token; });
+}
+
+/* The owner of the lock in `dir`, waiting while the lock held with `token` is moved aside; null when there is none. */
+function ownerOf(dir, token) {
+  const until = Date.now() + ASIDE_WAIT_MS;
+  for (;;) {
+    const o = readOwner(dir);
+    if (o || !asideWith(dir, token) || Date.now() >= until) return o;
+    nap(STEP_MIN_MS);
+  }
+}
+
+/* Removes the lock in `dir` if this process still holds it with `token`. */
+function release(dir, token, log) {
+  const until = Date.now() + ASIDE_WAIT_MS;
+  for (;;) {
+    const o = ownerOf(dir, token);
+    if (!o || o.token !== token || drop(dir, { owner: o }, log) || Date.now() >= until) return;
+  }
+}
+
 /* Removes what an earlier take-over or release moved aside and could not remove, as Windows can refuse it. */
 function sweep(dir, now) {
   const parent = path.dirname(dir), prefix = path.basename(dir) + '.stale-';
@@ -227,8 +257,7 @@ function withLock(file, fn, opts = {}) {
   holds.set(key, token);
   try { return fn(); } finally {
     holds.delete(key);
-    const o = readOwner(dir);
-    if (o && o.token === token) drop(dir, { owner: o }, log);
+    release(dir, token, log);
   }
 }
 
@@ -253,8 +282,7 @@ function tryLock(file, opts = {}) {
       return () => {
         if (!held) return;
         held = false;
-        const o = readOwner(dir);
-        if (o && o.token === token) drop(dir, { owner: o }, log);
+        release(dir, token, log);
       };
     }
     const seen = look(dir);
@@ -279,7 +307,7 @@ function writeLocked(file, text) {
   const tmp = `${key}.${process.pid}.${random(4)}.tmp`;
   try {
     fs.writeFileSync(tmp, text);
-    const o = readOwner(key + '.lock');
+    const o = ownerOf(key + '.lock', token);
     if (!o || o.token !== token) throw new LockLost(file);
     rename(tmp, key);
   } catch (e) {
