@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Agent Plus's switch record (src/switch-record.js): which states of the `codex` part leave Codex to this extension,
- * and what this extension stops once the part is not `legacy`: the start-up install of the work plan plugin, the
+ * Agent Plus's switch record (src/switch-record.js, copied from Agent Plus): which states of the `codex` part leave
+ * Codex to this extension, and what this extension stops once the part is not `legacy`: the start-up install of the work plan plugin, the
  * install, trust and Stop Loading commands, and the Codex source's messages and supervise features with its
  * confirmation of its conversations' requests.
  */
@@ -53,32 +53,20 @@ module.exports = async ({ note, eq, tmp, root }) => {
   const sw = require(path.join(root, 'src', 'switch-record.js'));
 
   /* ── reading the record ── */
-  const dir = tmp('switch-home');
-  const file = sw.recordFile(dir);
-  const put = (text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+  const dir = path.join(tmp('switch-home'), '.agent-plus');
+  const file = path.join(dir, 'switch.json');
+  const put = (text) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, text); };
   const record = (parts, format = 1) => JSON.stringify({ format, parts });
   const states = [];
-  states.push(sw.stateOf('codex', { file }));
-  put('not json'); states.push(sw.stateOf('codex', { file }));
-  put(record({ claude: { state: 'agent-plus' } })); states.push(sw.stateOf('codex', { file }));
-  put(record({ codex: { state: 'legacy' } })); states.push(sw.stateOf('codex', { file }));
-  put(record({ codex: { state: 'migrating' } })); states.push(sw.stateOf('codex', { file }));
-  put(record({ codex: { state: 'agent-plus' } })); states.push(sw.stateOf('codex', { file }));
-  put(record({ codex: { state: 'retired' } }, 2)); states.push(sw.takenOver('codex', { file }));
-  eq(states, ['legacy', 'legacy', 'legacy', 'legacy', 'migrating', 'agent-plus', true],
+  states.push(sw.read('codex', { home: dir }));
+  put('not json'); states.push(sw.read('codex', { home: dir }));
+  put(record({ claude: { state: 'agent-plus' } })); states.push(sw.read('codex', { home: dir }));
+  put(record({ codex: { state: 'legacy' } })); states.push(sw.read('codex', { home: dir }));
+  put(record({ codex: { state: 'migrating' } })); states.push(sw.read('codex', { home: dir }));
+  put(record({ codex: { state: 'agent-plus' } })); states.push(sw.read('codex', { home: dir }));
+  put(record({ codex: { state: 'retired' } }, 2)); states.push(sw.isLegacy('codex', { home: dir }));
+  eq(states, ['legacy', 'legacy', 'legacy', 'legacy', 'migrating', 'agent-plus', false],
     'Codex is this extension\'s while the record is missing, not JSON, without a codex part, or says legacy; migrating, agent-plus and a state of a newer format are Agent Plus\'s');
-
-  /* ── watching it ── */
-  fs.unlinkSync(file);
-  const seen = [];
-  const w = sw.watch((taken) => seen.push(taken), { file, everyMs: 40 });
-  try {
-    put(record({ codex: { state: 'agent-plus' } }));
-    for (let i = 0; i < 100 && seen.length < 1; i++) await new Promise((r) => setTimeout(r, 20));
-    fs.unlinkSync(file);
-    for (let i = 0; i < 100 && seen.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
-    eq([seen, w.now()], [[true, false], false], 'a watch tells each change of the answer, once, and keeps the last');
-  } finally { w.dispose(); }
 
   /* ── what the extension leaves alone ── */
   if (process.platform === 'win32') { note('the stand-in codex is a shell script, so the extension is not run against it on Windows'); return; }
@@ -99,7 +87,7 @@ module.exports = async ({ note, eq, tmp, root }) => {
   const codexHome = tmp('switch-codex-home');
   fixture.codexHome(codexHome, [{ title: 'One', cwd: codexHome, turns: [{}] }]);
   process.env.CODEX_HOME = codexHome;
-  const userRecord = sw.recordFile(userHome);
+  const userRecord = path.join(userHome, '.agent-plus', 'switch.json');
   fs.mkdirSync(path.dirname(userRecord), { recursive: true });
   fs.writeFileSync(userRecord, record({ codex: { state: 'agent-plus', since: 1, by: 'host' } }));
   control.state.config = { reopenDroppedTabs: false, cliExecutable: codex };

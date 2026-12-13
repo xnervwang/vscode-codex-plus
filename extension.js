@@ -506,7 +506,11 @@ async function activate(context) {
   };
   /* Agent Plus's switch record: once it takes Codex over, this window leaves the work plan plugin and its
      conversations' requests to it, at once and without a reload. */
-  const takeOver = switchRecord.watch((taken) => {
+  let wasTaken = !switchRecord.isLegacy('codex');
+  const takeOver = switchRecord.watch((states) => {
+    const taken = states.codex !== 'legacy';
+    if (taken === wasTaken) return;
+    wasTaken = taken;
     say(taken ? 'Agent Plus has taken over Codex\'s work plan plugin and its conversations\' requests; Codex Plus leaves them to it'
       : 'the switch record gives Codex\'s work plan plugin back to Codex Plus');
     if (planSource) planSource.featuresChanged();
@@ -514,7 +518,7 @@ async function activate(context) {
     else for (const k of Object.keys(problems)) problem(k, null);
   });
   context.subscriptions.push(takeOver);
-  codexTakenOver = () => switchRecord.takenOver();
+  codexTakenOver = () => !switchRecord.isLegacy('codex');
   if (codexTakenOver()) say('Agent Plus has taken over Codex\'s work plan plugin and its conversations\' requests; Codex Plus leaves them to it');
   const source = createCodexSource(vscode, { log: say, reader, patching, trusted, enabled: () => runs('workPlan'), pluginLoaded,
     briefs: () => runs('conversationBrief'), seen: createSeen(context.globalState),

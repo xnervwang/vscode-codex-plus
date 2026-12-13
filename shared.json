@@ -1,5 +1,5 @@
 {
-  "core": "be7102b112fdbba728b706233b8d2f7e17a0dc35",
+  "core": "65c2ebf6b8269e38b74829c192fc0642ef927250",
   "files": [
     {
       "path": "build/sync-shared.js",
@@ -37,9 +37,14 @@
       "sha256": "f1063a61d41b9a9f37384edf43ee9e098820232071ae28151092cbc726bb0fa3"
     },
     {
+      "path": "src/switch-record.js",
+      "from": "src/switch-record.js",
+      "sha256": "4fb527b1ba39cdacd7bc14d40b0202f52211d29fa9b52fffd25392accbc97ecf"
+    },
+    {
       "path": "src/source-ids.js",
       "from": "src/source-ids.js",
-      "sha256": "a79c47f5315291ed47b844683d45d91d911d6fad4a38a5bbb24d680b1af18c06"
+      "sha256": "5cbc079d507e5a41d026c383a1e33dcda15520f8b655990c7ad1454537c39b09"
     },
     {
       "path": "src/edits.js",
@@ -134,7 +139,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/claude_data.py",
       "from": "shared/plugin/hooks/claude_data.py",
-      "sha256": "6fa262567633ea3a4596cb7efb06ff3c3c6d91d2dae25b39842ae103aa13d96b"
+      "sha256": "f28f7faa496a5600c26c3c5d34342e54bcfff69311846e13368d8617b89d6875"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/plan_common.py",
@@ -144,7 +149,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/source_ids.py",
       "from": "shared/plugin/hooks/source_ids.py",
-      "sha256": "1405106e1ac2df6842acce092d3c274265c612f82a05baee45deb7f5e9e30a17"
+      "sha256": "dbefeafd9e7e22c0bb3c33f6f2a3ce7f155c07d1f1190000d15c11d8ececc298"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/hook_runner.py",
@@ -221,7 +226,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/messaging.py",
       "from": "shared/plugin/hooks/messaging.py",
-      "sha256": "8878654ee885c348f601366c698d7ea1172b37de2b90da7aa756f6e646039807"
+      "sha256": "db0eaf3f5a3e7534a5443b746e3c48cfde5755688a65c3b3fb7834ce4253e870"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/tell-message-from.py",
@@ -257,7 +262,7 @@
     {
       "path": "codex-plugin/agent-work-plan/hooks/steward_table.py",
       "from": "shared/plugin/claude/steward_table.py",
-      "sha256": "6d9bc8622d80ecc1165e04aaccedef39703bda426d471375301612222fec7b9c"
+      "sha256": "f3fd2a23a0c45cdd580e2db81b48468ad8a365244229a9dfa9f454336c565eaf"
     },
     {
       "path": "codex-plugin/agent-work-plan/hooks/agent_states.py",
@@ -320,7 +325,7 @@
       "path": "codex-plugin/agent-work-plan/vendor/skillfind/skillfind/store.py",
       "from": "shared/vendor/skillfind/skillfind/store.py",
       "vendor": "shared/vendor/skillfind.json",
-      "sha256": "b6288dc8af2091c4a5d7174b1f12f88a5a33f89ce035ca548fda8fbccf6e1652"
+      "sha256": "b096c1fc4f0db5663dc63b0bc26587fb165df8e5a48e20e5bc5186d0889c5b19"
     },
     {
       "path": "codex-plugin/agent-work-plan/vendor/skillfind/LICENSE.txt",

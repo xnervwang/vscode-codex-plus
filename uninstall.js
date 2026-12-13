@@ -64,7 +64,7 @@ function takeLock(home) {
 async function removePlugin() {
   if (!plan.lastCopy(extensionsDir, { id: ids })) return;
   /* Agent Plus, once it has taken Codex over, moves the plans and removes this plugin itself. */
-  if (require('./src/switch-record').takenOver()) { console.log('the work plan plugin is left for Agent Plus, which has taken Codex over'); return; }
+  if (!require('./src/switch-record').isLegacy('codex')) { console.log('the work plan plugin is left for Agent Plus, which has taken Codex over'); return; }
   const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
   if (!install.installedVersions(home).length) return;
   const own = path.resolve(extensionsDir);
