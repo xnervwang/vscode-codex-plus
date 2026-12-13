@@ -20,6 +20,8 @@ Codex runs a plugin's hooks only after you trust them, and it runs them outside 
 
 You can open the same dialog at any time with `Codex Plus: Trust the Work Plan Hooks in Codex`. If you already trust all the hooks, the dialog says so.
 
+When Codex Plus was called Codex Extras, its work plan plugin was in the `codex-extras` marketplace, and Codex kept your plans in `plugins/data/agent-work-plan-codex-extras` under `CODEX_HOME`. The plugin is now in the `codex-plus` marketplace, and the first time you start a Codex Plus build from after the rename, it moves your plans to `plugins/data/agent-work-plan-codex-plus` and leaves a link at the old folder for a week for conversations that started before the move. Codex Plus also removes the old plugin and its marketplace entry; if you had set the old plugin not to load, the new plugin stays unloaded. Codex then asks you to trust the hooks again because it stores your trust under the plugin's marketplace name.
+
 ## Reminders and the offer of a plan
 
 At the end of a turn, the plugin reminds Codex if any rows are still `doing` (in progress), if Codex hasn't updated the plan to reflect the turn, or if its last reply seems to ask you a question but Codex didn't record the question in a row during the turn and no row already shows that your answer is needed. Each reminder ends by asking Codex to answer you in the language it has been using with you.
