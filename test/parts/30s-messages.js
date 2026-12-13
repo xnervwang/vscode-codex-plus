@@ -154,6 +154,14 @@ module.exports = async ({ eq, tmp, root }) => {
     [true, false, false, { title: 'Night desk', color: 'purple' }, { title: 'Parser', color: '' }, null],
     'a sender is a supervisor only of the conversations Agent Plus lists it for, by agent and id; its title and title colour come from Agent Plus\'s list, and a colour Agent Plus does not name is dropped');
     links.dispose();
+    const opened = [];
+    const both = createConversationLinks({ core: coreOf, enabled: () => true, exec: async (...a) => { opened.push(a); } });
+    both.sync();
+    eq([both.find('opencode', 'ses_1'), await both.open('opencode', 'ses_1'), opened.pop(), await both.openSession('ses_1', { sourceId: 'opencode', waitMs: 20 }), opened.pop()],
+      [{ title: 'Parser', color: '' }, true, ['agentPlus.openConversation', { sourceId: 'opencode-plus', sessionId: 'ses_1', title: 'Parser', cwd: '' }],
+        true, ['agentPlus.openConversation', { sourceId: 'opencode-plus', sessionId: 'ses_1', title: 'Parser', cwd: '' }]],
+      'a sender or link named with OpenCode\'s source id opencode is the conversation Agent Plus lists as opencode-plus, which the two ids name alike, and it opens under the id Agent Plus lists');
+    both.dispose();
   }
 
   /* ── the work plan server's tools ── */

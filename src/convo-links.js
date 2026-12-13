@@ -14,6 +14,7 @@
  * id; this side looks up the rest, the folder included, in its own copy of the list and hands it to Agent Plus.
  */
 const { coreHas } = require('./core-link');
+const sourceIds = require('./source-ids');
 
 const FEATURE = 'allConversations';
 const OPEN = 'agentPlus.openConversation';
@@ -72,7 +73,7 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
   /* { title, color } of a conversation in the list, for the label on a message it sent (src/messages.js); null when
      this extension has not subscribed to the list or the list lacks that conversation. */
   const find = (sourceId, sessionId) => {
-    const c = full.find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
+    const c = full.find((x) => sourceIds.same(x.sourceId, sourceId) && x.sessionId === sessionId);
     return c ? { title: c.title, color: c.color } : null;
   };
 
@@ -89,7 +90,7 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
       let got = [];
       try { got = core.allConversations(); } catch (_) { got = []; }
       return (Array.isArray(got) ? got : []).find((c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want
-        && (!sourceId || c.sourceId === sourceId)) || null;
+        && (!sourceId || sourceIds.same(c.sourceId, sourceId))) || null;
     };
     const c = find() || await new Promise((resolve) => {
       let listening = null, timer = null;
@@ -111,7 +112,7 @@ function createConversationLinks({ core = null, enabled = () => false, onChange 
 
   async function open(sourceId, sessionId) {
     if (!sub || typeof sourceId !== 'string' || typeof sessionId !== 'string') return false;
-    const c = full.find((x) => x.sourceId === sourceId && x.sessionId === sessionId);
+    const c = full.find((x) => sourceIds.same(x.sourceId, sourceId) && x.sessionId === sessionId);
     if (!c) return false;
     await exec(OPEN, { sourceId: c.sourceId, sessionId: c.sessionId, title: c.title, cwd: c.cwd });
     return true;

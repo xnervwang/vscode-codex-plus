@@ -45,7 +45,8 @@ module.exports = async ({ eq, root }) => {
   const supNotice = message(dom, 't1d', 'Supervisor notice from Claude Code Plus, not a message from the user: "Release checks" finished its turn.', {});
   const listNotice = message(dom, 't1e', 'Supervisor notice from OpenCode Agent Plus, not a message from the user. Conversations you manage changed:\n'
     + '- "Port the parser" (codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4d07) finished its turn.\n  Now: idle\n'
-    + '- "Docs pass" (opencode-plus:ses_4f1a2b3c4d5e6f) is waiting for the user.\nReply with exactly [[quiet]] or a single dash.', {});
+    + '- "Docs pass" (opencode-plus:ses_4f1a2b3c4d5e6f) is waiting for the user.\n'
+    + '- "Index rebuild" (opencode:ses_7a8b9c0d1e2f3a) finished its turn.\nReply with exactly [[quiet]] or a single dash.', {});
   const longHook = message(dom, 't1f', 'This turn did work, and the status was last written before the turn began.\nWrite the status with plan-row.py.', { hookFeedback: true });
   const turn = dom.el('div', { attrs: { 'data-turn-key': 'history-content:turn:t1' },
     kids: [asked.anchor, hook.anchor, notice.anchor, supNotice.anchor, listNotice.anchor, longHook.anchor] });
@@ -62,8 +63,8 @@ module.exports = async ({ eq, root }) => {
   eq(supNotice.bubble.getAttribute('data-codex-plus-hook'), 'fold', 'and so is a supervisor notice another extension sent this conversation');
   const line = (b) => b.querySelector('[data-markdown-text-tone]').getAttribute('data-codex-plus-hook-line');
   eq(line(listNotice.bubble), 'Supervisor notice from OpenCode Agent Plus: "Port the parser" finished its turn. · Now: idle · '
-    + '"Docs pass" is waiting for the user. · Reply with exactly [[quiet]] or a single dash.',
-  'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys');
+    + '"Docs pass" is waiting for the user. · "Index rebuild" finished its turn. · Reply with exactly [[quiet]] or a single dash.',
+  'the folded line of a supervisor notice has its sender and then the news after the notice\'s opening, without the conversation keys, an OpenCode conversation\'s with either of its source ids');
   eq([line(notice.bubble), line(supNotice.bubble)], ['Codex Plus notice: a command this conversation left running detached is no longer running.',
     'Supervisor notice from Claude Code Plus: "Release checks" finished its turn.'], 'a one-line notice keeps its news after a shortened opening');
   eq(line(longHook.bubble), 'This turn did work, and the status was last written before the turn began. · Write the status with plan-row.py.',

@@ -172,7 +172,7 @@ When it is required:
 **On a `waiting` row, fill in `awaits` when you know which conversation, or which row of this plan, it waits for.** For
 a conversation (`session`), write `{"session": KEY, "title": TITLE}`. The key, copied as the next paragraph says, is the
 session id for Claude Code (`claude-code:<session id>` also works), `codex:<thread id>` for Codex, or
-`opencode-plus:<session id>` for OpenCode. Use the conversation's title at the time you write the row. The Work plan
+`opencode:<session id>` for OpenCode (`opencode-plus:<session id>` also works). Use the conversation's title at the time you write the row. The Work plan
 tree view and the plan bar above the input box show that title when this VS Code window no longer lists the
 conversation.
 

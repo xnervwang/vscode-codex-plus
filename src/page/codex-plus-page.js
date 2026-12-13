@@ -3286,7 +3286,7 @@
    * the message as Codex draws it never reaches, so the folded line is built from the text.
    */
   var NOTICE_LEAD = /^(?:(Codex Plus) notice, not a message from the user:|(?:Supervisor|Steward) notice from ([^,.:]+?)(?:, not a message from the user)?[.:](?:\s*Conversations you manage changed:)?)/;
-  var NOTICE_KEY = /\s\((?:codex:|opencode-plus:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
+  var NOTICE_KEY = /\s\((?:codex:|opencode(?:-plus)?:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   function foldLine(text) {
     var m = NOTICE_LEAD.exec(text);
     var head = !m ? '' : m[1] ? 'Codex Plus notice: ' : 'Supervisor notice from ' + m[2] + ': ';
@@ -3358,7 +3358,7 @@
    * A message a supervisor passes on for the user and a message another conversation sends under its own name both
    * start with a line naming who sent it, which the page hides. Codex draws each line of a user message as a span with
    * a <br> after it, but can split a line into spans and bare text, as it does at a colon followed by a letter, as in
-   * an OpenCode conversation's key "(opencode-plus:ses_…)", so the first line is every node before the first <br>. Bare
+   * an OpenCode conversation's key "(opencode:ses_…)", so the first line is every node before the first <br>. Bare
    * text cannot take a class, and moving Codex's own nodes would break its page: a line with bare text is hidden by
    * giving the paragraph no font size and its other children the size it had (BARE_CSS), unless the rest of the message
    * also has bare text.

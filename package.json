@@ -44,7 +44,8 @@
   "main": "./extension.js",
   "l10n": "./src/l10n",
   "agentPlus": {
-    "protocol": 1
+    "protocol": 1,
+    "sourceIds": 2
   },
   "agentWorkPlanDataFolder": 2,
   "contributes": {

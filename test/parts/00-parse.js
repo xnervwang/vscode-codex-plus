@@ -34,7 +34,8 @@ module.exports = ({ ok, bad, eq, root }) => {
   eq([pkg.publisher, pkg.name, pkg.displayName], ['xnervwang', 'codex-plus', 'Codex Plus'], 'extension identity');
   eq(/^\d+\.\d+\.\d+$/.test(pkg.version), true, 'the version is three numbers, as both marketplaces take it');
   eq(pkg.extensionDependencies, ['openai.chatgpt', 'xnervwang.agent-plus'], 'depends on the Codex extension and on Agent Plus');
-  eq(pkg.agentPlus, { protocol: require(path.join(root, 'src', 'codex-source.js')).PROTOCOL }, 'the manifest states the protocol the source implements');
+  eq(pkg.agentPlus, { protocol: require(path.join(root, 'src', 'codex-source.js')).PROTOCOL, sourceIds: require(path.join(root, 'src', 'source-ids.js')).READS_BOTH },
+    'the manifest states the protocol the source implements, and that this build reads OpenCode\'s source ids opencode and opencode-plus as one source');
   eq(pkg.capabilities && pkg.capabilities.untrustedWorkspaces && pkg.capabilities.untrustedWorkspaces.supported, 'limited', 'it runs, limited, in Restricted Mode');
   const c = pkg.contributes;
   eq([c.viewsContainers, c.views], [undefined, undefined],

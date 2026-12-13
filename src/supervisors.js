@@ -13,6 +13,7 @@
  * (src/convo-links.js).
  */
 const { coreHas } = require('./core-link');
+const sourceIds = require('./source-ids');
 
 const SOURCE_ID = 'codex';
 const OPEN = 'agentPlus.openConversation';
@@ -34,7 +35,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     const who = whoOf(key);
     if (!core || !who) return null;
     const want = who.sessionId.toLowerCase();
-    const same = (c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want && c.sourceId === who.sourceId;
+    const same = (c) => c && typeof c.sessionId === 'string' && c.sessionId.toLowerCase() === want && sourceIds.same(c.sourceId, who.sourceId);
     if (thread && coreHas(core, 'stewardList') && typeof core.stewardsOf === 'function') {
       let list = [];
       try { list = core.stewardsOf(SOURCE_ID, String(thread)); } catch (e) { log(`asking Agent Plus for the supervisors of ${thread}: ${(e && e.message) || e}`); }
@@ -55,7 +56,7 @@ function createSupervisors({ core = null, links = null, exec = async () => {}, l
     if (!core || !thread || !coreHas(core, 'stewardList') || typeof core.stewardsOf !== 'function') return false;
     let list = [];
     try { list = core.stewardsOf(SOURCE_ID, String(thread)); } catch (_) { list = []; }
-    return (Array.isArray(list) ? list : []).some((s) => s && s.sourceId === sourceId && s.sessionId === sessionId);
+    return (Array.isArray(list) ? list : []).some((s) => s && sourceIds.same(s.sourceId, sourceId) && s.sessionId === sessionId);
   }
 
   /* The titles for the page: each of `keys`, as the page gave it -> title, '' where none is known, so the page keeps

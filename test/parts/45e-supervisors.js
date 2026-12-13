@@ -41,6 +41,14 @@ module.exports = async ({ eq }) => {
   eq([sup.named(THREAD, `opencode-plus:${OC}`), sup.named(THREAD, `codex:${CX}`)],
     [{ sourceId: 'opencode-plus', sessionId: OC, title: 'Parser lead', cwd: '' }, { sourceId: 'codex', sessionId: CX, title: 'Release desk', cwd: '/w/r' }],
     'a key names a supervisor of OpenCode Agent Plus or of Codex, with its session id as that agent writes it');
+  eq([sup.named(THREAD, `opencode:${OC}`), sup.isSupervisor(THREAD, 'opencode', OC), sup.isSupervisor(THREAD, 'opencode-plus', OC)],
+    [{ sourceId: 'opencode-plus', sessionId: OC, title: 'Parser lead', cwd: '' }, true, true],
+    'OpenCode\'s source ids opencode and opencode-plus name one source: a key with either finds the supervisor, under the id Agent Plus lists it with');
+  stewards = [{ sourceId: 'opencode', sessionId: OC, title: 'Parser lead', open: true, lead: true }];
+  eq([sup.named(THREAD, `opencode-plus:${OC}`), sup.isSupervisor(THREAD, 'opencode-plus', OC), sup.isSupervisor(THREAD, 'codex', OC)],
+    [{ sourceId: 'opencode', sessionId: OC, title: 'Parser lead', cwd: '' }, true, false],
+    'and once OpenCode Agent Plus registers as opencode, a key with the earlier id still finds it, while another agent\'s id does not');
+  stewards = [{ sourceId: 'opencode-plus', sessionId: OC, title: 'Parser lead', open: true, lead: true }];
   eq([sup.named(THREAD, `codex:${SUP}`), sup.named(THREAD, `claude-code:${CX}`), sup.named(THREAD, SUP), sup.named(THREAD, 'codex:'), sup.named(THREAD, ':x')],
     [null, null, null, null, null],
     'a session id under another agent than its own is not that supervisor, and a bare id or a key missing a part names no one');

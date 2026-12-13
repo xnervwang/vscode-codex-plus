@@ -86,7 +86,7 @@ COMMON = {
     "question": {"type": "string", "description": "With waiting_on user: the one question the user has to answer."},
     "awaits": {"type": "string", "description": "On a waiting row, the conversation or row it waits for. For a "
                "conversation (waiting_on session), give its key: a Claude Code session id, codex:<thread id> or "
-               "opencode-plus:<session id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. "
+               "opencode:<session id>. For a row of this plan (waiting_on other), give its number, such as 4 or 2.1. "
                "An empty string removes it."},
     "awaits_title": {"type": "string", "description": "With awaits set to a conversation's key: that conversation's "
                      "title, needed when no window lists it."},
