@@ -97,7 +97,7 @@ module.exports = async ({ note, eq, tmp }) => {
   fs.rmSync(path.join(moving, 'plugins', 'cache'), { recursive: true, force: true });
   fs.writeFileSync(path.join(moving, 'config.toml'), '');
   eq([pi.dropEarlierLink(moving, at + 1000), pi.dropEarlierLink(moving, at + pi.LINK_MS + 1000), fs.existsSync(pi.earlierPlanDir(moving)),
-    fs.existsSync(path.join(pi.planDir(moving), PLAN))], [false, true, false, true], 'the link stays a week after the move and then goes, the plans with it untouched');
+    fs.existsSync(path.join(pi.planDir(moving), PLAN))], [false, true, false, true], 'the link stays a week after the move and then goes');
 
   /* ── both data directories there ── */
   const both = earlierHome('earlier-and-new');
