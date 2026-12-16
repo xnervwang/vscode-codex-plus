@@ -34,8 +34,9 @@ const carriesMark = (text) => text.includes(ANY_MARK) || text.includes(EARLIER_M
    that draws the label holds it. Since 26.1204.51411 a second file draws it too, for a message clipped at a fixed height
    with no line count to change; the edit has no anchor in that file. */
 const KEY = 'Button label for expanding a truncated user message';
-/* The numbers that file has had, newest first: 354905 in 26.1204.51411, 754838 in 26.1201.41126. */
-const KNOWN = ['354905', '754838', '979776'];
+/* The numbers that file has had, newest first: 770556 in 26.1212.32238, 979776 in 26.1209, 354905 in 26.1204.51411,
+   754838 in 26.1201.41126. */
+const KNOWN = ['770556', '979776', '354905', '754838'];
 const GLOBAL = 'globalThis.codexPlusFoldLines';
 
 const EDITS = [{
