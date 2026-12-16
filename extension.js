@@ -1615,6 +1615,28 @@ async function installPlugin(context, say, { interactive, load }) {
 }
 
 /*
+ * Putting the plugin back after Interface features. A copy in Codex's cache that is the one this extension carries,
+ * fitted to the Python found now, is only set to load again. Codex installs a version it already has by moving that
+ * version's folder in its cache aside, which Windows refuses while a process still has its working folder or a file
+ * there, as the plugin's MCP server of a conversation started earlier has. Any other copy is installed again.
+ */
+async function loadPluginAgain(context, say) {
+  const python = await findPython(context);
+  if (!install.installState(files.codexHome(), undefined, python).current) return installPlugin(context, say, { interactive: false, load: true });
+  try {
+    await install.setPluginEnabled({ binary: codexProgram(), home: files.codexHome(), enabled: true });
+  } catch (e) {
+    say(`loading the plugin again failed: ${e.message}`);
+    return false;
+  }
+  writeHookSettings(context);
+  problem('install', null);
+  notePython(context, say, python);
+  await trustPlugin(say, { interactive: true });
+  return true;
+}
+
+/*
  * The Interface features mode takes the plugin out of Codex, and the next mode puts it back (src/plugin-install.js
  * followTokenMode). One change at a time in this window, so that a quick change of mode and back cannot interleave
  * them. Codex reads which plugins to load when a conversation starts, so either applies to conversations started
@@ -1627,7 +1649,7 @@ function followTokenMode(context, say) {
     if (!trusted() || standsDown() || !binary || codexTakenOver()) return 'left';
     const home = files.codexHome();
     const r = await install.followTokenMode({ binary, home, unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
-      load: () => installPlugin(context, say, { interactive: false, load: true }) });
+      load: () => loadPluginAgain(context, say) });
     if (r === 'unloaded' || r === 'loaded') pluginChanged();
     if (r === 'unloaded') say(`the token mode is Interface features, so Codex is set to skip the work plan plugin in ${home}`);
     if (r === 'loaded') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}, so Codex loads the work plan plugin in ${home} again`);

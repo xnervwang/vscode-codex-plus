@@ -179,6 +179,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const marker = path.join(w.install.planDir(w.home), w.install.UNLOADED_MARKER);
     const state = () => [w.install.pluginLoadState(w.home), fs.existsSync(marker)];
     const say = () => {};
+    const requests = () => { try { return fs.readFileSync(path.join(w.home, 'fake-codex-requests.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).method); } catch (_) { return []; } };
     await w.ext._ensurePlugin(w.context, say);
     const installed = [w.install.installState(w.home).why, ...state()];
     w.control.state.config['agentPlus.tokenMode'] = 'interface';
@@ -187,10 +188,24 @@ module.exports = async ({ eq, note, tmp, root }) => {
     await w.ext._ensurePlugin(w.context, say);
     const again = state();
     w.control.state.config['agentPlus.tokenMode'] = 'essential';
+    const sentBefore = requests().length;
     await w.ext._ensurePlugin(w.context, say);
     const back = [w.install.installState(w.home).why, ...state()];
+    const sentBack = requests().slice(sentBefore);
     eq([installed, unloaded, again, back], [['current', 'loaded', false], ['not loaded', true], ['not loaded', true], ['current', 'loaded', false]],
       'Interface features has Codex skip the plugin and marks that the mode did it; the next mode loads it again and removes the mark');
+    eq([sentBack.includes('plugin/install'), sentBack.includes('config/batchWrite')], [false, true],
+      'with Codex\'s copy of the plugin the one this extension carries, the next mode only sets it to load, without installing it again');
+
+    /* A copy that is not the one carried here is installed again on the way back. */
+    w.control.state.config['agentPlus.tokenMode'] = 'interface';
+    await w.ext._ensurePlugin(w.context, say);
+    fs.writeFileSync(path.join(w.install.cacheDir(w.home), w.install.pluginVersion(), w.install.DIGEST_FILE), 'another digest\n');
+    w.control.state.config['agentPlus.tokenMode'] = 'all';
+    const sentStale = requests().length;
+    await w.ext._ensurePlugin(w.context, say);
+    eq([requests().slice(sentStale).includes('plugin/install'), w.install.installState(w.home).why, ...state()], [true, 'current', 'loaded', false],
+      'a copy that differs is installed again when the next mode loads it');
 
     /* Stopped by hand, it stays stopped through Interface features and out of it. */
     await w.install.setPluginEnabled({ binary: codex, home: w.home, enabled: false });
