@@ -76,7 +76,9 @@ function commandOf(args) {
   return Array.isArray(c) ? c.map(String).join(' ') : typeof c === 'string' ? c : '';
 }
 
-/* Whether the user typed a message among `older` (newest first) within ASKED_WITHIN_MS before `at`. */
+/* Whether the user typed a message among `older` (newest first) within ASKED_WITHIN_MS before `at`. Notices, wake-ups and
+   messages from other conversations are passed over; a message a supervisor passed on for the user ends the search: the
+   last message that counts before the call is then the supervisor's, and the user did not ask. */
 function typedSince(older, at) {
   for (const line of older) {
     if (!line.includes('"message"') || !line.includes('"user"')) continue;
@@ -84,6 +86,7 @@ function typedSince(older, at) {
     const p = row && row.type === 'response_item' && row.payload;
     if (!p || p.type !== 'message' || p.role !== 'user') continue;
     const text = textOf(p);
+    if (supervisorLine.senderOf(text)) return false;
     if (!typedHere(text)) continue;
     const t = Date.parse(row.timestamp);
     return Number.isFinite(t) && t >= at - ASKED_WITHIN_MS;
