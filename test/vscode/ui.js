@@ -1567,26 +1567,36 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         'and is on a whole pixel, so its arrows are drawn sharp, centred unless that would put it under the plan bar', seen.railAt);
       check(seen.buttons === 2 && seen.meter, 'the information and chime buttons and the context meter are by the message box', seen);
       check(/1 timer/.test(seen.pill), 'the Agent map pill names the wake-up the conversation has', seen.pill);
-      /* Each crop is one control, so none takes in Codex's buttons or the gap before the pill, which moves by a pixel. */
-      const drawnAt = async (sel) => {
+      /* Each crop is one control, so none takes in Codex's buttons or the gap before the pill, which moves by a pixel.
+         With `inner` the crop is the control's content, inside its border and padding: the meter takes the classes of
+         Codex's permissions button, whose padding Codex changes from one build to another. */
+      const drawnAt = async (sel, inner) => {
         const frame = await (await codex.frameElement()).boundingBox().catch(() => null);
-        const r = await codex.evaluate((q) => {
-          const all = [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+        const r = await codex.evaluate(([q, within]) => {
+          const box = (e) => {
+            const b = e.getBoundingClientRect();
+            if (!within) return b;
+            const s = getComputedStyle(e), px = (v) => parseFloat(v) || 0;
+            const l = px(s.borderLeftWidth) + px(s.paddingLeft), t = px(s.borderTopWidth) + px(s.paddingTop);
+            return { left: b.left + l, top: b.top + t, right: b.right - px(s.borderRightWidth) - px(s.paddingRight),
+              bottom: b.bottom - px(s.borderBottomWidth) - px(s.paddingBottom), width: b.width };
+          };
+          const all = [...document.querySelectorAll(q)].map(box).filter((b) => b.width > 0);
           return all.length ? { x0: Math.min(...all.map((b) => b.left)), y0: Math.min(...all.map((b) => b.top)), x1: Math.max(...all.map((b) => b.right)), y1: Math.max(...all.map((b) => b.bottom)) } : null;
-        }, sel).catch(() => null);
+        }, [sel, !!inner]).catch(() => null);
         return frame && r ? { frame: { x: frame.x, y: frame.y }, ...r } : null;
       };
-      for (const [name, sel] of [['composer-buttons', '[data-codex-plus="bar-button"]'], ['composer-meter', '[data-codex-plus="meter"]'], ['composer-pill', '[data-codex-plus="agents"]']]) {
+      for (const [name, sel, inner] of [['composer-buttons', '[data-codex-plus="bar-button"]'], ['composer-meter', '[data-codex-plus="meter"]', true], ['composer-pill', '[data-codex-plus="agents"]']]) {
         await clearToasts();
         const left = (await toasts()).filter(Boolean);
         if (left.length) note(`${name}: notifications still on screen before its crop: ${JSON.stringify(left).slice(0, 300)}`);
         /* The page's frame has been measured a pixel off where the window drew it, once. */
         let at = null, png = null;
         for (let tries = 0; tries < 5; tries++) {
-          const before = await drawnAt(sel);
+          const before = await drawnAt(sel, inner);
           if (!before) break;
           png = await crop({ x: before.frame.x + before.x0 - 2, y: before.frame.y + before.y0 - 2, width: before.x1 - before.x0 + 4, height: before.y1 - before.y0 + 4 });
-          const after = await drawnAt(sel);
+          const after = await drawnAt(sel, inner);
           at = { before, after };
           if (JSON.stringify(before) === JSON.stringify(after)) break;
           await sleep(300);
