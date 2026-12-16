@@ -1042,10 +1042,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     await step('the patch', async () => {
+      /* The prompt is shown once the host bundle and the page are patched. The page code target can take longer, when it
+         has to read all of Codex's page files to find its file, and VS Code may have moved the prompt from the screen to
+         its notification list by then, so the prompt is looked for from the start. */
+      const prompt = until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
+        .find((t) => /Codex is patched\. Reload the window/.test(t)) || ''), 150000, 500);
       const st = await until(async () => { const s = await patchState(); return s && s.targets.every(([, x]) => x === 'patched') && s; }, 120000, 1000);
       check(!!st, 'Codex Plus patches Codex\'s host bundle, its page and its manifest on the first start', await patchState());
-      const toast = await until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
-        .find((t) => /Codex is patched\. Reload the window/.test(t)) || ''), 30000, 500);
+      const toast = await prompt;
       check(!!toast, 'and VS Code shows its prompt to reload the window', toast);
       /* Codex runs its own code until the reload, so no page has told this extension the zone of the machine VS Code
          runs on, and the time is in this machine's zone (src/notice-time.js). */
