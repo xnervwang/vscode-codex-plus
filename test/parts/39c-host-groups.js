@@ -72,6 +72,11 @@ module.exports = async ({ eq, tmp }) => {
     ['', host.EDITS.map((e) => e.name).sort(), [], true],
     'the stand-in bundle takes every edit of the host patch once, and the result parses');
   eq(Object.keys(BREAK).sort(), host.EDITS.map((e) => e.name).sort(), 'and BREAK has a way to break the place of each edit');
+  const optionsGiven = BUNDLE.replace('{ready:!1,pendingMessages:[],initialRoute:o?.initialRoute}',
+    '{isChat:!1,ready:!1,pendingMessages:[],initialRoute:o.initialRoute}');
+  const always = host.patchSource(optionsGiven);
+  eq([optionsGiven !== BUNDLE, always.error || '', always.skipped, (always.out || '').includes('__codexPlusPanel(p,null,this,o?.initialRoute)'), parses(always.out || '')],
+    [true, '', [], true, true], 'a panel record whose options are always given, as Codex 26.1215 writes it, still takes "other panels"');
 
   const groups = host.optionalGroups();
   eq(groups.map(([name]) => name), ['conversation tabs', 'new tab conversations', 'sidebar conversation', 'page messages', 'app-server traffic',

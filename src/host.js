@@ -19,7 +19,8 @@
  *                           whether or not this extension is running yet, so a New tab restored at a reload can be told
  *                           apart from another New tab
  *   other panels            the panels Codex opens without a conversation URI (its diff, plan and settings panels, and
- *                           the one it makes when it has no sidebar), so that every page outside the sidebar is known
+ *                           up to 26.1212 the one it makes when it has no sidebar), so that every page outside the
+ *                           sidebar is known
  *   page requests           a page's request to the app-server, with the webview that sent it, at the moment it is
  *                           sent; a prewarmed thread start is its own message type and is handed over as one
  *   page responses          the app-server's answer, as Codex hands it back to the page that asked. The answer to a
@@ -145,10 +146,14 @@ const EDITS = [
     re: /async resolveCustomEditor\(([\w$]+),([\w$]+),[\w$]+\)\{/g,
     to: (m, doc, panel) => `${m}(()=>{try{(globalThis.__codexPlusPanelUris||(globalThis.__codexPlusPanelUris=new WeakMap)).set(${panel},String(${doc}.uri))}catch(cxpErr){}})();`,
   },
+  /*
+   * Up to 26.1212 the panel's options may be absent (`?.initialRoute`): the panel Codex opens when it has no sidebar is
+   * made without any. 26.1215 no longer makes that panel, and reads the options as always given.
+   */
   {
     name: 'other panels',
     optional: TABS,
-    re: /this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:([\w$]+)\?\.initialRoute\}\)/g,
+    re: /this\.editorPanels\.set\(([\w$]+),\{(?:isChat:[^,{}]{1,24},)?ready:!1,pendingMessages:\[\],initialRoute:([\w$]+)\??\.initialRoute\}\)/g,
     to: (m, panel, opts) => `${m},${call('__codexPlusPanel', `${panel},null,this,${opts}?.initialRoute`)}`,
   },
   /*
