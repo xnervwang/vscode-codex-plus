@@ -1,7 +1,7 @@
 {
   "name": "codex-plus",
   "displayName": "Codex Plus",
-  "description": "Codex Plus is now part of Agent Tower, which VS Code installs with this release.",
+  "description": "Codex Plus is now part of Agent Tower, which VS Code installs when you update Codex Plus.",
   "version": "1.29.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
