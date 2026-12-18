@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * What the window test reads of the clock at each turn to know whether the work plan plugin's time-zone hook says its
- * note again (test/vscode/lib/zone-clock.js): the date on this machine, the date in the user's zone, and the user's
- * offset, which the hook compares with what it saw when it last said the note (tell-time-zone.py due). This machine's
- * zone is given as UTC here, as on the CI machines.
+ * The work plan plugin's time-zone hook repeats its note on the user's time zone when the date on this machine, the
+ * date in the user's zone or the user's offset is not what it was at the last note (tell-time-zone.py due). The window
+ * test (test/vscode/ui.js) reads these three at each turn with test/vscode/lib/zone-clock.js; this file checks that
+ * module. This machine's zone is given as UTC here, as on the CI machines.
  */
 const path = require('path');
 
@@ -18,10 +18,12 @@ module.exports = ({ eq, root }) => {
   eq(seen('2026-12-17T23:59:40Z', 'Asia/Tokyo'), '2026-12-17 2026-12-18 GMT+09:00', 'it reads the date here, the date in the user\'s zone and the user\'s offset');
   eq(seen('2026-12-17T23:59:40Z', 'Asia/Tokyo') === seen('2026-12-18T00:00:05Z', 'Asia/Tokyo'), false,
     'two turns either side of midnight here read differently, though the user\'s date is the same');
-  eq(seen('2026-12-17T14:59:30Z', 'Asia/Tokyo') === seen('2026-12-17T15:00:30Z', 'Asia/Tokyo'), false, 'and so do two either side of midnight in the user\'s zone');
+  eq(seen('2026-12-17T14:59:30Z', 'Asia/Tokyo') === seen('2026-12-17T15:00:30Z', 'Asia/Tokyo'), false,
+    'two turns either side of midnight in the user\'s zone read differently, though the date here is the same');
   eq(seen('2026-10-03T15:59:30Z', 'Australia/Sydney') === seen('2026-10-03T16:00:30Z', 'Australia/Sydney'), false,
-    'and two either side of a change of the user\'s offset, on the same day on both sides');
-  eq(seen('2026-12-17T10:00:00Z', 'Europe/Berlin') === seen('2026-12-17T10:30:00Z', 'Europe/Berlin'), true, 'two turns within one day on both sides read the same');
+    'two turns either side of a change of the user\'s offset read differently, though neither date changes');
+  eq(seen('2026-12-17T10:00:00Z', 'Europe/Berlin') === seen('2026-12-17T10:30:00Z', 'Europe/Berlin'), true,
+    'two turns on the same day here and in the user\'s zone read the same');
   eq([clock.changesWithin(at('2026-12-17T23:59:00Z'), 'Asia/Tokyo', 75000, 'UTC'), clock.changesWithin(at('2026-12-17T23:58:00Z'), 'Asia/Tokyo', 75000, 'UTC')],
-    [true, false], 'a change coming within the span is seen ahead of it, and one after the span is not');
+    [true, false], 'changesWithin sees a change that comes within a 75 s span, and not one after it');
 };

@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The clock as the work plan plugin's time-zone hook sees it when it decides whether to tell the model the user's
- * time zone again (tell-time-zone.py due): the date in this machine's zone, the date in the user's zone, and the
- * user's offset from UTC. The hook says the note again when any of the three has changed since it last said it, so a
- * window test reads them at each turn and expects the note again exactly when two readings differ.
+ * The readings the work plan plugin's time-zone hook compares with those of its last note when it decides whether to
+ * tell the model the user's time zone again (tell-time-zone.py due): the date in this machine's zone, the date in the
+ * user's zone, and the user's offset from UTC. A window test reads them before each turn it sends.
  *
  *   seenAt(ms, zone, local)               the three at `ms`, as one string; `local` is this machine's zone, by
- *                                         default the one this process runs in, which is the hook's too
+ *                                         default this process's, which the hook shares
  *   changesWithin(ms, zone, span, local)  whether they change between `ms` and `ms + span`; dates and offsets change
  *                                         at most once in a span of minutes, so comparing the two ends is enough
  */

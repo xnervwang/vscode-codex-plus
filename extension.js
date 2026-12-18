@@ -788,8 +788,8 @@ async function activate(context) {
     context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(whenTrusted));
   }
   /* codexPlus.loadRestoredTabs right after: a page not shown within 30 seconds of its creation gets Codex's "Codex
-     could not start" up to 26.1212, and its message that it is taking longer than expected from 26.1215, and a
-     restored tab's page is created with the window. */
+     could not start" up to 26.1212, and from 26.1215 makes Codex say it is taking longer than expected to start, and
+     a restored tab's page is created with the window. */
   later(() => reopenDropped(memory, say).catch((e) => say(`reopening dropped Codex tabs: ${e.message}`))
     .then(() => loadRestored(say)).catch((e) => say(`loading restored Codex tabs: ${e.message}`)), 8000);
 }
