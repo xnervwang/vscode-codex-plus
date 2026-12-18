@@ -104,6 +104,7 @@ const fakeGallery = require('./lib/fake-gallery');
 const { codexBinary } = require('../../src/appserver');
 const { claudeData } = require('../fixture');
 const steps = require('./lib/steps');
+const zoneClock = require('./lib/zone-clock');
 
 const { sleep, until } = win;
 const TITLES = { tab: 'Codex Plus: New Codex Conversation in a Tab', sidebar: 'Codex Plus: Open Codex Sidebar', codex: 'Open Codex Sidebar' };
@@ -648,8 +649,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     }
     return null;
   };
-  /* Whether the page VS Code shows is Codex's own "Codex could not start", which Codex puts in a page that has not
-     started within 30 s of its creation. */
+  /* Whether the page VS Code shows is Codex's own "Codex could not start", which Codex up to 26.1212 puts in a page
+     that has not started within 30 s of its creation. */
   const gaveUpInFront = async () => {
     for (const f of page.frames()) {
       try {
@@ -4754,7 +4755,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * does not go through Codex Plus's codexGroup. Codex's sidebar page has no route of its own (Codex gives
      * initial-route only to an editor panel's page), so there the same click shows the conversation in the sidebar
      * itself. The new tab is titled by the conversation, Agent Plus has it in front and its session list draws its row
-     * as current.
+     * as current. Up to 26.1212 Codex draws Recent chats as a menu (role menu) with the search box's label in a hidden
+     * label element; from 26.1215 as a popover (role dialog) whose search box carries the words only in its placeholder
+     * and aria-label. Both have that search box, so the list is found by it.
      */
     await step('a conversation opened in a new tab from Codex\'s Recent chats', async () => {
       if (!codex) throw new Error('the conversation did not open');
@@ -4769,7 +4772,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       await until(async () => (await frontPage()) === codex, 10000, 300);
       const columns = (await tabs()).length;
       await codex.locator('button[aria-label^="Recent chats"]').first().click({ timeout: 10000 });
-      const menu = codex.locator('[role="menu"]').filter({ hasText: /Search recent chats/ }).first();
+      const menu = codex.locator('[role="menu"], [role="dialog"]').filter({ has: codex.locator('input[placeholder="Search recent chats"]') }).first();
       if (!await menu.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) throw new Error('Codex\'s Recent chats did not open');
       const entry = menu.getByText(t.title.slice(0, 30)).first();
       if (!await entry.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
@@ -5481,11 +5484,11 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       /* Opening a tab's own URI again brings that tab to the front. */
       const revealTab = (x) => call(`await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.from({ scheme: 'openai-codex', authority: 'route',
         path: arg.route, fragment: arg.fragment }), 'chatgpt.conversationEditor', { viewColumn: arg.column, preview: false }); return true;`, x);
-      /* The step "a notice for a tab restored behind another" checks that Codex shows "Codex could not start" if a
-         page has not started within 30 s after VS Code restores its tab in the background; on a slow machine, the
-         checks below bring the last of those tabs forward more than 30 s after the reload. So each of those tabs is
-         brought forward for a moment now to build its page, as codexPlus.loadRestoredTabs does, and then the New tab
-         is put back in front. */
+      /* Codex up to 26.1212 puts "Codex could not start" in a page that has not started within 30 s after VS Code
+         restores its tab in the background (the step "a notice for a tab restored behind another" checks what each
+         build does); on a slow machine, the checks below bring the last of those tabs forward more than 30 s after the
+         reload. So each of those tabs is brought forward for a moment now to build its page, as
+         codexPlus.loadRestoredTabs does, and then the New tab is put back in front. */
       const later = [before.find((x) => x.route === `/local/${t.id}`),
         ...[agentNew, inTabNew].filter(Boolean).map((m) => before.find((x) => bare(x.label) === bare(m.label))),
         subAgent ? before.find((x) => x.route === `/local/${subAgent}`) : null].filter((x) => x && !same(x));
@@ -5629,8 +5632,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const t = threads[0];
       await tabNamed(title).click();
       /* The reload two steps up restored this tab behind others, and where the steps since took more than the 30 s Codex
-         gives a page to start, Codex has put "Codex could not start" in it, which the step "a notice for a tab restored behind
-         another" checks. Bringing a closed conversation back needs a tab that shows it, so this tab's conversation is opened again first. */
+         gives a page to start, Codex up to 26.1212 has put "Codex could not start" in it, as the step "a notice for a tab
+         restored behind another" checks. Bringing a closed conversation back needs a tab that shows it, so this tab's
+         conversation is opened again first. */
       if (await until(async () => (await gaveUpInFront()) || ((await frontPage()) && 'page'), 10000, 500) === true) {
         note(`the tab of "${title}", restored behind others at the reload and not shown within 30 s of it, has Codex's "Codex could not start", so it is opened again`);
         await call(`const mine = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input && x.input.uri && String(x.input.uri).includes(arg));
@@ -6397,9 +6401,10 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
      * A conversation whose tab VS Code restored behind another at a reload still gets its notice. VS Code builds a restored
      * webview tab's page only once it is shown, and notices go only to the conversations this window's app-server has
      * loaded (thread/loaded/list). The end of a detached command is recorded for the conversation behind and, to show
-     * that this window sends notices at all, for the one in front. Codex gives up on a page not shown within 30 seconds
-     * and puts "Codex could not start" in it, and Codex Plus gives the page back the html Codex replaced, so a click
-     * after that draws the conversation, which then gets its notice. With codexPlus.loadRestoredTabs on, the tab behind
+     * that this window sends notices at all, for the one in front. Up to 26.1212 Codex gives up on a page not shown
+     * within 30 seconds and puts "Codex could not start" in it, and Codex Plus gives the page back the html Codex
+     * replaced; from 26.1215 Codex leaves such a page as it is. Either way a click after that draws the conversation,
+     * which then gets its notice. With codexPlus.loadRestoredTabs on, the tab behind
      * is shown for a moment at the start, so it gets its notice before anyone clicks it, and draws when clicked later.
      * It runs near the end, since each reload leaves behind the pages the steps above hold, but before the extension
      * host restarts for the last step: once that restart had run, on Linux the conversation in front was not loaded
@@ -6499,10 +6504,33 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(model.sent(`sleep ${pid.behind}`) === 0 && Array.isArray(unclicked) && !unclicked.includes(behind.id),
         'and the conversation behind is not loaded, and gets none, while its tab has not been shown', { sent: model.sent(`sleep ${pid.behind}`), loaded: unclicked });
       await sleep(Math.max(0, restoredAt + 40000 - Date.now()));
+      /* What Codex does with a page that has not reported itself ready within its 30 s depends on its build. Up to
+         26.1212 it puts "Codex could not start" in the page, and Codex Plus gives the page back the html Codex
+         replaced. From 26.1215 it logs that the renderer did not become ready, says it is taking longer than expected,
+         and leaves the page as it is, so there is nothing to give back. The page is read through Codex Plus's record
+         of the tab. */
+      const codexVersion = await call("return String(vscode.extensions.getExtension('openai.chatgpt').packageJSON.version || '');");
+      const leavesPage = require('../../src/supported').cmpVersion(codexVersion, '26.1215.22330') >= 0;
+      const pageBehind = () => call(`${OWN} const hit = [...own('patching')._registry].find(([, r]) => r.thread === arg);
+        if (!hit) return null;
+        const html = String(hit[0].webview.html || '');
+        return { gaveUp: /<title>Codex could not start<\/title>/.test(html), loadedAgain: /<!-- Codex Plus loaded this page again at \d+ -->$/.test(html) };`, behind.id)
+        .catch((e) => String(e));
       const gaveUpLine = `Codex gave up on the page in the tab of conversation ${behind.id} before it started`;
-      const rebuilt = await until(() => { const l = codexLog(); return l.includes(gaveUpLine) && l.includes(`loaded the page in the tab of conversation ${behind.id} again`); }, 20000, 500);
-      check(!!rebuilt, 'Codex gives up on the page of the tab behind, and Codex Plus restores it',
-        codexLog().split('\n').filter((l) => l.includes(behind.id)).slice(-6));
+      const againLine = `loaded the page in the tab of conversation ${behind.id} again`;
+      const saidOfBehind = () => codexLog().split('\n').filter((l) => l.includes(behind.id)).slice(-6);
+      if (!leavesPage) {
+        const rebuilt = await until(() => { const l = codexLog(); return l.includes(gaveUpLine) && l.includes(againLine); }, 20000, 500);
+        check(!!rebuilt, `Codex ${codexVersion} gives up on the page of the tab behind, and Codex Plus restores it`, { log: saidOfBehind(), page: await pageBehind() });
+      } else {
+        /* Codex's log line names no page, but every tab restored at the reload got its page's html then, so the first
+           such line since the reload says the 30 s have run out for the tab behind too. */
+        const ranOut = await until(() => codexStalls().some((t) => t >= restoredAt - 1000), 20000, 500);
+        const l = codexLog(), now = await pageBehind();
+        check(!!ranOut && !l.includes(gaveUpLine) && !l.includes(againLine) && !!now && now.gaveUp === false && now.loadedAgain === false,
+          `Codex ${codexVersion} leaves the page of the tab behind as it is once its 30 seconds have run out (its log says the renderer did not become ready), and Codex Plus has nothing to restore`,
+          { timedOut: codexStalls().filter((t) => t >= restoredAt - 1000).length, log: saidOfBehind(), page: now });
+      }
       check(await toFront(behind), 'a click more than 30 seconds after the reload brings the tab behind to the front', await tabs());
       const reached = await until(() => model.sent(`sleep ${pid.behind}`) > 0, 90000, 1000);
       await shot('restored-behind-clicked');
@@ -7586,8 +7614,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const toggle = sl.locator('.sl-new-temp').first();
       const ASKED = 'a temporary conversation is asked for in Codex\'s sidebar';
       const askedBefore = ownLog().split(ASKED).length;
-      /* Codex puts its "Codex could not start" in a page that has not started within 30 s, and Codex Plus then loads it
-         again (src/patching.js watchGaveUp); SIDEBAR_UP_MS leaves room for both. */
+      /* Codex up to 26.1212 puts its "Codex could not start" in a page that has not started within 30 s, and Codex Plus
+         then loads it again (src/patching.js watchGaveUp); SIDEBAR_UP_MS leaves room for both. */
       const SIDEBAR_UP_MS = 90000;
       const GAVE_UP_SIDE = 'Codex gave up on the page in Codex\'s sidebar';
       const gaveUpBefore = ownLog().split(GAVE_UP_SIDE).length;
@@ -7856,21 +7884,34 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
         let n = model.seen.length, at = Date.now();
         await until(() => { if (model.seen.length !== n) { n = model.seen.length; at = Date.now(); } return Date.now() - at > 4000; }, 90000, 300);
       };
-      /* Types `text` into `frame` and, once the turn is over, resolves to the context of that turn's request; a side request
-         such as the one for a title offers no tools. */
+      /* The time-zone hook says its note again once the date here or in the user's zone, or the user's offset, has
+         changed since it last said it (lib/zone-clock.js). A turn is sent only when none of them is to change within
+         CLOCK_STEADY_MS, longer than the 60 s turnIn waits for the turn's request, so the hook, which runs before that
+         request is sent, sees what is read at the key press. */
+      const CLOCK_STEADY_MS = 75000;
+      const clockSteady = async (zone) => {
+        if (zoneClock.changesWithin(Date.now(), zone, CLOCK_STEADY_MS)) {
+          note(`what the model is given: the date here or in ${zone}, or its offset, changes within ${CLOCK_STEADY_MS / 1000} s, so the turn is sent once it has`);
+          await until(() => !zoneClock.changesWithin(Date.now(), zone, CLOCK_STEADY_MS), CLOCK_STEADY_MS + 5000, 1000);
+        }
+        return zoneClock.seenAt(Date.now(), zone);
+      };
+      /* Types `text` into `frame` and, once the turn is over, resolves to the context of that turn's request, with what
+         the hook saw of the clock (`seen`); a side request such as the one for a title offers no tools. */
       const turnIn = async (frame, text, zone) => {
         const before = model.seen.length;
         await clearToasts();
         await intoComposer(frame);
         await intoBox(frame, text);
         setZone(zone);
+        const seen = await clockSteady(zone);
         await page.keyboard.press('Enter');
         const got = await until(() => model.seen.slice(before).find((x) => x.context && x.context.tools > 0 && x.context.said.includes(text)), 60000, 300);
         await quiet();
         const file = path.join(out, `token-mode-${text.replace(/\W+/g, '-').toLowerCase().slice(0, 60)}.json`);
         /* Saves the request itself, or the last few when none matched, so a reader can see what Codex sent. */
         fs.writeFileSync(file, got ? model.bodyWith(text) : JSON.stringify(model.lastBodies(6).map((b) => { try { return JSON.parse(b); } catch (_) { return b; } }), null, 1));
-        return got ? got.context : null;
+        return got ? { ...got.context, seen } : null;
       };
       /* Opens a new conversation's page and waits until VS Code shows it in front, trying once more if it does not:
          on Windows the page found has stayed hidden, its message box never visible. */
@@ -7967,10 +8008,14 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
           } else check(false, `${name}: a new conversation opens`, await tabs());
           const f2 = await running();
           r.runningAgain = f2 ? await turnIn(f2, `Token mode check, ${name}, the running conversation again.`, m.zone) : null;
-          /* The time-zone note is repeated only when the last one has gone stale (tell-time-zone.py). */
-          check(!!r.runningAgain && r.runningAgain.plan === m.on.plan && r.runningAgain.brief === m.on.brief && !r.runningAgain.zone && !r.runningAgain.images,
+          /* The time-zone note is repeated only when the last one has gone stale (tell-time-zone.py): within these two
+             turns, only when the date on either side or the user's offset changed between them. */
+          const zoneAgain = zone && !!r.running && !!r.runningAgain && r.running.seen !== r.runningAgain.seen;
+          check(!!r.runningAgain && r.runningAgain.plan === m.on.plan && r.runningAgain.brief === m.on.brief && r.runningAgain.zone === zoneAgain && !r.runningAgain.images,
             `${name}: after a new conversation has started, a turn of the one already running carries the work plan: ${m.on.plan}, the brief's request `
-            + 'for a status: ' + m.on.brief + ', and neither the time-zone note it was given a turn before nor a note on images', r.runningAgain);
+            + `for a status: ${m.on.brief}, `
+            + (zoneAgain ? `the time-zone note again, as the clock it was given a turn before has changed (${r.running.seen}, now ${r.runningAgain.seen}), and no note on images`
+              : 'and neither the time-zone note it was given a turn before nor a note on images'), r.runningAgain);
           results.push(r);
           for (const k of Object.keys(m.own || {})) await setting(k, undefined);
         }

@@ -1676,13 +1676,14 @@ function loadAgain(webview, opts) {
 }
 
 /*
- * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
- * its html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab restored behind
- * another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a slow machine.
- * Such a page is given back the html Codex replaced, and starts whenever its tab is shown. A page of Codex's sidebar
- * has the same 30 seconds, and hearSidebar watches it the same way. VS Code's webview takes its html through an
- * accessor on its class, so an accessor of the same name on the webview itself sees Codex set that page, and the html
- * before it, and passes every value on.
+ * Codex up to 26.1212 puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds
+ * of getting its html, and times a page only once. VS Code builds a tab's page only when the tab is shown, so a tab
+ * restored behind another and not shown in time gets it, and so can a tab codexPlus.loadRestoredTabs showed late on a
+ * slow machine. Such a page is given back the html Codex replaced, and starts whenever its tab is shown. A page of
+ * Codex's sidebar has the same 30 seconds, and hearSidebar watches it the same way. From 26.1215 Codex only logs such a
+ * page and says it is taking longer than expected, leaving the page as it is, so the watch has nothing to give back
+ * there. VS Code's webview takes its html through an accessor on its class, so an accessor of the same name on the
+ * webview itself sees Codex set that page, and the html before it, and passes every value on.
  */
 const GAVE_UP = /<title>Codex could not start<\/title>/;
 function watchGaveUp(panel) {
