@@ -1,14 +1,6 @@
 build/**
 test/**
-CONTRIBUTING.md
-docs/**
-# Which files are copies of Agent Plus's shared code (build/sync-shared.js).
-shared.json
 **/__pycache__/**
 *.vsix
 .github/**
 .gitignore
-
-# The README's screenshots. Packaging rewrites every relative image link to an absolute one on GitHub, so the copies
-# inside the package are never the ones displayed. The icon stays: the store reads that one from here.
-images/shots/**

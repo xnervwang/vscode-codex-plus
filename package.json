@@ -1,8 +1,8 @@
 {
   "name": "codex-plus",
   "displayName": "Codex Plus",
-  "description": "Codex conversations in Agent Plus's work plan and Conversations views, a Codex session list, and a Codex button on the tab bar.",
-  "version": "1.28.1",
+  "description": "Codex Plus is now part of Agent Tower, which VS Code installs with this release.",
+  "version": "1.29.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -17,10 +17,6 @@
     "AI",
     "Chat"
   ],
-  "extensionDependencies": [
-    "openai.chatgpt",
-    "xnervwang.agent-plus"
-  ],
   "keywords": [
     "codex",
     "openai",
@@ -29,216 +25,36 @@
     "sessions",
     "conversations"
   ],
+  "extensionDependencies": [
+    "xnervwang.agent-tower"
+  ],
   "extensionKind": [
     "workspace"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "In Restricted Mode nothing is installed into Codex, Codex is not patched and no file is written."
+      "supported": true
     }
   },
   "activationEvents": [
     "onStartupFinished"
   ],
   "main": "./extension.js",
-  "l10n": "./src/l10n",
-  "agentPlus": {
-    "protocol": 1,
-    "sourceIds": 2
-  },
   "agentWorkPlanDataFolder": 2,
   "contributes": {
-    "commands": [
-      {
-        "command": "codexPlus.status",
-        "title": "Codex Plus: Show Status"
-      },
-      {
-        "command": "codexPlus.openSettings",
-        "title": "Codex Plus: Settings"
-      },
-      {
-        "command": "codexPlus.checkCodexUpdate",
-        "title": "Codex Plus: Check for Codex Updates"
-      },
-      {
-        "command": "codexPlus.toggle",
-        "title": "Codex Plus: Toggle On/Off"
-      },
-      {
-        "command": "codexPlus.turnOn",
-        "title": "Codex Plus: Turn On"
-      },
-      {
-        "command": "codexPlus.turnOff",
-        "title": "Codex Plus: Turn Off"
-      },
-      {
-        "command": "codexPlus.installWorkPlanPlugin",
-        "title": "Codex Plus: Install the Work Plan Plugin into Codex"
-      },
-      {
-        "command": "codexPlus.downloadPython",
-        "title": "Codex Plus: Download Python for the Work Plan Hooks"
-      },
-      {
-        "command": "codexPlus.trustWorkPlanHooks",
-        "title": "Codex Plus: Trust the Work Plan Hooks in Codex"
-      },
-      {
-        "command": "codexPlus.stopLoadingWorkPlanPlugin",
-        "title": "Codex Plus: Stop Loading the Work Plan Plugin"
-      },
-      {
-        "command": "codexPlus.newInTab",
-        "title": "Codex Plus: New Codex Conversation in a Tab",
-        "icon": "$(add)"
-      },
-      {
-        "command": "codexPlus.newInSidebar",
-        "title": "Codex Plus: New Codex Conversation in the Sidebar",
-        "icon": "$(layout-sidebar-right)"
-      },
-      {
-        "command": "codexPlus.openCodex",
-        "title": "Codex Plus: Open Codex",
-        "icon": {
-          "light": "images/codex-light.svg",
-          "dark": "images/codex-dark.svg"
-        }
-      },
-      {
-        "command": "codexPlus.tabBarNewInTab",
-        "title": "Codex Plus: New Codex Conversation in a Tab",
-        "icon": {
-          "light": "images/codex-light.svg",
-          "dark": "images/codex-dark.svg"
-        }
-      },
-      {
-        "command": "codexPlus.tabBarOpenSidebar",
-        "title": "Codex Plus: Open Codex Sidebar",
-        "icon": {
-          "light": "images/codex-light.svg",
-          "dark": "images/codex-dark.svg"
-        }
-      },
-      {
-        "command": "codexPlus.reopenClosedSession",
-        "title": "Codex Plus: Reopen Closed Codex Conversation"
-      },
-      {
-        "command": "codexPlus.renameThread",
-        "title": "Codex Plus: Rename",
-        "icon": "$(edit)"
-      },
-      {
-        "command": "codexPlus.markThreadUnread",
-        "title": "Codex Plus: Mark as Unread"
-      },
-      {
-        "command": "codexPlus.removePatch",
-        "title": "Codex Plus: Remove the Patch from Codex (restore original files)"
-      },
-      {
-        "command": "codexPlus.showOpenTimes",
-        "title": "Codex Plus: Show How Long Opening a Codex Page Took"
-      },
-      {
-        "command": "codexPlus.pauseGoal",
-        "title": "Codex Plus: Pause Goal"
-      },
-      {
-        "command": "codexPlus.resumeGoal",
-        "title": "Codex Plus: Resume Goal"
-      },
-      {
-        "command": "codexPlus.clearGoal",
-        "title": "Codex Plus: Clear Goal"
-      }
-    ],
-    "menus": {
-      "commandPalette": [
-        {
-          "command": "codexPlus.tabBarNewInTab",
-          "when": "false"
-        },
-        {
-          "command": "codexPlus.tabBarOpenSidebar",
-          "when": "false"
-        },
-        {
-          "command": "codexPlus.renameThread",
-          "when": "false"
-        },
-        {
-          "command": "codexPlus.markThreadUnread",
-          "when": "false"
-        },
-        {
-          "command": "codexPlus.downloadPython",
-          "when": "false"
-        }
-      ],
-      "editor/title": [
-        {
-          "command": "codexPlus.tabBarNewInTab",
-          "when": "codexPlus.ownsTabBarButton && config.codexPlus.tabBarButton != 'sidebar'",
-          "group": "navigation"
-        },
-        {
-          "command": "codexPlus.tabBarOpenSidebar",
-          "when": "codexPlus.ownsTabBarButton && config.codexPlus.tabBarButton == 'sidebar'",
-          "group": "navigation"
-        }
-      ],
-      "editor/title/context": [
-        {
-          "command": "codexPlus.markThreadUnread",
-          "when": "resourceScheme == 'openai-codex'",
-          "group": "codexPlus@1"
-        },
-        {
-          "command": "codexPlus.renameThread",
-          "when": "resourceScheme == 'openai-codex'",
-          "group": "codexPlus@2"
-        }
-      ],
-      "webview/context": [
-        {
-          "command": "codexPlus.markThreadUnread",
-          "when": "webviewId == 'chatgpt.conversationEditor'",
-          "group": "codexPlus@1"
-        },
-        {
-          "command": "codexPlus.renameThread",
-          "when": "webviewId == 'chatgpt.conversationEditor'",
-          "group": "codexPlus@2"
-        }
-      ]
-    },
-    "keybindings": [
-      {
-        "command": "codexPlus.reopenClosedSession",
-        "key": "ctrl+shift+t",
-        "mac": "cmd+shift+t",
-        "when": "codexPlus.lastClosedWasCodex && config.codexPlus.reopenClosedSessionShortcut"
-      }
-    ],
     "configuration": {
       "title": "Codex Plus",
       "properties": {
         "codexPlus.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The main switch over the additions this extension makes to Codex: the time on each message, the list of your own messages, their colouring, the chimes, the buttons and the context meter in the message box's toolbar, the figures strip, the dot on a tab's logo and the envelope after its title, a model you pick staying in its conversation rather than becoming the default in `config.toml`, and whether Codex is patched at all. Off leaves each of their own settings as you had it, and turns them back on as they were.\n\nIt does **not** take an applied patch out of Codex's files. The patch stays where it is and nothing is drawn through it; `Codex Plus: Remove the Patch from Codex` is what puts Codex's own files back.\n\nThe work plan and Agent Plus's session list are not covered by it, and have their own settings."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.workPlan": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Keep a work plan for each Codex conversation: the open rows put in front of the model every turn, and the reminders at the end of one. Agent Plus draws the plans. Off makes the hooks say nothing and refuse to change a plan, and no Codex plan is shown. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.tabBarButton": {
           "type": "string",
@@ -251,59 +67,59 @@
             "Codex's sidebar."
           ],
           "default": "tab",
-          "markdownDescription": "What the Codex button on the editor tab bar opens. With the patch in effect the button is this extension's, in place of Codex's own, and its hover says what it opens: *New Codex Conversation in a Tab* or *Open Codex Sidebar*. A window shows it once it has been reloaded after the patch was written; until then it shows Codex's own button, which opens a tab all the same when this is `tab` but keeps Codex's title, *Open Codex Sidebar*. Without the patch Codex's button opens its sidebar."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.deleteArchivedAfterDays": {
           "scope": "application",
           "type": "integer",
           "default": 30,
           "minimum": 0,
-          "markdownDescription": "Across all workspaces, delete conversations once at least this many days have passed since Codex archived them. Set to 0 to turn off automatic deletion. Deletion removes the same logs and saved data as **Delete** in the Agent Plus session list.\n\nOne VS Code window checks once a day without asking and lists each deletion in the **Codex Plus** output channel. It skips a conversation, and checks it again the next day, if the conversation is open in this or another VS Code window, is running in this window, or is held open by another Codex process such as Codex's terminal interface or a `codex exec` run. In a window where the Agent Plus session list handles archiving and deletion, #agentPlus.sessions.deleteAfterDays# applies instead."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.reopenClosedSessionShortcut": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Ctrl+Shift+T (Cmd+Shift+T on a Mac) reopens the Codex conversation closed last, while the tab closed last was a Codex tab. After any other tab it is VS Code's Reopen Closed Editor, as before. While Agent Plus's session list is on, its own Ctrl+Shift+T reopens the conversation of any agent closed last."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.reopenDroppedTabs": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Reopen the Codex tabs that were open when the window closed but that VS Code did not restore, as can happen after the window lost its remote connection. Tabs you closed while connected stay closed."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.loadRestoredTabs": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "When the window starts, briefly show each Codex tab that VS Code restored in the background, so its conversation loads and gets its wake-ups and notices before you click it."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.conversationBrief": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on, each Codex conversation is asked to keep a brief of itself (a summary, and where it stands now), and clicking it in Agent Plus's Conversations panel shows that brief instead of going to the conversation. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.tellCodexYourTimeZone": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Tell Codex the time zone you read in, when it differs from the machine Codex runs on, so it gives you times in your zone. The zone is the one Codex's page runs in. Nothing is said while Codex's own page has already told the model that zone in the conversation (it does at the start of every conversation it drives), so this speaks in `codex exec`, the terminal client, sub-agents, and after a compaction or a long stretch of conversation. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.wakeUps": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Send the wake-ups the model sets with the work plan's `set_wakeup` tool to the Codex conversations open in this window: when one is due, its prompt is put in that conversation's queue, and Codex sends it once the conversation is idle. A conversation you stopped is not woken until a turn starts in it again. A wake-up expires after seven days; `Codex Plus: Show Status` lists them. Needs the patch. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.detachedEndNotices": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When a detached command stops, notify the Codex conversation that started it. On Linux only, Codex Plus reads `/proc` to find processes outside Codex with the conversation ID in their environment. It tracks shells, including `nohup` shells that outlive their parents, and programs that `setsid` made session leaders. For each such program, the conversation must have run a command that names it in the half hour before the program started. Commands that stop within a minute of each other share a notice. It lists each command, PID and start time and says the exit codes are unknown. Codex Plus queues notices in a VS Code window with the conversation open, or waits for the conversation to reopen if no window has it open. Pending notices expire after a day. Each starts a turn when idle. It also tells a conversation when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer. Needs the patch. Used only while `#agentPlus.tokenMode#` is Custom."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.replyImages": {
           "scope": "application",
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show images in replies in Codex's VS Code panel. On by default. When a conversation starts, the plugin tells the model where to save images and how to link them. It repeats the note after each compaction. Turn this off to show `[Image]`; hover to see the path. If the plugin sent that note, it tells the model in the next message that images are no longer shown. Web images show as links with either setting. The links and `[Image]` need the patch. Has no effect when `codexPlus.enabled` is off."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.skillsListBudget": {
           "scope": "application",
@@ -311,7 +127,7 @@
           "default": 0,
           "minimum": 0,
           "maximum": 10000,
-          "markdownDescription": "Tokens Codex may spend on its list of skills each turn: `skills.max_context_tokens` in Codex's `config.toml`, written there when this is not 0. 0 leaves Codex's own default, 2% of the model's context window, which with a hundred or more skills installed cuts each description to about 50 characters; 10,000, the most Codex takes, gives each about 195. Setting 0 again takes out only the value written from here."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.disabledSkills": {
           "scope": "application",
@@ -320,7 +136,7 @@
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "Skills Codex is to leave out of its list, and not run even when named with `$name`: each one is written into Codex's `config.toml` as a `[[skills.config]]` entry with `enabled = false`. Name a plugin's skill with its plugin in front, as `Plugin-name:skill-name`; the skill's own name alone does not match it. Taking a name off this list removes only the entry written from here."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.contextWindow": {
           "scope": "application",
@@ -329,79 +145,79 @@
             "type": "string"
           },
           "default": {},
-          "markdownDescription": "A context window for each model you list, which Codex uses instead of its default. Name the model as it appears in `config.toml` or Codex's model picker (`gpt-6.1-sol` also matches Amazon Bedrock's `openai.gpt-6.1-sol`) and give the window in tokens, as `1.05M`, `512K` or a plain number.\n\nFor OpenAI's GPT-5.5, GPT-5.6, GPT-6, GPT-6.1 and GPT-6.2 models, the window is the one [OpenAI publishes](https://developers.openai.com/api/docs/models), up to 1.05M. It includes up to 128K of output, which this setting subtracts before passing the value to Codex. Codex then caps the input at its model list's maximum, 872K for GPT-6.2 Sol and 272K for GPT-5.5. For any other model the value goes to Codex's `model_context_window` as written, in input tokens.\n\nChanges apply to conversations started or opened afterwards; conversations Codex has already loaded keep their window until you reload the VS Code window. For the model new conversations start with, this setting writes the value into `model_context_window` in `config.toml`. When `config.toml` holds a value this setting did not write, such as one you typed yourself, Codex Plus does not replace it on its own: a notification offers two choices, keep it and copy it into this setting, or overwrite it with this setting's value."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.workPlanOfferMinTurns": {
           "scope": "application",
           "type": "number",
           "default": 3,
-          "markdownDescription": "How many messages you must have sent before a conversation without a plan is offered one.",
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect.",
           "minimum": 1
         },
         "codexPlus.workPlanOfferMinToolCalls": {
           "scope": "application",
           "type": "number",
           "default": 25,
-          "markdownDescription": "How many tool calls one turn must make before that offer.",
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect.",
           "minimum": 1
         },
         "codexPlus.workPlanQuietWhenReplyMatches": {
           "scope": "application",
           "type": "string",
           "default": "",
-          "markdownDescription": "A regular expression (Python syntax) tested on the latest reply. A match silences the reminders around a compaction, for conversations relaying another model's replies word for word."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.chime": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: a short sound in a Codex tab when a turn there finishes, or when it stops for your permission or for an answer to a question it asked. Three notes is the permission one. Codex's sidebar rings too, for the conversation it shows when no tab here shows it. A conversation shown in neither cannot make a sound, since the sound is made in its page."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.chimeButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: the note button in the message box's toolbar, after Codex's permissions button, that turns the chimes on and off. It is struck through while they are off. Off hides the button and leaves `codexPlus.chime` as it is."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.infoButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: the information button in the message box's toolbar, after Codex's permissions button, which opens this conversation's session information. Click a value there to copy it."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.turnFigures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: beside the time on each reply, that turn's context use, model and effort; and, at the right end of the row below the message box, the commands still running and the tool call running now, which is left to Codex while its own row for that call is in view. A turn's duration is `codexPlus.replyDuration`."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.replyDuration": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: how long a turn took, after the time on its reply (for example `9s`), in a turn where Codex shows no \"Worked for\" of its own. Codex draws that only for a turn that did something before its reply, so a plain question and answer otherwise shows no duration anywhere."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.timestamps": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: the time above every message and every reply block in a Codex conversation, in your own time zone, a message sent while a turn was running included. For a reply, Codex records the time on the block itself, and its own time under the reply is hidden where this one is drawn. For one of your own messages, the time comes from the clock Codex shows on hover, or failing that from the conversation's rollout, and is left off altogether when the rollout and the page disagree on how many of your messages there are."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.conversationNavigation": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: a strip on the right edge of a Codex conversation listing your own messages by time and opening words. Click one to scroll to it, step with the arrows or with `,` and `.`, filter the list, or jump to the top or the bottom. While it is drawn the conversation keeps clear of its column."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.userMessageColor": {
           "type": "string",
           "default": "",
-          "markdownDescription": "With the patch: the text colour of **your own messages** in a Codex conversation, as a CSS colour, for example `#90EE90`, `lightgreen` or `rgb(144,238,144)`. Leave it empty to keep Codex's own colour."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: **your own messages** in a Codex conversation get a bar down their leading edge in the theme's focus colour and a light fill of its blue (no fill in a high contrast theme). Off leaves Codex's own bubble as it is."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.foldedMessageLines": {
           "type": "integer",
           "default": 8,
           "minimum": 2,
           "maximum": 50,
-          "markdownDescription": "With the patch: how many wrapped lines Codex shows before folding a message on your side of the conversation. This applies to **your own messages**, messages a supervisor conversation sends on your behalf, wake-ups and messages sent by another conversation. Messages at or below the count appear in full without a button. From Codex 26.1204.51411 onward, a folded message fills the selected number of lines above \"Show more\", with the last line cut short by an ellipsis. Through Codex 26.1201.41126, the ellipsis takes up the last of those lines by itself, except at a count of 2, when Codex shows the first two lines without an ellipsis. With Codex Plus off, Codex uses its own count of 20 lines. After you change this setting, Codex uses the new value for the messages it draws next. Reopen the conversation tab to update messages already on screen."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.supervisorBadgeLanguage": {
           "type": "string",
@@ -416,32 +232,32 @@
             "English."
           ],
           "default": "auto",
-          "markdownDescription": "With the patch: this setting controls the language of the badge on a supervisor's message (the badge names the sender and links to its conversation) and of the supervisor label and \"N to decide\" on the plan bar. The plan bar uses Traditional Chinese for its Chinese text when that's VS Code's display language. The supervisor's title is never translated."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: an outline round the context meter in the message box once 80% or more of the context window is used, which is 15 points before where Codex compacts it. It is this extension's meter while that is drawn (`codexPlus.contextMeter`), and Codex's own otherwise, which Codex shows only with its own setting on: in Codex's settings, General, Composer, **Show context window usage**."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.contextMeter": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: a ring and the share of the context window in use, in the message box's toolbar left of the model picker. Hover it for the tokens in use, where Codex compacts, and what the conversation has spent; click it to compact the conversation now, which Codex refuses while a turn is running. While it is drawn, Codex's own meter is hidden."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.conversationLinks": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: a reply's mentions of your other conversations are links that open them."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.planBar": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "With the patch: Codex Plus shows a one-line bar just above Codex's message box with counts for the work plan's open rows in each state and a separate count of questions awaiting your answer. Clicking it opens the plan in Agent Plus."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         },
         "codexPlus.manageCodexUpdates": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Let Codex Plus manage Codex updates in place of VS Code's automatic updates. Codex Plus checks the VS Code Marketplace at most once every 4 hours across all VS Code windows on the machine, with an extra check after Codex Plus itself is updated. When a newer version is available, Codex Plus downloads the files its patches change and tests the patches without installing anything. Codex Plus installs the update and asks you to reload the window if the patches apply. A patch that doesn't apply keeps Codex at its current version until you install a compatible release of Codex Plus. You can update Codex manually at any time without Codex Plus rolling back the update. Uninstalling Codex Plus restores automatic updates for Codex. VS Code keeps Codex as is if you chose a specific version of Codex to install before Codex Plus began managing updates. It also keeps Codex as is if you've since gone back to a release older than the one Codex Plus last installed. Turning this setting off leaves Codex at its current version. To restore automatic updates, right-click Codex in the Extensions view and check **Auto Update**."
+          "markdownDescription": "Codex Plus is now part of Agent Tower and no longer uses this setting. Agent Tower reads it to carry your value over when it has a setting of the same effect."
         }
       }
     }

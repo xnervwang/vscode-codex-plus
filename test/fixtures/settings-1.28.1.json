@@ -1,0 +1,186 @@
+{
+ "comment": "The settings of Codex Plus 1.28.1, the last full release, without their descriptions: the shell declares the same keys, types, values, defaults and scopes, for Agent Tower to read.",
+ "title": "Codex Plus",
+ "properties": {
+  "codexPlus.enabled": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.workPlan": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.tabBarButton": {
+   "type": "string",
+   "enum": [
+    "tab",
+    "sidebar"
+   ],
+   "enumDescriptions": [
+    "A new Codex conversation in a tab.",
+    "Codex's sidebar."
+   ],
+   "default": "tab"
+  },
+  "codexPlus.deleteArchivedAfterDays": {
+   "scope": "application",
+   "type": "integer",
+   "default": 30,
+   "minimum": 0
+  },
+  "codexPlus.reopenClosedSessionShortcut": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.reopenDroppedTabs": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.loadRestoredTabs": {
+   "type": "boolean",
+   "default": false
+  },
+  "codexPlus.conversationBrief": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.tellCodexYourTimeZone": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.wakeUps": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.detachedEndNotices": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.replyImages": {
+   "scope": "application",
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.skillsListBudget": {
+   "scope": "application",
+   "type": "integer",
+   "default": 0,
+   "minimum": 0,
+   "maximum": 10000
+  },
+  "codexPlus.disabledSkills": {
+   "scope": "application",
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "default": []
+  },
+  "codexPlus.contextWindow": {
+   "scope": "application",
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   },
+   "default": {}
+  },
+  "codexPlus.workPlanOfferMinTurns": {
+   "scope": "application",
+   "type": "number",
+   "default": 3,
+   "minimum": 1
+  },
+  "codexPlus.workPlanOfferMinToolCalls": {
+   "scope": "application",
+   "type": "number",
+   "default": 25,
+   "minimum": 1
+  },
+  "codexPlus.workPlanQuietWhenReplyMatches": {
+   "scope": "application",
+   "type": "string",
+   "default": ""
+  },
+  "codexPlus.chime": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.chimeButton": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.infoButton": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.turnFigures": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.replyDuration": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.timestamps": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.conversationNavigation": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.userMessageColor": {
+   "type": "string",
+   "default": ""
+  },
+  "codexPlus.userMessageEdge": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.foldedMessageLines": {
+   "type": "integer",
+   "default": 8,
+   "minimum": 2,
+   "maximum": 50
+  },
+  "codexPlus.supervisorBadgeLanguage": {
+   "type": "string",
+   "enum": [
+    "auto",
+    "chinese",
+    "english"
+   ],
+   "enumDescriptions": [
+    "VS Code's display language.",
+    "Chinese.",
+    "English."
+   ],
+   "default": "auto"
+  },
+  "codexPlus.lowContextOutline": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.contextMeter": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.conversationLinks": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.planBar": {
+   "type": "boolean",
+   "default": true
+  },
+  "codexPlus.manageCodexUpdates": {
+   "type": "boolean",
+   "default": false
+  }
+ }
+}

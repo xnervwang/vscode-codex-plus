@@ -3,8 +3,7 @@
 # Copyright (c) 2026, Xnerv Wang
 # All rights reserved.
 
-# Build build/<publisher>.<name>-<version>.vsix from the paths below, less what .vscodeignore leaves out. codex-plugin/ is
-# the companion Codex plugin; it ships inside the extension so the two always match.
+# Build build/<publisher>.<name>-<version>.vsix from the paths below, less what .vscodeignore leaves out.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-exec node "$root/build/pack-vsix.js" "$root" package.json extension.js uninstall.js src codex-plugin images README.md
+exec node "$root/build/pack-vsix.js" "$root" package.json extension.js uninstall.js src images README.md

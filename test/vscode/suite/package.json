@@ -1,7 +1,0 @@
-{
-  "name": "codex-plus-vscode-suite",
-  "publisher": "codex-plus-tests",
-  "version": "0.0.0",
-  "private": true,
-  "engines": { "vscode": "^1.96.0" }
-}

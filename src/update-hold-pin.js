@@ -4,17 +4,20 @@
 
 'use strict';
 /*
- * The pin that src/update-hold.js put on its target, recorded so that this extension's uninstall hook can take it off.
+ * The pin that earlier releases put on Codex while they managed its updates (codexPlus.manageCodexUpdates), and the
+ * record they kept of it, so that the pin can be taken off.
  *
  * VS Code skips an extension in its automatic updates when the extension is pinned (metadata.pinned in the
  * extensions.json of the folder it is installed in), when the user unchecked its Auto Update, or when automatic updates
- * are off altogether. Managing the target's updates changes only the first: a target that is not pinned when management
- * starts is installed again at its own version, which pins it, and every version installed after that is pinned too.
- * Only then is a record written.
+ * are off altogether. Managing the target's updates changed only the first: a target that was not pinned when management
+ * started was installed again at its own version, which pinned it, and every version installed after that was pinned
+ * too. Only then was a record written.
  *
- * The record is a file in the extensions folder, beside extensions.json. The uninstall hook runs from that folder
- * without the VS Code API, and VS Code deletes the extension's global storage after the hook has run, so the record is
- * not kept there.
+ * The record is a file in the extensions folder, beside extensions.json, where the uninstall hook, which runs without the
+ * VS Code API, finds it.
+ *
+ * VS Code reads extensions.json again whenever it changes the file; a window already running keeps the pin it read
+ * until it is reloaded, and then updates Codex automatically again.
  *
  * restore() takes the pin off while the installed version is still pinned and is not older than the recorded one. A newer
  * one was installed by hand through Update, which keeps the pin the version before had. An older one is a version the
@@ -62,14 +65,9 @@ function replace(file, text) {
   }
 }
 
+/* Writes a record as earlier releases did; the tests make one with it. */
 function remember(extensionsDir, plusId, target, version) {
   replace(fileOf(extensionsDir, plusId), JSON.stringify({ target, version, at: Date.now() }));
-}
-
-/* Moves the recorded version to `version`, when there is a record. */
-function moved(extensionsDir, plusId, version) {
-  const r = read(extensionsDir, plusId);
-  if (r && r.version !== version) remember(extensionsDir, plusId, r.target, version);
 }
 
 function forget(extensionsDir, plusId) {
@@ -106,4 +104,4 @@ function restore({ extensionsDir, plusId, targetId }) {
   return said;
 }
 
-module.exports = { fileOf, read, remember, moved, forget, restore };
+module.exports = { fileOf, read, remember, forget, restore };
