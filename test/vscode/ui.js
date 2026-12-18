@@ -6514,7 +6514,7 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       const pageBehind = () => call(`${OWN} const hit = [...own('patching')._registry].find(([, r]) => r.thread === arg);
         if (!hit) return null;
         const html = String(hit[0].webview.html || '');
-        return { gaveUp: /<title>Codex could not start<\/title>/.test(html), loadedAgain: /<!-- Codex Plus loaded this page again at \d+ -->$/.test(html) };`, behind.id)
+        return { gaveUp: html.includes('<title>Codex could not start</title>'), loadedAgain: html.includes('<!-- Codex Plus loaded this page again at ') };`, behind.id)
         .catch((e) => String(e));
       const gaveUpLine = `Codex gave up on the page in the tab of conversation ${behind.id} before it started`;
       const againLine = `loaded the page in the tab of conversation ${behind.id} again`;
