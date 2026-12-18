@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * Codex puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds of getting
- * its html. A tab restored behind another gets that when nobody shows it in time. The patch sees Codex set that page on
- * a panel it was handed (src/patching.js watchGaveUp) and puts back the html Codex replaced (src/broken-pages.js), so
- * the page starts when its tab is shown. A page of Codex's sidebar has the same 30 seconds; its views are never handed
- * over, so the patch finds them on Codex's provider, in the Set Codex keeps them in, the first time it looks at the
- * sidebar. The webview here keeps its html behind an accessor on its class, as VS Code's does.
+ * Codex up to 26.1212 puts its "Codex could not start" in a page that has not reported itself ready within 30 seconds
+ * of getting its html; from 26.1215 it leaves such a page as it is, and the window test's step on a tab restored behind
+ * another checks each build for what it does. A tab restored behind another gets that page when nobody shows it in
+ * time. The patch sees Codex set that page on a panel it was handed (src/patching.js watchGaveUp) and puts back the
+ * html Codex replaced (src/broken-pages.js), so the page starts when its tab is shown. A page of Codex's sidebar has
+ * the same 30 seconds; its views are never handed over, so the patch finds them on Codex's provider, in the Set Codex
+ * keeps them in, the first time it looks at the sidebar. The webview here keeps its html behind an accessor on its
+ * class, as VS Code's does.
  */
 const path = require('path');
 const fake = require('../fake-vscode');
