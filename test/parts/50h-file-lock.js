@@ -27,8 +27,9 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
   const tookOver = (r) => (r.logs || []).filter((l) => /^took over /.test(l));
   /* A process that takes the lock of c.file c.times times, and each time adds one to the count in it, or writes c.text,
      or a JSON of about c.big bytes. c.ready is made before it starts and c.go waited for; inside the lock it writes
-     c.inside (the time and owner.json), waits for c.hold, writes the file, writes c.wrote and waits for c.after. It
-     prints what it did: the count it wrote, the lock's log lines, and the name of the error it ended with. */
+     c.inside (the time and owner.json), waits for c.hold, makes c.writing, writes the file, writes c.wrote, waits for
+     c.after and makes c.leaving as it leaves the lock. It prints what it did: the count it wrote, the lock's log lines,
+     and the name of the error it ended with. */
   const WORKER = `
     const L = require(${JSON.stringify(LOCK_SRC)}), fs = require('fs');
     const c = JSON.parse(process.argv[1]);
@@ -44,11 +45,13 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
         L.withLock(c.file, () => {
           if (c.inside) fs.writeFileSync(c.inside, JSON.stringify({ at: Date.now(), owner: JSON.parse(fs.readFileSync(c.file + '.lock/owner.json', 'utf8')) }));
           if (c.hold) waitFor(c.hold);
+          if (c.writing) fs.writeFileSync(c.writing, '');
           if (c.text !== undefined) L.writeLocked(c.file, c.text);
           else if (c.big) L.writeLocked(c.file, JSON.stringify({ i, pad: 'x'.repeat(c.big) }));
           else { out.n = JSON.parse(fs.readFileSync(c.file, 'utf8')).n + 1; L.writeLocked(c.file, JSON.stringify({ n: out.n }) + '\\n'); }
           if (c.wrote) fs.writeFileSync(c.wrote, '');
           if (c.after) waitFor(c.after);
+          if (c.leaving) fs.writeFileSync(c.leaving, '');
         }, opts);
       }
     } catch (e) { out.error = e.name; out.message = e.message; }
@@ -344,31 +347,32 @@ module.exports = async ({ ok, bad, note, eq, tmp, root }) => {
 
   /* A waiter that thinks it can take a lock over moves it aside to check it, and puts it back when it was not the lock it
      saw. A holder that writes or releases in that moment waits for its lock to come back. Here the test moves the
-     lock aside, as such a waiter would, and puts it back 100 ms later. */
+     lock aside, as such a waiter would, lets the holder go on, and puts the lock back once the holder has come to its
+     write or its release, so that it finds the lock away. */
   {
     const move = async (from, to) => {
       for (let i = 0; ; i++) {
         try { fs.renameSync(from, to); return; } catch (e) { if (!win || i >= 100) throw e; await pause(20); }
       }
     };
-    const aside = async (c, signal, release) => {
+    const aside = async (c, signal, release, going) => {
       const dir = c.f + '.lock', away = dir + '.stale-' + 'ab'.repeat(8);
       await until(() => fs.existsSync(signal), 10000);
       await move(dir, away);
       fs.writeFileSync(release, '');
-      await pause(100);
+      await until(() => fs.existsSync(going), 10000);
       await move(away, dir);
     };
     const leftOf = (c) => fs.readdirSync(c.d).filter((n) => n.includes('.lock'));
     const cw = counter('lock-aside-write', 10);
-    const w = worker({ file: cw.f, inside: cw.at('in'), hold: cw.at('hold') });
-    await aside(cw, cw.at('in'), cw.at('hold'));
+    const w = worker({ file: cw.f, inside: cw.at('in'), hold: cw.at('hold'), writing: cw.at('writing') });
+    await aside(cw, cw.at('in'), cw.at('hold'), cw.at('writing'));
     const rw = await w.done;
     eq([rw.error || '', rw.n, readJson(cw.f), leftOf(cw)], ['', 11, { n: 11 }, []],
       'a holder that writes while a waiter has its lock moved aside waits for the lock to come back and writes, and its release then removes the lock');
     const cr = counter('lock-aside-release', 10);
-    const r = worker({ file: cr.f, wrote: cr.at('wrote'), after: cr.at('after') });
-    await aside(cr, cr.at('wrote'), cr.at('after'));
+    const r = worker({ file: cr.f, wrote: cr.at('wrote'), after: cr.at('after'), leaving: cr.at('leaving') });
+    await aside(cr, cr.at('wrote'), cr.at('after'), cr.at('leaving'));
     const rr = await r.done;
     eq([rr.error || '', readJson(cr.f), leftOf(cr)], ['', { n: 11 }, []],
       'a holder that releases while a waiter has its lock moved aside waits for the lock to come back and removes it, so it is not left to a holder that is done');

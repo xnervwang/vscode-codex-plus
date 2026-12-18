@@ -103,6 +103,10 @@ module.exports = async ({ note, eq, tmp, root }) => {
     try { return fs.readFileSync(path.join(codexHome, 'fake-codex-requests.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).method); } catch (_) { return []; }
   };
   const infos = () => control.state.said.filter((m) => /Agent Plus now looks after the work plan plugin in Codex/.test(String(m.message))).length;
+  const until = async (cond, ms) => {
+    for (const end = Date.now() + ms; !cond();) { if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 5)); }
+    return true;
+  };
   try {
     await ext._ensurePlugin(context, () => {});
     await control.state.handlers['codexPlus.installWorkPlanPlugin']();
@@ -115,7 +119,12 @@ module.exports = async ({ note, eq, tmp, root }) => {
       [false, false, false], 'and the Codex source offers neither messages nor supervise, and confirms no request of its conversations');
     fs.unlinkSync(userRecord);
     await ext._ensurePlugin(context, () => {});
-    eq(requests().filter((m) => m === 'plugin/install').length, 1, 'with the record gone the plugin is Codex Plus\'s again, and starting up installs it');
+    /* The window also sees the record go (src/switch-record.js watch) and checks the plugin then. Each check ends by
+       asking Codex which hooks need trust, so once there are two such requests both checks are done. */
+    const back = await until(() => control.state.log.some((l) => /gives Codex's work plan plugin back to Codex Plus/.test(l)), 10000);
+    const both = await until(() => requests().filter((m) => m === 'hooks/list').length >= 2, 10000);
+    eq([back, both, requests().filter((m) => m === 'plugin/install').length], [true, true, 1],
+      'with the record gone the plugin is Codex Plus\'s again: starting up checks it, and so does the window on seeing the record go, and between them Codex installs it once');
     eq(src.features.includes('messages'), true, 'and the source offers messages again');
   } finally {
     for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }

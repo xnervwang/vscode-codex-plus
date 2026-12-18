@@ -193,12 +193,16 @@ function asideWith(dir, token) {
   return names.some((n) => { const o = readOwner(path.join(parent, n)); return !!o && o.token === token; });
 }
 
-/* The owner of the lock in `dir`, waiting while the lock held with `token` is moved aside; null when there is none. */
+/* The owner of the lock in `dir`, waiting while the lock held with `token` is moved aside; null when there is none. A
+   lock put back between the look in `dir` and the look beside it is found in neither, so `dir` is read once more before
+   the lock counts as gone. */
 function ownerOf(dir, token) {
   const until = Date.now() + ASIDE_WAIT_MS;
   for (;;) {
     const o = readOwner(dir);
-    if (o || !asideWith(dir, token) || Date.now() >= until) return o;
+    if (o) return o;
+    if (!asideWith(dir, token)) return readOwner(dir);
+    if (Date.now() >= until) return null;
     nap(STEP_MIN_MS);
   }
 }

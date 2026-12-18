@@ -1486,12 +1486,24 @@ function registerCommands(context, { source, memory, say, link, opens, account, 
 }
 
 /*
+ * One check at a time in this window: the start-up install, the switch record giving the plugin back and a change of
+ * token mode can each ask for one while another runs. Two side by side would each find the plugin missing before either
+ * had installed it, so Codex would install it twice and the user could be asked twice to trust its hooks.
+ */
+let ensuring = Promise.resolve();
+function ensurePlugin(context, say) {
+  const run = ensuring.then(() => ensurePluginNow(context, say));
+  ensuring = run.catch(() => { /* reported by the caller */ });
+  return run;
+}
+
+/*
  * At start-up the plugin is installed without asking whenever Codex does not hold it as this extension carries it, as
  * Claude Code Plus registers its own (syncPlugin(false)): missing, another version, or other files under the same
  * version. Codex still asks the user to trust its hooks, which is trustPlugin's dialog. A plugin the user told Codex not
  * to load stays not loaded through such an install; the install command is what loads it again.
  */
-async function ensurePlugin(context, say) {
+async function ensurePluginNow(context, say) {
   if (!trusted() || standsDown()) return;
   if (codexTakenOver()) { for (const k of Object.keys(problems)) problem(k, null); return; }
   try { if (install.dropEarlierLink(files.codexHome())) say('removed the link to the plans at the plugin\'s earlier data directory'); } catch (e) { say(`removing the link to the plans at the earlier data directory: ${e.message}`); }
