@@ -14,7 +14,7 @@
  *                    no entry of its plugin in config.toml, no pin record; then until Agent Tower has carried the plans
  *   wait-active      wait until this release has started
  *   uninstall        uninstall Codex Plus and Agent Plus through VS Code's own command, as Agent Tower's notice and the
- *                    Extensions view do, unless they are gone already (step.left names those still installed before)
+ *                    Extensions view do, unless they are gone already (step.left names those extensions.json still lists)
  *   use              activate Codex and open its sidebar; open a new Codex conversation in Agent Tower
  *   check-updates    have VS Code check for extension updates, then wait SHELL_WAIT_MS for Codex to change version
  *   idle             wait SHELL_WAIT_MS
@@ -37,6 +37,9 @@ const codexEntries = () => {
     return JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8'))
       .filter((e) => e.identifier && e.identifier.id === CODEX).map((e) => ({ version: e.version, pinned: !!(e.metadata && e.metadata.pinned) }));
   } catch (_) { return []; }
+};
+const installed = () => {
+  try { return JSON.parse(fs.readFileSync(path.join(exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && e.identifier.id).filter(Boolean); } catch (_) { return []; }
 };
 const record = () => { try { return JSON.parse(fs.readFileSync(path.join(exts, `.update-hold-${PLUS}.json`), 'utf8')); } catch (_) { return null; } };
 const codexFolders = () => names(exts).filter((n) => /^openai\.chatgpt-/.test(n) && !/\.vsctmp$/.test(n));
@@ -99,9 +102,10 @@ async function run() {
         step.shellActive = await until(() => { const e = vscode.extensions.getExtension(PLUS); return e && e.isActive; }, 3 * 60 * 1000);
       } else if (what === 'uninstall') {
         step.uninstalled = [];
-        step.left = [PLUS, CORE].filter((id) => !!vscode.extensions.getExtension(id));
-        for (const id of [PLUS, CORE]) {
-          if (!vscode.extensions.getExtension(id)) continue;
+        /* The extensions folder's list says what is still installed: the extension host goes on listing an uninstalled
+           extension until the window is reloaded. */
+        step.left = [PLUS, CORE].filter((id) => installed().includes(id));
+        for (const id of step.left) {
           try { await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', id); step.uninstalled.push(id); } catch (e) { step[`error ${id}`] = e.message; }
         }
         await sleep(5000);
