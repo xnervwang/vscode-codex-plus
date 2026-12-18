@@ -130,3 +130,18 @@ module.exports = async ({ eq, tmp }) => {
   const x6 = r.restoreFolder(d6);
   eq([c.snapshot(d6), x6.changed], [before6, false], 'a clean folder with files of other names is left exactly as it is');
 };
+
+/* A rename Windows refuses while the file is open is tried again; elsewhere, and past its tries, it fails. */
+const prior = module.exports;
+module.exports = async (h) => {
+  await prior(h);
+  const { moveBack } = require('../../src/files');
+  const busy = (n) => { let left = n; return () => { if (left-- > 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); }; };
+  h.eq(moveBack('a', 'b', { platform: 'win32', rename: busy(2) }), { changed: true, message: 'restored' }, 'on Windows a rename refused twice goes through on the third try');
+  let threw = '';
+  try { moveBack('a', 'b', { platform: 'linux', rename: busy(1) }); } catch (e) { threw = e.code; }
+  h.eq(threw, 'EBUSY', 'elsewhere a refused rename fails at once');
+  threw = '';
+  try { moveBack('a', 'b', { platform: 'win32', rename: busy(99) }); } catch (e) { threw = e.code; }
+  h.eq(threw, 'EBUSY', 'and on Windows it fails once its tries are used up');
+};

@@ -13,8 +13,8 @@
  *                   it, taken off so that VS Code updates Codex automatically again (src/update-hold-pin.js)
  *   plugin          the work plan plugin's registration in Codex's config.toml, and the link at its data folder's
  *                   earlier name (src/plugin-removal.js)
- *   context window  the model_context_window written into config.toml (src/context-window-removal.js), only where the
- *                   record of what was written can be read, which is the global state, so at activation
+ *   context window  the model_context_window written into config.toml (src/context-window-removal.js), only where
+ *                   what was written can be told, from the global state or the setting, so at activation
  *
  * Each step is tried on its own: one that fails or throws is reported and the others still run, and none of them
  * rejects. Every step is safe to repeat; one with nothing left to undo says nothing. The extension's own data is not
@@ -83,9 +83,9 @@ async function pluginStep({ binary, home, run }) {
   return lines;
 }
 
-async function windowStep({ binary, home, memento, run }) {
+async function windowStep({ binary, home, memento, setting, run }) {
   if (!memento || typeof memento.get !== 'function') return [];
-  const r = await contextWindow.removeContextWindow({ binary, home, written: memento.get(contextWindow.WRITTEN_KEY), run });
+  const r = await contextWindow.removeContextWindow({ binary, home, written: memento.get(contextWindow.WRITTEN_KEY), setting: setting && setting(), run });
   if (r.state === 'none') return [];
   if (r.state === 'theirs') return [`left model_context_window = ${r.value} in config.toml, which earlier releases did not write`];
   if (r.state === 'removed') return [`took model_context_window = ${r.value}, which codexPlus.contextWindow wrote, out of config.toml`];
@@ -95,7 +95,7 @@ async function windowStep({ binary, home, memento, run }) {
 /*
  * Runs the steps in order. `o`: extensionsDir (the folder this copy is installed in), binary (a codex program, or a
  * function giving one, asked only when a step needs it), home (CODEX_HOME), memento (the global state, read only),
- * log(line), and for the tests `run` (in place of src/appserver.js withAppServer), `homeDir` (the home folder the
+ * contextWindowSetting (a function giving codexPlus.contextWindow), log(line), and for the tests `run` (in place of src/appserver.js withAppServer), `homeDir` (the home folder the
  * other editors' extensions folders are looked for in) and `only` (the names of the steps to run). Resolves to
  * { [step]: { ok, lines } }.
  */
@@ -108,7 +108,7 @@ async function runAll(o) {
     'codex files': () => codexFiles({ extensionsDir: o.extensionsDir, home: o.homeDir }),
     pin: () => pin({ extensionsDir: o.extensionsDir }),
     plugin: () => pluginStep({ binary: binary(), home, run: o.run }),
-    'context window': () => windowStep({ binary: binary(), home, memento: o.memento, run: o.run }),
+    'context window': () => windowStep({ binary: binary(), home, memento: o.memento, setting: o.contextWindowSetting, run: o.run }),
   };
   const out = {};
   for (const name of STEPS) {

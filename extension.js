@@ -44,6 +44,7 @@ function activate(context) {
     running = cleanup.runAll({
       extensionsDir,
       memento: context.globalState,
+      contextWindowSetting: () => vscode.workspace.getConfiguration('codexPlus').get('contextWindow'),
       log,
       binary: () => {
         const codex = vscode.extensions.getExtension(cleanup.CODEX_ID);

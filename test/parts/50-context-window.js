@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The model_context_window earlier releases wrote into config.toml for codexPlus.contextWindow, taken out
- * (src/context-window-removal.js) only while config.toml holds exactly the value their record in the global state says
- * they wrote; the record is only read.
+ * (src/context-window-removal.js) only while config.toml holds exactly the value they wrote: the one their record in the
+ * global state names, or with no record the one the setting gives for the default model. Both are only read.
  */
 const fs = require('fs');
 const path = require('path');
@@ -17,6 +17,12 @@ module.exports = async ({ eq, note, tmp }) => {
   eq([w.topLevel('model = "x"\nmodel_context_window = 872_000 # set by hand\n[profiles.p]\nmodel_context_window = 5\n', 'model_context_window'),
     w.topLevel('[profiles.p]\nmodel_context_window = 5\n', 'model_context_window'), w.topLevel('model_context_window = "big"\n', 'model_context_window')],
   [872000, 0, 0], 'only a top-level integer is read, as earlier releases wrote it; a profile\'s value is not taken for it');
+
+  eq([w.settingValue({ 'gpt-6.2-sol': '1.05M' }, 'gpt-6.2-sol'), w.settingValue({ 'openai.gpt-6.2-sol': '512K' }, 'us.openai.gpt-6.2-sol'),
+    w.settingValue({ 'my-model': '200k' }, 'my-model'), w.settingValue({ 'gpt-6.2-sol': 'big' }, 'gpt-6.2-sol'), w.settingValue({}, 'gpt-6.2-sol')],
+  [921000, 384000, 200000, 0, 0], 'the value the setting gives is what earlier releases wrote: a published window less its output, other models as given');
+  eq([w.modelOf('model = "gpt-5.5"\n'), w.modelOf('profile = "p"\nmodel = "gpt-5.5"\n[profiles.p]\nmodel = "gpt-6.2-sol"\n'), w.modelOf('[x]\nmodel = "y"\n')],
+    ['gpt-5.5', 'gpt-6.2-sol', ''], 'the default model is the selected profile\'s, else the top-level one');
 
   if (!fake.supported) { note('the stand-in codex program is a shell script: the app-server checks run on Linux and macOS only'); return; }
   const binary = fake.install(tmp('codex-ext'));
@@ -36,6 +42,15 @@ module.exports = async ({ eq, note, tmp }) => {
   fake.seed(h2, { ...fake.SAMPLE(), model_context_window: 400000 });
   eq([(await w.removeContextWindow({ binary, home: h2, written })), fake.state(h2).model_context_window, fake.requests(h2).length],
     [{ state: 'theirs', value: 400000 }, 400000, 0], 'a value that is not the one recorded was written by someone else and stays');
+
+  const hs = tmp('home-setting');
+  fake.seed(hs, { ...fake.SAMPLE(), model_context_window: 921000 });
+  const rs = await w.removeContextWindow({ binary, home: hs, written: undefined, setting: { 'gpt-6.2-sol': '1.05M' } });
+  eq([rs.state, 'model_context_window' in fake.state(hs)], ['removed', false], 'with no record, the value the setting gives for the default model is taken out');
+  const ht = tmp('home-setting-other');
+  fake.seed(ht, { ...fake.SAMPLE(), model_context_window: 400000 });
+  eq((await w.removeContextWindow({ binary, home: ht, written: undefined, setting: { 'gpt-6.2-sol': '1.05M' } })).state, 'theirs',
+    'and a value the setting does not give stays');
 
   const h3 = tmp('home-none');
   fake.seed(h3);

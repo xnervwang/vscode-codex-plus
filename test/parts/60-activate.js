@@ -14,7 +14,7 @@ const Module = require('module');
 const path = require('path');
 
 /* A stand-in for the parts of the API the activation touches; every other call on vscode.window is recorded. */
-function fakeVscode({ codexPath, throws = {} }) {
+function fakeVscode({ codexPath, throws = {}, settings = {} }) {
   const shown = [], channels = [];
   const window = new Proxy({
     createOutputChannel(name) {
@@ -29,7 +29,7 @@ function fakeVscode({ codexPath, throws = {} }) {
     api: {
       window,
       extensions: { getExtension: (id) => { if (throws.extension) throw new Error('no extensions'); return id === 'openai.chatgpt' ? { extensionPath: codexPath } : undefined; } },
-      workspace: { getConfiguration: () => ({ inspect: () => ({}), get: () => undefined }), isTrusted: true },
+      workspace: { getConfiguration: (section) => ({ inspect: () => ({}), get: (k) => settings[`${section}.${k}`] }), isTrusted: true },
     },
   };
 }
@@ -103,6 +103,12 @@ module.exports = async ({ eq, note, tmp, root }) => {
   eq([r3.threw, c.snapshot(l3.now), /pin: openai\.chatgpt could not be unpinned/.test(lines3), /plugin: failed: Error: no extensions/.test(lines3),
     vs3.shown], [null, l3.clean.now, true, true, []],
   'an unreadable extensions.json and an API that throws are logged, and Codex\'s files are put back all the same', lines3);
+  /* No record in the global state: the setting tells the value earlier releases wrote. */
+  const l5 = L.build(tmp('machine-norecord'), root);
+  fake.seed(l5.codexHome, { ...fake.SAMPLE(), model_context_window: 921000 });
+  await activateWith(root, l5, fakeVscode({ codexPath: l5.now, settings: { 'codexPlus.contextWindow': { 'gpt-6.2-sol': '1.05M' } } }), memento({}));
+  eq('model_context_window' in l5.config(), false, 'with no record of the context window, the one codexPlus.contextWindow gives is taken out');
+
   const l4 = L.build(tmp('machine-nochannel'), root);
   const vs4 = fakeVscode({ codexPath: l4.now, throws: { channel: true } });
   const r4 = await activateWith(root, l4, vs4, memento({}));
