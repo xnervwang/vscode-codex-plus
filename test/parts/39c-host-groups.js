@@ -76,7 +76,7 @@ module.exports = async ({ eq, tmp }) => {
     '{isChat:!1,ready:!1,pendingMessages:[],initialRoute:o.initialRoute}');
   const always = host.patchSource(optionsGiven);
   eq([optionsGiven !== BUNDLE, always.error || '', always.skipped, (always.out || '').includes('__codexPlusPanel(p,null,this,o?.initialRoute)'), parses(always.out || '')],
-    [true, '', [], true, true], 'a panel record whose options are always given, as Codex 26.1215 writes it, still takes "other panels"');
+    [true, '', [], true, true], 'Codex 26.1215\'s panel record still takes "other panels"');
 
   const groups = host.optionalGroups();
   eq(groups.map(([name]) => name), ['conversation tabs', 'new tab conversations', 'sidebar conversation', 'page messages', 'app-server traffic',

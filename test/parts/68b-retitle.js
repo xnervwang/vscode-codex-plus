@@ -146,7 +146,7 @@ module.exports = async ({ eq, tmp, root }) => {
   typed(A, 'Sent by the supervisor "Night desk" (01a1b0b0-0000-7000-8000-0000000000aa) for the user:\nRename it to "Passed on for the user".', now - 20e3);
   call(A, 'Passed on for the user', now, { arguments: JSON.stringify({ plan: `/p/${A}.json`, title: 'Passed on for the user', asked: true }) });
   eq((await answered('Passed on for the user', { asked: true }))[0], 'refused',
-    'nor is one the user typed before a supervisor\'s message: the last message that counts before the call is the supervisor\'s');
+    'a message the user typed does not count as asking when a supervisor\'s message comes after it');
   tr.write(data, A, { title: 'Renamed an hour ago', by: 'self', at: now - 3600e3 });
   call(A, 'Again within the day', now);
   const again = await answered('Again within the day');

@@ -1615,10 +1615,10 @@ async function installPlugin(context, say, { interactive, load }) {
 }
 
 /*
- * Putting the plugin back after Interface features. A copy in Codex's cache that is the one this extension carries,
- * fitted to the Python found now, is only set to load again. Codex installs a version it already has by moving that
- * version's folder in its cache aside, which Windows refuses while a process still has its working folder or a file
- * there, as the plugin's MCP server of a conversation started earlier has. Any other copy is installed again.
+ * Putting the plugin back after the Interface features token mode. It does not reinstall a current copy: when Codex
+ * installs a version already in its cache, it first moves the version's folder aside, and Windows refuses the move
+ * while a process has its working folder or an open file there. The plugin's MCP server in a conversation started
+ * while the plugin was loaded is such a process.
  */
 async function loadPluginAgain(context, say) {
   const python = await findPython(context);

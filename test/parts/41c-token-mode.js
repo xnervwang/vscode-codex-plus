@@ -195,9 +195,8 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq([installed, unloaded, again, back], [['current', 'loaded', false], ['not loaded', true], ['not loaded', true], ['current', 'loaded', false]],
       'Interface features has Codex skip the plugin and marks that the mode did it; the next mode loads it again and removes the mark');
     eq([sentBack.includes('plugin/install'), sentBack.includes('config/batchWrite')], [false, true],
-      'with Codex\'s copy of the plugin the one this extension carries, the next mode only sets it to load, without installing it again');
+      'when Codex\'s copy of the plugin is the one this extension carries, the next mode only sets it to load');
 
-    /* A copy that is not the one carried here is installed again on the way back. */
     w.control.state.config['agentPlus.tokenMode'] = 'interface';
     await w.ext._ensurePlugin(w.context, say);
     fs.writeFileSync(path.join(w.install.cacheDir(w.home), w.install.pluginVersion(), w.install.DIGEST_FILE), 'another digest\n');
@@ -205,7 +204,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const sentStale = requests().length;
     await w.ext._ensurePlugin(w.context, say);
     eq([requests().slice(sentStale).includes('plugin/install'), w.install.installState(w.home).why, ...state()], [true, 'current', 'loaded', false],
-      'a copy that differs is installed again when the next mode loads it');
+      'a copy that differs is installed again and loaded');
 
     /* Stopped by hand, it stays stopped through Interface features and out of it. */
     await w.install.setPluginEnabled({ binary: codex, home: w.home, enabled: false });

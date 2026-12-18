@@ -77,8 +77,8 @@ function commandOf(args) {
 }
 
 /* Whether the user typed a message among `older` (newest first) within ASKED_WITHIN_MS before `at`. Notices, wake-ups and
-   messages from other conversations are passed over; a message a supervisor passed on for the user ends the search: the
-   last message that counts before the call is then the supervisor's, and the user did not ask. */
+   messages from other conversations are passed over. A message a supervisor passed on for the user ends the search with
+   false, as the call then answers the supervisor's message. */
 function typedSince(older, at) {
   for (const line of older) {
     if (!line.includes('"message"') || !line.includes('"user"')) continue;

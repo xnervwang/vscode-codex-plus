@@ -1042,9 +1042,9 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
     });
 
     await step('the patch', async () => {
-      /* The prompt is shown once the host bundle and the page are patched. The page code target can take longer, when it
-         has to read all of Codex's page files to find its file, and VS Code may have moved the prompt from the screen to
-         its notification list by then, so the prompt is looked for from the start. */
+      /* The prompt is shown once the host bundle and the page are patched. The page code target (src/page-code.js) can
+         take longer, when it has to read all of the page's scripts to find the one it patches, and VS Code may have
+         moved the prompt from the screen to its notification list by then. */
       const prompt = until(() => page.evaluate(() => [...document.querySelectorAll('.notification-list-item-message')].map((e) => e.innerText)
         .find((t) => /Codex is patched\. Reload the window/.test(t)) || ''), 150000, 500);
       const st = await until(async () => { const s = await patchState(); return s && s.targets.every(([, x]) => x === 'patched') && s; }, 120000, 1000);
@@ -1568,8 +1568,8 @@ async function run({ exe, vsix, profile, env, playwright, model, threads, out, c
       check(seen.buttons === 2 && seen.meter, 'the information and chime buttons and the context meter are by the message box', seen);
       check(/1 timer/.test(seen.pill), 'the Agent map pill names the wake-up the conversation has', seen.pill);
       /* Each crop is one control, so none takes in Codex's buttons or the gap before the pill, which moves by a pixel.
-         With `inner` the crop is the control's content, inside its border and padding: the meter takes the classes of
-         Codex's permissions button, whose padding Codex changes from one build to another. */
+         With `inner` the crop leaves out the control's border and padding: the meter takes the classes of Codex's
+         permissions button, whose padding changes from one build to the next. */
       const drawnAt = async (sel, inner) => {
         const frame = await (await codex.frameElement()).boundingBox().catch(() => null);
         const r = await codex.evaluate(([q, within]) => {

@@ -147,8 +147,8 @@ const EDITS = [
     to: (m, doc, panel) => `${m}(()=>{try{(globalThis.__codexPlusPanelUris||(globalThis.__codexPlusPanelUris=new WeakMap)).set(${panel},String(${doc}.uri))}catch(cxpErr){}})();`,
   },
   /*
-   * Up to 26.1212 the panel's options may be absent (`?.initialRoute`): the panel Codex opens when it has no sidebar is
-   * made without any. 26.1215 no longer makes that panel, and reads the options as always given.
+   * Up to 26.1212 Codex reads the panel's options with `?.initialRoute`, as the panel it opens when it has no sidebar
+   * is given no options. 26.1215 does not open that panel and drops the `?`.
    */
   {
     name: 'other panels',
