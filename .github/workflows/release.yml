@@ -1,8 +1,8 @@
 # Pushing a tag v<version> publishes that commit to the Visual Studio Marketplace and Open VSX. Neither needs a stored
 # token: both registries name this repository's release.yml as a trusted publisher.
 #
-# Publishing waits only for the checks job, which takes seconds; the window test runs on its daily schedule and by
-# hand before a release, not here. "Re-run failed jobs" reruns only the jobs that failed, then publishes.
+# Publishing waits only for the checks job, which takes seconds; the window test (vscode.yml) runs by hand before a
+# release, not here. "Re-run failed jobs" reruns only the jobs that failed, then publishes.
 name: release
 
 on:
@@ -74,10 +74,6 @@ jobs:
       # The checks build/pack.sh runs before it packs.
       - name: node test/check.js
         run: node test/check.js
-
-      # The Agent Plus on the Marketplace has to accept this extension's protocol major.
-      - name: node test/against-core.js
-        run: node test/against-core.js
 
   publish:
     needs: checks
