@@ -106,7 +106,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}-${{ github.ref_name }}.vsix
+          # A branch's name may hold a slash, which an artifact's name may not: a run by hand names it by the commit.
+          name: ${{ github.event.repository.name }}-${{ github.event_name == 'push' && github.ref_name || github.sha }}.vsix
           path: ${{ runner.temp }}/extension.vsix
           if-no-files-found: error
 
