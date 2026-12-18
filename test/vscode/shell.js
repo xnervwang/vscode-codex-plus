@@ -18,9 +18,11 @@
  *                   them from the official package, byte for byte, and as the package has them; config.toml registers
  *                   no plugin of Codex Plus's and keeps the rest; the pin and its record are gone; the plans, the plan
  *                   copies and the extension's global storage are unchanged; Agent Tower is installed and active and
- *                   has the plans; this release showed nothing. A second start changes nothing. Then Codex Plus and
- *                   Agent Plus are uninstalled, and after that Codex and Agent Tower's Codex page open, and VS Code
- *                   updates Codex automatically again.
+ *                   has the plans and the settings; this release showed nothing, and one notice, Agent Tower's, asks
+ *                   whether to uninstall it. A second start finds nothing to undo. Then that notice is answered with
+ *                   Uninstall (what it leaves is uninstalled as from the Extensions view), and after that Codex and
+ *                   Agent Tower's Codex page open, and VS Code updates Codex automatically again. In no start does
+ *                   VS Code report that this release failed to activate.
  *   upgraded        Codex X patched by 1.28.1, then Codex Y installed over it as VS Code's update does, and 1.28.1
  *                   patched Y too: after this release's start Y, and X while it is there, are the official files.
  *   upgraded-clean  the same without the start that patched Y: X, patched and marked for deletion, and Y, never patched.
@@ -153,8 +155,12 @@ function cli(te, exe) {
   };
 }
 
-/* Reads the notifications of the window VS Code is showing, every second, through its DevTools port. */
-function watchNotes(userDir, seen) {
+/*
+ * Reads the notifications of the window VS Code is showing, every second, through its DevTools port. With `click`
+ * ({ message, button }, two regular expressions), it clicks, once, the first button matching `button` on a notification
+ * whose message matches `message`, as a user answering it does; the click is recorded in `seen`.
+ */
+function watchNotes(userDir, seen, click = null) {
   let stop = false, browser = null;
   const done = (async () => {
     let pw;
@@ -168,6 +174,7 @@ function watchNotes(userDir, seen) {
     if (!port) { if (!stop) seen.push({ error: 'no DevTools port' }); return; }
     try { browser = await pw.chromium.connectOverCDP(`http://127.0.0.1:${port}`); } catch (e) { seen.push({ error: `connect: ${e.message}` }); return; }
     const known = new Set();
+    let clicked = false;
     while (!stop) {
       for (const page of browser.contexts().flatMap((c) => c.pages()).filter((p) => /workbench\.html/.test(p.url()))) {
         let list = [];
@@ -182,6 +189,21 @@ function watchNotes(userDir, seen) {
           if (known.has(key)) continue;
           known.add(key);
           seen.push({ at: Date.now(), ...n });
+        }
+        if (click && !clicked) {
+          let hit = null;
+          try {
+            hit = await page.evaluate(([m, b]) => {
+              for (const n of document.querySelectorAll('.notification-list-item')) {
+                const message = (n.querySelector('.notification-list-item-message') || {}).textContent || '';
+                if (!new RegExp(m).test(message)) continue;
+                const btn = [...n.querySelectorAll('.monaco-button')].find((x) => new RegExp(b).test(x.textContent || ''));
+                if (btn) { btn.click(); return { message, button: btn.textContent }; }
+              }
+              return null;
+            }, [click.message, click.button]);
+          } catch (_) { /* the page is closing */ }
+          if (hit) { clicked = true; seen.push({ at: Date.now(), clicked: hit }); }
         }
       }
       await sleep(1000);
@@ -229,7 +251,7 @@ function watchNotes(userDir, seen) {
     p.plansDir = path.join(p.codexHome, 'plugins', 'data', 'agent-work-plan-codex-plus');
     p.copiesDir = path.join(p.codexHome, 'agent-work-plan-plans-2026-12-01T00-00-00-000Z');
     p.storage = path.join(p.user, 'User', 'globalStorage', PLUS);
-    p.data = () => ({ plans: tree(p.plansDir), copies: tree(p.copiesDir), storage: tree(p.storage) });
+    p.data = () => ({ plans: tree(p.plansDir), copies: tree(p.copiesDir), storage: tree(p.storage), sessions: tree(path.join(p.codexHome, 'sessions')) });
     return p;
   };
   const install = (p, what) => {
@@ -237,9 +259,30 @@ function watchNotes(userDir, seen) {
     console.log(`${p.name}: install ${path.basename(what)}: ${r.out.split('\n').filter((l) => /successfully|rror|ailed|nstalling/.test(l)).join(' | ')}`);
     if (r.status !== 0) throw new Error(`${p.name}: installing ${what} failed (${r.status}): ${r.out.slice(-2000)}`);
   };
-  /* The Codex home earlier releases worked on: a default model, so that they write its context window, and the work
-     plans of three conversations, with a copy an uninstall left. */
+  /* Three Codex conversations, each a rollout of a few turns in the window's folder, in the shape Codex writes them. */
+  const conversations = (p) => {
+    for (const [i, id] of PLANS.entries()) {
+      const at = new Date(Date.now() - (i + 1) * 3600 * 1000);
+      const dir = path.join(p.codexHome, 'sessions', ...at.toISOString().slice(0, 10).split('-'));
+      fs.mkdirSync(dir, { recursive: true });
+      const t = at.toISOString();
+      const lines = [{ timestamp: t, type: 'session_meta', payload: { id, timestamp: t, cwd: p.folder, originator: 'codex_vscode', cli_version: '0.98.0', source: 'vscode', model_provider: 'openai' } }];
+      for (let n = 0; n < 2 + i; n++) {
+        const q = `Change step ${n + 1} of task ${i + 1}.`;
+        lines.push({ timestamp: t, type: 'event_msg', payload: { type: 'user_message', message: q, images: [] } });
+        lines.push({ timestamp: t, type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: q }] } });
+        lines.push({ timestamp: t, type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: `Step ${n + 1} is changed.` }] } });
+        lines.push({ timestamp: t, type: 'event_msg', payload: { type: 'agent_message', message: `Step ${n + 1} is changed.` } });
+      }
+      const file = path.join(dir, `rollout-${t.slice(0, 19).replace(/:/g, '-')}-${id}.jsonl`);
+      fs.writeFileSync(file, lines.map((x) => JSON.stringify(x)).join('\n') + '\n');
+      fs.utimesSync(file, at, at);
+    }
+  };
+  /* The Codex home earlier releases worked on: a default model, so that they write its context window, three
+     conversations with their work plans, and a copy of plans an uninstall left. */
   const seed = (p) => {
+    conversations(p);
     fs.writeFileSync(path.join(p.codexHome, 'config.toml'), 'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "high"\n\n[projects."/tmp/my-project"]\ntrust_level = "trusted"\n');
     fs.mkdirSync(p.plansDir, { recursive: true });
     for (const [i, id] of PLANS.entries()) {
@@ -254,13 +297,14 @@ function watchNotes(userDir, seen) {
       'codexPlus.contextWindow': { 'gpt-6.2-sol': '1.05M' }, 'codexPlus.skillsListBudget': 5000, 'codexPlus.timestamps': false });
   };
   let starts = 0;
-  const start = async (p, what, { env = {}, waitMs = 20000 } = {}) => {
+  const allNotes = [];
+  const start = async (p, what, { env = {}, waitMs = 20000, click = null } = {}) => {
     const n = ++starts;
     const result = path.join(out, `${p.name}-${n}.json`);
     console.log(`\n${p.name}, start ${n}: ${what}`);
     const notes = [];
     try { fs.rmSync(path.join(p.user, 'DevToolsActivePort'), { force: true }); } catch (_) { /* none */ }
-    const watcher = watchNotes(p.user, notes);
+    const watcher = watchNotes(p.user, notes, click);
     let code1 = 0, timer;
     const limit = 25 * 60 * 1000;
     try {
@@ -281,6 +325,13 @@ function watchNotes(userDir, seen) {
     console.log(`  notifications: ${JSON.stringify(notes.map((x) => x.error || `${x.source}: ${x.message} [${(x.buttons || []).join('|')}]`))}`);
     r.notes = notes;
     r.exit = code1;
+    let exthost = '';
+    try {
+      const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name === 'exthost.log') exthost += fs.readFileSync(f, 'utf8'); } };
+      walk(path.join(out, `${p.name}-${n}-logs`));
+    } catch (_) { /* no logs */ }
+    r.activationFailed = (exthost.match(/Activating extension xnervwang\.codex-plus failed[^\n]*\n[^\n]*/g) || []);
+    allNotes.push({ name: p.name, n, what, notes, activationFailed: r.activationFailed });
     return r;
   };
   const step = (r, what) => (r.steps || []).find((s) => s.what === what) || {};
@@ -328,12 +379,12 @@ function watchNotes(userDir, seen) {
     check(S, !ours(cfg) && !/model_context_window/.test(cfg), 'config.toml registers no plugin or marketplace of Codex Plus and holds no context window', cfg);
     check(S, /model = "gpt-6.2-sol"/.test(cfg) && /model_reasoning_effort = "high"/.test(cfg) && /my-project/.test(cfg), 'and keeps the user\'s own settings', cfg);
     check(S, p.codex().every((e) => !e.pinned) && !p.record(), 'the pin is off Codex and its record is gone', { codex: p.codex(), record: p.record() });
-    check(S, JSON.stringify(p.data()) === JSON.stringify(data), 'the plans, the copy of plans and the extension\'s global storage are unchanged to the byte', { before: data, after: p.data() });
+    check(S, JSON.stringify(p.data()) === JSON.stringify(data), 'the plans, the copy of plans, the conversations and the extension\'s global storage are unchanged to the byte', { before: data, after: p.data() });
     check(S, w.towerActive, 'Agent Tower is installed and active', w.state && w.state.extensions);
     check(S, w.plansCarried, 'Agent Tower has the plans of the three conversations in its own plan folder', w.state && w.state.towerPlans);
     check(S, !fromShell(s1.notes).length, 'this release showed no notification', fromShell(s1.notes));
-    const asked = s1.notes.filter((x) => /uninstall/i.test(`${x.message} ${(x.buttons || []).join(' ')}`));
-    check(S, asked.length === 1 && /Codex Plus/.test(asked[0].message), 'Agent Tower asked once whether to uninstall, naming Codex Plus', s1.notes);
+    const asking = s1.notes.filter((x) => (x.buttons || []).some((b) => /uninstall/i.test(b)));
+    check(S, asking.length === 1 && /Codex Plus/.test(asking[0].message), 'one notice, Agent Tower\'s, asks whether to uninstall, and it names Codex Plus', asking);
     const carried = p.readSettings();
     check(S, carried['agentTower.chat.timestamps'] === false && carried['agentTower.chat.codex.skillsListBudget'] === 5000,
       'Agent Tower carried the settings over', Object.fromEntries(Object.entries(carried).filter(([k]) => /^agentTower\./.test(k))));
@@ -341,12 +392,18 @@ function watchNotes(userDir, seen) {
     fs.writeFileSync(path.join(out, `${S}-config-after.toml`), cfg);
 
     const s2 = await start(p, 'idle', { waitMs: 20000 });
-    check(S, differ(snapX, hashes(path.join(p.exts, p.folderOf(X)))).same && JSON.stringify(p.data()) === JSON.stringify(data) && p.config() === cfg
-      && p.codex().every((e) => !e.pinned), 'a second start changes nothing, and VS Code has not put the pin back', step(s2, 'idle').state);
+    const cfg2 = p.config();
+    check(S, differ(snapX, hashes(path.join(p.exts, p.folderOf(X)))).same && JSON.stringify(p.data()) === JSON.stringify(data) && !ours(cfg2)
+      && !/model_context_window/.test(cfg2) && p.codex().every((e) => !e.pinned) && !p.record(),
+    'a second start finds nothing to undo again, and VS Code has not put the pin back', step(s2, 'idle').state);
     check(S, !fromShell(s2.notes).length, 'and shows nothing', fromShell(s2.notes));
 
-    const u = await start(p, 'uninstall,idle', { waitMs: 10000 });
-    check(S, (step(u, 'uninstall').uninstalled || []).includes(PLUS), 'Codex Plus is uninstalled from the running window', step(u, 'uninstall'));
+    /* Answering Agent Tower's notice, as the user does. */
+    const u = await start(p, 'wait-active,idle,uninstall,idle', { waitMs: 15000, click: { message: 'Codex Plus|Agent Plus', button: '^Uninstall' } });
+    const clicked = u.notes.find((x) => x.clicked);
+    const left = step(u, 'uninstall').left || [];
+    check(S, !!clicked && !left.includes(PLUS), 'Uninstall on Agent Tower\'s notice uninstalls Codex Plus', { clicked, left, notes: u.notes });
+    check(S, step(u, 'wait-active').shellActive, 'this release had started before it was uninstalled', step(u, 'wait-active'));
     const a = await start(p, 'use', { waitMs: 5000 });
     const use = step(a, 'use');
     check(S, !p.installed().some((x) => x.startsWith(`${PLUS}@`)) && !fs.readdirSync(p.exts).some((n) => n.startsWith(`${PLUS}-`) && !/\.vsctmp$/.test(n)),
@@ -392,6 +449,9 @@ function watchNotes(userDir, seen) {
     check(S, !fromShell(s1.notes).length, 'this release showed no notification', fromShell(s1.notes));
   }
 
+  const failures = allNotes.flatMap((x) => [...x.notes.filter((n) => /Activating extension .*codex-plus.* failed/i.test(n.message || '')).map((n) => `${x.name} ${x.n}: ${n.message}`),
+    ...x.activationFailed.map((l) => `${x.name} ${x.n}: ${l}`)]);
+  check('all', !failures.length, 'VS Code reported no activation failure of Codex Plus in any start', failures);
   fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
   console.log(`\n${failed ? `${failed} failed` : 'all passed'}`);
   process.exit(failed ? 1 : 0);

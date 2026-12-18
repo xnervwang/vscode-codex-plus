@@ -12,8 +12,9 @@
  *                    and, with SHELL_PIN=1, pinned Codex and recorded the pin
  *   wait-shell       wait until this release runs and nothing of the earlier releases' is left: no patched Codex file,
  *                    no entry of its plugin in config.toml, no pin record; then until Agent Tower has carried the plans
+ *   wait-active      wait until this release has started
  *   uninstall        uninstall Codex Plus and Agent Plus through VS Code's own command, as Agent Tower's notice and the
- *                    Extensions view do, unless they are gone already
+ *                    Extensions view do, unless they are gone already (step.left names those still installed before)
  *   use              activate Codex and open its sidebar; open a new Codex conversation in Agent Tower
  *   check-updates    have VS Code check for extension updates, then wait SHELL_WAIT_MS for Codex to change version
  *   idle             wait SHELL_WAIT_MS
@@ -84,6 +85,9 @@ async function run() {
           return f && patchedIn(f).length >= 6 && /agent-work-plan@codex-plus/.test(config()) && /model_context_window/.test(config())
             && (process.env.SHELL_PIN !== '1' || (record() && codexEntries().some((e) => e.pinned)));
         }, 6 * 60 * 1000);
+        /* The release writes what it wrote into its global state after config.toml; VS Code saves that state some time
+           after, and a window closed at once can lose it. */
+        await sleep(Number(process.env.SHELL_LINGER_MS) || 15000);
       } else if (what === 'wait-shell') {
         step.shellActive = await until(() => { const e = vscode.extensions.getExtension(PLUS); return e && e.isActive && e.packageJSON.version === process.env.SHELL_VERSION; }, 3 * 60 * 1000);
         step.clean = await until(() => !record() && !ours(config()) && codexFolders().every((f) => !patchedIn(f).length), 3 * 60 * 1000);
@@ -91,8 +95,11 @@ async function run() {
         step.towerActive = await until(() => { const e = vscode.extensions.getExtension(TOWER); return e && e.isActive; }, 3 * 60 * 1000);
         step.plansCarried = await until(() => plans.every((p) => towerPlans().includes(`${p}.json`)), 6 * 60 * 1000);
         await sleep(wait);
+      } else if (what === 'wait-active') {
+        step.shellActive = await until(() => { const e = vscode.extensions.getExtension(PLUS); return e && e.isActive; }, 3 * 60 * 1000);
       } else if (what === 'uninstall') {
         step.uninstalled = [];
+        step.left = [PLUS, CORE].filter((id) => !!vscode.extensions.getExtension(id));
         for (const id of [PLUS, CORE]) {
           if (!vscode.extensions.getExtension(id)) continue;
           try { await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', id); step.uninstalled.push(id); } catch (e) { step[`error ${id}`] = e.message; }
